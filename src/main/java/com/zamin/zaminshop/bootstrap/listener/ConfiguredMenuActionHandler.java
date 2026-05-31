@@ -83,12 +83,31 @@ final class ConfiguredMenuActionHandler {
             this.openBackTarget(player, session);
             return;
          case REFRESH:
+            if (session instanceof ShopMenuSession) {
+               ShopMenuSession shopSession = (ShopMenuSession)session;
+               this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), shopSession.getCurrentPage(), false, shopSession);
+               return;
+            }
             this.refreshConfiguredMenu(player, session);
             return;
          case PREVIOUS_PAGE:
+            if (session instanceof ShopMenuSession) {
+               ShopMenuSession shopSession = (ShopMenuSession)session;
+               if (shopSession.getCurrentPage() > 1) {
+                  this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), shopSession.getCurrentPage() - 1, false, shopSession);
+               }
+               return;
+            }
             this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.getConfiguredPage(session) - 1);
             return;
          case NEXT_PAGE:
+            if (session instanceof ShopMenuSession) {
+               ShopMenuSession shopSession = (ShopMenuSession)session;
+               if (shopSession.getShop() != null && shopSession.getCurrentPage() < shopSession.getShop().getPages()) {
+                  this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), shopSession.getCurrentPage() + 1, false, shopSession);
+               }
+               return;
+            }
             this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.getConfiguredPage(session) + 1);
             return;
          case CLEAR_RECENT:
@@ -155,7 +174,7 @@ final class ConfiguredMenuActionHandler {
          case SHOP:
          case CATEGORY:
             if (!parsed.getArgument().isEmpty()) {
-               this.plugin.getShopManager().openShopMenu(player, parsed.getArgument(), this.resolveShopPackId(session), true);
+               this.plugin.getShopManager().openShopMenu(player, parsed.getArgument(), this.resolveShopPackId(session), 1, true, session);
             }
             return;
          default:
@@ -210,7 +229,9 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void openBackTarget(Player player, MenuSession session) {
-      if (session instanceof CustomMenuSession && ((CustomMenuSession)session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(((CustomMenuSession)session).getPreviousMenuId()) != null) {
+      if (session instanceof ShopMenuSession) {
+         this.openShopBackTarget(player, (ShopMenuSession)session);
+      } else if (session instanceof CustomMenuSession && ((CustomMenuSession)session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(((CustomMenuSession)session).getPreviousMenuId()) != null) {
          this.plugin.getShopManager().openConfiguredMenu(player, ((CustomMenuSession)session).getPreviousMenuId(), null);
       } else if (session instanceof SearchResultsSession && ((SearchResultsSession)session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(((SearchResultsSession)session).getPreviousMenuId()) != null) {
          this.plugin.getShopManager().openConfiguredMenu(player, ((SearchResultsSession)session).getPreviousMenuId(), null, session);
@@ -221,6 +242,39 @@ final class ConfiguredMenuActionHandler {
          } else {
             this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
          }
+      }
+   }
+
+   private void openShopBackTarget(Player player, ShopMenuSession session) {
+      if (session.getPreviousShopId() != null && !session.getPreviousShopId().trim().isEmpty()) {
+         this.plugin.getShopManager().openShopMenu(player, session.getPreviousShopId(), session.getPreviousShopPackId(), Math.max(1, session.getPreviousShopPage()), false);
+         return;
+      }
+
+      if (session.getPreviousMenuType() == MenuSession.MenuType.MAIN) {
+         String shopPackId = session.getPreviousShopPackId();
+         if (shopPackId == null || shopPackId.trim().isEmpty()) {
+            shopPackId = this.resolveShopPackId(session);
+         }
+
+         if (shopPackId == null || shopPackId.trim().isEmpty()) {
+            this.plugin.getShopManager().openShopDirectory(player);
+         } else {
+            this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
+         }
+         return;
+      }
+
+      if (session.getPreviousMenuId() != null && !session.getPreviousMenuId().trim().isEmpty() && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(session.getPreviousMenuId()) != null) {
+         this.plugin.getShopManager().openConfiguredMenu(player, session.getPreviousMenuId(), null, session);
+         return;
+      }
+
+      String shopPackId = this.resolveShopPackId(session);
+      if (shopPackId == null || shopPackId.trim().isEmpty()) {
+         this.plugin.getShopManager().openShopDirectory(player);
+      } else {
+         this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
       }
    }
 

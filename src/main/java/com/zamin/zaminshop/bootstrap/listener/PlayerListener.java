@@ -223,7 +223,7 @@ public class PlayerListener implements Listener {
 
             if (shopItem.getType() == ShopItemType.SHOP_LINK) {
                ShopLink shopLink = shopItem.getShopLink();
-               this.main.getShopManager().openShopMenu(player, shopLink.getShopId(), shopLink.getPage(), true);
+               this.main.getShopManager().openShopMenu(player, shopLink.getShopId(), shopSession.getShopPackId(), shopLink.getPage(), true, shopSession);
             } else if (shopItem.isCloseGuiOnClick()) {
                this.main.getShopManager().closeGui(player);
             } else if (shopItem.getType() != ShopItemType.SPECIAL) {
@@ -250,7 +250,7 @@ public class PlayerListener implements Listener {
                   directoryEntry.executeAllCommands(player);
                }
 
-               this.main.getShopManager().openShopMenu(player, shopId, true);
+               this.main.getShopManager().openShopMenu(player, shopId, this.main.getShopManager().getDefaultShopPackId(), 1, true, session);
             } else if (directoryEntry.getType() == ShopManager.DirectoryEntryType.DUMMY) {
                directoryEntry.executeAllCommands(player);
             }

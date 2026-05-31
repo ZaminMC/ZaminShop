@@ -38,12 +38,16 @@ public class ShopOpenService {
     }
 
     public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess) {
+        openShopMenu(player, shopId, shopPackId, page, directAccess, null);
+    }
+
+    public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess, MenuSession sourceSession) {
         Shop shop = shopManager.resolveShop(shopId, shopPackId);
         if (shop == null) {
             player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopId));
             return;
         }
-        openShopMenu(player, shop, page, directAccess);
+        openShopMenu(player, shop, page, directAccess, sourceSession);
     }
 
     public void openShopMenu(Player player, Shop shop, boolean directAccess) {
@@ -51,6 +55,10 @@ public class ShopOpenService {
     }
 
     public void openShopMenu(Player player, Shop shop, int page, boolean directAccess) {
+        openShopMenu(player, shop, page, directAccess, null);
+    }
+
+    public void openShopMenu(Player player, Shop shop, int page, boolean directAccess, MenuSession sourceSession) {
         if (!shopManager.areShopsLoaded()) {
             player.sendMessage(plugin.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
             return;
@@ -93,7 +101,29 @@ public class ShopOpenService {
 
         plugin.getSoundManager().playSound(player, SoundAction.SHOP_OPEN);
         ShopMenuSession session = new ShopMenuSession(player, playerData, MenuSession.MenuType.SHOP, shop, Collections.emptyMap(), page);
+        session.setShopPackId(shop.getPackId());
+        this.applyBackTarget(session, sourceSession);
         InventoryUtils.openInventory(player, playerData, shopManager.renderShopInventory(player, session), session);
+    }
+
+    private void applyBackTarget(ShopMenuSession targetSession, MenuSession sourceSession) {
+        if (targetSession == null || sourceSession == null) {
+            return;
+        }
+
+        targetSession.setPreviousMenuType(sourceSession.getType());
+        if (sourceSession instanceof ShopMenuSession) {
+            ShopMenuSession sourceShopSession = (ShopMenuSession)sourceSession;
+            if (sourceShopSession.getShop() != null) {
+                targetSession.setPreviousShopId(sourceShopSession.getShop().getId());
+                targetSession.setPreviousShopPackId(sourceShopSession.getShopPackId());
+                targetSession.setPreviousShopPage(sourceShopSession.getCurrentPage());
+                return;
+            }
+        }
+
+        targetSession.setPreviousMenuId(sourceSession.getMenuId());
+        targetSession.setPreviousShopPackId(sourceSession.getShopPackId());
     }
 
     private PlayerData getPlayerData(Player player) {

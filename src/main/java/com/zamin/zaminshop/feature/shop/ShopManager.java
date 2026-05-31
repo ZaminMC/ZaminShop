@@ -699,12 +699,20 @@ public class ShopManager {
       this.openService.openShopMenu(player, shopId, shopPackId, page, directAccess);
    }
 
+   public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess, MenuSession sourceSession) {
+      this.openService.openShopMenu(player, shopId, shopPackId, page, directAccess, sourceSession);
+   }
+
    public void openShopMenu(Player player, Shop shop, boolean directAccess) {
       this.openService.openShopMenu(player, shop, directAccess);
    }
 
    public void openShopMenu(Player player, Shop shop, int page, boolean directAccess) {
       this.openService.openShopMenu(player, shop, page, directAccess);
+   }
+
+   public void openShopMenu(Player player, Shop shop, int page, boolean directAccess, MenuSession sourceSession) {
+      this.openService.openShopMenu(player, shop, page, directAccess, sourceSession);
    }
 
    public Inventory renderShopInventory(Player player, ShopMenuSession session) {
