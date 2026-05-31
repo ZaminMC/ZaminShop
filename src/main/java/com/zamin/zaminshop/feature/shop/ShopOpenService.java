@@ -115,6 +115,17 @@ public class ShopOpenService {
         if (sourceSession instanceof ShopMenuSession) {
             ShopMenuSession sourceShopSession = (ShopMenuSession)sourceSession;
             if (sourceShopSession.getShop() != null) {
+                if (targetSession.getShop() != null
+                    && targetSession.getShop().getId().equalsIgnoreCase(sourceShopSession.getShop().getId())
+                    && equalsIgnoreCase(targetSession.getShop().getPackId(), sourceShopSession.getShopPackId())) {
+                    targetSession.setPreviousMenuType(sourceShopSession.getPreviousMenuType());
+                    targetSession.setPreviousMenuId(sourceShopSession.getPreviousMenuId());
+                    targetSession.setPreviousShopId(sourceShopSession.getPreviousShopId());
+                    targetSession.setPreviousShopPackId(sourceShopSession.getPreviousShopPackId());
+                    targetSession.setPreviousShopPage(sourceShopSession.getPreviousShopPage());
+                    return;
+                }
+
                 targetSession.setPreviousShopId(sourceShopSession.getShop().getId());
                 targetSession.setPreviousShopPackId(sourceShopSession.getShopPackId());
                 targetSession.setPreviousShopPage(sourceShopSession.getCurrentPage());
@@ -124,6 +135,14 @@ public class ShopOpenService {
 
         targetSession.setPreviousMenuId(sourceSession.getMenuId());
         targetSession.setPreviousShopPackId(sourceSession.getShopPackId());
+    }
+
+    private boolean equalsIgnoreCase(String left, String right) {
+        if (left == null || right == null) {
+            return left == null && right == null;
+        }
+
+        return left.equalsIgnoreCase(right);
     }
 
     private PlayerData getPlayerData(Player player) {

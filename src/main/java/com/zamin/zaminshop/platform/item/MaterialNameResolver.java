@@ -35,6 +35,8 @@ public final class MaterialNameResolver {
       registerLegacyAlias("OAK_WALL_SIGN", "SIGN");
       registerLegacyAlias("OAK_BOAT", "BOAT");
       registerLegacyAlias("CLOCK", "WATCH");
+      registerLegacyAlias("CARROT", "CARROT_ITEM");
+      registerLegacyAlias("POTATO", "POTATO_ITEM");
       registerLegacyAlias("WRITABLE_BOOK", "BOOK_AND_QUILL");
       registerLegacyAlias("BREWING_STAND", "BREWING_STAND_ITEM");
       registerLegacyAlias("CAULDRON", "CAULDRON_ITEM");
@@ -153,6 +155,8 @@ public final class MaterialNameResolver {
       registerModernAlias("GOLD_HOE", 0, "GOLDEN_HOE");
       registerModernAlias("BED", 0, "RED_BED");
       registerModernAlias("WATCH", 0, "CLOCK");
+      registerModernAlias("CARROT_ITEM", 0, "CARROT");
+      registerModernAlias("POTATO_ITEM", 0, "POTATO");
       registerModernAlias("BOOK_AND_QUILL", 0, "WRITABLE_BOOK");
       registerModernAlias("BREWING_STAND_ITEM", 0, "BREWING_STAND");
       registerModernAlias("CAULDRON_ITEM", 0, "CAULDRON");

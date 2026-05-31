@@ -22,6 +22,8 @@ class MaterialNameResolverTest {
       assertEquals("SEEDS", MaterialNameResolver.describeLegacyAlias("WHEAT_SEEDS"));
       assertEquals("NETHER_STALK", MaterialNameResolver.describeLegacyAlias("NETHER_WART"));
       assertEquals("WATCH", MaterialNameResolver.describeLegacyAlias("CLOCK"));
+      assertEquals("CARROT_ITEM", MaterialNameResolver.describeLegacyAlias("CARROT"));
+      assertEquals("POTATO_ITEM", MaterialNameResolver.describeLegacyAlias("POTATO"));
       assertEquals("BOOK_AND_QUILL", MaterialNameResolver.describeLegacyAlias("WRITABLE_BOOK"));
       assertEquals("BREWING_STAND_ITEM", MaterialNameResolver.describeLegacyAlias("BREWING_STAND"));
       assertEquals("CAULDRON_ITEM", MaterialNameResolver.describeLegacyAlias("CAULDRON"));
