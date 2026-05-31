@@ -338,11 +338,3 @@ items:
     left_click_actions:
       - "[next_page]"
     priority: 50
-  balance:
-    type: CUSTOM
-    material: EMERALD
-    slot: 53
-    display-name: "&aBalance"
-    lore:
-      - "&7Balance: &a%zaminshop_balance%"
-    priority: 50

@@ -38,10 +38,30 @@ public class ShopFileManager {
          FileUtils.mkdir(shopsDirectory);
       }
 
-      File defaultPackDirectory = new File(shopsDirectory, "default");
-      File defaultMainFile = new File(defaultPackDirectory, "main.yml");
-      if (!defaultMainFile.exists()) {
-         this.copyDefaultShopPack(defaultPackDirectory);
+      ConfigurationSection shopsSection = this.main.getConfigMain() == null ? null : this.main.getConfigMain().getConfig().getConfigurationSection("shops");
+      if (shopsSection == null) {
+         return;
+      }
+
+      ShopLoadReport report = new ShopLoadReport();
+      for(String packId : shopsSection.getKeys(false)) {
+         ConfigurationSection packSection = shopsSection.getConfigurationSection(packId);
+         if (packSection == null) {
+            continue;
+         }
+
+         ParsedShopPack parsed = this.parsePack(packId, packSection, report);
+         if (parsed == null || !parsed.enabled) {
+            continue;
+         }
+
+         File packDirectory = new File(shopsDirectory, parsed.folderName);
+         File mainFile = new File(packDirectory, parsed.mainFileName);
+         if (!mainFile.exists()) {
+            this.copyDefaultShopPack(packDirectory, parsed.mainFileName);
+         }
+
+         this.removeBundledCategoryBalanceItem(new File(packDirectory, "categories"));
       }
    }
 
@@ -52,8 +72,8 @@ public class ShopFileManager {
    public List<ShopPackDefinition> getShopPacks(ShopLoadReport report) {
       ConfigurationSection shopsSection = this.main.getConfigMain() == null ? null : this.main.getConfigMain().getConfig().getConfigurationSection("shops");
       if (shopsSection == null) {
-         report.warn("config.yml", "shops section is missing. Falling back to the bundled default pack.");
-         return Collections.singletonList(new ShopPackDefinition("default", "default", "main.yml", new File(this.getShopsDirectory(), "default")));
+         report.warn("config.yml", "shops section is missing. No shop packs will be loaded.");
+         return Collections.emptyList();
       }
 
       List<ShopPackDefinition> packs = new ArrayList<>();
@@ -95,11 +115,6 @@ public class ShopFileManager {
          }
 
          packs.add(new ShopPackDefinition(packId, parsed.folderName, parsed.mainFileName, packFolder));
-      }
-
-      if (packs.isEmpty()) {
-         report.warn("config.yml", "no valid shop packs were configured. Falling back to the bundled default pack.");
-         packs.add(new ShopPackDefinition("default", "default", "main.yml", new File(this.getShopsDirectory(), "default")));
       }
 
       return packs;
@@ -234,19 +249,62 @@ public class ShopFileManager {
       return null;
    }
 
-   private void copyDefaultShopPack(File defaultPackDirectory) {
-      File categoriesDirectory = new File(defaultPackDirectory, "categories");
-      if (!defaultPackDirectory.exists()) {
-         FileUtils.mkdir(defaultPackDirectory);
+   private void copyDefaultShopPack(File packDirectory, String mainFileName) {
+      File categoriesDirectory = new File(packDirectory, "categories");
+      if (!packDirectory.exists()) {
+         FileUtils.mkdir(packDirectory);
       }
       if (!categoriesDirectory.exists()) {
          FileUtils.mkdir(categoriesDirectory);
       }
 
-      this.copyBundledResource("default-shop/main.yml", new File(defaultPackDirectory, "main.yml"));
+      this.copyBundledResource("default-shop/main.yml", new File(packDirectory, mainFileName));
       for(String categoryFileName : DEFAULT_CATEGORY_FILES) {
          this.copyBundledResource("shops/" + categoryFileName, new File(categoriesDirectory, categoryFileName));
       }
+   }
+
+   private void removeBundledCategoryBalanceItem(File categoriesDirectory) {
+      if (!categoriesDirectory.isDirectory()) {
+         return;
+      }
+
+      File[] categoryFiles = categoriesDirectory.listFiles((directory, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
+      if (categoryFiles == null) {
+         return;
+      }
+
+      for(File categoryFile : categoryFiles) {
+         try {
+            YamlConfiguration configuration = YamlConfiguration.loadConfiguration(categoryFile);
+            ConfigurationSection balanceSection = configuration.getConfigurationSection("items.balance");
+            if (!this.isBundledCategoryBalanceItem(balanceSection)) {
+               continue;
+            }
+
+            configuration.set("items.balance", null);
+            configuration.save(categoryFile);
+         } catch (IOException | RuntimeException exception) {
+            this.main.warning("Warning: failed to sanitize bundled category balance item in " + categoryFile.getPath().replace('\\', '/') + ".");
+         }
+      }
+   }
+
+   private boolean isBundledCategoryBalanceItem(ConfigurationSection balanceSection) {
+      if (balanceSection == null) {
+         return false;
+      }
+
+      String type = balanceSection.getString("type", "");
+      String material = balanceSection.getString("material", "");
+      String displayName = balanceSection.getString("display-name", "");
+      List<String> lore = balanceSection.getStringList("lore");
+      return "CUSTOM".equalsIgnoreCase(type)
+         && "EMERALD".equalsIgnoreCase(material)
+         && balanceSection.getInt("slot", -1) == 53
+         && "&aBalance".equals(displayName)
+         && lore.size() == 1
+         && "&7Balance: &a%zaminshop_balance%".equals(lore.get(0));
    }
 
    private void copyBundledResource(String resourcePath, File targetFile) {

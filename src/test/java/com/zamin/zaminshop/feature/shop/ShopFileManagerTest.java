@@ -5,6 +5,8 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.io.File;
+import java.io.InputStream;
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
@@ -15,6 +17,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -33,6 +36,16 @@ class ShopFileManagerTest {
       when(this.plugin.getDataFolder()).thenReturn(this.dataFolder);
       when(this.plugin.getConfigMain()).thenReturn(this.mainConfig);
       when(this.mainConfig.getConfig()).thenReturn(this.yamlConfiguration);
+      when(this.plugin.getResource(anyString())).thenAnswer(invocation -> {
+         String resourcePath = invocation.getArgument(0, String.class);
+         try (InputStream inputStream = ShopFileManagerTest.class.getClassLoader().getResourceAsStream(resourcePath)) {
+            if (inputStream == null) {
+               return null;
+            }
+
+            return new ByteArrayInputStream(inputStream.readAllBytes());
+         }
+      });
    }
 
    @Test
@@ -98,5 +111,55 @@ class ShopFileManagerTest {
 
       assertTrue(packs.isEmpty() || packs.stream().noneMatch(pack -> "broken".equals(pack.getId())));
       assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("missing main.yml")));
+   }
+
+   @Test
+   void missingShopsSectionDoesNotFallBackToDefaultPack() {
+      ShopLoadReport report = new ShopLoadReport();
+
+      List<ShopPackDefinition> packs = new ShopFileManager(this.plugin).getShopPacks(report);
+
+      assertTrue(packs.isEmpty());
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("No shop packs will be loaded")));
+   }
+
+   @Test
+   void configuredPackSeedsMissingFilesWithoutGeneratingDefaultFolder() throws Exception {
+      this.yamlConfiguration.set("shops.survival.folder", "survival_shop");
+      this.yamlConfiguration.set("shops.survival.file", "main.yml");
+
+      ShopFileManager fileManager = new ShopFileManager(this.plugin);
+      fileManager.loadDefaultShopConfigs();
+
+      assertTrue(new File(this.dataFolder, "shops/survival_shop/main.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/survival_shop/categories/blocks.yml").isFile());
+      assertTrue(!new File(this.dataFolder, "shops/default").exists());
+   }
+
+   @Test
+   void bundledCategoryBalanceItemIsRemovedFromConfiguredPack() throws Exception {
+      this.yamlConfiguration.set("shops.survival.folder", "survival_shop");
+      this.yamlConfiguration.set("shops.survival.file", "main.yml");
+
+      File categoriesDirectory = new File(this.dataFolder, "shops/survival_shop/categories");
+      Files.createDirectories(categoriesDirectory.toPath());
+      Files.writeString(new File(this.dataFolder, "shops/survival_shop/main.yml").toPath(), "menu_title: '&8Survival'\nitems: {}\n", StandardCharsets.UTF_8);
+      Files.writeString(new File(categoriesDirectory, "blocks.yml").toPath(),
+         "menu_title: '&8Blocks'\n" +
+            "items:\n" +
+            "  balance:\n" +
+            "    type: CUSTOM\n" +
+            "    material: EMERALD\n" +
+            "    slot: 53\n" +
+            "    display-name: '&aBalance'\n" +
+            "    lore:\n" +
+            "      - '&7Balance: &a%zaminshop_balance%'\n",
+         StandardCharsets.UTF_8);
+
+      ShopFileManager fileManager = new ShopFileManager(this.plugin);
+      fileManager.loadDefaultShopConfigs();
+
+      YamlConfiguration sanitizedConfiguration = YamlConfiguration.loadConfiguration(new File(categoriesDirectory, "blocks.yml"));
+      assertTrue(!sanitizedConfiguration.isConfigurationSection("items.balance"));
    }
 }
