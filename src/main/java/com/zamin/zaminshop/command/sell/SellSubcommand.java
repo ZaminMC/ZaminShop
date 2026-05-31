@@ -1,0 +1,44 @@
+package com.zamin.zaminshop.command.sell;
+
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.util.InventoryUtils;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+public class SellSubcommand extends BSubCommand {
+   public void execute() {
+   }
+
+   boolean assertPlayerInAllowedWorld(Player player) {
+      if (Settings.disableShopsInWorlds.contains(player.getLocation().getWorld().getName())) {
+         this.msg(Lang.MSG_WORLDBANNED.toMsg().replace("%world%", player.getLocation().getWorld().getName()));
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   boolean assertPlayerInAllowedGamemode(Player player) {
+      if (Settings.disableShopsInGamemodes.contains(player.getGameMode())) {
+         this.msg(Lang.MSG_GAMEMODEBANNED.toMsg().replace("%gamemode%", player.getGameMode().toString().toLowerCase()));
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   boolean assertPlayerHasItemInHand(Player player) {
+      ItemStack itemInHand = InventoryUtils.getItemInPlayersMainHand(player);
+      if (itemInHand != null && itemInHand.getType() != Material.AIR) {
+         return false;
+      } else {
+         this.msg(Lang.MSG_SELLHAND_NOITEM.toMsg());
+         return true;
+      }
+   }
+}
+
+

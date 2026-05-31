@@ -1,0 +1,154 @@
+menu_title: "%zaminshop_shop_drops_title%"
+rows: 6
+items:
+  filler:
+    type: CUSTOM
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: " "
+    priority: 999
+  rotten_flesh:
+    type: SHOP_ITEM
+    material: ROTTEN_FLESH
+    amount: 16
+    quantity: 16
+    buy-price: 20
+    sell-price: 2
+    slot: 10
+  bone:
+    type: SHOP_ITEM
+    material: BONE
+    amount: 16
+    quantity: 16
+    buy-price: 30
+    sell-price: 3
+    slot: 11
+  gunpowder:
+    type: SHOP_ITEM
+    material: GUNPOWDER
+    amount: 16
+    quantity: 16
+    buy-price: 30
+    sell-price: 3
+    slot: 12
+  string:
+    type: SHOP_ITEM
+    material: STRING
+    amount: 16
+    quantity: 16
+    buy-price: 30
+    sell-price: 3
+    slot: 13
+  spider_eye:
+    type: SHOP_ITEM
+    material: SPIDER_EYE
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 14
+  ender_pearl:
+    type: SHOP_ITEM
+    material: ENDER_PEARL
+    amount: 4
+    quantity: 4
+    buy-price: 50
+    sell-price: 5
+    slot: 15
+  slime_ball:
+    type: SHOP_ITEM
+    material: SLIME_BALL
+    amount: 16
+    quantity: 16
+    buy-price: 40
+    sell-price: 4
+    slot: 16
+  prismarine_crystals:
+    type: SHOP_ITEM
+    material: PRISMARINE_CRYSTALS
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 19
+  prismarine_shard:
+    type: SHOP_ITEM
+    material: PRISMARINE_SHARD
+    amount: 16
+    quantity: 16
+    buy-price: 30
+    sell-price: 3
+    slot: 20
+  blaze_rod:
+    type: SHOP_ITEM
+    material: BLAZE_ROD
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 21
+  magma_cream:
+    type: SHOP_ITEM
+    material: MAGMA_CREAM
+    amount: 16
+    quantity: 16
+    buy-price: 40
+    sell-price: 4
+    slot: 22
+  ghast_tear:
+    type: SHOP_ITEM
+    material: GHAST_TEAR
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 23
+  leather:
+    type: SHOP_ITEM
+    material: LEATHER
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 24
+  rabbit_hide:
+    type: SHOP_ITEM
+    material: RABBIT_HIDE
+    amount: 16
+    quantity: 16
+    buy-price: 20
+    sell-price: 2
+    slot: 25
+  rabbit_foot:
+    type: SHOP_ITEM
+    material: RABBIT_FOOT
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 29
+  ink_sac:
+    type: SHOP_ITEM
+    material: INK_SAC
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 30
+  feather:
+    type: SHOP_ITEM
+    material: FEATHER
+    amount: 16
+    quantity: 16
+    buy-price: 20
+    sell-price: 2
+    slot: 31
+  egg:
+    type: SHOP_ITEM
+    material: EGG
+    amount: 16
+    quantity: 16
+    buy-price: 20
+    sell-price: 2
+    slot: 32

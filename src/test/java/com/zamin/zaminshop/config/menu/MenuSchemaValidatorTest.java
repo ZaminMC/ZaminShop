@@ -1,0 +1,134 @@
+package com.zamin.zaminshop.config.menu;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.io.StringReader;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+class MenuSchemaValidatorTest {
+   private final MenuSchemaValidator validator = new MenuSchemaValidator();
+
+   @Test
+   void detectsUnknownKeysAndInvalidSlots() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Broken'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  broken:\n" +
+            "    material: STONE\n" +
+            "    slto: 70\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertTrue(report.hasWarnings());
+      assertFalse(report.hasErrors());
+   }
+
+   @Test
+   void acceptsValidPageControlKeys() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Okay'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  previous:\n" +
+            "    type: PREVIOUS_PAGE\n" +
+            "    material: PAPER\n" +
+            "    slot: 45\n" +
+            "    show-when-unavailable: false\n" +
+            "    left_click_actions:\n" +
+            "      - '[previous_page]'\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+   }
+
+   @Test
+   void rejectsMultipleDynamicListProviderFamiliesInOneMenu() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Mixed'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  favorites:\n" +
+            "    type: FAVORITE_ITEM\n" +
+            "    slots:\n" +
+            "      - '9-17'\n" +
+            "  recent:\n" +
+            "    type: RECENT_ITEM\n" +
+            "    slots:\n" +
+            "      - '18-26'\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/example.yml", yaml);
+
+      assertTrue(report.hasErrors());
+      assertEquals("Menu guis/example.yml defines multiple dynamic list providers: FAVORITE_ITEM and RECENT_ITEM. Only one dynamic provider family is currently supported per menu.", report.getDiagnostics().get(report.getDiagnostics().size() - 1).getMessage());
+   }
+
+   @Test
+   void invalidSingleItemConfigurationIsRecoverableWarning() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Okay'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  good:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 10\n" +
+            "  bad:\n" +
+            "    type: CUSTOM\n" +
+            "    material: NOT_A_REAL_BLOCK\n" +
+            "    slot: 99\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertTrue(report.hasWarnings());
+   }
+
+   @Test
+   void malformedPlaceholdersAreReportedAsWarnings() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Bad %query'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  custom:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 10\n" +
+            "    display_name: '&aBroken {player'\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertTrue(report.hasWarnings());
+   }
+
+   @Test
+   void invalidPaginationSlotsAreFatal() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Bad Pages'\n" +
+            "size: 27\n" +
+            "pagination:\n" +
+            "  mode: Fancy\n" +
+            "  item-slots:\n" +
+            "    first-page:\n" +
+            "      - '10-12'\n" +
+            "      - 12\n" +
+            "    last-page:\n" +
+            "      - 99\n" +
+            "items:\n" +
+            "  item:\n" +
+            "    type: SEARCH_ITEM\n" +
+            "    slots:\n" +
+            "      - '10-12'\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertTrue(report.hasErrors());
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("duplicate slot 12")));
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("outside menu size")));
+   }
+}

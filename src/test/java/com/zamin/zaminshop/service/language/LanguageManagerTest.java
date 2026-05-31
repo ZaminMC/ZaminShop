@@ -1,0 +1,102 @@
+package com.zamin.zaminshop.service.language;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.logging.Logger;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class LanguageManagerTest {
+   @TempDir
+   Path dataFolder;
+
+   @Test
+   void appendsMissingKeysAndFallsBackAfterMigration() throws Exception {
+      ZaminShopPlugin plugin = this.mockPlugin();
+      LanguageManager manager = new LanguageManager(plugin);
+      this.writeLanguage("tr_TR.yml", "LANGUAGE:\n  CODE: \"tr_TR\"\n  NAME: \"Turkish\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"Yetki yok.\"\n");
+
+      manager.reload("tr_TR");
+
+      assertEquals("Yetki yok.", manager.get("MSG.NOACCESS"));
+      assertEquals("Bought %item%.", manager.get("MSG.ITEM.BOUGHT"));
+      assertEquals(1, manager.getStringList("HELP.PLAYER").size());
+      String migrated = new String(Files.readAllBytes(this.dataFolder.resolve("lang").resolve("tr_TR.yml")), StandardCharsets.UTF_8);
+      assertTrue(migrated.contains("MSG.ITEM.BOUGHT"));
+      assertTrue(migrated.contains("HELP.PLAYER"));
+   }
+
+   @Test
+   void returnsReadableMissingMessageWhenFallbackKeyIsMissing() {
+      ZaminShopPlugin plugin = this.mockPlugin();
+      LanguageManager manager = new LanguageManager(plugin);
+
+      manager.reload("en_US");
+
+      assertEquals("<MISSING MESSAGE: MSG.DOES.NOT.EXIST>", manager.get("MSG.DOES.NOT.EXIST"));
+   }
+
+   @Test
+   void usesFileNameAsAuthoritativeLocaleCodeWhenMetadataIsWrong() throws Exception {
+      ZaminShopPlugin plugin = this.mockPluginWithSpanishMetadataBug();
+      LanguageManager manager = new LanguageManager(plugin);
+      this.writeLanguage("es_ES.yml", "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"Sin acceso.\"\n");
+
+      manager.reload("en_US");
+      assertEquals("No access.", manager.get("MSG.NOACCESS"));
+
+      manager.reload("es_ES");
+      assertEquals("Sin acceso.", manager.get("MSG.NOACCESS"));
+   }
+
+   private ZaminShopPlugin mockPlugin() {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());
+      when(plugin.getLogger()).thenReturn(Logger.getLogger("ZaminShopTest"));
+      when(plugin.getResource(anyString())).thenAnswer((invocation) -> {
+         String path = invocation.getArgument(0);
+         String content;
+         if ("lang/en_US.yml".equals(path)) {
+            content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\n  AUTHOR: \"Zamin\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\nMSG.ITEM.BOUGHT: \"Bought %item%.\"\nHELP.PLAYER:\n  - \"/shop :: Open shop\"\n";
+         } else {
+            return null;
+         }
+
+         return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
+      });
+      return plugin;
+   }
+
+   private ZaminShopPlugin mockPluginWithSpanishMetadataBug() {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());
+      when(plugin.getLogger()).thenReturn(Logger.getLogger("ZaminShopTest"));
+      when(plugin.getResource(anyString())).thenAnswer((invocation) -> {
+         String path = invocation.getArgument(0);
+         String content;
+         if ("lang/en_US.yml".equals(path)) {
+            content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\n";
+         } else {
+            return null;
+         }
+
+         return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
+      });
+      return plugin;
+   }
+
+   private void writeLanguage(String fileName, String content) throws Exception {
+      Path langDir = this.dataFolder.resolve("lang");
+      Files.createDirectories(langDir);
+      Files.write(langDir.resolve(fileName), content.getBytes(StandardCharsets.UTF_8));
+   }
+}

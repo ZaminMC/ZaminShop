@@ -1,0 +1,29 @@
+package com.zamin.zaminshop.command.shop;
+
+import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.security.permission.PermissionManager;
+
+public class RecentTransactionsSubcommand extends BSubCommand {
+   public RecentTransactionsSubcommand() {
+      this.aliases.add("recent");
+      this.aliases.add("history");
+      this.aliases.add("transactions");
+      this.correctUsage = Lang.MSG_CMD_ZAMINSHOP_RECENT_USAGE.toString();
+      this.permission = "zaminshop.player.recent";
+      this.senderMustBePlayer = true;
+   }
+
+   public void execute() {
+      if (!Settings.recentMenuEnabled) {
+         this.msg(Lang.MSG_RECENT_DISABLED.toMsg());
+      } else if (!PermissionManager.hasPermission(this.player, "zaminshop.player.bypass.gamemode") && Settings.disableShopsInGamemodes.contains(this.player.getGameMode())) {
+         this.msg(String.valueOf(Lang.PREFIX) + Lang.MSG_GAMEMODEBANNED.toString().replace("%gamemode%", this.player.getGameMode().toString().toLowerCase()));
+      } else if (!PermissionManager.hasPermission(this.player, "zaminshop.player.bypass.world") && Settings.disableShopsInWorlds.contains(this.player.getLocation().getWorld().getName())) {
+         this.msg(String.valueOf(Lang.PREFIX) + Lang.MSG_WORLDBANNED.toString().replace("%world%", this.player.getLocation().getWorld().getName()));
+      } else {
+         this.main.getShopManager().openRecentTransactions(this.player);
+      }
+   }
+}

@@ -1,0 +1,271 @@
+package com.zamin.zaminshop.gui.menu;
+
+import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
+import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
+import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
+import com.zamin.zaminshop.gui.menu.model.ZRequirement;
+import com.zamin.zaminshop.gui.menu.model.ZRequirementRule;
+import com.zamin.zaminshop.gui.pagination.PaginationLayout;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+public class ZMenuLoader {
+   public ZMenuDefinition load(String id, BConfig config) {
+      return this.load(id, config == null ? null : config.getConfig());
+   }
+
+   public ZMenuDefinition load(String id, FileConfiguration config) {
+      if (config == null) {
+         return new ZMenuDefinition(id, "", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap());
+      }
+
+      return this.loadModernMenu(id, config);
+   }
+
+   public ZMenuDefinition load(String id, ConfigurationSection config) {
+      if (config == null) {
+         return new ZMenuDefinition(id, "", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap());
+      }
+
+      return this.loadModernMenu(id, config);
+   }
+
+   private ZMenuDefinition loadModernMenu(String id, ConfigurationSection root) {
+      Map<String, ZMenuItemDefinition> items = new LinkedHashMap<>();
+      ConfigurationSection itemRoot = root.getConfigurationSection("items");
+      if (itemRoot != null) {
+         for(String itemId : itemRoot.getKeys(false)) {
+            ConfigurationSection section = itemRoot.getConfigurationSection(itemId);
+            if (section == null) {
+               continue;
+            }
+
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            for(String key : section.getKeys(false)) {
+               if (isMetadataItemKey(key) && !section.isConfigurationSection(key) && !section.isList(key)) {
+                  metadata.put(key, section.get(key));
+                  continue;
+               }
+
+               if (!section.isConfigurationSection(key) && !section.isList(key) && !isKnownItemKey(key)) {
+                  metadata.put(key, section.get(key));
+               }
+            }
+
+            CanonicalItemSpec spec = hasRenderableItem(section) ? CanonicalItemSpec.fromConfig(remapItemSection(section)) : null;
+            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), metadata, section));
+         }
+      }
+
+      String title = firstNonBlank(root.getString("menu_title"));
+      int size = normalizeSize(root.isSet("rows") ? root.getInt("rows", 6) * 9 : root.getInt("size", 54));
+      return new ZMenuDefinition(id, title, size, root.getInt("update_interval", root.getInt("refresh", 0)), readStringList(root, "open_command"), readStringList(root, "open_actions", "open_commands"), readStringList(root, "close_actions"), parseRequirement(root.getConfigurationSection("open_requirement")), items, PaginationLayout.from(root, Collections.emptyList()));
+   }
+
+   public static Map<String, List<String>> parseClickActions(ConfigurationSection section) {
+      Map<String, List<String>> actions = new LinkedHashMap<>();
+      if (section == null) {
+         return actions;
+      }
+
+      for(String key : section.getKeys(false)) {
+         String normalizedKey = normalizeClickKey(key);
+         if (isDirectClickKey(normalizedKey) && section.isList(key)) {
+            actions.put(normalizedKey, section.getStringList(key));
+         }
+      }
+
+      copyActionList(section, actions, "left_click_actions", "left_click_commands", "left");
+      copyActionList(section, actions, "right_click_actions", "right_click_commands", "right");
+      copyActionList(section, actions, "shift_left_click_actions", "shift_left_click_commands", "shift_left");
+      copyActionList(section, actions, "shift_right_click_actions", "shift_right_click_commands", "shift_right");
+      copyActionList(section, actions, "middle_click_actions", "middle_click_commands", "middle");
+      copyActionList(section, actions, "click_actions", "click_commands", "click");
+      return actions;
+   }
+
+   private static boolean isDirectClickKey(String key) {
+      return "left".equals(key) || "right".equals(key) || "shift_left".equals(key) || "shift_right".equals(key) || "middle".equals(key) || "click".equals(key);
+   }
+
+   public static List<Integer> parseSlots(ConfigurationSection section) {
+      List<Integer> slots = new ArrayList<>();
+      if (section == null) {
+         return slots;
+      }
+
+      if (section.isInt("slot")) {
+         slots.add(section.getInt("slot"));
+      } else if (section.isString("slot")) {
+         slots.addAll(parseSlotTokens(Collections.singletonList(section.getString("slot"))));
+      }
+
+      if (section.isList("slots")) {
+         slots.addAll(parseSlotTokens(section.getList("slots")));
+      }
+
+      return slots;
+   }
+
+   public static List<Integer> parseSlotTokens(List<?> tokens) {
+      List<Integer> slots = new ArrayList<>();
+      if (tokens == null) {
+         return slots;
+      }
+
+      for(Object token : tokens) {
+         if (token instanceof Number) {
+            slots.add(((Number)token).intValue());
+            continue;
+         }
+
+         if (token == null) {
+            continue;
+         }
+
+         String value = String.valueOf(token).trim();
+         if (value.isEmpty()) {
+            continue;
+         }
+
+         int separator = value.indexOf('-');
+         if (separator > 0) {
+            try {
+               int start = Integer.parseInt(value.substring(0, separator).trim());
+               int end = Integer.parseInt(value.substring(separator + 1).trim());
+               int step = start <= end ? 1 : -1;
+               for(int slot = start; slot != end + step; slot += step) {
+                  slots.add(slot);
+               }
+            } catch (NumberFormatException ignored) {
+            }
+         } else {
+            try {
+               slots.add(Integer.parseInt(value));
+            } catch (NumberFormatException ignored) {
+            }
+         }
+      }
+
+      return slots;
+   }
+
+   public static ZRequirement parseRequirement(ConfigurationSection section) {
+      if (section == null) {
+         return new ZRequirement(null, null);
+      }
+
+      Map<String, ZRequirementRule> rules = new LinkedHashMap<>();
+      ConfigurationSection requirements = section.getConfigurationSection("requirements");
+      if (requirements != null) {
+         for(String key : requirements.getKeys(false)) {
+            ConfigurationSection ruleSection = requirements.getConfigurationSection(key);
+            if (ruleSection == null) {
+               continue;
+            }
+
+            Map<String, String> options = new LinkedHashMap<>();
+            for(String optionKey : ruleSection.getKeys(false)) {
+               if (!ruleSection.isConfigurationSection(optionKey) && !ruleSection.isList(optionKey)) {
+                  options.put(optionKey, String.valueOf(ruleSection.get(optionKey)));
+               }
+            }
+
+            rules.put(key, new ZRequirementRule(key, ruleSection.getString("type"), options));
+         }
+      }
+
+      return new ZRequirement(rules, readStringList(section, "deny_actions", "deny_commands"));
+   }
+
+   private static boolean hasRenderableItem(ConfigurationSection section) {
+      return section.isString("material") || section.isConfigurationSection("item");
+   }
+
+   private static ConfigurationSection remapItemSection(ConfigurationSection section) {
+      if (!section.isConfigurationSection("item")) {
+         return section;
+      }
+
+      ConfigurationSection item = section.getConfigurationSection("item");
+      if (item == null) {
+         return section;
+      }
+
+      if ((section.isString("display-name") || section.isString("display_name")) && !item.isString("name")) {
+         item.set("name", section.isString("display-name") ? section.getString("display-name") : section.getString("display_name"));
+      }
+      if (section.isList("lore") && !item.isList("lore")) {
+         item.set("lore", section.getStringList("lore"));
+      }
+      if (section.isBoolean("glow") && !item.isSet("glow")) {
+         item.set("glow", section.getBoolean("glow"));
+      }
+      if ((section.isList("item-flags") || section.isList("item_flags")) && !item.isList("item_flags")) {
+         item.set("item_flags", section.isList("item-flags") ? section.getStringList("item-flags") : section.getStringList("item_flags"));
+      }
+      return item;
+   }
+
+   private static void copyActionList(ConfigurationSection section, Map<String, List<String>> target, String primaryKey, String aliasKey, String clickKey) {
+      if (section.isList(primaryKey)) {
+         target.put(clickKey, section.getStringList(primaryKey));
+      } else if (section.isList(aliasKey)) {
+         target.put(clickKey, section.getStringList(aliasKey));
+      }
+   }
+
+   private static List<String> readStringList(ConfigurationSection section, String... keys) {
+      for(String key : keys) {
+         if (section.isList(key)) {
+            return section.getStringList(key);
+         }
+
+         if (section.isString(key)) {
+            return Collections.singletonList(section.getString(key));
+         }
+      }
+
+      return Collections.emptyList();
+   }
+
+   private static boolean isKnownItemKey(String key) {
+      String normalized = key.toLowerCase(Locale.ROOT);
+      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
+   }
+
+   private static boolean isMetadataItemKey(String key) {
+      String normalized = key == null ? "" : key.toLowerCase(Locale.ROOT);
+      return normalized.equals("value") || normalized.equals("shop") || normalized.equals("category");
+   }
+
+   private static String inferModernType(String itemId) {
+      return itemId == null ? "CUSTOM" : itemId.toUpperCase(Locale.ROOT);
+   }
+
+   private static String normalizeClickKey(String key) {
+      return key == null ? "click" : key.trim().toLowerCase(Locale.ROOT).replace("left_click", "left").replace("right_click", "right").replace("shift_left_click", "shift_left").replace("shift_right_click", "shift_right").replace("middle_click", "middle");
+   }
+
+   private static int normalizeSize(int size) {
+      int normalized = Math.max(9, Math.min(54, size));
+      return normalized % 9 == 0 ? normalized : ((normalized / 9) + 1) * 9;
+   }
+
+   private static String firstNonBlank(String... values) {
+      for(String value : values) {
+         if (value != null && !value.trim().isEmpty()) {
+            return value;
+         }
+      }
+
+      return "";
+   }
+}

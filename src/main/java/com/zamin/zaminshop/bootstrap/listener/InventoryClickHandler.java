@@ -1,0 +1,253 @@
+package com.zamin.zaminshop.bootstrap.listener;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
+import com.zamin.zaminshop.exception.shop.ShopsNotLoadedException;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.ShopManager;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.gui.menu.MenuSession;
+import com.tcoded.folialib.impl.PlatformScheduler;
+import com.zamin.zaminshop.service.player.PlayerData;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryType.SlotType;
+import org.bukkit.inventory.ItemStack;
+
+final class InventoryClickHandler {
+   private final ZaminShopPlugin plugin;
+   private final PlatformScheduler scheduler;
+   private final MenuClickDispatcher menuClickDispatcher;
+   private final ShopItemClickHandler buyClickHandler;
+   private final ShopItemClickHandler sellClickHandler;
+
+   InventoryClickHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler, MenuClickDispatcher menuClickDispatcher, ShopItemClickHandler buyClickHandler, ShopItemClickHandler sellClickHandler) {
+      this.plugin = plugin;
+      this.scheduler = scheduler;
+      this.menuClickDispatcher = menuClickDispatcher;
+      this.buyClickHandler = buyClickHandler;
+      this.sellClickHandler = sellClickHandler;
+   }
+
+   void handle(InventoryClickEvent event) {
+      Player player = (Player)event.getWhoClicked();
+      int rawSlot = event.getRawSlot();
+      ClickType clickType = event.getClick();
+      int topInventorySize = event.getView().getTopInventory().getSize();
+      if (this.plugin.getGuiOwnedItemService() != null) {
+         if (this.plugin.getGuiOwnedItemService().sanitizeCursor(player)) {
+            event.setCancelled(true);
+            player.updateInventory();
+            return;
+         }
+
+         if (rawSlot >= topInventorySize && this.plugin.getGuiOwnedItemService().shouldRemoveAsLeakedGuiItem(event.getCurrentItem())) {
+            event.setCurrentItem(null);
+            event.setCancelled(true);
+            player.updateInventory();
+            return;
+         }
+      }
+
+      if (this.plugin.getSellGuiManager() != null && this.plugin.getSellGuiManager().isSellGui(event.getView().getTopInventory())) {
+         this.plugin.getSellGuiManager().handleClick(event);
+         return;
+      }
+
+      if (event.getInventory().getHolder() instanceof BInventoryHolder) {
+         event.setCancelled(true);
+      }
+
+      if (event.getSlotType() == SlotType.OUTSIDE || !this.plugin.getPlayerManager().isPlayerLoaded(player)) {
+         return;
+      }
+
+      PlayerData playerData;
+      try {
+         playerData = this.plugin.getPlayerManager().getPlayerData(player);
+      } catch (PlayerDataNotLoadedException exception) {
+         return;
+      }
+
+      if (!playerData.hasOpenMenu()) {
+         return;
+      }
+
+      if (playerData.getLastGuiClick() != 0L && System.currentTimeMillis() - playerData.getLastGuiClick() < Settings.guiClickCooldown) {
+         event.setCancelled(true);
+         return;
+      }
+
+      event.setCancelled(true);
+      playerData.setLastGuiClick(System.currentTimeMillis());
+      MenuSession session = playerData.getOpenMenu();
+      if (!this.isSafeGuiClick(event, player, playerData, session, rawSlot, topInventorySize)) {
+         return;
+      }
+
+      if (rawSlot >= topInventorySize && this.handleMenuInventoryShortcut(event, player, clickType, playerData, session)) {
+         return;
+      }
+
+      this.menuClickDispatcher.dispatch(player, rawSlot, clickType, playerData, session);
+   }
+
+   private boolean handleMenuInventoryShortcut(InventoryClickEvent event, Player player, ClickType clickType, PlayerData playerData, MenuSession session) {
+      if (!Settings.enableInventoryClickShortcuts) {
+         return false;
+      }
+      if (!this.isInventoryShortcutEnabledFor(session)) {
+         return false;
+      }
+      if (clickType != ClickType.LEFT && clickType != ClickType.RIGHT) {
+         return false;
+      }
+
+      ItemStack clickedItem = event.getCurrentItem();
+      if (clickedItem == null || clickedItem.getType() == Material.AIR) {
+         return false;
+      }
+
+      ShopManager.ShopAction action = clickType == ClickType.LEFT ? ShopManager.ShopAction.BUY : ShopManager.ShopAction.SELL;
+      ShopItem shopItem = session != null && session.getShop() != null ? this.findShortcutShopItem(player, session.getShop(), clickedItem, action) : this.findGlobalShortcutShopItem(player, clickedItem, action);
+      if (shopItem == null) {
+         return false;
+      }
+
+      ItemStack displayItem = shopItem.getPlaceholder() == null ? shopItem.getItem().clone() : shopItem.getPlaceholder().clone();
+      if (clickType == ClickType.LEFT) {
+         this.buyClickHandler.click(player, playerData, shopItem, displayItem);
+      } else {
+         this.sellClickHandler.click(player, playerData, shopItem, displayItem);
+      }
+
+      return true;
+   }
+
+   private boolean isSafeGuiClick(InventoryClickEvent event, Player player, PlayerData playerData, MenuSession session, int rawSlot, int topInventorySize) {
+      if (session == null || session.isClosed()) {
+         return false;
+      }
+      if (!session.isSnapshotValid(this.plugin.getConfigSnapshotVersion())) {
+         this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
+         return false;
+      }
+      if (!session.matchesTopInventory(event.getView().getTopInventory())) {
+         this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
+         return false;
+      }
+      if (isUnsafeClick(event)) {
+         return false;
+      }
+      return rawSlot >= topInventorySize || session.hasAction(rawSlot);
+   }
+
+   static boolean isUnsafeClick(InventoryClickEvent event) {
+      ClickType clickType = event.getClick();
+      if (clickType == ClickType.DOUBLE_CLICK || clickType == ClickType.NUMBER_KEY || clickType == ClickType.CREATIVE || clickType == ClickType.UNKNOWN || "SWAP_OFFHAND".equalsIgnoreCase(clickType.name())) {
+         return true;
+      }
+
+      InventoryAction action = event.getAction();
+      if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY && (clickType == ClickType.SHIFT_LEFT || clickType == ClickType.SHIFT_RIGHT) && event.getRawSlot() >= 0 && event.getRawSlot() < event.getView().getTopInventory().getSize()) {
+         return false;
+      }
+
+      return action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD || action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.UNKNOWN;
+   }
+
+   private void expireSession(Player player, PlayerData playerData, MenuSession session, String message) {
+      session.markClosed();
+      playerData.resetOpenMenu();
+      this.scheduler.runAtEntityLater(player, ignored -> {
+         player.closeInventory();
+         if (message != null && !message.isEmpty()) {
+            player.sendMessage(String.valueOf(Lang.PREFIX) + message);
+         }
+      }, 1L);
+   }
+
+   private boolean isInventoryShortcutEnabledFor(MenuSession session) {
+      if (session == null) {
+         return false;
+      }
+
+      switch (session.getType()) {
+         case MAIN:
+            return Settings.enableInventoryClickShortcutsInMainMenu;
+         case SHOP:
+            return Settings.enableInventoryClickShortcutsInShopMenu;
+         case AMOUNT_SELECTION:
+            return Settings.enableInventoryClickShortcutsInAmountSelector;
+         case AMOUNT_SELECTION_BULK_BUY:
+            return Settings.enableInventoryClickShortcutsInBulkBuyMenu;
+         case AMOUNT_SELECTION_BULK_SELL:
+            return Settings.enableInventoryClickShortcutsInBulkSellMenu;
+         case SEARCH_RESULTS:
+         case FAVORITES:
+         case RECENT_TRANSACTIONS:
+            return false;
+         default:
+            return false;
+      }
+   }
+
+   private ShopItem findShortcutShopItem(Player player, Shop shop, ItemStack itemStack, ShopManager.ShopAction action) {
+      for(ShopItem shopItem : shop.findShopItems(player, itemStack)) {
+         if (shopItem.getType() != ShopItemType.ITEM) {
+            continue;
+         }
+         if (action == ShopManager.ShopAction.BUY && shopItem.getBuyPrice(player) >= 0.0D) {
+            return shopItem;
+         }
+         if (action == ShopManager.ShopAction.SELL && shopItem.getSellPrice(player) >= 0.0D) {
+            return shopItem;
+         }
+      }
+
+      return null;
+   }
+
+   private ShopItem findGlobalShortcutShopItem(Player player, ItemStack itemStack, ShopManager.ShopAction action) {
+      ShopItem bestMatch = null;
+
+      try {
+         for(Shop shop : this.plugin.getShopManager().getShops()) {
+            if (!shop.hasAccess(player)) {
+               continue;
+            }
+
+            ShopItem candidate = this.findShortcutShopItem(player, shop, itemStack, action);
+            if (candidate != null && (bestMatch == null || this.isBetterShortcutCandidate(player, candidate, bestMatch, action))) {
+               bestMatch = candidate;
+            }
+         }
+      } catch (ShopsNotLoadedException exception) {
+         return null;
+      }
+
+      return bestMatch;
+   }
+
+   private boolean isBetterShortcutCandidate(Player player, ShopItem candidate, ShopItem currentBest, ShopManager.ShopAction action) {
+      if (action == ShopManager.ShopAction.SELL) {
+         return candidate.getSellPrice(player) > currentBest.getSellPrice(player);
+      }
+      return candidate.getBuyPrice(player) < currentBest.getBuyPrice(player);
+   }
+
+   interface MenuClickDispatcher {
+      void dispatch(Player player, int rawSlot, ClickType clickType, PlayerData playerData, MenuSession session);
+   }
+
+   interface ShopItemClickHandler {
+      void click(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack);
+   }
+}

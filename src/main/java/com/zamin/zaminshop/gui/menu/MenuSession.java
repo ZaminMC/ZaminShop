@@ -1,0 +1,248 @@
+package com.zamin.zaminshop.gui.menu;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.tcoded.folialib.wrapper.task.WrappedTask;
+import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.recent.RecentTransactionAction;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+
+public class MenuSession {
+   protected Inventory inventory;
+   protected Player player;
+   protected PlayerData playerData;
+   protected MenuType type;
+   protected Shop shop;
+   protected Inventory openInventory;
+   protected final String sessionId;
+   protected final long configSnapshotVersion;
+   protected final long openedAt;
+   protected final Map<Integer, String> slotActions;
+   protected final Map<Integer, Map<String, List<String>>> configuredClickActions;
+   protected final Map<Integer, ShopItem> contextualShopItems;
+   protected final Map<Integer, RecentTransactionAction> contextualRecentActions;
+   protected final Map<Integer, String> contextualDynamicTypes;
+   protected String menuId;
+   protected List<String> closeActions;
+   protected boolean closed;
+   protected WrappedTask refreshTask;
+
+   public MenuSession(Player player, PlayerData playerData, MenuType type, Shop shop) {
+      this.player = player;
+      this.playerData = playerData;
+      this.type = type;
+      this.shop = shop;
+      this.sessionId = UUID.randomUUID().toString();
+      this.configSnapshotVersion = ZaminShopPlugin.getInstance() == null ? 0L : ZaminShopPlugin.getInstance().getConfigSnapshotVersion();
+      this.openedAt = System.currentTimeMillis();
+      this.slotActions = new HashMap<>();
+      this.configuredClickActions = new HashMap<>();
+      this.contextualShopItems = new HashMap<>();
+      this.contextualRecentActions = new HashMap<>();
+      this.contextualDynamicTypes = new HashMap<>();
+      this.menuId = type == null ? "" : type.name().toLowerCase();
+      this.closeActions = java.util.Collections.emptyList();
+      this.closed = false;
+   }
+
+   public Inventory getInventory() {
+      return this.inventory;
+   }
+
+   public void setInventory(Inventory inventory) {
+      this.inventory = inventory;
+   }
+
+   public Player getPlayer() {
+      return this.player;
+   }
+
+   public void setPlayer(Player player) {
+      this.player = player;
+   }
+
+   public PlayerData getPlayerData() {
+      return this.playerData;
+   }
+
+   public void setPlayerData(PlayerData playerData) {
+      this.playerData = playerData;
+   }
+
+   public MenuType getType() {
+      return this.type;
+   }
+
+   public void setType(MenuType type) {
+      this.type = type;
+   }
+
+   public Shop getShop() {
+      return this.shop;
+   }
+
+   public void setShop(Shop shop) {
+      this.shop = shop;
+   }
+
+   public Inventory getOpenInventory() {
+      return this.openInventory;
+   }
+
+   public void setOpenInventory(Inventory openInventory) {
+      this.openInventory = openInventory;
+   }
+
+   public String getSessionId() {
+      return this.sessionId;
+   }
+
+   public long getConfigSnapshotVersion() {
+      return this.configSnapshotVersion;
+   }
+
+   public long getOpenedAt() {
+      return this.openedAt;
+   }
+
+   public boolean isClosed() {
+      return this.closed;
+   }
+
+   public void markClosed() {
+      this.closed = true;
+      this.cancelRefreshTask();
+   }
+
+   public void resetActions() {
+      this.slotActions.clear();
+      this.configuredClickActions.clear();
+      this.contextualShopItems.clear();
+      this.contextualRecentActions.clear();
+      this.contextualDynamicTypes.clear();
+   }
+
+   public String getMenuId() {
+      return this.menuId;
+   }
+
+   public void setMenuId(String menuId) {
+      this.menuId = menuId == null ? "" : menuId;
+   }
+
+   public List<String> getCloseActions() {
+      return this.closeActions;
+   }
+
+   public void setCloseActions(List<String> closeActions) {
+      this.closeActions = closeActions == null ? java.util.Collections.emptyList() : closeActions;
+   }
+
+   public void registerAction(int slot, String actionId) {
+      if (slot >= 0) {
+         this.slotActions.put(slot, actionId);
+      }
+   }
+
+   public boolean hasAction(int slot) {
+      return this.slotActions.containsKey(slot) || this.contextualShopItems.containsKey(slot);
+   }
+
+   public String getActionId(int slot) {
+      return (String)this.slotActions.get(slot);
+   }
+
+   public void registerConfiguredClickActions(int slot, Map<String, List<String>> actions) {
+      if (slot >= 0 && actions != null && !actions.isEmpty()) {
+         this.configuredClickActions.put(slot, actions);
+      }
+   }
+
+   public void registerContextShopItem(int slot, ShopItem item) {
+      if (slot >= 0 && item != null) {
+         this.contextualShopItems.put(slot, item);
+      }
+   }
+
+   public ShopItem getContextShopItem(int slot) {
+      return this.contextualShopItems.get(slot);
+   }
+
+   public void registerContextRecentAction(int slot, RecentTransactionAction action) {
+      if (slot >= 0 && action != null) {
+         this.contextualRecentActions.put(slot, action);
+      }
+   }
+
+   public RecentTransactionAction getContextRecentAction(int slot) {
+      return this.contextualRecentActions.get(slot);
+   }
+
+   public void registerContextDynamicType(int slot, String type) {
+      if (slot >= 0 && type != null && !type.trim().isEmpty()) {
+         this.contextualDynamicTypes.put(slot, type);
+      }
+   }
+
+   public String getContextDynamicType(int slot) {
+      return this.contextualDynamicTypes.get(slot);
+   }
+
+   public List<String> getConfiguredClickActions(int slot, String clickKey) {
+      Map<String, List<String>> actions = this.configuredClickActions.get(slot);
+      if (actions == null || actions.isEmpty()) {
+         return null;
+      }
+
+      List<String> exact = actions.get(clickKey);
+      if (exact != null && !exact.isEmpty()) {
+         return exact;
+      }
+
+      return actions.get("click");
+   }
+
+   public boolean matchesTopInventory(Inventory inventory) {
+      return this.openInventory != null && inventory != null && this.openInventory.equals(inventory);
+   }
+
+   public boolean isSnapshotValid(long configSnapshotVersion) {
+      return this.configSnapshotVersion == configSnapshotVersion;
+   }
+
+   public WrappedTask getRefreshTask() {
+      return this.refreshTask;
+   }
+
+   public void setRefreshTask(WrappedTask refreshTask) {
+      this.cancelRefreshTask();
+      this.refreshTask = refreshTask;
+   }
+
+   public void cancelRefreshTask() {
+      if (this.refreshTask != null) {
+         this.refreshTask.cancel();
+         this.refreshTask = null;
+      }
+   }
+
+   public static enum MenuType {
+      AMOUNT_SELECTION,
+      AMOUNT_SELECTION_BULK_BUY,
+      AMOUNT_SELECTION_BULK_SELL,
+      SHOP,
+      MAIN,
+      CUSTOM,
+      SEARCH_RESULTS,
+      FAVORITES,
+      RECENT_TRANSACTIONS
+   }
+}
+
+

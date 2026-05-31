@@ -1,0 +1,108 @@
+menu_title: "&8Bulk Buy"
+size: 18
+
+items:
+  filler:
+    type: CUSTOM
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 0-17
+    display-name: " "
+    priority: 999
+
+  buy1:
+    type: CUSTOM
+    material: CHEST
+    amount: 1
+    slot: 0
+    display-name: "&aBuy 1 stack"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 1
+
+  buy2:
+    type: CUSTOM
+    material: CHEST
+    amount: 2
+    slot: 1
+    display-name: "&aBuy 2 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 2
+
+  buy3:
+    type: CUSTOM
+    material: CHEST
+    amount: 3
+    slot: 2
+    display-name: "&aBuy 3 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 3
+
+  buy4:
+    type: CUSTOM
+    material: CHEST
+    amount: 4
+    slot: 3
+    display-name: "&aBuy 4 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 4
+
+  buy5:
+    type: CUSTOM
+    material: CHEST
+    amount: 5
+    slot: 4
+    display-name: "&aBuy 5 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 5
+
+  buy6:
+    type: CUSTOM
+    material: CHEST
+    amount: 6
+    slot: 5
+    display-name: "&aBuy 6 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 6
+
+  buy7:
+    type: CUSTOM
+    material: CHEST
+    amount: 7
+    slot: 6
+    display-name: "&aBuy 7 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 7
+
+  buy8:
+    type: CUSTOM
+    material: CHEST
+    amount: 8
+    slot: 7
+    display-name: "&aBuy 8 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 8
+
+  buy9:
+    type: CUSTOM
+    material: CHEST
+    amount: 9
+    slot: 8
+    display-name: "&aBuy 9 stacks"
+    lore:
+      - "&7Price: &c%buy%"
+    value: 9
+
+  cancel:
+    type: CUSTOM
+    material: RED_STAINED_GLASS
+    amount: 1
+    slot: 13
+    display-name: "&c&lCancel"

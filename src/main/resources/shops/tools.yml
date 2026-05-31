@@ -1,0 +1,130 @@
+menu_title: "%zaminshop_shop_tools_title%"
+rows: 6
+items:
+  filler:
+    type: CUSTOM
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: " "
+    priority: 999
+  golden_pickaxe:
+    type: SHOP_ITEM
+    material: GOLDEN_PICKAXE
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 10
+  iron_pickaxe:
+    type: SHOP_ITEM
+    material: IRON_PICKAXE
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 20
+    slot: 11
+  diamond_pickaxe:
+    type: SHOP_ITEM
+    material: DIAMOND_PICKAXE
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    sell-price: 200
+    slot: 12
+  golden_axe:
+    type: SHOP_ITEM
+    material: GOLDEN_AXE
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 13
+  iron_axe:
+    type: SHOP_ITEM
+    material: IRON_AXE
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 20
+    slot: 14
+  diamond_axe:
+    type: SHOP_ITEM
+    material: DIAMOND_AXE
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    sell-price: 200
+    slot: 15
+  golden_shovel:
+    type: SHOP_ITEM
+    material: GOLDEN_SHOVEL
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 5
+    slot: 16
+  iron_shovel:
+    type: SHOP_ITEM
+    material: IRON_SHOVEL
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 10
+    slot: 19
+  diamond_shovel:
+    type: SHOP_ITEM
+    material: DIAMOND_SHOVEL
+    amount: 1
+    quantity: 1
+    buy-price: 750
+    sell-price: 150
+    slot: 20
+  golden_hoe:
+    type: SHOP_ITEM
+    material: GOLDEN_HOE
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 21
+  iron_hoe:
+    type: SHOP_ITEM
+    material: IRON_HOE
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 20
+    slot: 22
+  diamond_hoe:
+    type: SHOP_ITEM
+    material: DIAMOND_HOE
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    sell-price: 200
+    slot: 23
+  flint_and_steel:
+    type: SHOP_ITEM
+    material: FLINT_AND_STEEL
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 24
+  shears:
+    type: SHOP_ITEM
+    material: SHEARS
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 20
+    slot: 25
+  fishing_rod:
+    type: SHOP_ITEM
+    material: FISHING_ROD
+    amount: 1
+    quantity: 1
+    buy-price: 150
+    sell-price: 30
+    slot: 31

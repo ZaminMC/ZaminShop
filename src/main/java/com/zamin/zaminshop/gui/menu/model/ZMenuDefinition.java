@@ -1,0 +1,77 @@
+package com.zamin.zaminshop.gui.menu.model;
+
+import com.zamin.zaminshop.gui.pagination.PaginationLayout;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+public class ZMenuDefinition {
+   private final String id;
+   private final String title;
+   private final int size;
+   private final int updateInterval;
+   private final List<String> openCommands;
+   private final List<String> openActions;
+   private final List<String> closeActions;
+   private final ZRequirement openRequirement;
+   private final Map<String, ZMenuItemDefinition> items;
+   private final PaginationLayout paginationLayout;
+
+   public ZMenuDefinition(String id, String title, int size, int updateInterval, List<String> openCommands, List<String> openActions, List<String> closeActions, ZRequirement openRequirement, Map<String, ZMenuItemDefinition> items) {
+      this(id, title, size, updateInterval, openCommands, openActions, closeActions, openRequirement, items, PaginationLayout.simple(Collections.emptyList()));
+   }
+
+   public ZMenuDefinition(String id, String title, int size, int updateInterval, List<String> openCommands, List<String> openActions, List<String> closeActions, ZRequirement openRequirement, Map<String, ZMenuItemDefinition> items, PaginationLayout paginationLayout) {
+      this.id = id == null ? "" : id;
+      this.title = title == null ? "" : title;
+      this.size = size;
+      this.updateInterval = updateInterval;
+      this.openCommands = openCommands == null ? Collections.emptyList() : Collections.unmodifiableList(openCommands);
+      this.openActions = openActions == null ? Collections.emptyList() : Collections.unmodifiableList(openActions);
+      this.closeActions = closeActions == null ? Collections.emptyList() : Collections.unmodifiableList(closeActions);
+      this.openRequirement = openRequirement == null ? new ZRequirement(null, null) : openRequirement;
+      this.items = items == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(items));
+      this.paginationLayout = paginationLayout == null ? PaginationLayout.simple(Collections.emptyList()) : paginationLayout;
+   }
+
+   public String getId() {
+      return this.id;
+   }
+
+   public String getTitle() {
+      return this.title;
+   }
+
+   public int getSize() {
+      return this.size;
+   }
+
+   public int getUpdateInterval() {
+      return this.updateInterval;
+   }
+
+   public List<String> getOpenCommands() {
+      return this.openCommands;
+   }
+
+   public List<String> getOpenActions() {
+      return this.openActions;
+   }
+
+   public List<String> getCloseActions() {
+      return this.closeActions;
+   }
+
+   public ZRequirement getOpenRequirement() {
+      return this.openRequirement;
+   }
+
+   public Map<String, ZMenuItemDefinition> getItems() {
+      return this.items;
+   }
+
+   public PaginationLayout getPaginationLayout() {
+      return this.paginationLayout;
+   }
+}

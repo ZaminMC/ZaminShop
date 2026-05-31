@@ -1,0 +1,16 @@
+package com.zamin.zaminshop.command.shop;
+
+import com.zamin.zaminshop.common.support.BSubCommand;
+
+public class SellGuiSubcommand extends BSubCommand {
+   public SellGuiSubcommand() {
+      this.aliases.add("sell");
+      this.senderMustBePlayer = true;
+      this.correctUsage = "/shop sell";
+   }
+
+   @Override
+   public void execute() {
+      this.main.getSellGuiManager().open(this.player);
+   }
+}

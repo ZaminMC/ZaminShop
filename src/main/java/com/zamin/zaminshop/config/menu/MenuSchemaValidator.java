@@ -1,0 +1,396 @@
+package com.zamin.zaminshop.config.menu;
+
+import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
+import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
+import com.zamin.zaminshop.gui.menu.model.ZAction;
+import com.zamin.zaminshop.gui.menu.model.ZActionType;
+import com.zamin.zaminshop.platform.item.MaterialNameResolver;
+import com.zamin.zaminshop.platform.sound.SoundResolver;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import org.apache.commons.lang.StringUtils;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+
+public class MenuSchemaValidator {
+   private static final Set<String> DYNAMIC_LIST_PROVIDER_TYPES = setOf("FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM");
+   private static final Set<String> ROOT_KEYS = setOf("menu_title", "open_command", "size", "rows", "update_interval", "refresh", "open_requirement", "open_actions", "close_actions", "pagination", "items");
+   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "slot", "slots", "display_name", "display-name", "lore", "priority", "update", "view_requirement", "view-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "damage", "data", "default", "modes", "current", "shop", "category", "custom-model-data", "custom_model_data", "model", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
+   private static final Set<String> ITEM_TYPES = setOf("CUSTOM", "SHOP_ITEM", "SHOP_CATEGORY", "FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM", "SELL_SLOT", "SELL_ITEM", "SELL_SUMMARY", "PREVIOUS_PAGE", "NEXT_PAGE", "BACK", "SORT_CYCLE");
+   private static final Set<String> CLICK_KEYS = setOf("left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
+   private final SoundResolver soundResolver = createSoundResolver();
+
+   public MenuValidationReport validate(String filePath, ConfigurationSection root) {
+      MenuValidationReport report = new MenuValidationReport();
+      if (root == null) {
+         report.addError(filePath, "", "menu root is missing.");
+         return report;
+      }
+
+      this.validateRootKeys(filePath, root, report);
+      int size = this.resolveMenuSize(root, filePath, report);
+      this.validatePlaceholderSyntax(filePath, "menu_title", root.getString("menu_title"), report, false);
+      this.validatePlaceholderSyntax(filePath, "open_actions", root.getStringList("open_actions"), report, false);
+      this.validatePlaceholderSyntax(filePath, "close_actions", root.getStringList("close_actions"), report, false);
+      this.validatePagination(filePath, root.getConfigurationSection("pagination"), size, report);
+      ConfigurationSection items = root.getConfigurationSection("items");
+      if (items == null) {
+         report.addWarning(filePath, "items", "items section is missing. The menu will render empty.");
+         return report;
+      }
+
+      Set<String> dynamicProviders = new LinkedHashSet<>();
+
+      for(String itemId : items.getKeys(false)) {
+         ConfigurationSection item = items.getConfigurationSection(itemId);
+         if (item == null) {
+            report.addError(filePath, "items." + itemId, "item entry must be a YAML section.");
+            continue;
+         }
+
+         String resolvedType = this.validateItem(filePath, size, itemId, item, report);
+         if (DYNAMIC_LIST_PROVIDER_TYPES.contains(resolvedType)) {
+            dynamicProviders.add(resolvedType);
+         }
+      }
+
+      if (dynamicProviders.size() > 1) {
+         report.addError(filePath, "items", "Menu " + filePath + " defines multiple dynamic list providers: " + String.join(" and ", dynamicProviders) + ". Only one dynamic provider family is currently supported per menu.");
+      }
+
+      return report;
+   }
+
+   private void validateRootKeys(String filePath, ConfigurationSection root, MenuValidationReport report) {
+      for(String key : root.getKeys(false)) {
+         if (!ROOT_KEYS.contains(key)) {
+            report.addWarning(filePath, key, unknownKeyMessage(key, ROOT_KEYS));
+         }
+      }
+   }
+
+   private int resolveMenuSize(ConfigurationSection root, String filePath, MenuValidationReport report) {
+      int rawSize = root.contains("size") ? root.getInt("size") : root.getInt("rows", 6) * 9;
+      if (rawSize < 9 || rawSize > 54 || rawSize % 9 != 0) {
+         report.addError(filePath, "size", "menu size must be a multiple of 9 between 9 and 54.");
+      }
+
+      return Math.max(9, Math.min(54, rawSize));
+   }
+
+   private String validateItem(String filePath, int menuSize, String itemId, ConfigurationSection item, MenuValidationReport report) {
+      String prefix = "items." + itemId;
+      for(String key : item.getKeys(false)) {
+         if (!ITEM_KEYS.contains(key)) {
+            report.addWarning(filePath, prefix + "." + key, unknownKeyMessage(key, ITEM_KEYS));
+         }
+      }
+
+      String type = item.getString("type", "CUSTOM").toUpperCase(Locale.ROOT);
+      if (!ITEM_TYPES.contains(type)) {
+         report.addWarning(filePath, prefix + ".type", "invalid item type '" + type + "'. This item will be skipped.");
+      }
+
+      if (this.requiresMaterial(type, itemId, item) && !item.isString("material")) {
+         report.addWarning(filePath, prefix + ".material", "material is required for item type " + type + ". This item will be skipped.");
+      } else if (item.isString("material")) {
+         this.validateMaterial(filePath, prefix, item, report);
+      }
+
+      if ("SORT_CYCLE".equals(type)) {
+         this.validateSortCycleMaterials(filePath, prefix, item, report);
+      }
+
+      this.validateSlots(filePath, prefix, item, menuSize, report);
+      this.validateClickActions(filePath, prefix, item, report);
+      this.validatePlaceholderSyntax(filePath, prefix + ".display-name", item.isString("display-name") ? item.getString("display-name") : item.getString("display_name"), report, false);
+      this.validatePlaceholderSyntax(filePath, prefix + ".lore", item.getStringList("lore"), report, false);
+      return type;
+   }
+
+   private void validatePagination(String filePath, ConfigurationSection pagination, int menuSize, MenuValidationReport report) {
+      if (pagination == null) {
+         return;
+      }
+
+      ConfigurationSection itemSlots = pagination.getConfigurationSection("item-slots");
+      if (itemSlots == null) {
+         return;
+      }
+
+      for(String key : Arrays.asList("single-page", "first-page", "middle-page", "last-page")) {
+         if (!itemSlots.isList(key)) {
+            continue;
+         }
+
+         Set<Integer> seen = new HashSet<>();
+         for(Object token : itemSlots.getList(key, Collections.emptyList())) {
+            for(Integer slot : com.zamin.zaminshop.gui.menu.ZMenuLoader.parseSlotTokens(Collections.singletonList(token))) {
+               if (slot < 0 || slot >= menuSize) {
+                  report.addError(filePath, "pagination.item-slots." + key, "slot " + slot + " is outside menu size " + menuSize + ".");
+               }
+               if (!seen.add(slot)) {
+                  report.addError(filePath, "pagination.item-slots." + key, "duplicate slot " + slot + " is not allowed.");
+               }
+            }
+         }
+      }
+   }
+
+   private boolean requiresMaterial(String type, String itemId, ConfigurationSection item) {
+      if ("RECENT_ITEM".equals(type) || "FAVORITE_ITEM".equals(type) || "SEARCH_ITEM".equals(type) || "SELL_SLOT".equals(type) || "SORT_CYCLE".equals(type)) {
+         return false;
+      }
+
+      return !"SHOP_ITEM".equals(type) || !("selected-item".equalsIgnoreCase(itemId) || item.isConfigurationSection("item"));
+   }
+
+   private void validateMaterial(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      String material = item.getString("material");
+      try {
+         if (this.isDynamicMaterial(material)) {
+            return;
+         }
+
+         if (Bukkit.getServer() == null) {
+            if (!this.isResolvableWithoutServer(material)) {
+               report.addWarning(filePath, prefix + ".material", "Unknown material '" + material + "'. This item will be skipped.");
+            }
+            return;
+         }
+
+         MaterialNameResolver.resolve(material, item.getString("data", item.getString("damage")));
+      } catch (RuntimeException exception) {
+         report.addWarning(filePath, prefix + ".material", exception.getMessage() + " This item will be skipped.");
+      }
+   }
+
+   private void validateSortCycleMaterials(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      ConfigurationSection current = item.getConfigurationSection("current");
+      if (current == null) {
+         return;
+      }
+
+      for(String mode : current.getKeys(false)) {
+         ConfigurationSection modeSection = current.getConfigurationSection(mode);
+         if (modeSection != null && modeSection.isString("material")) {
+            this.validateMaterial(filePath, prefix + ".current." + mode, modeSection, report);
+         }
+      }
+   }
+
+   private void validateSlots(String filePath, String prefix, ConfigurationSection item, int menuSize, MenuValidationReport report) {
+      boolean hasSlot = item.contains("slot");
+      boolean hasSlots = item.contains("slots");
+      if (!hasSlot && !hasSlots) {
+         report.addWarning(filePath, prefix + ".slot", "slot or slots must be provided. This item will be skipped.");
+         return;
+      }
+
+      List<String> rawTokens = new ArrayList<>();
+      if (item.isInt("slot")) {
+         rawTokens.add(String.valueOf(item.getInt("slot")));
+      } else if (item.isString("slot")) {
+         rawTokens.add(item.getString("slot"));
+      }
+
+         if (hasSlots) {
+         if (!item.isList("slots")) {
+            report.addWarning(filePath, prefix + ".slots", "slots must be a list. This item will be skipped.");
+         } else {
+            for(Object token : item.getList("slots", Collections.emptyList())) {
+               rawTokens.add(String.valueOf(token));
+            }
+         }
+      }
+
+      for(String token : rawTokens) {
+         if (token == null) {
+            continue;
+         }
+
+         String trimmed = token.trim();
+         if (trimmed.isEmpty()) {
+            continue;
+         }
+
+         if (trimmed.contains("-")) {
+            String[] parts = trimmed.split("-", 2);
+            if (parts.length != 2 || !StringUtils.isNumeric(parts[0].trim()) || !StringUtils.isNumeric(parts[1].trim())) {
+               report.addWarning(filePath, prefix + ".slot", "invalid slot range '" + trimmed + "'. This item will be skipped.");
+               continue;
+            }
+
+            int start = Integer.parseInt(parts[0].trim());
+            int end = Integer.parseInt(parts[1].trim());
+            if (start < 0 || end < 0 || start >= menuSize || end >= menuSize) {
+               report.addWarning(filePath, prefix + ".slot", "invalid slot range '" + trimmed + "'. Menu size is " + menuSize + " slots. This item will be skipped.");
+            }
+         } else if (!StringUtils.isNumeric(trimmed)) {
+            report.addWarning(filePath, prefix + ".slot", "invalid slot value '" + trimmed + "'. This item will be skipped.");
+         } else {
+            int slot = Integer.parseInt(trimmed);
+            if (slot < 0 || slot >= menuSize) {
+               report.addWarning(filePath, prefix + ".slot", "invalid slot '" + slot + "'. Menu size is " + menuSize + " slots. This item will be skipped.");
+            }
+         }
+      }
+   }
+
+   private void validateClickActions(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      for(String key : CLICK_KEYS) {
+         if (!item.contains(key)) {
+            continue;
+         }
+
+         if (!item.isList(key)) {
+            report.addWarning(filePath, prefix + "." + key, key + " must be a list. This action set will be ignored.");
+            continue;
+         }
+
+         for(String actionText : item.getStringList(key)) {
+            ZAction action = ZMenuActionParser.parse(actionText);
+            if (action.getType() == ZActionType.UNKNOWN) {
+               report.addWarning(filePath, prefix + "." + key, "unsupported action '" + actionText + "'. This action will be ignored.");
+               continue;
+            }
+
+            if ((action.getType() == ZActionType.SOUND || action.getType() == ZActionType.RAWSOUND) && !this.validateSoundArgument(action.getArgument())) {
+               report.addWarning(filePath, prefix + "." + key, "invalid sound action '" + actionText + "'. This action will be ignored.");
+            }
+
+            this.validatePlaceholderSyntax(filePath, prefix + "." + key, actionText, report, false);
+         }
+      }
+   }
+
+   private void validatePlaceholderSyntax(String filePath, String path, List<String> values, MenuValidationReport report, boolean fatal) {
+      if (values == null) {
+         return;
+      }
+
+      for(String value : values) {
+         this.validatePlaceholderSyntax(filePath, path, value, report, fatal);
+      }
+   }
+
+   private void validatePlaceholderSyntax(String filePath, String path, String value, MenuValidationReport report, boolean fatal) {
+      if (value == null || value.isEmpty()) {
+         return;
+      }
+
+      if (this.hasUnbalancedDelimiter(value, '%')) {
+         this.addPlaceholderDiagnostic(filePath, path, "malformed placeholder syntax in '" + value + "'. Unbalanced '%' markers detected.", report, fatal);
+      }
+
+      if (this.hasUnbalancedBraces(value)) {
+         this.addPlaceholderDiagnostic(filePath, path, "malformed placeholder syntax in '" + value + "'. Unbalanced '{' or '}' detected.", report, fatal);
+      }
+   }
+
+   private void addPlaceholderDiagnostic(String filePath, String path, String message, MenuValidationReport report, boolean fatal) {
+      if (fatal) {
+         report.addError(filePath, path, message);
+      } else {
+         report.addWarning(filePath, path, message);
+      }
+   }
+
+   private boolean hasUnbalancedDelimiter(String value, char delimiter) {
+      int count = 0;
+      for(int i = 0; i < value.length(); ++i) {
+         if (value.charAt(i) == delimiter) {
+            ++count;
+         }
+      }
+
+      return count % 2 != 0;
+   }
+
+   private boolean hasUnbalancedBraces(String value) {
+      int depth = 0;
+      for(int i = 0; i < value.length(); ++i) {
+         char current = value.charAt(i);
+         if (current == '{') {
+            ++depth;
+         } else if (current == '}') {
+            --depth;
+            if (depth < 0) {
+               return true;
+            }
+         }
+      }
+
+      return depth != 0;
+   }
+
+   private boolean validateSoundArgument(String argument) {
+      if (argument == null || argument.trim().isEmpty()) {
+         return false;
+      }
+
+      String[] parts = argument.trim().split("\\s+");
+      return this.soundResolver == null || this.soundResolver.resolve(new CanonicalSoundSpec(parts[0])) != null;
+   }
+
+   private static SoundResolver createSoundResolver() {
+      try {
+         return new SoundResolver((new com.zamin.zaminshop.platform.capability.ServerCapabilityDetector()).detect());
+      } catch (Throwable ignored) {
+         return null;
+      }
+   }
+
+   private static String unknownKeyMessage(String key, Set<String> validKeys) {
+      String suggestion = nearestKey(key, validKeys);
+      return suggestion == null ? "unknown key '" + key + "'." : "unknown key '" + key + "'. Did you mean '" + suggestion + "'?";
+   }
+
+   private static String nearestKey(String key, Set<String> validKeys) {
+      String best = null;
+      int bestDistance = Integer.MAX_VALUE;
+      for(String candidate : validKeys) {
+         int distance = StringUtils.getLevenshteinDistance(key, candidate);
+         if (distance < bestDistance) {
+            bestDistance = distance;
+            best = candidate;
+         }
+      }
+
+      return bestDistance <= 4 ? best : null;
+   }
+
+   private static Set<String> setOf(String... values) {
+      return Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(values)));
+   }
+
+   private boolean isResolvableWithoutServer(String material) {
+      if (material == null || material.trim().isEmpty()) {
+         return false;
+      }
+
+      String trimmed = material.trim();
+      if (this.isDynamicMaterial(trimmed)) {
+         return true;
+      }
+
+      String normalized = trimmed.toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+      return Material.getMaterial(normalized) != null;
+   }
+
+   private boolean isDynamicMaterial(String material) {
+      if (material == null) {
+         return false;
+      }
+
+      String trimmed = material.trim();
+      return trimmed.regionMatches(true, 0, "head-", 0, 5) || trimmed.regionMatches(true, 0, "texture-", 0, 8) || trimmed.regionMatches(true, 0, "base64-", 0, 7);
+   }
+}

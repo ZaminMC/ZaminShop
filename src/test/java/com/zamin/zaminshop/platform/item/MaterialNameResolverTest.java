@@ -1,0 +1,35 @@
+package com.zamin.zaminshop.platform.item;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class MaterialNameResolverTest {
+   @Test
+   void describesCommonModernNamesForLegacyRuntime() {
+      assertEquals("GOLD_HELMET", MaterialNameResolver.describeLegacyAlias("GOLDEN_HELMET"));
+      assertEquals("WOOD_SWORD", MaterialNameResolver.describeLegacyAlias("WOODEN_SWORD"));
+      assertEquals("SAPLING:0", MaterialNameResolver.describeLegacyAlias("OAK_SAPLING"));
+      assertEquals("SAPLING:5", MaterialNameResolver.describeLegacyAlias("DARK_OAK_SAPLING"));
+      assertEquals("LOG:1", MaterialNameResolver.describeLegacyAlias("SPRUCE_LOG"));
+      assertEquals("LOG_2:1", MaterialNameResolver.describeLegacyAlias("DARK_OAK_LOG"));
+      assertEquals("LEASH", MaterialNameResolver.describeLegacyAlias("LEAD"));
+      assertEquals("INK_SACK:7", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_DYE"));
+   }
+
+   @Test
+   void describesModernFoodAndUtilityNamesForLegacyRuntime() {
+      assertEquals("SEEDS", MaterialNameResolver.describeLegacyAlias("WHEAT_SEEDS"));
+      assertEquals("NETHER_STALK", MaterialNameResolver.describeLegacyAlias("NETHER_WART"));
+      assertEquals("WATCH", MaterialNameResolver.describeLegacyAlias("CLOCK"));
+      assertEquals("BOOK_AND_QUILL", MaterialNameResolver.describeLegacyAlias("WRITABLE_BOOK"));
+      assertEquals("BREWING_STAND_ITEM", MaterialNameResolver.describeLegacyAlias("BREWING_STAND"));
+      assertEquals("CAULDRON_ITEM", MaterialNameResolver.describeLegacyAlias("CAULDRON"));
+      assertEquals("REDSTONE_TORCH_ON", MaterialNameResolver.describeLegacyAlias("REDSTONE_TORCH"));
+      assertEquals("GOLDEN_APPLE:1", MaterialNameResolver.describeLegacyAlias("ENCHANTED_GOLDEN_APPLE"));
+      assertEquals("MUSHROOM_SOUP", MaterialNameResolver.describeLegacyAlias("MUSHROOM_STEW"));
+      assertEquals("COOKED_FISH:0", MaterialNameResolver.describeLegacyAlias("COOKED_COD"));
+      assertEquals("COOKED_FISH:1", MaterialNameResolver.describeLegacyAlias("COOKED_SALMON"));
+      assertEquals("GRILLED_PORK", MaterialNameResolver.describeLegacyAlias("COOKED_PORKCHOP"));
+   }
+}

@@ -1,0 +1,181 @@
+package com.zamin.zaminshop.gui.menu;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
+import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
+import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
+import com.zamin.zaminshop.hook.economy.EconomyProvider;
+import com.zamin.zaminshop.inventory.ConfiguredMenuInventoryHolder;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.ItemUtils;
+import com.zamin.zaminshop.util.PlaceholderUtils;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+
+public class ConfiguredStaticMenu {
+   private static final Set<String> WARNED_INVALID_GUI_ITEMS = Collections.synchronizedSet(new HashSet<>());
+   private final ZaminShopPlugin plugin;
+   private final ZMenuDefinition definition;
+   private final ZMenuRequirementEvaluator requirementEvaluator;
+
+   public ConfiguredStaticMenu(ZaminShopPlugin plugin, ZMenuDefinition definition) {
+      this.plugin = plugin;
+      this.definition = definition;
+      this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
+   }
+
+   public Inventory render(Player player, MenuSession session) {
+      Inventory inventory = (new ConfiguredMenuInventoryHolder(this.definition.getSize(), ChatUtils.fixColors(this.definition.getTitle()))).getInventory();
+      session.resetActions();
+      session.setMenuId(this.definition.getId());
+      session.setCloseActions(this.definition.getCloseActions());
+      Map<Integer, Integer> priorities = new HashMap<>();
+      Map<String, String> placeholders = this.createCommonPlaceholders(player);
+
+      for(ZMenuItemDefinition item : this.definition.getItems().values()) {
+         if (item.getItemSpec() == null || item.getSlots().isEmpty()) {
+            continue;
+         }
+
+         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), new ZMenuContext(this.plugin, player, null, null, null, placeholders))) {
+            continue;
+         }
+
+         ItemStack rendered = this.compileConfiguredItem(player, item, placeholders);
+         if (rendered == null) {
+            continue;
+         }
+
+         Map<String, List<String>> actions = this.resolveActions(item);
+         for(int slot : item.getSlots()) {
+            if (slot < 0 || slot >= inventory.getSize()) {
+               continue;
+            }
+
+            Integer existingPriority = priorities.get(slot);
+            if (existingPriority != null && existingPriority <= item.getPriority()) {
+               continue;
+            }
+
+            priorities.put(slot, item.getPriority());
+            inventory.setItem(slot, rendered.clone());
+            session.registerAction(slot, "configured:" + slot);
+            if (!actions.isEmpty()) {
+               session.registerConfiguredClickActions(slot, deepCopy(actions));
+            }
+         }
+      }
+
+      return inventory;
+   }
+
+   private Map<String, String> createCommonPlaceholders(Player player) {
+      Map<String, String> placeholders = new LinkedHashMap<>();
+      placeholders.put("%player_name%", player == null ? "" : player.getName());
+      if (this.plugin != null && this.plugin.getEconomyManager() != null && this.plugin.getEconomyManager().getDefaultEconomyProvider() != null && player != null) {
+         EconomyProvider provider = this.plugin.getEconomyManager().getDefaultEconomyProvider();
+         String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
+         placeholders.put("%balance%", balance);
+         placeholders.put("%zaminshop_balance%", balance);
+      }
+
+      return placeholders;
+   }
+
+   private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
+      try {
+         org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
+         org.bukkit.configuration.ConfigurationSection section = yaml.createSection("item");
+         configureMaterial(section, PlaceholderUtils.apply(player, item.getItemSpec().getMaterial(), placeholders));
+         section.set("damage", item.getItemSpec().getDamage());
+         section.set("quantity", item.getItemSpec().getQuantity());
+         section.set("name", item.getItemSpec().getName());
+         section.set("lore", item.getItemSpec().getLore());
+         section.set("glow", item.getItemSpec().isGlow());
+         section.set("flags", item.getItemSpec().getFlags());
+         if (item.getItemSpec().getCustomModelData() != null) {
+            section.set("model", item.getItemSpec().getCustomModelData());
+         }
+
+         ItemStack compiled = ItemUtils.loadItemStackFromConfig(yaml, "item");
+         return ItemUtils.applyViewerPlaceholders(player, compiled, placeholders);
+      } catch (RuntimeException exception) {
+         String warningKey = this.definition.getId() + ":" + item.getId() + ":" + item.getItemSpec().getMaterial();
+         if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
+            this.plugin.warning("[ZaminShop] GUI item skipped in " + this.definition.getId() + ": id=" + item.getId() + " material=" + item.getItemSpec().getMaterial() + " reason=" + exception.getMessage());
+         }
+         return null;
+      }
+   }
+
+   static void configureMaterial(org.bukkit.configuration.ConfigurationSection item, String material) {
+      if (material == null) {
+         item.set("material", "STONE");
+      } else if (material.regionMatches(true, 0, "head-", 0, 5)) {
+         item.set("material", "PLAYER_HEAD");
+         item.set("owner", material.substring(5));
+      } else if (material.regionMatches(true, 0, "texture-", 0, 8)) {
+         item.set("material", "PLAYER_HEAD");
+         item.set("skin", material.substring(8));
+      } else if (material.regionMatches(true, 0, "base64-", 0, 7)) {
+         item.set("material", "PLAYER_HEAD");
+         item.set("skin", material.substring(7));
+      } else {
+         item.set("material", material);
+      }
+   }
+
+   private Map<String, List<String>> resolveActions(ZMenuItemDefinition item) {
+      Map<String, List<String>> actions = new LinkedHashMap<>(item.getClickActions());
+      String type = item.getType() == null ? "" : item.getType().toUpperCase(Locale.ROOT);
+      if (actions.isEmpty()) {
+         if ("SHOP_CATEGORY".equals(type)) {
+            String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
+            if (shopId != null) {
+               actions.put("left", Collections.singletonList("[shop] " + shopId));
+            }
+         } else if ("BACK".equals(type)) {
+            actions.put("left", Collections.singletonList("[back]"));
+         } else if ("PREVIOUS_PAGE".equals(type)) {
+            actions.put("left", Collections.singletonList("[previous_page]"));
+         } else if ("NEXT_PAGE".equals(type)) {
+            actions.put("left", Collections.singletonList("[next_page]"));
+         }
+      }
+
+      return actions;
+   }
+
+   public boolean canOpen(Player player) {
+      return this.requirementEvaluator.test(player, this.definition.getOpenRequirement(), new ZMenuContext(this.plugin, player, null, null, null, this.createCommonPlaceholders(player)));
+   }
+
+   private static Map<String, List<String>> deepCopy(Map<String, List<String>> input) {
+      Map<String, List<String>> copy = new LinkedHashMap<>();
+      for(Map.Entry<String, List<String>> entry : input.entrySet()) {
+         copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+      }
+
+      return copy;
+   }
+
+   private static String firstNonBlank(String... values) {
+      for(String value : values) {
+         if (value != null && !value.trim().isEmpty()) {
+            return value;
+         }
+      }
+
+      return null;
+   }
+}

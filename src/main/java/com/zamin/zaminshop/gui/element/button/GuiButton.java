@@ -1,0 +1,98 @@
+package com.zamin.zaminshop.gui.element.button;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import com.zamin.zaminshop.gui.element.GuiElementInInventory;
+import org.bukkit.inventory.ItemStack;
+
+public class GuiButton extends GuiElementInInventory {
+   private String id;
+   private Map<GuiButtonValueType, Integer> values;
+
+   public GuiButton(List<Integer> slots, String id, ItemStack itemStack, int value) {
+      super(slots);
+      this.id = id;
+      this.values = new HashMap<>(Map.of(GuiButtonValueType.VALUE, value));
+      this.itemStack = itemStack;
+   }
+
+   public GuiButton(int slot, String id, ItemStack itemStack, int value) {
+      this(List.of(slot), id, itemStack, value);
+   }
+
+   public GuiButton(String id, ItemStack itemStack, List<Integer> slots) {
+      this(slots, id, itemStack, -1);
+   }
+
+   public GuiButton(String id, ItemStack itemStack, int slot) {
+      this(List.of(slot), id, itemStack, -1);
+   }
+
+   public String getId() {
+      return this.id;
+   }
+
+   public void setId(String id) {
+      this.id = id;
+   }
+
+   public List<Integer> getSlots() {
+      return this.slots;
+   }
+
+   public int getSlot() {
+      return this.slots.get(0);
+   }
+
+   public void setSlot(int slot) {
+      this.slots = List.of(slot);
+   }
+
+   public void setSlots(List<Integer> slots) {
+      this.slots = slots;
+   }
+
+   /** @deprecated */
+   @Deprecated
+   public int getValue() {
+      return this.values.get(GuiButtonValueType.VALUE);
+   }
+
+   /** @deprecated */
+   @Deprecated
+   public void setValue(int value) {
+      this.values.put(GuiButtonValueType.VALUE, value);
+   }
+
+   public Integer getValue(GuiButtonValueType valueType) {
+      return this.values.get(valueType);
+   }
+
+   public Map<GuiButtonValueType, Integer> getValues() {
+      return this.values;
+   }
+
+   public void addValue(GuiButtonValueType valueType, int value) {
+      this.values.put(valueType, value);
+   }
+
+   public void setValues(Map<GuiButtonValueType, Integer> values) {
+      this.values = values;
+   }
+
+   public int getItemQuantityValue(int stackSize) {
+      Integer multiplier = this.getValue(GuiButtonValueType.VALUE);
+      Integer fixedQuantity = this.getValue(GuiButtonValueType.QUANTITY);
+      Integer stackCount = this.getValue(GuiButtonValueType.STACKS);
+      if (stackCount != null) {
+         return stackCount * stackSize;
+      }
+      if (fixedQuantity != null) {
+         return fixedQuantity;
+      }
+      return multiplier != null ? multiplier * stackSize : 0;
+   }
+}
+
+

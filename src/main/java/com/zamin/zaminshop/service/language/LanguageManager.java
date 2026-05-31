@@ -1,0 +1,438 @@
+package com.zamin.zaminshop.service.language;
+
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.FileUtils;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+
+public class LanguageManager {
+   public static final String DEFAULT_LANGUAGE = "en_US";
+   private static final String[] BUNDLED_LANGUAGES = new String[]{"en_US"};
+   private static final Pattern PLACEHOLDER_PATTERN = Pattern.compile("%[A-Za-z0-9_]+%");
+   private final ZaminShopPlugin main;
+   private final File languageDirectory;
+   private final Set<String> warnedMissingKeys = ConcurrentHashMap.newKeySet();
+   private final Set<String> warnedPlaceholderIssues = ConcurrentHashMap.newKeySet();
+   private volatile Map<String, Language> languages = Collections.emptyMap();
+   private volatile Language selectedLanguage;
+   private volatile Language fallbackLanguage;
+
+   public LanguageManager(ZaminShopPlugin main) {
+      this.main = main;
+      this.languageDirectory = new File(main.getDataFolder(), "lang");
+   }
+
+   public synchronized void reload(String selectedCode) {
+      this.warnedMissingKeys.clear();
+      this.warnedPlaceholderIssues.clear();
+      this.ensureLanguageDirectory();
+      this.migrateLegacyLangFile();
+      this.copyBundledLanguages();
+      Language fallback = this.loadLanguageFile(new File(this.languageDirectory, DEFAULT_LANGUAGE + ".yml"), DEFAULT_LANGUAGE, false);
+      if (fallback == null) {
+         fallback = this.createEnumFallbackLanguage();
+         this.main.warning("Warning: en_US.yml could not be loaded. Built-in message defaults are active.");
+      }
+
+      Map<String, Language> loaded = new LinkedHashMap<>();
+      File[] files = this.languageDirectory.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
+      if (files != null) {
+         java.util.Arrays.sort(files, (left, right) -> left.getName().compareToIgnoreCase(right.getName()));
+
+         for(File file : files) {
+            String code = file.getName().substring(0, file.getName().length() - 4);
+            this.migrateMissingKeys(file, fallback);
+            Language language = this.loadLanguageFile(file, code, true);
+            if (language != null) {
+               this.validatePlaceholders(language, fallback);
+               loaded.put(language.getCode().toLowerCase(Locale.ROOT), language);
+            }
+         }
+      }
+
+      loaded.putIfAbsent(fallback.getCode().toLowerCase(Locale.ROOT), fallback);
+      String normalizedSelected = normalizeCode(selectedCode == null || selectedCode.trim().isEmpty() ? DEFAULT_LANGUAGE : selectedCode);
+      Language selected = loaded.get(normalizedSelected.toLowerCase(Locale.ROOT));
+      if (selected == null) {
+         this.main.warning("Warning: language '" + selectedCode + "' was not found. Falling back to " + DEFAULT_LANGUAGE + ".");
+         selected = fallback;
+      }
+
+      this.fallbackLanguage = fallback;
+      this.selectedLanguage = selected;
+      this.languages = Collections.unmodifiableMap(new LinkedHashMap<>(loaded));
+      if (this.main.isStartupPhaseMode()) {
+         this.main.info("Language: " + selected.getName() + " (" + selected.getCode() + ")");
+      }
+   }
+
+   public String get(String key) {
+      String normalizedKey = key == null ? "" : key.trim();
+      if (normalizedKey.isEmpty()) {
+         return "";
+      }
+
+      Language selected = this.selectedLanguage;
+      if (selected != null) {
+         String value = selected.get(normalizedKey);
+         if (value != null) {
+            return value;
+         }
+      }
+
+      Language fallback = this.fallbackLanguage;
+      if (fallback != null) {
+         String value = fallback.get(normalizedKey);
+         if (value != null) {
+            this.warnMissingKeyOnce(normalizedKey, selected);
+            return value;
+         }
+      }
+
+      this.warnMissingKeyOnce(normalizedKey, selected);
+      return "<MISSING MESSAGE: " + normalizedKey + ">";
+   }
+
+   public String get(String key, Object... replacements) {
+      String message = this.get(key);
+      if (replacements == null) {
+         return message;
+      }
+
+      for(int index = 0; index + 1 < replacements.length; index += 2) {
+         message = message.replace(String.valueOf(replacements[index]), String.valueOf(replacements[index + 1]));
+      }
+
+      return message;
+   }
+
+   public String getIfPresent(String key) {
+      String normalizedKey = key == null ? "" : key.trim();
+      if (normalizedKey.isEmpty()) {
+         return null;
+      }
+
+      Language selected = this.selectedLanguage;
+      if (selected != null) {
+         String value = selected.get(normalizedKey);
+         if (value != null) {
+            return value;
+         }
+      }
+
+      Language fallback = this.fallbackLanguage;
+      return fallback == null ? null : fallback.get(normalizedKey);
+   }
+
+   public List<String> getStringList(String key) {
+      String normalizedKey = key == null ? "" : key.trim();
+      if (normalizedKey.isEmpty()) {
+         return Collections.emptyList();
+      }
+
+      Language selected = this.selectedLanguage;
+      if (selected != null) {
+         List<String> value = selected.getList(normalizedKey);
+         if (value != null) {
+            return value;
+         }
+      }
+
+      Language fallback = this.fallbackLanguage;
+      if (fallback != null) {
+         List<String> value = fallback.getList(normalizedKey);
+         if (value != null) {
+            this.warnMissingKeyOnce(normalizedKey, selected);
+            return value;
+         }
+      }
+
+      this.warnMissingKeyOnce(normalizedKey, selected);
+      return Collections.emptyList();
+   }
+
+   public void send(CommandSender sender, String key, Object... replacements) {
+      if (sender != null) {
+         sender.sendMessage(ChatUtils.fixColors(this.get(key, replacements)));
+      }
+   }
+
+   public void send(Player player, String key, Object... replacements) {
+      this.send((CommandSender)player, key, replacements);
+   }
+
+   public Collection<Language> getLanguages() {
+      return this.languages.values();
+   }
+
+   public Language getSelectedLanguage() {
+      return this.selectedLanguage;
+   }
+
+   public boolean hasLanguage(String code) {
+      return code != null && this.languages.containsKey(normalizeCode(code).toLowerCase(Locale.ROOT));
+   }
+
+   private void ensureLanguageDirectory() {
+      if (!this.languageDirectory.exists()) {
+         FileUtils.mkdir(this.languageDirectory);
+      }
+   }
+
+   private void migrateLegacyLangFile() {
+      File legacyFile = new File(this.main.getDataFolder(), "lang.yml");
+      File targetFile = new File(this.languageDirectory, DEFAULT_LANGUAGE + ".yml");
+      if (legacyFile.exists() && !targetFile.exists()) {
+         try {
+            Files.copy(legacyFile.toPath(), targetFile.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+            this.main.info("Migrated lang.yml to lang/" + DEFAULT_LANGUAGE + ".yml.");
+         } catch (IOException exception) {
+            this.main.warning("Warning: could not migrate lang.yml to lang/" + DEFAULT_LANGUAGE + ".yml. The bundled default language will be used.");
+         }
+      }
+   }
+
+   private void copyBundledLanguages() {
+      for(String code : BUNDLED_LANGUAGES) {
+         File target = new File(this.languageDirectory, code + ".yml");
+         if (target.exists()) {
+            continue;
+         }
+
+         InputStream inputStream = this.main.getResource("lang/" + code + ".yml");
+         if (inputStream != null) {
+            FileUtils.copy(inputStream, target);
+         }
+      }
+   }
+
+   private Language loadLanguageFile(File file, String fallbackCode, boolean logFailures) {
+      if (file == null || !file.exists()) {
+         return null;
+      }
+
+      try {
+         this.warnDuplicateKeys(file);
+         YamlConfiguration config = new YamlConfiguration();
+         config.load(file);
+         return this.toLanguage(file, fallbackCode, config);
+      } catch (IOException | InvalidConfigurationException exception) {
+         if (logFailures) {
+            this.main.warning("Warning: language file '" + file.getName() + "' could not be loaded. " + exception.getMessage());
+         }
+
+         return null;
+      }
+   }
+
+   private Language createEnumFallbackLanguage() {
+      Map<String, String> values = new LinkedHashMap<>();
+      values.put("LANGUAGE.CODE", DEFAULT_LANGUAGE);
+      values.put("LANGUAGE.NAME", "English");
+      values.put("LANGUAGE.AUTHOR", "Zamin");
+      Map<String, List<String>> lists = this.createDefaultLists();
+      for(Lang entry : Lang.values()) {
+         values.put(entry.getPath(), entry.getDefaultValue());
+      }
+
+      return new Language(DEFAULT_LANGUAGE, "English", "Zamin", null, values, lists);
+   }
+
+   private Language toLanguage(File file, String fallbackCode, YamlConfiguration config) {
+      Map<String, String> values = new LinkedHashMap<>();
+      Map<String, List<String>> lists = new LinkedHashMap<>();
+      for(String key : config.getKeys(true)) {
+         if (config.isList(key)) {
+            lists.put(key, config.getStringList(key));
+         } else if (!(config.get(key) instanceof ConfigurationSection)) {
+            values.put(key, config.getString(key, ""));
+         }
+      }
+
+      if (!config.contains("LANGUAGE.CODE") || !config.contains("LANGUAGE.NAME")) {
+         this.main.warning("Warning: language file '" + file.getName() + "' is missing LANGUAGE metadata.");
+      }
+
+      String code = normalizeCode(fallbackCode);
+      String configuredCode = normalizeCode(config.getString("LANGUAGE.CODE", fallbackCode));
+      if (!configuredCode.equalsIgnoreCase(code)) {
+         this.main.warning("Warning: language file '" + file.getName() + "' declares LANGUAGE.CODE='" + configuredCode + "'. Using file name '" + code + "' as the authoritative locale code.");
+      }
+
+      String name = config.getString("LANGUAGE.NAME", code);
+      String author = config.getString("LANGUAGE.AUTHOR", "Zamin");
+      return new Language(code, name, author, file, values, lists);
+   }
+
+   private void migrateMissingKeys(File file, Language fallback) {
+      if (file == null || fallback == null || !file.exists()) {
+         return;
+      }
+
+      Language current = this.loadLanguageFile(file, file.getName().replace(".yml", ""), false);
+      if (current == null) {
+         return;
+      }
+
+      List<Map.Entry<String, String>> missing = new ArrayList<>();
+      for(Map.Entry<String, String> entry : fallback.getMessages().entrySet()) {
+         if (!current.getMessages().containsKey(entry.getKey())) {
+            missing.add(entry);
+         }
+      }
+
+      List<Map.Entry<String, List<String>>> missingLists = new ArrayList<>();
+      for(Map.Entry<String, List<String>> entry : fallback.getLists().entrySet()) {
+         if (!current.getLists().containsKey(entry.getKey())) {
+            missingLists.add(entry);
+         }
+      }
+
+      if (missing.isEmpty() && missingLists.isEmpty()) {
+         return;
+      }
+
+      try (BufferedWriter writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8, StandardOpenOption.APPEND)) {
+         writer.newLine();
+         writer.write("# Added by ZaminShop language migration");
+         writer.newLine();
+         for(Map.Entry<String, String> entry : missing) {
+            writer.write(entry.getKey());
+            writer.write(": ");
+            writer.write(quoteYaml(entry.getValue()));
+            writer.newLine();
+         }
+         for(Map.Entry<String, List<String>> entry : missingLists) {
+            writer.write(entry.getKey());
+            writer.write(":");
+            writer.newLine();
+            for(String value : entry.getValue()) {
+               writer.write("  - ");
+               writer.write(quoteYaml(value));
+               writer.newLine();
+            }
+         }
+      } catch (IOException exception) {
+         this.main.warning("Warning: could not append missing language keys to " + file.getName() + ". Fallback messages may be used.");
+         return;
+      }
+
+      int added = missing.size() + missingLists.size();
+      this.main.info("Added " + added + " missing translation key" + (added == 1 ? "" : "s") + " to " + file.getName() + ".");
+   }
+
+   private void validatePlaceholders(Language language, Language fallback) {
+      for(Map.Entry<String, String> entry : fallback.getMessages().entrySet()) {
+         String localized = language.get(entry.getKey());
+         if (localized == null) {
+            continue;
+         }
+
+         Set<String> expected = extractPlaceholders(entry.getValue());
+         Set<String> actual = extractPlaceholders(localized);
+         for(String placeholder : expected) {
+            if (!actual.contains(placeholder)) {
+               String warningKey = language.getCode() + ":" + entry.getKey() + ":" + placeholder;
+               if (this.warnedPlaceholderIssues.add(warningKey)) {
+                  this.main.warning("Warning: translation key '" + entry.getKey() + "' in " + language.getCode() + ".yml is missing placeholder " + placeholder + ".");
+               }
+            }
+         }
+      }
+   }
+
+   private void warnMissingKeyOnce(String key, Language selected) {
+      String code = selected == null ? "unknown" : selected.getCode();
+      String warningKey = code + ":" + key;
+      if (this.warnedMissingKeys.add(warningKey)) {
+         this.main.warning("Warning: missing translation key '" + key + "' in " + code + ".yml. Falling back to " + DEFAULT_LANGUAGE + ".yml.");
+      }
+   }
+
+   private void warnDuplicateKeys(File file) {
+      Set<String> seen = new LinkedHashSet<>();
+      Set<String> warned = new LinkedHashSet<>();
+      try {
+         for(String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("-")) {
+               continue;
+            }
+
+            int separatorIndex = trimmed.indexOf(':');
+            if (separatorIndex <= 0) {
+               continue;
+            }
+
+            String key = trimmed.substring(0, separatorIndex).trim();
+            if (key.isEmpty() || key.startsWith("\"") || key.startsWith("'")) {
+               continue;
+            }
+
+            if (!seen.add(key) && warned.add(key)) {
+               this.main.warning("Warning: duplicate language key '" + key + "' found in " + file.getName() + ".");
+            }
+         }
+      } catch (IOException exception) {
+         this.main.warning("Warning: could not scan " + file.getName() + " for duplicate language keys.");
+      }
+   }
+
+   private static Set<String> extractPlaceholders(String value) {
+      Set<String> placeholders = new LinkedHashSet<>();
+      if (value == null) {
+         return placeholders;
+      }
+
+      Matcher matcher = PLACEHOLDER_PATTERN.matcher(value);
+      while(matcher.find()) {
+         placeholders.add(matcher.group());
+      }
+
+      return placeholders;
+   }
+
+   private static String quoteYaml(String value) {
+      String safeValue = value == null ? "" : value;
+      return "\"" + safeValue.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "\\r").replace("\n", "\\n") + "\"";
+   }
+
+   private Map<String, List<String>> createDefaultLists() {
+      Map<String, List<String>> lists = new LinkedHashMap<>();
+      lists.put("HELP.HEADER", java.util.Arrays.asList("&a--------------------", "&a&lZaminShop &fHelp &7(%page%/%max_page%)", "&a--------------------"));
+      lists.put("HELP.FOOTER", java.util.Arrays.asList("&a--------------------"));
+      lists.put("HELP.PLAYER", java.util.Arrays.asList("/shop :: Open shop menu", "/shop help :: Show player help", "/shop favorite :: Open favorites", "/shop recent :: Open recent transactions", "/shop search <item> :: Search shop items", "/shop sell :: Open the sell GUI"));
+      lists.put("HELP.ADMIN", java.util.Arrays.asList("/zaminshop help :: Show admin help", "/zaminshop reload :: Reload plugin", "/zaminshop validate :: Validate shops", "/zaminshop risk list :: List economy risks", "/zaminshop language :: Manage languages"));
+      return lists;
+   }
+
+   private static String normalizeCode(String code) {
+      return code == null ? DEFAULT_LANGUAGE : code.trim().replace('-', '_');
+   }
+}

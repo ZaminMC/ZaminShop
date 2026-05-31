@@ -1,0 +1,512 @@
+package com.zamin.zaminshop.feature.shop;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.exception.item.ItemLoadException;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.feature.shop.item.ShopItemPermission;
+import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.feature.shop.item.ShopLink;
+import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
+import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
+import com.zamin.zaminshop.gui.element.special.GuiSpecialElement;
+import com.zamin.zaminshop.gui.element.special.GuiSpecialElementType;
+import com.zamin.zaminshop.gui.menu.ZMenuLoader;
+import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.ItemUtils;
+import com.zamin.zaminshop.util.ListUtils;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+final class ShopItemLoader {
+   private final ZaminShopPlugin plugin;
+
+   ShopItemLoader(ZaminShopPlugin plugin) {
+      this.plugin = plugin;
+   }
+
+   ShopLoadStats loadShopItems(Shop shop, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
+      ConfigurationSection itemsSection = source.getSection().getConfigurationSection("items");
+      ShopLoadStats stats = new ShopLoadStats();
+      if (itemsSection == null) {
+         return stats;
+      }
+
+      List<ShopItem> loadedShopItems = new ArrayList<ShopItem>();
+      List<String> deferredItemIds = new ArrayList<String>();
+      for(String itemId : itemsSection.getKeys(false)) {
+         if ("filler".equalsIgnoreCase(itemId)) {
+            continue;
+         }
+
+         ConfigurationSection itemSection = itemsSection.getConfigurationSection(itemId);
+         if (this.shouldLoadItemLast(itemSection)) {
+            deferredItemIds.add(itemId);
+            continue;
+         }
+
+         this.addLoadedShopItems(shop, itemId, itemSection, source, report, loadedShopItems, stats, availableShops);
+      }
+
+      shop.setShopItems(loadedShopItems);
+      for(String deferredItemId : deferredItemIds) {
+         this.addLoadedShopItems(shop, deferredItemId, itemsSection.getConfigurationSection(deferredItemId), source, report, loadedShopItems, stats, availableShops);
+      }
+
+      this.warnDuplicateItemSlots(shop, loadedShopItems);
+      shop.setShopItems(loadedShopItems);
+      return stats;
+   }
+
+   private void addLoadedShopItems(Shop shop, String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report, List<ShopItem> loadedShopItems, ShopLoadStats stats, Set<Shop> availableShops) {
+      List<ShopItem> shopItems = this.loadShopItem(shop, itemId, itemSection, source, report, availableShops);
+      if (shopItems != null) {
+         loadedShopItems.addAll(shopItems);
+         stats.markLoaded(shopItems.size());
+      } else {
+         stats.markSkipped();
+      }
+   }
+
+   private void warnDuplicateItemSlots(Shop shop, List<ShopItem> loadedShopItems) {
+      Map<String, List<String>> itemsByPageSlot = new HashMap<String, List<String>>();
+      for(ShopItem shopItem : loadedShopItems) {
+         if (shopItem.getSlot() >= 0 && shopItem.getSlot() <= shop.getSize()) {
+            String pageSlotKey = shopItem.getPage() + "-" + shopItem.getSlot();
+            itemsByPageSlot.computeIfAbsent(pageSlotKey, ignored -> new ArrayList<String>()).add(shopItem.getId());
+         }
+      }
+
+      for(Map.Entry<String, List<String>> entry : itemsByPageSlot.entrySet()) {
+         if (entry.getValue().size() > 1) {
+            String page = entry.getKey().split("-")[0];
+            String slot = entry.getKey().split("-")[1];
+            Logger logger = this.plugin.getLogger();
+            logger.warning("Shop '" + shop.getId() + "' has items with IDs " + ChatUtils.getValuesList(entry.getValue().stream().map(itemId -> "'" + itemId + "'").collect(Collectors.toList())) + " configured to use the same slot (Slot " + slot + " on Page " + page + "). Please ensure all Shop Items have unique slots to prevent conflicts.");
+         }
+      }
+   }
+
+   private boolean shouldLoadItemLast(ConfigurationSection itemSection) {
+      try {
+         return ShopItemType.getType(itemSection.getString("type")) == ShopItemType.SHOP_LINK;
+      } catch (IllegalArgumentException | NullPointerException exception) {
+         return false;
+      }
+   }
+
+   private List<ShopItem> loadShopItem(Shop shop, String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
+      ShopItemType itemType = this.readShopItemType(itemId, itemSection, source, report);
+      if (itemType == null) {
+         return null;
+      }
+
+      if (isNumericItemId(itemId)) {
+         report.warn(source.describe("items." + itemId), "numeric item IDs are no longer supported. Use a readable ID such as grass_block.");
+         return null;
+      }
+
+      ItemStack itemStack = this.readShopItemStack(itemId, itemType, itemSection, source, report);
+      if (itemType != ShopItemType.SPECIAL && itemStack == null) {
+         return null;
+      }
+
+      List<Integer> pages = this.readShopItemPages(itemSection);
+      List<Integer> slots = this.readShopItemSlots(itemSection);
+      if (slots.isEmpty()) {
+         report.warn(source.describe("items." + itemId + ".slot"), "missing slot definition, item skipped.");
+         return null;
+      }
+
+      ShopItem template = this.createShopItemTemplate(shop, itemId, itemType, itemStack, itemSection, pages.get(0), source, report);
+      if (template == null) {
+         return null;
+      }
+      if (!this.configureShopItemByType(shop, template, itemType, itemSection, itemId, availableShops)) {
+         return null;
+      }
+
+      this.applySharedShopItemOptions(shop, template, itemSection, itemId, source, report);
+      return this.expandShopItemPagesAndSlots(template, pages, slots);
+   }
+
+   private ShopItemType readShopItemType(String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report) {
+      try {
+         return this.resolveShopItemType(itemSection.getString("type"));
+      } catch (IllegalArgumentException | NullPointerException exception) {
+         report.warn(source.describe("items." + itemId + ".type"), "invalid or missing item type. Valid values are " + ChatUtils.getValuesList(ShopItemType.class) + ".");
+         return null;
+      }
+   }
+
+   private ItemStack readShopItemStack(String itemId, ShopItemType itemType, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report) {
+      if (itemType == ShopItemType.SPECIAL) {
+         return null;
+      }
+
+      try {
+         ItemStack itemStack = ShopConfigItemStackReader.load(itemSection);
+         if (itemStack.getType() == Material.AIR) {
+            throw new ItemLoadException("Shop Item Material cannot be air!");
+         }
+         return itemStack;
+      } catch (ItemLoadException exception) {
+         report.warn(source.describe("items." + itemId + ".item"), "item not loaded: " + exception.getMessage());
+         return null;
+      }
+   }
+
+   private List<Integer> readShopItemPages(ConfigurationSection itemSection) {
+      if (itemSection.isList("pages")) {
+         return ListUtils.getIntegerListFromStringList(itemSection.getStringList("pages")).validList;
+      }
+      if (itemSection.isInt("page")) {
+         return Arrays.asList(itemSection.getInt("page"));
+      }
+      return Arrays.asList(1);
+   }
+
+   private List<Integer> readShopItemSlots(ConfigurationSection itemSection) {
+      return ZMenuLoader.parseSlots(itemSection);
+   }
+
+   private ShopItem createShopItemTemplate(Shop shop, String itemId, ShopItemType itemType, ItemStack itemStack, ConfigurationSection itemSection, int firstPage, ShopConfigSource source, ShopLoadReport report) {
+      if (itemType == ShopItemType.SPECIAL) {
+         return new ShopItem(shop, itemId, itemType);
+      }
+      if (itemType == ShopItemType.DUMMY || itemType == ShopItemType.SHOP_LINK) {
+         return new ShopItem(shop, itemId, itemType, itemStack);
+      }
+
+      boolean unstack = itemSection.getBoolean("unstack", false);
+      boolean stacked = itemSection.getBoolean("stacked", false);
+      Double buyPrice = this.readOptionalPrice(itemSection, "buy-price", source.describe("items." + itemId + ".buy-price"), report);
+      Double sellPrice = this.readOptionalPrice(itemSection, "sell-price", source.describe("items." + itemId + ".sell-price"), report);
+      if (buyPrice == null || sellPrice == null) {
+         return null;
+      }
+
+      int transactionQuantity = Math.max(1, readInt(itemSection, "quantity", 1));
+      return new ShopItem(shop, itemId, itemType, itemStack, unstack, stacked, firstPage, buyPrice, sellPrice, transactionQuantity);
+   }
+
+   private boolean configureShopItemByType(Shop shop, ShopItem shopItem, ShopItemType itemType, ConfigurationSection itemSection, String itemId, Set<Shop> availableShops) {
+      switch (itemType) {
+         case ITEM:
+            this.configureRegularItem(shopItem, itemSection);
+            return true;
+         case PERMISSION:
+            return this.configurePermissionItem(shop, shopItem, itemSection, itemId);
+         case ENCHANTMENT:
+            return this.configureEnchantmentItem(shop, shopItem, itemSection, itemId);
+         case COMMAND:
+            return this.configureCommandItem(shop, shopItem, itemSection, itemId);
+         case SHOP_LINK:
+            return this.configureShopLinkItem(shop, shopItem, itemSection, itemId, availableShops);
+         case SPECIAL:
+            return this.configureSpecialItem(shop, shopItem, itemSection, itemId);
+         case DUMMY:
+            shopItem.setItem(shopItem.getItem());
+            shopItem.setPage(1);
+            return true;
+         default:
+            return true;
+      }
+   }
+
+   private void configureRegularItem(ShopItem shopItem, ConfigurationSection itemSection) {
+      shopItem.setStripMeta(readBoolean(itemSection, "strip-item-meta", Settings.defaultItemSettingsStripItemMeta));
+      shopItem.setCompareMeta(readBoolean(itemSection, "compare-meta", Settings.defaultItemSettingsCompareMeta));
+      shopItem.setCompareModel(readBoolean(itemSection, "compare-model", Settings.defaultItemSettingsCompareModel));
+      shopItem.setCompareDamage(readBoolean(itemSection, "compare-damage", Settings.defaultItemSettingsCompareDamage));
+      shopItem.setCompareNbt(readBoolean(itemSection, "compare-nbt", Settings.defaultItemSettingsCompareNbt));
+      shopItem.setCompareRepairCost(readBoolean(itemSection, "compare-repair-cost", Settings.defaultItemSettingsCompareRepairCost));
+      int maxStackSize = readInt(itemSection, "max-stack-size", -1);
+      shopItem.setItemStackSizeCappedAt(maxStackSize > 0 ? maxStackSize : -1);
+   }
+
+   private boolean configurePermissionItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId) {
+      if (!this.plugin.enablePermissions()) {
+         this.plugin.warning("Permissions are not enabled, item " + shop.getId() + " > " + itemId + " not loaded.");
+         return false;
+      }
+
+      List<ShopItemPermission> permissions = this.readItemPermissions(shop, itemSection, itemId);
+      if (permissions == null) {
+         return false;
+      }
+
+      shopItem.setPermissions(permissions);
+      shopItem.setForce(itemSection.getBoolean("force"));
+      return true;
+   }
+
+   private List<ShopItemPermission> readItemPermissions(Shop shop, ConfigurationSection itemSection, String itemId) {
+      List<ShopItemPermission> permissions = new ArrayList<ShopItemPermission>();
+      if (itemSection.isString("permission")) {
+         permissions.add(new ShopItemPermission(itemSection.getString("permission"), null));
+         return permissions;
+      }
+      if (itemSection.isList("permissions")) {
+         for(String permission : itemSection.getStringList("permissions")) {
+            permissions.add(new ShopItemPermission(permission, null));
+         }
+         return permissions;
+      }
+      if (!itemSection.isConfigurationSection("permissions")) {
+         this.plugin.warning("Missing permissions for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         return null;
+      }
+
+      ConfigurationSection permissionsSection = itemSection.getConfigurationSection("permissions");
+      for(String key : permissionsSection.getKeys(false)) {
+         String permission = permissionsSection.getString(key + ".permission");
+         if (permission == null) {
+            this.plugin.warning("Missing permissions for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         } else {
+            permissions.add(new ShopItemPermission(permission, permissionsSection.getString(key + ".world")));
+         }
+      }
+
+      return permissions;
+   }
+
+   private boolean configureEnchantmentItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId) {
+      Enchantment enchantment;
+      int enchantmentLevel;
+      int stackSizeLimit;
+      try {
+         enchantment = EnchantmentNames.getEnchantment(itemSection.getString("enchantment"));
+         enchantmentLevel = itemSection.getInt("enchantmentLevel");
+         stackSizeLimit = itemSection.getInt("enchantmentStackSizeLimit");
+      } catch (IllegalArgumentException | NullPointerException exception) {
+         this.plugin.warning("Missing or invalid enchantment type/level for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         return false;
+      }
+
+      if (enchantment == null) {
+         this.plugin.warning("Missing or invalid enchantment type/level for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         return false;
+      }
+
+      shopItem.setEnchantment(enchantment);
+      shopItem.setEnchantmentLevel(enchantmentLevel);
+      shopItem.setEnchantmentStackSizeLimit(stackSizeLimit);
+      return true;
+   }
+
+   private boolean configureCommandItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId) {
+      List<String> commands;
+      try {
+         commands = itemSection.getStringList("commands");
+      } catch (NullPointerException exception) {
+         this.plugin.warning("Missing commands for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         return false;
+      }
+
+      shopItem.setRequireInventorySpace(itemSection.getBoolean("requireInventorySpace"));
+      shopItem.setCommands(commands);
+      shopItem.setRunSingleCommand(itemSection.getBoolean("runSingleCommand"));
+      shopItem.setRunCommandsAsBuyer(itemSection.getBoolean("runAsBuyer"));
+      shopItem.setCommandsLimit(itemSection.getInt("commandsLimit", shopItem.getItem().getAmount()));
+      return true;
+   }
+
+   private boolean configureShopLinkItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId, Set<Shop> availableShops) {
+      String linkedShopId = itemSection.getString("link.shop", itemSection.getString("shop"));
+      int linkedPage = itemSection.getInt("link.page", 1);
+      Shop linkedShop = linkedShopId == null ? null : this.findShop(availableShops, linkedShopId);
+      if (linkedShop == null) {
+         this.plugin.warning("Invalid shop ID specified for shop link " + shop.getId() + " > " + itemId + ", item not loaded.");
+         return false;
+      }
+
+      if (linkedPage < 1 || linkedPage > linkedShop.getPages() && linkedPage != 1) {
+         this.plugin.warning("Invalid shop page specified for shop link " + shop.getId() + " > " + itemId + ", defaulted to page 1.");
+         linkedPage = 1;
+      }
+
+      shopItem.setShopLink(new ShopLink(linkedShopId, linkedPage));
+      shopItem.setPage(1);
+      return true;
+   }
+
+   private boolean configureSpecialItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId) {
+      GuiSpecialElementType specialElementType;
+      try {
+         String specialType = itemSection.getString("special");
+         specialElementType = specialType == null ? null : GuiSpecialElementType.getType(specialType.trim());
+         if (specialElementType == null) {
+            throw new IllegalArgumentException("Invalid special type");
+         }
+      } catch (IllegalArgumentException exception) {
+         this.plugin.warning("Invalid special item type specified for " + shop.getId() + " > " + itemId + ", item not loaded.");
+         return false;
+      }
+
+      GuiSpecialElement specialElement = Settings.getGuiSpecialElement(specialElementType);
+      if (specialElement == null) {
+         specialElement = this.createFallbackSpecialElement(specialElementType);
+         if (specialElement == null) {
+            this.plugin.warning("Invalid special item type specified for " + shop.getId() + " > " + itemId + ", item not loaded.");
+            return false;
+         }
+      }
+
+      shopItem.setSpecialElement(specialElement);
+      shopItem.setItem(specialElement.getItemStack());
+      shopItem.setPage(1);
+      return true;
+   }
+
+   private GuiSpecialElement createFallbackSpecialElement(GuiSpecialElementType type) {
+      if (type != GuiSpecialElementType.BALANCE) {
+         return null;
+      }
+
+      ItemStack itemStack = new ItemStack(Material.EMERALD, 1);
+      ItemMeta itemMeta = itemStack.getItemMeta();
+      if (itemMeta != null) {
+         itemMeta.setDisplayName(ChatUtils.fixColors("&aBalance"));
+         itemMeta.setLore(java.util.Collections.singletonList(ChatUtils.fixColors("&7Balance: &a%balance%")));
+         itemStack.setItemMeta(itemMeta);
+      }
+      return new GuiSpecialElement(type, itemStack);
+   }
+
+   private void applySharedShopItemOptions(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId, ShopConfigSource source, ShopLoadReport report) {
+      shopItem.setPlaceholder(this.loadPlaceholderItem(shopItem, itemSection, itemId, source, report));
+      shopItem.setCloseGuiOnClick(readBoolean(itemSection, "close-gui-on-click", false));
+      shopItem.setEnableBuyGUI(readBoolean(itemSection, "enable-buy-gui", shop.isEnableBuyGUI()));
+      shopItem.setEnableSellGUI(readBoolean(itemSection, "enable-sell-gui", shop.isEnableSellGUI()));
+      shopItem.setEnableBuyMoreGUI(readBoolean(itemSection, "enable-buy-more-gui", shop.isEnableBuyMoreGUI()));
+      shopItem.setEnableSellMoreGUI(readBoolean(itemSection, "enable-sell-more-gui", shop.isEnableSellMoreGUI()));
+      shopItem.setMessageBuy(readString(itemSection, "message-buy", shop.getMessageBuy()));
+      shopItem.setMessageSell(readString(itemSection, "message-sell", shop.getMessageSell()));
+      shopItem.setMessageSellAll(readString(itemSection, "message-sell-all", shop.getMessageSellAll()));
+      shopItem.setMessageCannotAfford(readString(itemSection, "message-cannot-afford", shop.getMessageCannotAfford()));
+      shopItem.setSellLimitMoney(itemSection.getDouble("maximum.money.by.selling.player.can.make", -1.0D));
+      shopItem.setSellLimitItems(itemSection.getInt("maximum.items.player.can.sell", -1));
+      this.applyOptionalStringList(itemSection, "required-permissions", shopItem::setRequiredPermissions);
+      this.applyOptionalStringList(itemSection, "commands-on-click", shopItem::setCommandsOnClick);
+      this.applyOptionalStringList(itemSection, "commands-on-buy", shopItem::setCommandsOnBuy);
+      this.applyOptionalStringList(itemSection, "commands-on-sell", shopItem::setCommandsOnSell);
+      this.applyOptionalStringList(itemSection, "commands-on-click-console", shopItem::setCommandsOnClickConsole);
+      this.applyOptionalStringList(itemSection, "commands-on-buy-console", shopItem::setCommandsOnBuyConsole);
+      this.applyOptionalStringList(itemSection, "commands-on-sell-console", shopItem::setCommandsOnSellConsole);
+   }
+
+   private ItemStack loadPlaceholderItem(ShopItem shopItem, ConfigurationSection itemSection, String itemId, ShopConfigSource source, ShopLoadReport report) {
+      if (!itemSection.isConfigurationSection("placeholder")) {
+         return shopItem.getItem().clone();
+      }
+
+      try {
+         return ItemUtils.loadItemStackFromConfig(itemSection, "placeholder");
+      } catch (ItemLoadException exception) {
+         report.warn(source.describe("items." + itemId + ".placeholder"), "invalid placeholder item, using primary item instead: " + exception.getMessage());
+         return shopItem.getItem().clone();
+      }
+   }
+
+   private void applyOptionalStringList(ConfigurationSection section, String path, Consumer<List<String>> consumer) {
+      String resolvedPath = resolvePath(section, path);
+      if (resolvedPath != null && section.isList(resolvedPath)) {
+         consumer.accept(section.getStringList(resolvedPath));
+      }
+   }
+
+   private List<ShopItem> expandShopItemPagesAndSlots(ShopItem template, List<Integer> pages, List<Integer> slots) {
+      List<ShopItem> expandedItems = new ArrayList<ShopItem>();
+      for(int page : pages) {
+         for(int slot : slots) {
+            ShopItem shopItem = new ShopItem(template);
+            shopItem.setPage(page);
+            shopItem.setSlot(slot);
+            expandedItems.add(shopItem);
+         }
+      }
+      return expandedItems;
+   }
+
+   private ShopItemType resolveShopItemType(String rawType) {
+      String normalized = rawType == null ? "" : rawType.trim().toUpperCase(Locale.ROOT).replace("-", "_");
+      if ("SHOP_ITEM".equals(normalized)) {
+         return ShopItemType.ITEM;
+      }
+      if ("CUSTOM".equals(normalized)) {
+         return ShopItemType.DUMMY;
+      }
+      if ("SHOP_CATEGORY".equals(normalized)) {
+         return ShopItemType.SHOP_LINK;
+      }
+      return ShopItemType.getType(rawType);
+   }
+
+   private Shop findShop(Set<Shop> shops, String shopId) {
+      for(Shop shop : shops) {
+         if (shop.getId().equalsIgnoreCase(shopId)) {
+            return shop;
+         }
+      }
+      return null;
+   }
+
+   private Double readOptionalPrice(ConfigurationSection section, String path, String label, ShopLoadReport report) {
+      String resolvedPath = resolvePath(section, path);
+      if (resolvedPath == null || !section.isSet(resolvedPath)) {
+         return 0.0D;
+      }
+
+      double price = section.getDouble(resolvedPath);
+      if (!Double.isFinite(price) || price < 0.0D) {
+         report.warn(label, "invalid negative price. Omit the key to disable this transaction direction.");
+         return null;
+      }
+      return price;
+   }
+
+   private static boolean readBoolean(ConfigurationSection section, String path, boolean fallback) {
+      String resolvedPath = resolvePath(section, path);
+      return resolvedPath == null ? fallback : section.getBoolean(resolvedPath, fallback);
+   }
+
+   private static int readInt(ConfigurationSection section, String path, int fallback) {
+      String resolvedPath = resolvePath(section, path);
+      return resolvedPath == null ? fallback : section.getInt(resolvedPath, fallback);
+   }
+
+   private static String readString(ConfigurationSection section, String path, String fallback) {
+      String resolvedPath = resolvePath(section, path);
+      return resolvedPath == null ? fallback : section.getString(resolvedPath, fallback);
+   }
+
+   private static String resolvePath(ConfigurationSection section, String path) {
+      if (section == null || path == null) {
+         return null;
+      }
+      if (section.isSet(path)) {
+         return path;
+      }
+      String underscorePath = path.replace('-', '_');
+      return section.isSet(underscorePath) ? underscorePath : null;
+   }
+
+   private static boolean isNumericItemId(String itemId) {
+      return itemId != null && itemId.matches("\\d+");
+   }
+}

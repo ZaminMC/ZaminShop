@@ -1,0 +1,88 @@
+menu_title: "%zaminshop_shop_miscellaneous_title%"
+rows: 5
+buttons:
+  goBack:
+    slot: 40
+  previousPage:
+    slot: 39
+  nextPage:
+    slot: 41
+items:
+  filler:
+    type: CUSTOM
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: " "
+    priority: 999
+  bucket:
+    type: SHOP_ITEM
+    material: BUCKET
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 10
+    slot: 10
+  water_bucket:
+    type: SHOP_ITEM
+    material: WATER_BUCKET
+    amount: 1
+    quantity: 1
+    buy-price: 200
+    sell-price: 20
+    slot: 11
+  lava_bucket:
+    type: SHOP_ITEM
+    material: LAVA_BUCKET
+    amount: 1
+    quantity: 1
+    buy-price: 200
+    sell-price: 20
+    slot: 12
+  cauldron:
+    type: SHOP_ITEM
+    material: CAULDRON
+    amount: 1
+    quantity: 1
+    buy-price: 300
+    sell-price: 30
+    slot: 13
+  brewing_stand:
+    type: SHOP_ITEM
+    material: BREWING_STAND
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    slot: 14
+  red_bed:
+    type: SHOP_ITEM
+    material: RED_BED
+    amount: 1
+    quantity: 1
+    buy-price: 80
+    sell-price: 15
+    slot: 15
+  name_tag:
+    type: SHOP_ITEM
+    material: NAME_TAG
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 10
+    slot: 16
+  lead:
+    type: SHOP_ITEM
+    material: LEAD
+    amount: 1
+    quantity: 1
+    buy-price: 20
+    sell-price: 2
+    slot: 21
+  saddle:
+    type: SHOP_ITEM
+    material: SADDLE
+    amount: 1
+    quantity: 1
+    buy-price: 200
+    sell-price: 50
+    slot: 22

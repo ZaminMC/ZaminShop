@@ -1,0 +1,202 @@
+menu_title: "%zaminshop_shop_armor_title%"
+rows: 6
+items:
+  filler:
+    type: CUSTOM
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: " "
+    priority: 999
+  leather_helmet:
+    type: SHOP_ITEM
+    material: LEATHER_HELMET
+    amount: 1
+    quantity: 1
+    buy-price: 40
+    sell-price: 8
+    slot: 10
+  golden_helmet:
+    type: SHOP_ITEM
+    material: GOLDEN_HELMET
+    amount: 1
+    quantity: 1
+    buy-price: 160
+    sell-price: 32
+    slot: 11
+  iron_helmet:
+    type: SHOP_ITEM
+    material: IRON_HELMET
+    amount: 1
+    quantity: 1
+    buy-price: 480
+    sell-price: 96
+    slot: 12
+  diamond_helmet:
+    type: SHOP_ITEM
+    material: DIAMOND_HELMET
+    amount: 1
+    quantity: 1
+    buy-price: 800
+    sell-price: 160
+    slot: 13
+  leather_chestplate:
+    type: SHOP_ITEM
+    material: LEATHER_CHESTPLATE
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 19
+  golden_chestplate:
+    type: SHOP_ITEM
+    material: GOLDEN_CHESTPLATE
+    amount: 1
+    quantity: 1
+    buy-price: 200
+    sell-price: 40
+    slot: 20
+  iron_chestplate:
+    type: SHOP_ITEM
+    material: IRON_CHESTPLATE
+    amount: 1
+    quantity: 1
+    buy-price: 600
+    sell-price: 120
+    slot: 21
+  diamond_chestplate:
+    type: SHOP_ITEM
+    material: DIAMOND_CHESTPLATE
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    sell-price: 200
+    slot: 22
+  leather_leggings:
+    type: SHOP_ITEM
+    material: LEATHER_LEGGINGS
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 28
+  golden_leggings:
+    type: SHOP_ITEM
+    material: GOLDEN_LEGGINGS
+    amount: 1
+    quantity: 1
+    buy-price: 200
+    sell-price: 40
+    slot: 29
+  iron_leggings:
+    type: SHOP_ITEM
+    material: IRON_LEGGINGS
+    amount: 1
+    quantity: 1
+    buy-price: 600
+    sell-price: 120
+    slot: 30
+  diamond_leggings:
+    type: SHOP_ITEM
+    material: DIAMOND_LEGGINGS
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    sell-price: 200
+    slot: 31
+  leather_boots:
+    type: SHOP_ITEM
+    material: LEATHER_BOOTS
+    amount: 1
+    quantity: 1
+    buy-price: 30
+    sell-price: 6
+    slot: 37
+  golden_boots:
+    type: SHOP_ITEM
+    material: GOLDEN_BOOTS
+    amount: 1
+    quantity: 1
+    buy-price: 120
+    sell-price: 24
+    slot: 38
+  iron_boots:
+    type: SHOP_ITEM
+    material: IRON_BOOTS
+    amount: 1
+    quantity: 1
+    buy-price: 360
+    sell-price: 72
+    slot: 39
+  diamond_boots:
+    type: SHOP_ITEM
+    material: DIAMOND_BOOTS
+    amount: 1
+    quantity: 1
+    buy-price: 600
+    sell-price: 120
+    slot: 40
+  wooden_sword:
+    type: SHOP_ITEM
+    material: WOODEN_SWORD
+    amount: 1
+    quantity: 1
+    buy-price: 20
+    sell-price: 4
+    slot: 15
+  golden_sword:
+    type: SHOP_ITEM
+    material: GOLDEN_SWORD
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 10
+    slot: 24
+  iron_sword:
+    type: SHOP_ITEM
+    material: IRON_SWORD
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 20
+    slot: 33
+  diamond_sword:
+    type: SHOP_ITEM
+    material: DIAMOND_SWORD
+    amount: 1
+    quantity: 1
+    buy-price: 1000
+    sell-price: 200
+    slot: 42
+  bow:
+    type: SHOP_ITEM
+    material: BOW
+    amount: 1
+    quantity: 1
+    buy-price: 100
+    sell-price: 20
+    slot: 16
+  arrow:
+    type: SHOP_ITEM
+    material: ARROW
+    amount: 10
+    quantity: 10
+    buy-price: 50
+    sell-price: 10
+    slot: 25
+  snowball:
+    type: SHOP_ITEM
+    material: SNOWBALL
+    amount: 16
+    quantity: 16
+    buy-price: 30
+    sell-price: 5
+    slot: 34
+  fire_charge:
+    type: SHOP_ITEM
+    material: FIRE_CHARGE
+    amount: 1
+    quantity: 1
+    buy-price: 50
+    sell-price: 5
+    slot: 43

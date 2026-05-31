@@ -1,0 +1,138 @@
+menu_title: "%zaminshop_shop_dyes_title%"
+rows: 6
+items:
+  filler:
+    type: CUSTOM
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: " "
+    priority: 999
+  ink_sac:
+    type: SHOP_ITEM
+    material: INK_SAC
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 10
+  red_dye:
+    type: SHOP_ITEM
+    material: RED_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 11
+  green_dye:
+    type: SHOP_ITEM
+    material: GREEN_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 12
+  cocoa_beans:
+    type: SHOP_ITEM
+    material: COCOA_BEANS
+    amount: 16
+    quantity: 16
+    buy-price: 50
+    sell-price: 5
+    slot: 13
+  lapis_lazuli:
+    type: SHOP_ITEM
+    material: LAPIS_LAZULI
+    amount: 16
+    quantity: 16
+    buy-price: 20
+    sell-price: 4
+    slot: 14
+  purple_dye:
+    type: SHOP_ITEM
+    material: PURPLE_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 15
+  cyan_dye:
+    type: SHOP_ITEM
+    material: CYAN_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 16
+  light_gray_dye:
+    type: SHOP_ITEM
+    material: LIGHT_GRAY_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 19
+  gray_dye:
+    type: SHOP_ITEM
+    material: GRAY_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 20
+  pink_dye:
+    type: SHOP_ITEM
+    material: PINK_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 21
+  lime_dye:
+    type: SHOP_ITEM
+    material: LIME_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 22
+  yellow_dye:
+    type: SHOP_ITEM
+    material: YELLOW_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 23
+  light_blue_dye:
+    type: SHOP_ITEM
+    material: LIGHT_BLUE_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 24
+  magenta_dye:
+    type: SHOP_ITEM
+    material: MAGENTA_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 25
+  orange_dye:
+    type: SHOP_ITEM
+    material: ORANGE_DYE
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 30
+  bone_meal:
+    type: SHOP_ITEM
+    material: BONE_MEAL
+    amount: 16
+    quantity: 16
+    buy-price: 100
+    sell-price: 20
+    slot: 31

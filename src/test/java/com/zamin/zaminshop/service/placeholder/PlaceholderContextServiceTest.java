@@ -1,0 +1,58 @@
+package com.zamin.zaminshop.service.placeholder;
+
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.UUID;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import org.bukkit.entity.Player;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class PlaceholderContextServiceTest {
+   @Test
+   void clearsPlayerAndGlobalContext() {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      PlaceholderContextService service = new PlaceholderContextService(plugin);
+      UUID playerId = UUID.randomUUID();
+      Player player = mock(Player.class);
+      when(player.getUniqueId()).thenReturn(playerId);
+
+      service.setPlayerValue(player, "shop", "blocks");
+      service.setGlobalValue("query", "diamond");
+      assertEquals("blocks", service.getValue(player, "shop"));
+
+      service.clearPlayer(playerId);
+      assertEquals("", service.getValue(player, "shop"));
+
+      service.clearAll();
+      assertEquals("", service.getValue(player, "query"));
+   }
+
+   @Test
+   void expiresValidationContext() throws Exception {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      PlaceholderContextService service = new PlaceholderContextService(plugin);
+      service.setValidationSummary("9", "164", "0", "2", "2", "0");
+      assertEquals("2", service.getValue(null, "warnings"));
+
+      Field updatedAtField = PlaceholderContextService.class.getDeclaredField("validationUpdatedAtMillis");
+      updatedAtField.setAccessible(true);
+      updatedAtField.setLong(service, System.currentTimeMillis() - 120000L);
+
+      assertEquals("", service.getValue(null, "warnings"));
+      assertEquals("", service.getValue(null, "errors"));
+   }
+
+   @Test
+   void pluginDescriptorKeepsPlaceholderApiOptional() throws Exception {
+      String pluginYaml = new String(Files.readAllBytes(Paths.get("src/main/resources/plugin.yml")), StandardCharsets.UTF_8);
+      assertTrue(pluginYaml.contains("softdepend:"));
+      assertTrue(pluginYaml.contains("PlaceholderAPI"));
+   }
+}

@@ -1,0 +1,290 @@
+package com.zamin.zaminshop.config.menu;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
+import com.zamin.zaminshop.exception.item.ItemLoadException;
+import com.zamin.zaminshop.gui.element.button.GuiButton;
+import com.zamin.zaminshop.gui.element.button.GuiButtonValueType;
+import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
+import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
+import com.zamin.zaminshop.util.ItemUtils;
+import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.configuration.file.FileConfiguration;
+import org.bukkit.inventory.ItemStack;
+
+public class MenuSettings {
+   private String name;
+   private int rows;
+   private boolean replaceButtonsType;
+   private ItemStack fillItem;
+   private List<GuiButton> buttons = new ArrayList<>();
+   private final Map<Integer, ItemStack> customItemsBySlot = new LinkedHashMap<>();
+   private final Map<Integer, Map<String, List<String>>> customClickActionsBySlot = new LinkedHashMap<>();
+   private final Map<Integer, Integer> customItemPrioritiesBySlot = new LinkedHashMap<>();
+   private List<String> openActions = Collections.emptyList();
+   private List<String> closeActions = Collections.emptyList();
+
+   public MenuSettings(FileConfiguration config, String menuId) {
+      this.load(config, menuId);
+   }
+
+   public String getName() {
+      return this.name;
+   }
+
+   public void setName(String name) {
+      this.name = name;
+   }
+
+   public int getRows() {
+      return this.rows;
+   }
+
+   public void setRows(int rows) {
+      this.rows = rows;
+   }
+
+   public boolean isReplaceButtonsType() {
+      return this.replaceButtonsType;
+   }
+
+   public void setReplaceButtonsType(boolean replaceButtonsType) {
+      this.replaceButtonsType = replaceButtonsType;
+   }
+
+   public ItemStack getFillItem() {
+      return this.fillItem;
+   }
+
+   public void setFillItem(ItemStack fillItem) {
+      this.fillItem = fillItem;
+   }
+
+   public List<GuiButton> getButtons() {
+      return this.buttons;
+   }
+
+   public void setButtons(List<GuiButton> buttons) {
+      this.buttons = buttons;
+   }
+
+   public Map<Integer, ItemStack> getCustomItemsBySlot() {
+      return this.customItemsBySlot;
+   }
+
+   public Map<String, List<String>> getCustomClickActions(int slot) {
+      return this.customClickActionsBySlot.get(slot);
+   }
+
+   public List<String> getOpenActions() {
+      return this.openActions;
+   }
+
+   public List<String> getCloseActions() {
+      return this.closeActions;
+   }
+
+   private void load(FileConfiguration config, String menuId) {
+      this.buttons.clear();
+      this.customItemsBySlot.clear();
+      this.customClickActionsBySlot.clear();
+      this.customItemPrioritiesBySlot.clear();
+      this.openActions = Collections.emptyList();
+      this.closeActions = Collections.emptyList();
+      ZMenuDefinition definition = this.resolveMenuDefinition(menuId);
+      if (definition == null) {
+         this.name = "";
+         this.rows = 6;
+         this.replaceButtonsType = false;
+         this.fillItem = new ItemStack(Material.AIR, 1);
+         return;
+      }
+
+      this.name = definition.getTitle();
+      this.rows = Math.max(1, definition.getSize() / 9);
+      this.replaceButtonsType = false;
+      this.openActions = definition.getOpenActions();
+      this.closeActions = definition.getCloseActions();
+      this.fillItem = new ItemStack(Material.AIR, 1);
+      ZMenuItemDefinition filler = definition.getItems().get("filler");
+      if (filler != null && filler.getItemSpec() != null) {
+         try {
+            if (filler.getSlots().isEmpty()) {
+               this.fillItem = this.compileItem(filler.getItemSpec());
+            } else {
+               this.loadCustomItem(filler);
+            }
+         } catch (RuntimeException exception) {
+            ZaminShopPlugin.getInstance().warning("Error occurred when loading filler item " + menuId + " > filler, filler item skipped: " + exception.getMessage());
+            this.fillItem = new ItemStack(Material.AIR, 1);
+         }
+      }
+
+      for(ZMenuItemDefinition item : definition.getItems().values()) {
+         if (item.getItemSpec() == null || "filler".equalsIgnoreCase(item.getId()) || "selected-item".equalsIgnoreCase(item.getId())) {
+            continue;
+         }
+
+         try {
+            if (this.isAmountControlItem(item)) {
+               this.loadGuiButton(item);
+            } else {
+               this.loadCustomItem(item);
+            }
+         } catch (RuntimeException exception) {
+            ZaminShopPlugin.getInstance().warning("Error occurred when loading button " + menuId + " > " + item.getId() + ", button not loaded: " + exception.getMessage());
+         }
+      }
+   }
+
+   private boolean loadGuiButton(ZMenuItemDefinition definition) {
+      List<Integer> slots = definition.getSlots().isEmpty() ? List.of(-1) : new ArrayList<>(definition.getSlots());
+      int value = 1;
+      Object rawValue = definition.getMetadata().get("value");
+      if (rawValue instanceof Number) {
+         value = ((Number)rawValue).intValue();
+      } else if (rawValue != null) {
+         try {
+            value = Integer.parseInt(String.valueOf(rawValue));
+         } catch (NumberFormatException ignored) {
+         }
+      }
+
+      GuiButton button = new GuiButton(slots, definition.getId(), this.compileItem(definition.getItemSpec()), value);
+      button.setFillItem(this.fillItem);
+      return this.buttons.add(button);
+   }
+
+   private void loadCustomItem(ZMenuItemDefinition definition) {
+      ItemStack stack = this.compileItem(definition.getItemSpec());
+      for(int slot : definition.getSlots()) {
+         if (slot < 0) {
+            continue;
+         }
+
+         int priority = definition.getPriority();
+         Integer existingPriority = this.customItemPrioritiesBySlot.get(slot);
+         if (existingPriority != null && existingPriority <= priority) {
+            continue;
+         }
+
+         this.customItemsBySlot.put(slot, stack.clone());
+         this.customItemPrioritiesBySlot.put(slot, priority);
+         if (!definition.getClickActions().isEmpty()) {
+            this.customClickActionsBySlot.put(slot, new LinkedHashMap<>(definition.getClickActions()));
+         } else {
+            this.customClickActionsBySlot.remove(slot);
+         }
+      }
+   }
+
+   private boolean isAmountControlItem(ZMenuItemDefinition definition) {
+      String id = definition.getId();
+      if (id == null || id.trim().isEmpty()) {
+         return false;
+      }
+
+      String normalized = id.trim();
+      return normalized.equals("set1") || normalized.equals("set16") || normalized.equals("set64") || normalized.equals("remove1") || normalized.equals("remove10") || normalized.equals("add1") || normalized.equals("add10") || normalized.equals("confirm") || normalized.equals("sellAll") || normalized.equals("buyMore") || normalized.equals("sellMore") || normalized.equals("cancel") || normalized.startsWith("buy") || normalized.startsWith("sell");
+   }
+
+   protected ZMenuDefinition resolveMenuDefinition(String menuId) {
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin == null || plugin.getMenuRegistry() == null) {
+         return null;
+      }
+
+      return plugin.getMenuRegistry().get(menuId);
+   }
+
+   private ItemStack compileItem(CanonicalItemSpec spec) {
+      if (spec == null) {
+         return new ItemStack(Material.AIR, 1);
+      }
+
+      YamlConfiguration yaml = new YamlConfiguration();
+      ConfigurationSection section = yaml.createSection("item");
+      configureMaterial(section, spec.getMaterial());
+      section.set("damage", spec.getDamage());
+      section.set("quantity", spec.getQuantity());
+      section.set("name", spec.getName());
+      section.set("lore", spec.getLore());
+      section.set("glow", spec.isGlow());
+      section.set("flags", spec.getFlags());
+      if (spec.getCustomModelData() != null) {
+         section.set("model", spec.getCustomModelData());
+      }
+
+      return ItemUtils.loadItemStackFromConfig(yaml, "item");
+   }
+
+   private static void configureMaterial(ConfigurationSection item, String material) {
+      if (material == null) {
+         item.set("material", "STONE");
+         return;
+      }
+
+      if (material.regionMatches(true, 0, "head-", 0, 5)) {
+         item.set("material", "PLAYER_HEAD");
+         item.set("owner", material.substring(5));
+      } else if (material.regionMatches(true, 0, "texture-", 0, 8)) {
+         item.set("material", "PLAYER_HEAD");
+         item.set("skin", material.substring(8));
+      } else if (material.regionMatches(true, 0, "base64-", 0, 7)) {
+         item.set("material", "PLAYER_HEAD");
+         item.set("skin", material.substring(7));
+      } else {
+         item.set("material", material);
+      }
+   }
+
+   public GuiButton getButton(String id) {
+      for(GuiButton button : this.buttons) {
+         if (button.getId().equals(id)) {
+            return button;
+         }
+      }
+
+      return null;
+   }
+
+   public GuiButton getButton(int slot, Collection<GuiButton> buttons) {
+      for(GuiButton button : buttons) {
+         if (button.getSlot() == slot) {
+            return button;
+         }
+      }
+
+      return null;
+   }
+
+   public List<GuiButton> getButtons(String... prefixes) {
+      List<String> prefixList = List.of(prefixes);
+      List<GuiButton> matchingButtons = new ArrayList<>();
+
+      for(GuiButton button : this.buttons) {
+         for(String prefix : prefixList) {
+            if (button.getId().startsWith(prefix)) {
+               matchingButtons.add(button);
+               break;
+            }
+         }
+      }
+
+      return matchingButtons;
+   }
+
+   public GuiButton getButton(int slot, String... prefixes) {
+      return this.getButton(slot, this.getButtons(prefixes));
+   }
+}
+
+

@@ -1,0 +1,225 @@
+package com.zamin.zaminshop.service.placeholder;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.ItemUtils;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+public class PlaceholderContextService {
+   private static final long VALIDATION_CONTEXT_TTL_MILLIS = 60000L;
+   private static final String[] VALIDATION_KEYS = new String[]{"shops", "items", "skippedshops", "skippeditems", "warnings", "errors", "severity", "detail"};
+   private final ZaminShopPlugin main;
+   private final Map<UUID, Map<String, String>> playerValues = new ConcurrentHashMap<>();
+   private final Map<String, String> globalValues = new ConcurrentHashMap<>();
+   private volatile long validationUpdatedAtMillis;
+
+   public PlaceholderContextService(ZaminShopPlugin main) {
+      this.main = main;
+   }
+
+   public void clearPlayer(UUID playerId) {
+      if (playerId != null) {
+         this.playerValues.remove(playerId);
+      }
+   }
+
+   public void clearAll() {
+      this.playerValues.clear();
+      this.globalValues.clear();
+      this.validationUpdatedAtMillis = 0L;
+   }
+
+   public void setGlobalValue(String key, String value) {
+      this.setValue(this.globalValues, key, value);
+      if (isValidationKey(key)) {
+         this.validationUpdatedAtMillis = System.currentTimeMillis();
+      }
+   }
+
+   public void clearValidation() {
+      for(String validationKey : VALIDATION_KEYS) {
+         this.globalValues.remove(validationKey);
+      }
+
+      this.validationUpdatedAtMillis = 0L;
+   }
+
+   public void setValidationSummary(String shops, String items, String skippedShops, String skippedItems, String warnings, String errors) {
+      this.setGlobalValue("shops", shops);
+      this.setGlobalValue("items", items);
+      this.setGlobalValue("skippedShops", skippedShops);
+      this.setGlobalValue("skippedItems", skippedItems);
+      this.setGlobalValue("warnings", warnings);
+      this.setGlobalValue("errors", errors);
+   }
+
+   public void setValidationDiagnostic(String severity, String detail) {
+      this.setGlobalValue("severity", severity);
+      this.setGlobalValue("detail", detail);
+   }
+
+   public void setPlayerValue(Player player, String key, String value) {
+      if (player != null) {
+         this.setValue((Map)this.playerValues.computeIfAbsent(player.getUniqueId(), (ignored) -> new ConcurrentHashMap<>()), key, value);
+      }
+   }
+
+   public void setPlayerValues(Player player, Map<String, String> values) {
+      if (player != null && values != null && !values.isEmpty()) {
+         Map<String, String> target = (Map)this.playerValues.computeIfAbsent(player.getUniqueId(), (ignored) -> new ConcurrentHashMap<>());
+
+         for(Map.Entry<String, String> entry : values.entrySet()) {
+            this.setValue(target, entry.getKey(), entry.getValue());
+         }
+      }
+   }
+
+   public String getValue(Player player, String key) {
+      String normalized = normalizeKey(key);
+      if (normalized.isEmpty()) {
+         return "";
+      } else {
+         String dynamic = this.resolveDynamicValue(player, normalized);
+         if (dynamic != null) {
+            return dynamic;
+         } else if (player != null) {
+            Map<String, String> playerContext = (Map)this.playerValues.get(player.getUniqueId());
+            if (playerContext != null && playerContext.containsKey(normalized)) {
+               return (String)playerContext.get(normalized);
+            }
+
+            if (normalized.equals("player")) {
+               Map<String, String> fallback = (Map)this.playerValues.get(player.getUniqueId());
+               if (fallback != null && fallback.containsKey("playername")) {
+                  return (String)fallback.get("playername");
+               }
+            }
+         }
+
+         if (isValidationKey(normalized) && this.isValidationExpired()) {
+            return "";
+         }
+
+         return (String)this.globalValues.getOrDefault(normalized, "");
+      }
+   }
+
+   public void updateMenuContext(Player player, String menuType, Shop shop, int page, String query) {
+      if (player != null) {
+         this.setPlayerValue(player, "menu_type", menuType);
+         this.setPlayerValue(player, "page", page <= 0 ? "" : String.valueOf(page));
+         this.setPlayerValue(player, "query", query);
+         if (shop != null) {
+            this.setPlayerValue(player, "shop", shop.getId());
+            this.setPlayerValue(player, "shop_id", shop.getId());
+            this.setPlayerValue(player, "shop_name", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
+            this.setPlayerValue(player, "category", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
+         }
+      }
+   }
+
+   public void updateItemContext(Player player, ShopItem item, int amount, Double price, String transactionId, String reason) {
+      if (player != null && item != null) {
+         Shop shop = item.getShop();
+         ItemStack reference = item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder();
+         this.setPlayerValue(player, "item", ItemUtils.formatItemName(reference, player));
+         this.setPlayerValue(player, "item_id", item.getId());
+         this.setPlayerValue(player, "amount", amount > 0 ? String.valueOf(amount) : "");
+         this.setPlayerValue(player, "quantity", amount > 0 ? String.valueOf(amount) : "");
+         this.setPlayerValue(player, "price", price == null || shop == null ? "" : ChatUtils.formatCurrencyString(shop, price));
+         this.setPlayerValue(player, "transaction_id", transactionId);
+         this.setPlayerValue(player, "reason", reason);
+         if (shop != null) {
+            this.setPlayerValue(player, "shop", shop.getId());
+            this.setPlayerValue(player, "shop_id", shop.getId());
+            this.setPlayerValue(player, "shop_name", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
+            this.setPlayerValue(player, "category", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
+            this.setPlayerValue(player, "page", String.valueOf(item.getPage()));
+         }
+
+         if (reference != null) {
+            this.setPlayerValue(player, "material", reference.getType().name());
+            this.setPlayerValue(player, "damage", String.valueOf(reference.getDurability()));
+         }
+
+         if (shop != null) {
+            this.setPlayerValue(player, "buy_price", ChatUtils.formatCurrencyString(shop, item.getBuyPrice(player)));
+            this.setPlayerValue(player, "sell_price", ChatUtils.formatCurrencyString(shop, item.getSellPrice(player)));
+            this.setPlayerValue(player, "buy", ChatUtils.formatCurrencyString(shop, item.getBuyPrice(player)));
+            this.setPlayerValue(player, "sell", ChatUtils.formatCurrencyString(shop, item.getSellPrice(player)));
+         }
+
+         if (item.getType() == ShopItemType.COMMAND) {
+            this.setPlayerValue(player, "command", ItemUtils.formatItemName(item.getItem(), player));
+         } else if (item.getType() == ShopItemType.PERMISSION) {
+            this.setPlayerValue(player, "permission", ItemUtils.formatItemName(item.getItem(), player));
+            this.setPlayerValue(player, "owned", item.getPermissions() == null || item.getPermissions().isEmpty() ? "" : "");
+         } else if (item.getType() == ShopItemType.ENCHANTMENT && item.getEnchantment() != null) {
+            this.setPlayerValue(player, "enchantment", ChatUtils.formatEnchantmentName(item.getEnchantment()));
+            this.setPlayerValue(player, "level", String.valueOf(item.getEnchantmentLevel()));
+         }
+      }
+   }
+
+   private String resolveDynamicValue(Player player, String normalized) {
+      if (normalized.equals("prefix")) {
+         return Lang.PREFIX.toString();
+      } else if (player == null) {
+         return null;
+      } else if (normalized.equals("player") || normalized.equals("playername")) {
+         return player.getName();
+      } else if (normalized.equals("playerdisplayname")) {
+         return player.getDisplayName();
+      } else if (normalized.equals("playeruuid")) {
+         return String.valueOf(player.getUniqueId());
+      } else if (normalized.equals("playerworld") || normalized.equals("playerworldname") || normalized.equals("world")) {
+         return player.getWorld().getName();
+      } else if (normalized.equals("gamemode")) {
+         return player.getGameMode().toString().toLowerCase();
+      } else if (normalized.equals("balance")) {
+         return this.main.getEconomyManager() == null || this.main.getEconomyManager().getDefaultEconomyProvider() == null ? "" : ChatUtils.formatCurrencyString(this.main.getEconomyManager().getDefaultEconomyProvider(), this.main.getEconomyManager().getDefaultEconomyProvider().getBalance(player));
+      } else {
+         return null;
+      }
+   }
+
+   private void setValue(Map<String, String> target, String key, String value) {
+      String normalized = normalizeKey(key);
+      if (!normalized.isEmpty()) {
+         target.put(normalized, value == null ? "" : value);
+      }
+   }
+
+   private boolean isValidationExpired() {
+      long updatedAt = this.validationUpdatedAtMillis;
+      return updatedAt <= 0L || System.currentTimeMillis() - updatedAt > VALIDATION_CONTEXT_TTL_MILLIS;
+   }
+
+   private static boolean isValidationKey(String key) {
+      String normalized = normalizeKey(key);
+
+      for(String validationKey : VALIDATION_KEYS) {
+         if (validationKey.equals(normalized)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   private static String normalizeKey(String key) {
+      if (key == null) {
+         return "";
+      } else {
+         return key.replace("%", "").replace("{", "").replace("}", "").replaceAll("[^A-Za-z0-9]", "").toLowerCase();
+      }
+   }
+}

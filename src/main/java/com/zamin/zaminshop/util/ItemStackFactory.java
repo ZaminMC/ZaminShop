@@ -1,0 +1,643 @@
+package com.zamin.zaminshop.util;
+
+import com.google.common.collect.ImmutableMultimap;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
+import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
+import com.zamin.zaminshop.exception.item.InvalidArmorTrimException;
+import com.zamin.zaminshop.exception.item.InvalidBase64SkinException;
+import com.zamin.zaminshop.exception.item.InvalidDyeColorException;
+import com.zamin.zaminshop.exception.item.InvalidEnchantmentException;
+import com.zamin.zaminshop.exception.item.InvalidItemFlagException;
+import com.zamin.zaminshop.exception.item.InvalidModelException;
+import com.zamin.zaminshop.exception.item.InvalidMusicInstrumentException;
+import com.zamin.zaminshop.exception.item.ItemLoadException;
+import com.zamin.zaminshop.exception.item.MissingItemDefinitionException;
+import com.zamin.zaminshop.exception.item.MissingSpawnEggTypeException;
+import com.zamin.zaminshop.exception.item.PotionLoadException;
+import com.zamin.zaminshop.exception.item.spawner.InvalidSpawnerEntityTypeException;
+import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
+import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.platform.capability.ServerCapabilities;
+import com.zamin.zaminshop.platform.item.CompiledItemStack;
+import com.zamin.zaminshop.platform.item.ItemStackCompiler;
+import com.zamin.zaminshop.platform.item.MaterialNameResolver;
+import com.zamin.zaminshop.platform.item.ResolvedMaterial;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import org.apache.commons.lang.ArrayUtils;
+import org.bukkit.Bukkit;
+import org.bukkit.Color;
+import org.bukkit.DyeColor;
+import org.bukkit.FireworkEffect;
+import org.bukkit.Material;
+import org.bukkit.MusicInstrument;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
+import org.bukkit.FireworkEffect.Type;
+import org.bukkit.block.Banner;
+import org.bukkit.block.banner.Pattern;
+import org.bukkit.block.banner.PatternType;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.EntityType;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ArmorMeta;
+import org.bukkit.inventory.meta.BannerMeta;
+import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.inventory.meta.EnchantmentStorageMeta;
+import org.bukkit.inventory.meta.FireworkEffectMeta;
+import org.bukkit.inventory.meta.FireworkMeta;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.LeatherArmorMeta;
+import org.bukkit.inventory.meta.MusicInstrumentMeta;
+import org.bukkit.inventory.meta.PotionMeta;
+import org.bukkit.inventory.meta.SkullMeta;
+import org.bukkit.inventory.meta.trim.ArmorTrim;
+import org.bukkit.inventory.meta.trim.TrimMaterial;
+import org.bukkit.inventory.meta.trim.TrimPattern;
+import org.bukkit.potion.PotionData;
+import org.bukkit.potion.PotionType;
+import org.bukkit.profile.PlayerProfile;
+import org.bukkit.profile.PlayerTextures;
+import de.tr7zw.changeme.nbtapi.NBTCompound;
+import de.tr7zw.changeme.nbtapi.NBTItem;
+
+public final class ItemStackFactory {
+   private static final String[] MATERIALS_WITH_POTION_META = {
+         "POTION", "LINGERING_POTION", "SPLASH_POTION", "TIPPED_ARROW", "OMINOUS_BOTTLE"
+   };
+   private static final String[] LEATHER_ARMOR_MATERIALS = {
+         "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS", "LEATHER_HORSE_ARMOR"
+   };
+
+   private ItemStackFactory() {
+   }
+
+   public static ItemStack loadSimpleItemStack(String materialName) {
+      ResolvedMaterial resolvedMaterial = MaterialNameResolver.resolve(materialName, (short) 0);
+      return new ItemStack(resolvedMaterial.getMaterial(), 1, resolvedMaterial.getDurability());
+   }
+
+   public static ItemStack loadItemStackFromConfig(ConfigurationSection rootConfig, String path) {
+      ConfigurationSection itemConfig = path.isEmpty() ? rootConfig : rootConfig.getConfigurationSection(path);
+      if (itemConfig == null) {
+         throw new MissingItemDefinitionException();
+      }
+
+      int quantity = Math.max(1, itemConfig.getInt("quantity", 1));
+      ItemStack itemStack = ZaminShopPlugin.getInstance().getItemManager().loadItem(itemConfig);
+      if (itemStack == null) {
+         itemStack = compileCanonicalItem(itemConfig, quantity);
+      } else {
+         itemStack.setAmount(quantity);
+      }
+
+      if (itemStack == null || itemStack.getType() == Material.AIR) {
+         return itemStack;
+      }
+
+      itemStack = applySpawnerMeta(itemConfig, itemStack);
+      itemStack = applySpawnEggMeta(itemConfig, itemStack);
+      itemStack = applyEnchantments(itemConfig, itemStack);
+      itemStack = applyPlayerHeadMeta(itemConfig, itemStack);
+      itemStack = applyLeatherColor(itemConfig, itemStack);
+      itemStack = applyFireworkMeta(itemConfig, itemStack);
+      itemStack = applyFireworkStarMeta(itemConfig, itemStack);
+      itemStack = applyBannerMeta(itemConfig, itemStack);
+      itemStack = applyShieldMeta(itemConfig, itemStack);
+      itemStack = applyPotionMeta(itemConfig, itemStack);
+      itemStack = applyDisplayMeta(itemConfig, itemStack);
+      itemStack = ItemNbtService.applyConfiguredNbt(itemConfig, itemStack);
+      itemStack = applyGlow(itemConfig, itemStack);
+      itemStack = applyGoatHornMeta(itemConfig, itemStack);
+      return applyArmorTrim(itemConfig, itemStack);
+   }
+
+   private static ItemStack compileCanonicalItem(ConfigurationSection itemConfig, int quantity) {
+      CanonicalItemSpec spec = CanonicalItemSpec.fromConfig(itemConfig);
+      if (quantity != spec.getQuantity()) {
+         spec = new CanonicalItemSpec(
+               spec.getMaterial(),
+               spec.getDamage(),
+               quantity,
+               spec.getName(),
+               spec.getLore(),
+               spec.isGlow(),
+               spec.getFlags(),
+               spec.getCustomModelData());
+      }
+
+      ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
+      CompiledItemStack compiledItem = new ItemStackCompiler(capabilities).compile(spec, itemConfig.getCurrentPath());
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin != null) {
+         for (CompatibilityWarning warning : compiledItem.getWarnings()) {
+            plugin.warning("Config compatibility warning: " + warning.format());
+         }
+      }
+      return compiledItem.getItemStack();
+   }
+
+   private static ItemStack applySpawnEggMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!ItemMetadataService.isSpawnEgg(itemStack)) {
+         return itemStack;
+      }
+      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) || !NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_13)) {
+         return itemStack;
+      }
+
+      String mobId = itemConfig.getString("mob");
+      if (org.apache.commons.lang.StringUtils.isEmpty(mobId)) {
+         throw new MissingSpawnEggTypeException();
+      }
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_11)) {
+         mobId = "minecraft:" + mobId;
+      }
+
+      NBTItem nbtItem = new NBTItem(itemStack);
+      nbtItem.addCompound("EntityTag");
+      NBTCompound entityTag = nbtItem.getCompound("EntityTag");
+      entityTag.setString("id", mobId);
+      if (itemConfig.getInt("mobType") != 0) {
+         entityTag.setInteger("Type", itemConfig.getInt("mobType"));
+      }
+      return nbtItem.getItem();
+   }
+
+   private static ItemStack applyPotionMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)
+            || !ArrayUtils.contains(MATERIALS_WITH_POTION_META, itemStack.getType().name())
+            || !itemConfig.contains("potion")) {
+         return itemStack;
+      }
+
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
+         return applyOminousBottleMeta(itemConfig, itemStack);
+      }
+
+      PotionMeta potionMeta = (PotionMeta) itemStack.getItemMeta();
+      PotionType potionType = parsePotionType(itemConfig.getString("potion.type", "INSTANT_HEAL"));
+      boolean modernPotionMeta = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21)
+            || (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(2));
+      if (modernPotionMeta) {
+         potionMeta.setBasePotionType(potionType);
+      } else {
+         boolean extended = itemConfig.getBoolean("potion.extended", false);
+         boolean upgraded = itemConfig.getInt("potion.level", 0) > 1;
+         potionMeta.setBasePotionData(new PotionData(potionType, extended, upgraded));
+      }
+
+      Color potionColor = ColorUtils.getColor(itemConfig.getString("potion.color"));
+      if (potionColor != null) {
+         potionMeta.setColor(potionColor);
+      }
+
+      itemStack.setItemMeta(potionMeta);
+      return itemStack;
+   }
+
+   private static ItemStack applyOminousBottleMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!itemConfig.contains("potion.level")) {
+         return itemStack;
+      }
+
+      int amplifier = Math.max(0, Math.min(itemConfig.getInt("potion.level", 1) - 1, 4));
+      try {
+         Class<?> metaClass = Class.forName("org.bukkit.inventory.meta.OminousBottleMeta");
+         ItemMeta itemMeta = itemStack.getItemMeta();
+         Method setAmplifier = metaClass.getMethod("setAmplifier", Integer.TYPE);
+         setAmplifier.invoke(itemMeta, amplifier);
+         itemStack.setItemMeta(itemMeta);
+         return itemStack;
+      } catch (Exception exception) {
+         throw new RuntimeException(exception);
+      }
+   }
+
+   private static PotionType parsePotionType(String potionTypeName) {
+      try {
+         return PotionType.valueOf(potionTypeName.toUpperCase());
+      } catch (IllegalArgumentException exception) {
+         throw new PotionLoadException(exception.getMessage());
+      }
+   }
+
+   private static ItemStack applyPlayerHeadMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!ItemMetadataService.isPlayerHead(itemStack)) {
+         return itemStack;
+      }
+
+      String skin = itemConfig.getString("skin");
+      if (org.apache.commons.lang.StringUtils.isNotEmpty(skin)) {
+         itemStack = applyHeadSkin(itemStack, skin);
+      }
+
+      String skullOwner = getStringAlias(itemConfig, "skullOwner", "skullowner", "owner", "headOwner");
+      if (org.apache.commons.lang.StringUtils.isNotEmpty(skullOwner)) {
+         if (containsPlaceholders(skullOwner)) {
+            itemStack = ItemNbtService.storeDynamicSkullOwner(itemStack, skullOwner);
+         } else {
+            SkullMeta skullMeta = (SkullMeta) itemStack.getItemMeta();
+            skullMeta.setOwner(skullOwner);
+            itemStack.setItemMeta(skullMeta);
+         }
+      }
+      return itemStack;
+   }
+
+   private static ItemStack applyHeadSkin(ItemStack itemStack, String skin) {
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20)) {
+         try {
+            PlayerProfile profile = Bukkit.createPlayerProfile(Constants.BASE64_HEADS_PROFILE_UUID, Constants.BASE64_HEADS_PROFILE_NAME);
+            PlayerTextures textures = profile.getTextures();
+            textures.setSkin(new URL(StringUtils.extractPlayerSkinUrl(skin)));
+            profile.setTextures(textures);
+            SkullMeta skullMeta = (SkullMeta) itemStack.getItemMeta();
+            skullMeta.setOwnerProfile(profile);
+            itemStack.setItemMeta(skullMeta);
+            return itemStack;
+         } catch (NullPointerException | MalformedURLException exception) {
+            throw new InvalidBase64SkinException();
+         }
+      }
+
+      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_8) ? NmsUtils.setHeadSkin(itemStack, skin) : itemStack;
+   }
+
+   private static ItemStack applyBannerMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_8) || !ItemMetadataService.isBanner(itemStack)) {
+         return itemStack;
+      }
+
+      BannerMeta bannerMeta = (BannerMeta) itemStack.getItemMeta();
+      if (NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_13)) {
+         bannerMeta.setBaseColor(getDyeColor(itemConfig.getString("color", "BLACK")));
+      }
+
+      ConfigurationSection patternsConfig = itemConfig.getConfigurationSection("patterns");
+      if (patternsConfig == null) {
+         return itemStack;
+      }
+
+      for (String patternKey : patternsConfig.getKeys(false)) {
+         try {
+            DyeColor color = getDyeColor(patternsConfig.getString(patternKey + ".color", "BLACK"));
+            PatternType patternType = PatternType.valueOf(patternsConfig.getString(patternKey + ".type", "BASE"));
+            bannerMeta.addPattern(new Pattern(color, patternType));
+         } catch (IllegalArgumentException ignored) {
+            // Invalid banner patterns are ignored to preserve legacy behavior.
+         }
+      }
+
+      itemStack.setItemMeta(bannerMeta);
+      return itemStack;
+   }
+
+   private static ItemStack applyShieldMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) || !ItemMetadataService.isShield(itemStack)) {
+         return itemStack;
+      }
+
+      BlockStateMeta blockStateMeta = (BlockStateMeta) itemStack.getItemMeta();
+      if (!(blockStateMeta.getBlockState() instanceof Banner)) {
+         return itemStack;
+      }
+
+      Banner banner = (Banner) blockStateMeta.getBlockState();
+      banner.setBaseColor(getDyeColor(itemConfig.getString("color", "BLACK")));
+      ConfigurationSection patternsConfig = itemConfig.getConfigurationSection("patterns");
+      if (patternsConfig != null) {
+         for (String patternKey : patternsConfig.getKeys(false)) {
+            try {
+               DyeColor color = getDyeColor(patternsConfig.getString(patternKey + ".color", "BLACK"));
+               PatternType patternType = PatternType.valueOf(patternsConfig.getString(patternKey + ".type", "BASE"));
+               banner.addPattern(new Pattern(color, patternType));
+               banner.update();
+            } catch (IllegalArgumentException ignored) {
+               // Invalid shield patterns are ignored to preserve legacy behavior.
+            }
+         }
+      }
+
+      blockStateMeta.setBlockState(banner);
+      itemStack.setItemMeta(blockStateMeta);
+      return itemStack;
+   }
+
+   private static ItemStack applyFireworkMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!ItemMetadataService.isFirework(itemStack)) {
+         return itemStack;
+      }
+
+      FireworkMeta fireworkMeta = (FireworkMeta) itemStack.getItemMeta();
+      ConfigurationSection effectsConfig = itemConfig.getConfigurationSection("fireworkEffects");
+      if (effectsConfig != null) {
+         for (String effectKey : effectsConfig.getKeys(false)) {
+            fireworkMeta.addEffect(buildFireworkEffect(effectsConfig, effectKey));
+         }
+      }
+
+      int fireworkPower = itemConfig.getInt("fireworkPower");
+      if (fireworkPower >= 1 && fireworkPower <= 4) {
+         fireworkMeta.setPower(fireworkPower);
+      }
+
+      itemStack.setItemMeta(fireworkMeta);
+      return itemStack;
+   }
+
+   private static FireworkEffect buildFireworkEffect(ConfigurationSection effectsConfig, String effectKey) {
+      FireworkEffect.Builder builder = FireworkEffect.builder();
+      builder.with(Type.valueOf(effectsConfig.getString(effectKey + ".type").toUpperCase()));
+      for (String color : effectsConfig.getStringList(effectKey + ".colors")) {
+         builder.withColor(getFireworkColor(color));
+      }
+      for (String fadeColor : effectsConfig.getStringList(effectKey + ".fadeColors")) {
+         builder.withFade(getFireworkColor(fadeColor));
+      }
+      if (effectsConfig.getBoolean(effectKey + ".flicker")) {
+         builder.withFlicker();
+      }
+      if (effectsConfig.getBoolean(effectKey + ".trail")) {
+         builder.withTrail();
+      }
+      return builder.build();
+   }
+
+   private static ItemStack applyFireworkStarMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!ItemMetadataService.isFireworkStar(itemStack)) {
+         return itemStack;
+      }
+
+      FireworkEffect.Builder builder = FireworkEffect.builder();
+      String color = itemConfig.getString("fireworkColor");
+      if (org.apache.commons.lang.StringUtils.isNotEmpty(color)) {
+         builder.withColor(getFireworkColor(color));
+      }
+      String fadeColor = itemConfig.getString("fireworkFadeColor");
+      if (org.apache.commons.lang.StringUtils.isNotEmpty(fadeColor)) {
+         builder.withFade(getFireworkColor(fadeColor));
+      }
+
+      try {
+         FireworkEffectMeta fireworkEffectMeta = (FireworkEffectMeta) itemStack.getItemMeta();
+         fireworkEffectMeta.setEffect(builder.build());
+         itemStack.setItemMeta(fireworkEffectMeta);
+      } catch (IllegalStateException ignored) {
+         // Preserve previous behavior: invalid/incomplete firework star effects are ignored.
+      }
+      return itemStack;
+   }
+
+   private static ItemStack applyLeatherColor(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!ArrayUtils.contains(LEATHER_ARMOR_MATERIALS, itemStack.getType().name())) {
+         return itemStack;
+      }
+
+      Color color = ColorUtils.getColor(itemConfig.getString("color"));
+      if (color != null) {
+         LeatherArmorMeta armorMeta = (LeatherArmorMeta) itemStack.getItemMeta();
+         armorMeta.setColor(color);
+         itemStack.setItemMeta(armorMeta);
+      }
+      return itemStack;
+   }
+
+   private static ItemStack applyGoatHornMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_19) || !ItemMetadataService.isGoatHorn(itemStack)) {
+         return itemStack;
+      }
+
+      String instrumentKey = itemConfig.getString("musicInstrument");
+      if (org.apache.commons.lang.StringUtils.isEmpty(instrumentKey)) {
+         return itemStack;
+      }
+
+      MusicInstrument instrument = findMusicInstrument(instrumentKey);
+      if (instrument == null) {
+         throw new InvalidMusicInstrumentException();
+      }
+
+      MusicInstrumentMeta instrumentMeta = (MusicInstrumentMeta) itemStack.getItemMeta();
+      instrumentMeta.setInstrument(instrument);
+      itemStack.setItemMeta(instrumentMeta);
+      return itemStack;
+   }
+
+   private static MusicInstrument findMusicInstrument(String instrumentKey) {
+      for (MusicInstrument instrument : MusicInstrument.values()) {
+         if (instrument.getKey().getKey().equalsIgnoreCase(instrumentKey)) {
+            return instrument;
+         }
+      }
+      return null;
+   }
+
+   private static ItemStack applyArmorTrim(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!itemConfig.isConfigurationSection("armorTrim")
+            || !NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20)
+            || !ItemMetadataService.isArmorPiece(itemStack)) {
+         return itemStack;
+      }
+
+      try {
+         TrimMaterial trimMaterial = Registry.TRIM_MATERIAL.get(NamespacedKey.minecraft(itemConfig.getString("armorTrim.material", "").toLowerCase()));
+         TrimPattern trimPattern = Registry.TRIM_PATTERN.get(NamespacedKey.minecraft(itemConfig.getString("armorTrim.pattern", "").toLowerCase()));
+         if (trimMaterial == null || trimPattern == null) {
+            throw new InvalidArmorTrimException();
+         }
+
+         ArmorMeta armorMeta = (ArmorMeta) itemStack.getItemMeta();
+         armorMeta.setTrim(new ArmorTrim(trimMaterial, trimPattern));
+         itemStack.setItemMeta(armorMeta);
+         return itemStack;
+      } catch (IllegalArgumentException exception) {
+         throw new InvalidArmorTrimException();
+      }
+   }
+
+   private static ItemStack applyEnchantments(ConfigurationSection itemConfig, ItemStack itemStack) {
+      List<String> enchantments = itemConfig.getStringList("enchantments");
+      if (CollectionUtils.isEmpty(enchantments)) {
+         return itemStack;
+      }
+
+      for (String enchantmentConfig : enchantments) {
+         applyEnchantment(itemStack, enchantmentConfig);
+      }
+      return itemStack;
+   }
+
+   private static void applyEnchantment(ItemStack itemStack, String enchantmentConfig) {
+      String[] parts = enchantmentConfig.split(":");
+      if (parts.length < 2) {
+         return;
+      }
+
+      Enchantment enchantment;
+      try {
+         enchantment = EnchantmentNames.getEnchantment(parts[0]);
+      } catch (IllegalArgumentException exception) {
+         throw new InvalidEnchantmentException();
+      }
+
+      int level;
+      try {
+         level = Integer.parseInt(parts[1]);
+      } catch (NumberFormatException exception) {
+         throw new InvalidEnchantmentException();
+      }
+
+      if (itemStack.getType() == Material.ENCHANTED_BOOK) {
+         EnchantmentStorageMeta storageMeta = (EnchantmentStorageMeta) itemStack.getItemMeta();
+         storageMeta.addStoredEnchant(enchantment, level, true);
+         itemStack.setItemMeta(storageMeta);
+      } else {
+         itemStack.addUnsafeEnchantment(enchantment, level);
+      }
+   }
+
+   private static ItemStack applySpawnerMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!ItemMetadataService.isSpawner(itemStack)) {
+         return itemStack;
+      }
+
+      String mob = itemConfig.getString("mob");
+      if (mob == null) {
+         return itemStack;
+      }
+
+      try {
+         EntityType entityType = EntityType.valueOf(mob.toUpperCase());
+         return ZaminShopPlugin.getInstance().getSpawnerManager().getSpawnerItem(entityType);
+      } catch (IllegalArgumentException exception) {
+         throw new InvalidSpawnerEntityTypeException();
+      }
+   }
+
+   private static ItemStack applyDisplayMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (itemStack == null || itemStack.getType() == Material.AIR) {
+         return itemStack;
+      }
+
+      ItemMeta itemMeta = itemStack.getItemMeta();
+      if (itemMeta == null) {
+         return itemStack;
+      }
+
+      List<String> lore = itemConfig.getStringList("lore");
+      if (CollectionUtils.isNotEmpty(lore)) {
+         itemMeta.setLore(ChatUtils.fixColors(lore));
+      }
+
+      String displayName = itemConfig.getString("name");
+      if (org.apache.commons.lang.StringUtils.isNotEmpty(displayName)) {
+         itemMeta.setDisplayName(ChatUtils.fixColors(displayName));
+      }
+
+      applyItemFlags(itemConfig, itemMeta);
+      if (itemConfig.getBoolean("unbreakable")) {
+         setUnbreakable(itemMeta);
+      }
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14) && itemConfig.isSet("model")) {
+         itemMeta.setCustomModelData(parseModel(itemConfig.getString("model")));
+      }
+
+      itemStack.setItemMeta(itemMeta);
+      return itemStack;
+   }
+
+   private static void applyItemFlags(ConfigurationSection itemConfig, ItemMeta itemMeta) {
+      List<String> flagNames = itemConfig.getStringList("flags");
+      if (CollectionUtils.isEmpty(flagNames)) {
+         return;
+      }
+
+      List<ItemFlag> flags = new ArrayList<>();
+      for (String flagName : flagNames) {
+         try {
+            flags.add(ItemFlag.valueOf(flagName.toUpperCase()));
+         } catch (IllegalArgumentException exception) {
+            throw new InvalidItemFlagException();
+         }
+      }
+
+      itemMeta.addItemFlags(flags.toArray(new ItemFlag[0]));
+      boolean supportsAttributeModifierReset = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21)
+            || (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(4));
+      if (supportsAttributeModifierReset && flags.contains(ItemFlag.HIDE_ATTRIBUTES)) {
+         itemMeta.setAttributeModifiers(ImmutableMultimap.of());
+      }
+   }
+
+   private static int parseModel(String model) {
+      try {
+         return Integer.parseInt(model);
+      } catch (NumberFormatException exception) {
+         throw new InvalidModelException();
+      }
+   }
+
+   private static ItemStack applyGlow(ConfigurationSection itemConfig, ItemStack itemStack) {
+      if (!itemConfig.getBoolean("glow", false) || !itemStack.getEnchantments().isEmpty()) {
+         return itemStack;
+      }
+
+      Enchantment glowEnchantment = itemStack.getType().name().contains("ROD") ? Enchantment.SILK_TOUCH : Enchantment.LURE;
+      itemStack.addUnsafeEnchantment(glowEnchantment, 1);
+      ItemMeta itemMeta = itemStack.getItemMeta();
+      itemMeta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+      itemStack.setItemMeta(itemMeta);
+      return itemStack;
+   }
+
+   private static void setUnbreakable(ItemMeta itemMeta) {
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)) {
+         itemMeta.setUnbreakable(true);
+         return;
+      }
+
+      try {
+         Method spigotMethod = ItemMeta.class.getDeclaredMethod("spigot");
+         spigotMethod.setAccessible(true);
+         Object spigotMeta = spigotMethod.invoke(itemMeta);
+         Method setUnbreakableMethod = spigotMeta.getClass().getDeclaredMethod("setUnbreakable", Boolean.TYPE);
+         setUnbreakableMethod.setAccessible(true);
+         setUnbreakableMethod.invoke(spigotMeta, true);
+      } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException exception) {
+         throw new ItemLoadException("Failed to set unbreakable tag on an item");
+      }
+   }
+
+   private static String getStringAlias(ConfigurationSection section, String... keys) {
+      for (String key : keys) {
+         String value = section.getString(key);
+         if (org.apache.commons.lang.StringUtils.isNotEmpty(value)) {
+            return value;
+         }
+      }
+      return null;
+   }
+
+   private static boolean containsPlaceholders(String value) {
+      return value != null && value.contains("%");
+   }
+
+   private static DyeColor getDyeColor(String colorName) {
+      try {
+         return DyeColor.valueOf(colorName.toUpperCase());
+      } catch (IllegalArgumentException exception) {
+         throw new InvalidDyeColorException();
+      }
+   }
+
+   private static Color getFireworkColor(String colorName) {
+      return getDyeColor(colorName).getFireworkColor();
+   }
+}

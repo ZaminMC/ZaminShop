@@ -1,0 +1,100 @@
+package com.zamin.zaminshop.feature.shop;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
+import com.zamin.zaminshop.gui.menu.MenuSession;
+import com.zamin.zaminshop.gui.menu.ShopMenuSession;
+import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.sound.SoundAction;
+import com.zamin.zaminshop.util.InventoryUtils;
+import java.util.Collections;
+import java.util.logging.Level;
+import org.bukkit.entity.Player;
+
+public class ShopOpenService {
+
+    private final ZaminShopPlugin plugin;
+    private final ShopManager shopManager;
+    private final ShopPermissionService permissionService;
+
+    public ShopOpenService(ZaminShopPlugin plugin, ShopManager shopManager, ShopPermissionService permissionService) {
+        this.plugin = plugin;
+        this.shopManager = shopManager;
+        this.permissionService = permissionService;
+    }
+
+    public void openShopMenu(Player player, String shopId, boolean directAccess) {
+        openShopMenu(player, shopId, 1, directAccess);
+    }
+
+    public void openShopMenu(Player player, String shopId, int page, boolean directAccess) {
+        Shop shop = shopManager.getShopById(shopId);
+        if (shop == null) {
+            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopId));
+            return;
+        }
+        openShopMenu(player, shop, page, directAccess);
+    }
+
+    public void openShopMenu(Player player, Shop shop, boolean directAccess) {
+        openShopMenu(player, shop, 1, directAccess);
+    }
+
+    public void openShopMenu(Player player, Shop shop, int page, boolean directAccess) {
+        if (!shopManager.areShopsLoaded()) {
+            player.sendMessage(plugin.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+            return;
+        }
+
+        if (directAccess && shop.isDenyDirectAccess()) {
+            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NODIRECTACCESSTOSHOP.toString()
+                    .replace("%shop%", shop.getName(page).replace("%page%", String.valueOf(page))));
+            return;
+        }
+
+        if (page > shop.getPages()) {
+            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDPAGE.toString()
+                    .replace("%shop%", shop.getName(page).replace("%page%", String.valueOf(page)))
+                    .replace("%page%", String.valueOf(page)));
+            return;
+        }
+
+        PlayerData playerData = getPlayerData(player);
+        if (playerData == null) {
+            return;
+        }
+
+        if (!playerData.canBypassShopAccessForCurrentMenu()
+                && (directAccess || !Settings.disableSudoShopPermissionCheck)
+                && !shop.hasAccess(player)) {
+            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESSTOSHOP.toString()
+                    .replace("%shop%", shop.getName(page).replace("%page%", "1")));
+            return;
+        }
+
+        if (plugin.getPlaceholderContextService() != null) {
+            plugin.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SHOP.name(), shop, page, null);
+        }
+
+        if (!permissionService.hasWorldBypass(player) && permissionService.isWorldBlocked(player, shop)) {
+            player.sendMessage(Lang.MSG_WORLDBLACKLISTED.toMsg().replace("%shop%", shop.getName()));
+            return;
+        }
+
+        plugin.getSoundManager().playSound(player, SoundAction.SHOP_OPEN);
+        ShopMenuSession session = new ShopMenuSession(player, playerData, MenuSession.MenuType.SHOP, shop, Collections.emptyMap(), page);
+        InventoryUtils.openInventory(player, playerData, shopManager.renderShopInventory(player, session), session);
+    }
+
+    private PlayerData getPlayerData(Player player) {
+        try {
+            return plugin.getPlayerManager().getPlayerData(player);
+        } catch (PlayerDataNotLoadedException exception) {
+            plugin.getLogger().log(Level.WARNING, "Tried to open a shop before player data was loaded for " + player.getName() + ".", exception);
+            player.sendMessage(Lang.MSG_ERROR.toMsg());
+            return null;
+        }
+    }
+}
