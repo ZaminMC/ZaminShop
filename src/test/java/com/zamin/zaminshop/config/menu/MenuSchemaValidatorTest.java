@@ -129,4 +129,28 @@ class MenuSchemaValidatorTest {
       assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("duplicate slot 12")));
       assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("outside menu size")));
    }
+
+   @Test
+   void shopItemsCanUsePaginationSlotsWithoutExplicitSlotKeys() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Blocks'\n" +
+            "size: 54\n" +
+            "pagination:\n" +
+            "  shop-item-slots:\n" +
+            "    single-page:\n" +
+            "      - '10-16'\n" +
+            "      - '19-25'\n" +
+            "items:\n" +
+            "  stone:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: STONE\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n"));
+
+      MenuValidationReport report = this.validator.validate("shops/blocks.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getLocation() != null && diagnostic.getLocation().endsWith(".slot")));
+   }
 }

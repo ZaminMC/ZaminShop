@@ -22,6 +22,7 @@ class ShopOpenServiceTest {
       ShopOpenService service = new ShopOpenService(mock(ZaminShopPlugin.class), mock(ShopManager.class), mock(ShopPermissionService.class));
       Shop shop = newShop("blocks", "survival");
       ShopMenuSession source = new ShopMenuSession(null, null, MenuSession.MenuType.SHOP, shop, Collections.emptyMap(), 1);
+      source.setShopPackId("survival");
       source.setPreviousMenuType(MenuSession.MenuType.MAIN);
       source.setPreviousShopPackId("survival");
 
@@ -40,6 +41,7 @@ class ShopOpenServiceTest {
       Shop sourceShop = newShop("blocks", "survival");
       Shop targetShop = newShop("ores", "survival");
       ShopMenuSession source = new ShopMenuSession(null, null, MenuSession.MenuType.SHOP, sourceShop, Collections.emptyMap(), 2);
+      source.setShopPackId("survival");
 
       ShopMenuSession target = new ShopMenuSession(null, null, MenuSession.MenuType.SHOP, targetShop, Collections.emptyMap(), 1);
       invokeApplyBackTarget(service, target, source);

@@ -1,5 +1,13 @@
 menu_title: "%zaminshop_shop_tools_title%"
 rows: 6
+
+pagination:
+  shop-item-slots:
+    - 10-16
+    - 19-25
+    - 28-34
+    - 37-43
+
 items:
   filler:
     type: CUSTOM
@@ -128,6 +136,15 @@ items:
     buy-price: 150
     sell-price: 30
     slot: 31
+  previous-page:
+    type: PREVIOUS_PAGE
+    material: ARROW
+    slot: 48
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    left_click_actions:
+      - "[previous_page]"
+    priority: 50
   back:
     type: BACK
     material: BARRIER
@@ -135,4 +152,13 @@ items:
     display-name: "&cBack"
     left_click_actions:
       - "[back]"
+    priority: 50
+  next-page:
+    type: NEXT_PAGE
+    material: ARROW
+    slot: 50
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    left_click_actions:
+      - "[next_page]"
     priority: 50

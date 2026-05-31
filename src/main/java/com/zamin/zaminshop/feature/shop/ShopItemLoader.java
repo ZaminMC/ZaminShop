@@ -12,12 +12,13 @@ import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElement;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElementType;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
+import com.zamin.zaminshop.gui.pagination.PaginationLayout;
 import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
-import com.zamin.zaminshop.util.ListUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -47,6 +48,7 @@ final class ShopItemLoader {
       }
 
       List<ShopItem> loadedShopItems = new ArrayList<ShopItem>();
+      List<ShopItem> paginatedShopItems = new ArrayList<ShopItem>();
       List<String> deferredItemIds = new ArrayList<String>();
       for(String itemId : itemsSection.getKeys(false)) {
          if ("filler".equalsIgnoreCase(itemId)) {
@@ -59,23 +61,28 @@ final class ShopItemLoader {
             continue;
          }
 
-         this.addLoadedShopItems(shop, itemId, itemSection, source, report, loadedShopItems, stats, availableShops);
+         this.addLoadedShopItems(shop, itemId, itemSection, source, report, loadedShopItems, paginatedShopItems, stats, availableShops);
       }
 
-      shop.setShopItems(loadedShopItems);
       for(String deferredItemId : deferredItemIds) {
-         this.addLoadedShopItems(shop, deferredItemId, itemsSection.getConfigurationSection(deferredItemId), source, report, loadedShopItems, stats, availableShops);
+         this.addLoadedShopItems(shop, deferredItemId, itemsSection.getConfigurationSection(deferredItemId), source, report, loadedShopItems, paginatedShopItems, stats, availableShops);
       }
 
+      this.assignPaginatedShopItemSlots(shop, paginatedShopItems);
+      loadedShopItems.addAll(paginatedShopItems);
       this.warnDuplicateItemSlots(shop, loadedShopItems);
       shop.setShopItems(loadedShopItems);
       return stats;
    }
 
-   private void addLoadedShopItems(Shop shop, String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report, List<ShopItem> loadedShopItems, ShopLoadStats stats, Set<Shop> availableShops) {
+   private void addLoadedShopItems(Shop shop, String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report, List<ShopItem> loadedShopItems, List<ShopItem> paginatedShopItems, ShopLoadStats stats, Set<Shop> availableShops) {
       List<ShopItem> shopItems = this.loadShopItem(shop, itemId, itemSection, source, report, availableShops);
       if (shopItems != null) {
-         loadedShopItems.addAll(shopItems);
+         if (this.usesPaginatedShopLayout(shop, shopItems)) {
+            paginatedShopItems.addAll(shopItems);
+         } else {
+            loadedShopItems.addAll(shopItems);
+         }
          stats.markLoaded(shopItems.size());
       } else {
          stats.markSkipped();
@@ -125,9 +132,10 @@ final class ShopItemLoader {
          return null;
       }
 
-      List<Integer> pages = this.readShopItemPages(itemSection);
-      List<Integer> slots = this.readShopItemSlots(itemSection);
-      if (slots.isEmpty()) {
+      boolean paginatedByLayout = this.usesPaginatedShopLayout(shop, itemType);
+      List<Integer> pages = paginatedByLayout ? Arrays.asList(1) : this.readShopItemPages(itemSection);
+      List<Integer> slots = paginatedByLayout ? Arrays.asList(-1) : this.readShopItemSlots(itemSection);
+      if (!paginatedByLayout && slots.isEmpty()) {
          report.warn(source.describe("items." + itemId + ".slot"), "missing slot definition, item skipped.");
          return null;
       }
@@ -175,12 +183,6 @@ final class ShopItemLoader {
    }
 
    private List<Integer> readShopItemPages(ConfigurationSection itemSection) {
-      if (itemSection.isList("pages")) {
-         return ListUtils.getIntegerListFromStringList(itemSection.getStringList("pages")).validList;
-      }
-      if (itemSection.isInt("page")) {
-         return Arrays.asList(itemSection.getInt("page"));
-      }
       return Arrays.asList(1);
    }
 
@@ -445,6 +447,51 @@ final class ShopItemLoader {
          }
       }
       return expandedItems;
+   }
+
+   private void assignPaginatedShopItemSlots(Shop shop, List<ShopItem> paginatedShopItems) {
+      if (paginatedShopItems.isEmpty()) {
+         return;
+      }
+
+      PaginationLayout layout = shop.getMenuDefinition() == null ? PaginationLayout.empty() : shop.getMenuDefinition().getPaginationLayout();
+      PaginationLayout.PageWindow initialWindow = layout.windowFor("shop-item-slots", 0, paginatedShopItems.size(), Collections.emptyList());
+      if (initialWindow.getSlots().isEmpty()) {
+         return;
+      }
+
+      for(int requestedPage = 0; requestedPage <= initialWindow.getMaxPage(); requestedPage++) {
+         PaginationLayout.PageWindow window = layout.windowFor("shop-item-slots", requestedPage, paginatedShopItems.size(), Collections.emptyList());
+         List<Integer> pageSlots = window.getSlots();
+         int pageOffset = 0;
+         for(int itemIndex = window.getStart(); itemIndex < window.getEnd() && pageOffset < pageSlots.size(); itemIndex++) {
+            ShopItem item = paginatedShopItems.get(itemIndex);
+            item.setPage(window.getPage() + 1);
+            item.setSlot(pageSlots.get(pageOffset++));
+         }
+      }
+   }
+
+   private boolean usesPaginatedShopLayout(Shop shop, List<ShopItem> shopItems) {
+      if (shopItems == null || shopItems.isEmpty()) {
+         return false;
+      }
+
+      for(ShopItem shopItem : shopItems) {
+         if (!this.usesPaginatedShopLayout(shop, shopItem.getType())) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   private boolean usesPaginatedShopLayout(Shop shop, ShopItemType itemType) {
+      return itemType != null && this.isPaginatedTransactionalType(itemType) && shop != null && shop.getMenuDefinition() != null && shop.getMenuDefinition().getPaginationLayout().hasFamily("shop-item-slots");
+   }
+
+   private boolean isPaginatedTransactionalType(ShopItemType itemType) {
+      return itemType == ShopItemType.ITEM || itemType == ShopItemType.PERMISSION || itemType == ShopItemType.ENCHANTMENT || itemType == ShopItemType.COMMAND;
    }
 
    private ShopItemType resolveShopItemType(String rawType) {

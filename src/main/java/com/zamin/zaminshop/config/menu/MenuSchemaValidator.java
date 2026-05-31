@@ -190,7 +190,7 @@ public class MenuSchemaValidator {
    private void validateSlots(String filePath, String prefix, ConfigurationSection item, int menuSize, MenuValidationReport report, String type, Set<String> paginationFamilies) {
       boolean hasSlot = item.contains("slot");
       boolean hasSlots = item.contains("slots");
-      boolean suppliedByPagination = this.isDynamicListType(type) && paginationFamilies.contains(this.dynamicPaginationKey(type));
+      boolean suppliedByPagination = this.paginationSuppliesSlots(type, paginationFamilies);
       if (!hasSlot && !hasSlots) {
          if (!suppliedByPagination) {
             report.addWarning(filePath, prefix + ".slot", "slot or slots must be provided. This item will be skipped.");
@@ -264,6 +264,18 @@ public class MenuSchemaValidator {
 
    private boolean isDynamicListType(String type) {
       return "FAVORITE_ITEM".equals(type) || "RECENT_ITEM".equals(type) || "SEARCH_ITEM".equals(type);
+   }
+
+   private boolean paginationSuppliesSlots(String type, Set<String> paginationFamilies) {
+      if (paginationFamilies == null || paginationFamilies.isEmpty()) {
+         return false;
+      }
+
+      if ("SHOP_ITEM".equals(type)) {
+         return paginationFamilies.contains("shop-item-slots");
+      }
+
+      return this.isDynamicListType(type) && paginationFamilies.contains(this.dynamicPaginationKey(type));
    }
 
    private String dynamicPaginationKey(String type) {

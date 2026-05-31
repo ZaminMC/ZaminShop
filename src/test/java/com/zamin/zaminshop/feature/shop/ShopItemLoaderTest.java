@@ -1,25 +1,56 @@
 package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.gui.click.GuiClickActions;
-import com.zamin.zaminshop.feature.shop.item.ShopItem;
-import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
+import com.zamin.zaminshop.gui.pagination.PaginationLayout;
+import com.zamin.zaminshop.service.item.ItemManager;
 import java.io.StringReader;
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import org.bukkit.Material;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import org.mockito.MockedStatic;
 
 class ShopItemLoaderTest {
+   private ZaminShopPlugin plugin;
+
+   @BeforeEach
+   void setUp() throws Exception {
+      this.plugin = mock(ZaminShopPlugin.class);
+      ItemManager itemManager = mock(ItemManager.class);
+      when(this.plugin.getItemManager()).thenReturn(itemManager);
+      when(itemManager.loadItem(any())).thenAnswer(invocation -> {
+         ConfigurationSection itemConfig = invocation.getArgument(0);
+         Material material = Material.matchMaterial(itemConfig.getString("material", "STONE"));
+         return material == null ? null : new ItemStack(material, 1);
+      });
+      setPluginInstance(this.plugin);
+   }
+
+   @AfterEach
+   void tearDown() throws Exception {
+      setPluginInstance(null);
+   }
+
    @Test
    void missingSellPriceDisablesSellingWithoutNegativeConfigValue() throws Exception {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
@@ -27,8 +58,8 @@ class ShopItemLoaderTest {
       Method method = ShopItemLoader.class.getDeclaredMethod("readOptionalPrice", org.bukkit.configuration.ConfigurationSection.class, String.class, String.class, ShopLoadReport.class);
       method.setAccessible(true);
 
-      Double buyPrice = (Double)method.invoke(new ShopItemLoader(mock(ZaminShopPlugin.class)), yaml, "buy-price", "buy-price", new ShopLoadReport());
-      Double sellPrice = (Double)method.invoke(new ShopItemLoader(mock(ZaminShopPlugin.class)), yaml, "sell-price", "sell-price", new ShopLoadReport());
+      Double buyPrice = (Double)method.invoke(new ShopItemLoader(this.plugin), yaml, "buy-price", "buy-price", new ShopLoadReport());
+      Double sellPrice = (Double)method.invoke(new ShopItemLoader(this.plugin), yaml, "sell-price", "sell-price", new ShopLoadReport());
 
       assertEquals(50.0D, buyPrice);
       assertEquals(0.0D, sellPrice);
@@ -46,7 +77,7 @@ class ShopItemLoaderTest {
             "    buy-price: 10\n" +
             "    slot: 10\n"));
       Shop shop = newShop("blocks");
-      ShopLoadStats stats = new ShopItemLoader(mock(ZaminShopPlugin.class)).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      ShopLoadStats stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
 
       assertEquals(0, stats.getLoadedItems());
       assertEquals(1, stats.getSkippedItems());
@@ -77,11 +108,87 @@ class ShopItemLoaderTest {
             "    material: ARROW\n" +
             "    slot: 50\n"));
       Shop shop = newShop("blocks");
-      ShopLoadStats stats = new ShopItemLoader(mock(ZaminShopPlugin.class)).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      ShopLoadStats stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
 
       assertEquals(0, stats.getLoadedItems());
       assertEquals(0, stats.getSkippedItems());
       assertTrue(shop.getShopItems().isEmpty());
+   }
+
+   @Test
+   void shopItemsUsePaginationSlotFamilyInsteadOfLegacyPageAssignments() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Blocks'\n" +
+            "size: 54\n" +
+            "pagination:\n" +
+            "  shop-item-slots:\n" +
+            "    first-page:\n" +
+            "      - '10-11'\n" +
+            "    middle-page:\n" +
+            "      - '19-20'\n" +
+            "    last-page:\n" +
+            "      - '28-29'\n" +
+            "items:\n" +
+            "  first:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: STONE\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  second:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: DIRT\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  third:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: COBBLESTONE\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  fourth:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: SAND\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  fifth:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: GLASS\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  sixth:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: CLAY\n" +
+            "    amount: 1\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n"));
+      Shop shop = newShop("blocks");
+      shop.setMenuDefinition(new ZMenuDefinition("blocks", "&8Blocks", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.from(yaml)));
+
+      ShopLoadStats stats;
+      try (MockedStatic<ShopConfigItemStackReader> itemReader = org.mockito.Mockito.mockStatic(ShopConfigItemStackReader.class)) {
+         itemReader.when(() -> ShopConfigItemStackReader.load(any())).thenAnswer(invocation -> {
+            ConfigurationSection itemConfig = invocation.getArgument(0);
+            Material material = Material.matchMaterial(itemConfig.getString("material", "STONE"));
+            return new ItemStack(material == null ? Material.STONE : material, 1);
+         });
+         stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      }
+
+      assertEquals(6, stats.getLoadedItems());
+      assertEquals(3, shop.getPages());
+      assertNotNull(shop.getShopItem(1, 10));
+      assertNotNull(shop.getShopItem(1, 11));
+      assertNotNull(shop.getShopItem(2, 19));
+      assertNotNull(shop.getShopItem(2, 20));
+      assertNotNull(shop.getShopItem(3, 28));
+      assertNotNull(shop.getShopItem(3, 29));
+      assertEquals(Arrays.asList(10, 11), Arrays.asList(shop.getShopItem(1, 10).getSlot(), shop.getShopItem(1, 11).getSlot()));
+      assertEquals(Arrays.asList(19, 20), Arrays.asList(shop.getShopItem(2, 19).getSlot(), shop.getShopItem(2, 20).getSlot()));
+      assertEquals(Arrays.asList(28, 29), Arrays.asList(shop.getShopItem(3, 28).getSlot(), shop.getShopItem(3, 29).getSlot()));
    }
 
    private static Shop newShop(String id) {
@@ -90,5 +197,11 @@ class ShopItemLoaderTest {
 
    private static ShopConfigSource source(YamlConfiguration yaml) {
       return new ShopConfigSource(null, "shops/test.yml", "", yaml, "test");
+   }
+
+   private static void setPluginInstance(ZaminShopPlugin plugin) throws Exception {
+      Field instanceField = ZaminShopPlugin.class.getDeclaredField("instance");
+      instanceField.setAccessible(true);
+      instanceField.set(null, plugin);
    }
 }

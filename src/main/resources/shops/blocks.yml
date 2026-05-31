@@ -1,5 +1,13 @@
 menu_title: "%zaminshop_shop_blocks_title%"
 rows: 6
+
+pagination:
+  shop-item-slots:
+    - 10-16
+    - 19-25
+    - 28-34
+    - 37-43
+
 items:
   filler:
     type: CUSTOM
@@ -185,7 +193,6 @@ items:
     buy-price: 30
     sell-price: 3
     slot: 10
-    page: 2
   red_sandstone:
     type: SHOP_ITEM
     material: RED_SANDSTONE
@@ -194,7 +201,6 @@ items:
     buy-price: 30
     sell-price: 3
     slot: 11
-    page: 2
   glass:
     type: SHOP_ITEM
     material: GLASS
@@ -203,7 +209,6 @@ items:
     buy-price: 20
     sell-price: 4
     slot: 12
-    page: 2
   clay:
     type: SHOP_ITEM
     material: CLAY
@@ -212,7 +217,6 @@ items:
     buy-price: 40
     sell-price: 4
     slot: 13
-    page: 2
   terracotta:
     type: SHOP_ITEM
     material: TERRACOTTA
@@ -221,7 +225,6 @@ items:
     buy-price: 50
     sell-price: 5
     slot: 14
-    page: 2
   brick:
     type: SHOP_ITEM
     material: BRICK
@@ -230,7 +233,6 @@ items:
     buy-price: 70
     sell-price: 7
     slot: 15
-    page: 2
   obsidian:
     type: SHOP_ITEM
     material: OBSIDIAN
@@ -239,7 +241,6 @@ items:
     buy-price: 30
     sell-price: 3
     slot: 16
-    page: 2
   netherrack:
     type: SHOP_ITEM
     material: NETHERRACK
@@ -248,7 +249,6 @@ items:
     buy-price: 30
     sell-price: 3
     slot: 19
-    page: 2
   glowstone:
     type: SHOP_ITEM
     material: GLOWSTONE
@@ -257,7 +257,6 @@ items:
     buy-price: 50
     sell-price: 5
     slot: 20
-    page: 2
   soul_sand:
     type: SHOP_ITEM
     material: SOUL_SAND
@@ -266,7 +265,6 @@ items:
     buy-price: 30
     sell-price: 3
     slot: 21
-    page: 2
   nether_brick:
     type: SHOP_ITEM
     material: NETHER_BRICK
@@ -275,7 +273,6 @@ items:
     buy-price: 50
     sell-price: 5
     slot: 22
-    page: 2
   end_stone:
     type: SHOP_ITEM
     material: END_STONE
@@ -284,7 +281,6 @@ items:
     buy-price: 30
     sell-price: 3
     slot: 23
-    page: 2
   prismarine:
     type: SHOP_ITEM
     material: PRISMARINE
@@ -293,7 +289,6 @@ items:
     buy-price: 50
     sell-price: 5
     slot: 24
-    page: 2
   bookshelf:
     type: SHOP_ITEM
     material: BOOKSHELF
@@ -302,7 +297,6 @@ items:
     buy-price: 30
     sell-price: 6
     slot: 25
-    page: 2
   enchanting_table:
     type: SHOP_ITEM
     material: ENCHANTING_TABLE
@@ -311,7 +305,6 @@ items:
     buy-price: 100
     sell-price: 20
     slot: 31
-    page: 2
   previous-page:
     type: PREVIOUS_PAGE
     material: ARROW
