@@ -89,4 +89,24 @@ class ZMenuLoaderTest {
       assertFalse(gated.getViewRequirement().isEmpty());
       assertEquals("has permission", gated.getViewRequirement().getRules().get("perm").getType());
    }
+
+   @Test
+   void parsesOptionalDisplayPageForConfiguredItems() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Paged'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  page-two:\n" +
+            "    material: LIME_STAINED_GLASS_PANE\n" +
+            "    slot: 10\n" +
+            "    display-page: 2\n" +
+            "    priority: 5\n"));
+
+      ZMenuDefinition definition = this.loader.load("paged-menu", yaml);
+      ZMenuItemDefinition item = definition.getItems().get("page-two");
+
+      assertEquals(2, item.getDisplayPage());
+      assertFalse(item.isVisibleOnPage(1));
+      assertTrue(item.isVisibleOnPage(2));
+   }
 }

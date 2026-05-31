@@ -60,7 +60,7 @@ public class ZMenuLoader {
             }
 
             CanonicalItemSpec spec = hasRenderableItem(section) ? CanonicalItemSpec.fromConfig(remapItemSection(section)) : null;
-            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), metadata, section));
+            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), readDisplayPage(section), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), metadata, section));
          }
       }
 
@@ -238,7 +238,7 @@ public class ZMenuLoader {
 
    private static boolean isKnownItemKey(String key) {
       String normalized = key.toLowerCase(Locale.ROOT);
-      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
+      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("display_page") || normalized.equals("display-page") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
    }
 
    private static boolean isMetadataItemKey(String key) {
@@ -267,5 +267,21 @@ public class ZMenuLoader {
       }
 
       return "";
+   }
+
+   private static int readDisplayPage(ConfigurationSection section) {
+      if (section == null) {
+         return 0;
+      }
+
+      if (section.isInt("display-page")) {
+         return section.getInt("display-page");
+      }
+
+      if (section.isInt("display_page")) {
+         return section.getInt("display_page");
+      }
+
+      return 0;
    }
 }

@@ -67,6 +67,10 @@ public class ConfiguredShopMenuRenderer {
             continue;
          }
 
+         if (!item.isVisibleOnPage(page)) {
+            continue;
+         }
+
          boolean showWhenUnavailable = item.getSourceSection() != null && item.getSourceSection().getBoolean("show-when-unavailable", false);
          if ("NEXT_PAGE".equals(type) && page >= this.shop.getPages() && !showWhenUnavailable) {
             continue;

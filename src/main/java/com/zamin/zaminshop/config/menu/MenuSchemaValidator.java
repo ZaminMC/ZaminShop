@@ -22,7 +22,7 @@ import org.bukkit.configuration.ConfigurationSection;
 public class MenuSchemaValidator {
    private static final Set<String> DYNAMIC_LIST_PROVIDER_TYPES = setOf("FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM");
    private static final Set<String> ROOT_KEYS = setOf("menu_title", "open_command", "size", "rows", "update_interval", "refresh", "open_requirement", "open_actions", "close_actions", "pagination", "items");
-   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "slot", "slots", "display_name", "display-name", "lore", "priority", "update", "view_requirement", "view-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "damage", "data", "default", "modes", "current", "shop", "category", "custom-model-data", "custom_model_data", "model", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
+   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "slot", "slots", "display_name", "display-name", "display_page", "display-page", "lore", "priority", "update", "view_requirement", "view-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "damage", "data", "default", "modes", "current", "shop", "category", "custom-model-data", "custom_model_data", "model", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private static final Set<String> ITEM_TYPES = setOf("CUSTOM", "SHOP_ITEM", "SHOP_CATEGORY", "FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM", "SELL_SLOT", "SELL_ITEM", "SELL_SUMMARY", "PREVIOUS_PAGE", "NEXT_PAGE", "BACK", "SORT_CYCLE");
    private static final Set<String> CLICK_KEYS = setOf("left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private final SoundResolver soundResolver = createSoundResolver();
@@ -109,6 +109,7 @@ public class MenuSchemaValidator {
       }
 
       this.validateSlots(filePath, prefix, item, menuSize, report, type, paginationFamilies);
+      this.validateDisplayPage(filePath, prefix, item, report);
       this.validateClickActions(filePath, prefix, item, report);
       this.validatePlaceholderSyntax(filePath, prefix + ".display-name", item.isString("display-name") ? item.getString("display-name") : item.getString("display_name"), report, false);
       this.validatePlaceholderSyntax(filePath, prefix + ".lore", item.getStringList("lore"), report, false);
@@ -259,6 +260,23 @@ public class MenuSchemaValidator {
                report.addError(filePath, path, "duplicate slot " + slot + " is not allowed.");
             }
          }
+      }
+   }
+
+   private void validateDisplayPage(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      String key = item.contains("display-page") ? "display-page" : item.contains("display_page") ? "display_page" : null;
+      if (key == null) {
+         return;
+      }
+
+      Object value = item.get(key);
+      if (!(value instanceof Number)) {
+         report.addWarning(filePath, prefix + "." + key, key + " must be a positive number. This option will be ignored.");
+         return;
+      }
+
+      if (((Number)value).intValue() < 1) {
+         report.addWarning(filePath, prefix + "." + key, key + " must be at least 1. This option will be ignored.");
       }
    }
 

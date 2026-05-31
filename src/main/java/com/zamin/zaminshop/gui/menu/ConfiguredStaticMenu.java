@@ -48,6 +48,10 @@ public class ConfiguredStaticMenu {
             continue;
          }
 
+         if (!item.isVisibleOnPage(1)) {
+            continue;
+         }
+
          if (!this.requirementEvaluator.test(player, item.getViewRequirement(), new ZMenuContext(this.plugin, player, null, null, null, placeholders))) {
             continue;
          }

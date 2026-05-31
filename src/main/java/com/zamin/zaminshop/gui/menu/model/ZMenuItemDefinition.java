@@ -13,6 +13,7 @@ public class ZMenuItemDefinition {
    private final CanonicalItemSpec itemSpec;
    private final List<Integer> slots;
    private final int priority;
+   private final int displayPage;
    private final boolean update;
    private final boolean showWhenEmpty;
    private final ZRequirement viewRequirement;
@@ -20,12 +21,13 @@ public class ZMenuItemDefinition {
    private final Map<String, Object> metadata;
    private final ConfigurationSection sourceSection;
 
-   public ZMenuItemDefinition(String id, String type, CanonicalItemSpec itemSpec, List<Integer> slots, int priority, boolean update, boolean showWhenEmpty, ZRequirement viewRequirement, Map<String, List<String>> clickActions, Map<String, Object> metadata, ConfigurationSection sourceSection) {
+   public ZMenuItemDefinition(String id, String type, CanonicalItemSpec itemSpec, List<Integer> slots, int priority, int displayPage, boolean update, boolean showWhenEmpty, ZRequirement viewRequirement, Map<String, List<String>> clickActions, Map<String, Object> metadata, ConfigurationSection sourceSection) {
       this.id = id == null ? "" : id;
       this.type = type == null ? "CUSTOM" : type;
       this.itemSpec = itemSpec;
       this.slots = slots == null ? Collections.emptyList() : Collections.unmodifiableList(slots);
       this.priority = priority;
+      this.displayPage = Math.max(0, displayPage);
       this.update = update;
       this.showWhenEmpty = showWhenEmpty;
       this.viewRequirement = viewRequirement == null ? new ZRequirement(null, null) : viewRequirement;
@@ -52,6 +54,14 @@ public class ZMenuItemDefinition {
 
    public int getPriority() {
       return this.priority;
+   }
+
+   public int getDisplayPage() {
+      return this.displayPage;
+   }
+
+   public boolean isVisibleOnPage(int page) {
+      return this.displayPage <= 0 || this.displayPage == page;
    }
 
    public boolean isUpdate() {

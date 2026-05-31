@@ -153,4 +153,23 @@ class MenuSchemaValidatorTest {
       assertFalse(report.hasErrors());
       assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getLocation() != null && diagnostic.getLocation().endsWith(".slot")));
    }
+
+   @Test
+   void invalidDisplayPageIsRecoverableWarning() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Paged'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  page-two:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 10\n" +
+            "    display-page: 0\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertTrue(report.hasWarnings());
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getLocation() != null && diagnostic.getLocation().endsWith(".display-page")));
+   }
 }

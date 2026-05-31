@@ -151,6 +151,10 @@ public class ConfiguredListMenu {
             continue;
          }
 
+         if (!item.isVisibleOnPage(pageState.page + 1)) {
+            continue;
+         }
+
          if (!empty && item.isShowWhenEmpty()) {
             continue;
          }
