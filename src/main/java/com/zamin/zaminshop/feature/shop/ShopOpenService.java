@@ -26,11 +26,19 @@ public class ShopOpenService {
     }
 
     public void openShopMenu(Player player, String shopId, boolean directAccess) {
-        openShopMenu(player, shopId, 1, directAccess);
+        openShopMenu(player, shopId, null, 1, directAccess);
     }
 
     public void openShopMenu(Player player, String shopId, int page, boolean directAccess) {
-        Shop shop = shopManager.getShopById(shopId);
+        openShopMenu(player, shopId, null, page, directAccess);
+    }
+
+    public void openShopMenu(Player player, String shopId, String shopPackId, boolean directAccess) {
+        openShopMenu(player, shopId, shopPackId, 1, directAccess);
+    }
+
+    public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess) {
+        Shop shop = shopManager.resolveShop(shopId, shopPackId);
         if (shop == null) {
             player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopId));
             return;

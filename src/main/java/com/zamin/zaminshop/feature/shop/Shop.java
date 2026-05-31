@@ -22,6 +22,8 @@ import org.bukkit.inventory.ItemStack;
 
 public class Shop {
    private String id;
+   private String packId;
+   private String localId;
    private String name;
    private Map<Integer, String> namePerPage;
    private int size;
@@ -67,6 +69,22 @@ public class Shop {
 
    public void setId(String id) {
       this.id = id;
+   }
+
+   public String getPackId() {
+      return this.packId;
+   }
+
+   public void setPackId(String packId) {
+      this.packId = packId;
+   }
+
+   public String getLocalId() {
+      return this.localId;
+   }
+
+   public void setLocalId(String localId) {
+      this.localId = localId;
    }
 
    public String getName() {

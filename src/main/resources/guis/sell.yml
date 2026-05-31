@@ -90,7 +90,7 @@ items:
     - "&r"
     - "&e► Click here to open"
     left_click_actions:
-    - "[open] shop-directory"
+    - "[open] main"
 
   sell_menu:
     type: CUSTOM

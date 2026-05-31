@@ -1,0 +1,160 @@
+menu_title: "&rZaminShop"
+open_command:
+  - shop
+size: 54
+
+items:
+  filler:
+    type: CUSTOM
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-8
+      - 19
+      - 28
+      - 37
+      - 45-48
+      - 51-53
+    display-name: "&r"
+
+  selection:
+    type: CUSTOM
+    material: LIME_STAINED_GLASS_PANE
+    slot: 10
+    display-name: "&r"
+
+  server_shop:
+    type: CUSTOM
+    material: EMERALD
+    slot: 9
+    display-name: "&b&lServer Shop"
+    lore:
+      - "&r"
+      - "&fBuy blocks, gear, and more"
+      - "&fstock up on useful resources"
+      - "&fall in one convenient shop"
+      - "&r"
+      - "&bFeatures:"
+      - "&b▪ &fBuilding Blocks"
+      - "&b▪ &fMob Drops"
+      - "&b▪ &fMinerals"
+      - "&b▪ &fCombat items"
+      - "&b▪ &fFood and farming"
+
+  sell_menu:
+    type: CUSTOM
+    material: HOPPER
+    slot: 18
+    display-name: "&a&lSell Menu"
+    lore:
+      - "&r"
+      - "&fSell your items here through"
+      - "&fthe sell menu with just a"
+      - "&ffew clicks"
+      - "&r"
+      - "&e► Click here to open"
+    left_click_actions:
+      - "[open] sell"
+
+  favorite_menu:
+    type: CUSTOM
+    material: ENDER_CHEST
+    slot: 27
+    display-name: "&6&lFavorites"
+    lore:
+      - "&r"
+      - "&fView your favorite items or"
+      - "&fadd new ones by &bmiddle-clicking"
+      - "&rin the shop"
+      - "&r"
+      - "&e► Click here to open"
+    left_click_actions:
+      - "[open] favorites"
+
+  recent_menu:
+    type: CUSTOM
+    material: GOLD_INGOT
+    slot: 36
+    display-name: "&c&lRecently Bought"
+    lore:
+      - "&r"
+      - "&fView items you recently purchased"
+      - "&ffrom the shop all in one place"
+      - "&r"
+      - "&e► Click here to open"
+    left_click_actions:
+      - "[open] recent"
+
+  balance:
+    type: CUSTOM
+    material: EMERALD
+    slot: 49
+    display-name: "&fYou have &2$&a%vault_eco_balance_commas%"
+
+  shop_information:
+    type: CUSTOM
+    material: OAK_SIGN
+    slot: 50
+    display-name: "&e&lWhat is this menu?"
+
+  category_blocks:
+    type: SHOP_CATEGORY
+    material: GRASS_BLOCK
+    slot: 21
+    display-name: "&eBlocks"
+    shop: blocks
+
+  category_food:
+    type: SHOP_CATEGORY
+    material: COOKED_CHICKEN
+    slot: 22
+    display-name: "&eFood"
+    shop: food
+
+  category_ores:
+    type: SHOP_CATEGORY
+    material: DIAMOND
+    slot: 23
+    display-name: "&eOres"
+    shop: ores
+
+  category_tools:
+    type: SHOP_CATEGORY
+    material: IRON_PICKAXE
+    slot: 24
+    display-name: "&eTools"
+    shop: tools
+
+  category_armor:
+    type: SHOP_CATEGORY
+    material: DIAMOND_CHESTPLATE
+    slot: 25
+    display-name: "&eArmor"
+    shop: armor
+
+  category_farming:
+    type: SHOP_CATEGORY
+    material: WHEAT
+    slot: 31
+    display-name: "&eFarming"
+    shop: farming
+
+  category_drops:
+    type: SHOP_CATEGORY
+    material: STRING
+    slot: 32
+    display-name: "&eMob Drops"
+    shop: drops
+
+  category_dyes:
+    type: SHOP_CATEGORY
+    material: LIGHT_BLUE_DYE
+    slot: 33
+    display-name: "&eDyes"
+    shop: dyes
+
+  category_miscellaneous:
+    type: SHOP_CATEGORY
+    material: BEACON
+    slot: 34
+    display-name: "&eMiscellaneous"
+    shop: miscellaneous

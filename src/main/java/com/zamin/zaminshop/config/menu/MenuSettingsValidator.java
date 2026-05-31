@@ -47,6 +47,9 @@ public class MenuSettingsValidator {
       for(Map.Entry<String, BConfig> entry : builtInMenuConfigs.entrySet()) {
          this.merge(report, this.schemaValidator.validate(entry.getKey(), entry.getValue().getConfig()));
       }
+      for(com.zamin.zaminshop.feature.shop.ShopFileManager.ShopMenuSource source : this.main.getShopFileManager().getShopMenuSources(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport())) {
+         this.merge(report, this.schemaValidator.validate(source.getFileLabel(), source.getConfiguration()));
+      }
 
       File guiFolder = new File(this.main.getDataFolder(), "guis");
       if (!guiFolder.isDirectory()) {
@@ -87,7 +90,6 @@ public class MenuSettingsValidator {
 
    private Map<String, BConfig> getBuiltInMenuConfigs() {
       Map<String, BConfig> configs = new LinkedHashMap<>();
-      this.putBuiltInMenuConfig(configs, this.main.getConfigShopDirectory());
       this.putBuiltInMenuConfig(configs, this.main.getConfigAmountSelector());
       this.putBuiltInMenuConfig(configs, this.main.getConfigBulkBuy());
       this.putBuiltInMenuConfig(configs, this.main.getConfigBulkSell());

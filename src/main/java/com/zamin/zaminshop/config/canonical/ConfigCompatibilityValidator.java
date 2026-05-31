@@ -29,7 +29,6 @@ public class ConfigCompatibilityValidator {
       ConfigCompatibilityReport report = new ConfigCompatibilityReport(this.main.getConfigMain().getConfig().getInt("config-version", 1));
       this.scanConfig(this.main.getConfigMain(), report);
       this.scanConfig(this.main.getConfigGuiSettings(), report);
-      this.scanConfig(this.main.getConfigShopDirectory(), report);
       this.scanConfig(this.main.getConfigAmountSelector(), report);
       this.scanConfig(this.main.getConfigBulkBuy(), report);
       this.scanConfig(this.main.getConfigBulkSell(), report);

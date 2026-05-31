@@ -128,8 +128,6 @@ recent-menu:
 gui_menus:
   gui-settings:
     file: guis/gui-settings.yml
-  shop-directory:
-    file: guis/shop-directory.yml
   amount-selector:
     file: guis/amount-selector.yml
   bulk-buy:
@@ -144,6 +142,15 @@ gui_menus:
     file: guis/search.yml
   sell:
     file: guis/sell.yml
+
+# Registered shop packs.
+# Each pack uses:
+#   plugins/ZaminShop/shops/<folder>/main.yml
+#   plugins/ZaminShop/shops/<folder>/categories/*.yml
+shops:
+  default:
+    folder: default
+    file: main.yml
 
 # GUI behavior lives in plugins/ZaminShop/guis/gui-settings.yml
 

@@ -83,6 +83,24 @@ public final class PluginUtils {
       }
    }
 
+   public static void unregisterKnownCommand(String commandName) {
+      if (commandName == null || commandName.trim().isEmpty()) {
+         return;
+      }
+
+      String normalized = commandName.trim().toLowerCase();
+      try {
+         Map<String, org.bukkit.command.Command> knownCommands = getKnownCommands();
+         org.bukkit.command.Command command = knownCommands.remove(normalized);
+         if (command != null) {
+            command.unregister(getCommandMap());
+         }
+
+         knownCommands.remove("zaminshop:" + normalized);
+      } catch (ReflectiveOperationException ignored) {
+      }
+   }
+
    private static boolean classExists(String className) {
       try {
          Class.forName(className);

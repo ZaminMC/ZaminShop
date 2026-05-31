@@ -35,6 +35,8 @@ final class ShopDefinitionLoader {
 
       String menuTitle = shopSection.getString("menu_title", shopSection.getString("name"));
       Shop shop = new Shop(shopId, ChatUtils.fixColors(PlaceholderUtils.apply(null, menuTitle)), namePerPage, inventorySize, economyType, fillItem, guiClickActions, worldsWhitelist, worldsBlacklist);
+      shop.setPackId(source.getShopPackId());
+      shop.setLocalId(source.getLocalShopId());
       shop.setMenuDefinition((new ZMenuLoader()).load(shopId, shopSection));
       this.applyShopOptions(shop, shopSection);
       this.applyShopButtons(shop, shopSection, source, report);

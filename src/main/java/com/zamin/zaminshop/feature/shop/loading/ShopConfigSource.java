@@ -9,17 +9,25 @@ public class ShopConfigSource {
    private final String rootPath;
    private final ConfigurationSection section;
    private final String shopId;
+   private final String shopPackId;
+   private final String localShopId;
 
    public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section) {
       this(file, fileLabel, rootPath, section, section == null ? "" : section.getName());
    }
 
    public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section, String shopId) {
+      this(file, fileLabel, rootPath, section, shopId, "", shopId);
+   }
+
+   public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section, String shopId, String shopPackId, String localShopId) {
       this.file = file;
       this.fileLabel = fileLabel;
       this.rootPath = rootPath;
       this.section = section;
       this.shopId = shopId == null ? "" : shopId;
+      this.shopPackId = shopPackId == null ? "" : shopPackId;
+      this.localShopId = localShopId == null ? "" : localShopId;
    }
 
    public File getFile() {
@@ -40,6 +48,14 @@ public class ShopConfigSource {
 
    public String getShopId() {
       return this.shopId;
+   }
+
+   public String getShopPackId() {
+      return this.shopPackId;
+   }
+
+   public String getLocalShopId() {
+      return this.localShopId;
    }
 
    public String describe(String relativePath) {

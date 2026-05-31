@@ -12,11 +12,13 @@ import org.bukkit.Bukkit;
 
 public class ShopReloadService {
    private final ZaminShopPlugin plugin;
+   private final ShopManager shopManager;
    private final ShopDefinitionLoader definitionLoader;
    private final ShopItemLoader itemLoader;
 
    public ShopReloadService(ZaminShopPlugin plugin, ShopManager shopManager) {
       this.plugin = plugin;
+      this.shopManager = shopManager;
       this.definitionLoader = new ShopDefinitionLoader();
       this.itemLoader = new ShopItemLoader(plugin);
    }
@@ -36,6 +38,7 @@ public class ShopReloadService {
       Set<Shop> compiledShops = activateLoadedShops ? targetShops : new HashSet<Shop>();
       compiledShops.clear();
       Map<String, ShopConfigSource> loadedSources = new LinkedHashMap<String, ShopConfigSource>();
+      this.shopManager.setShopPacks(this.plugin.getShopFileManager().getShopPacks(report));
 
       for(ShopConfigSource source : this.plugin.getShopFileManager().getShopSources(report)) {
          String shopId = source.getShopId();

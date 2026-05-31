@@ -71,6 +71,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    }
 
    private boolean handleShopCommand(CommandSender sender, String label, String[] args) {
+      String shopPackId = this.main.getShopManager().resolveShopPackIdByCommand(label);
       if (args.length > 0) {
          BSubCommand earlySubcommand = this.findSubcommand(this.shopSubcommands, args[0]);
          if (earlySubcommand instanceof HelpSubcommand) {
@@ -85,7 +86,11 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       }
 
       if (args.length < 1) {
-         return this.openShopDirectory(sender);
+         return this.openShopDirectory(sender, shopPackId);
+      }
+
+      if ("search".equalsIgnoreCase(args[0]) || "find".equalsIgnoreCase(args[0])) {
+         return this.handleScopedSearch(sender, args, shopPackId);
       }
 
       BSubCommand subcommand = this.findSubcommand(this.shopSubcommands, args[0]);
@@ -113,7 +118,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       }
 
       if (Settings.searchEnabled && Settings.searchOnUnknownShopCommand) {
-         this.main.getShopManager().openSearchResults(player, String.join(" ", args));
+         this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, shopPackId, null);
       } else {
          player.sendMessage(Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/shop <help|search|favorite|recent>"));
       }
@@ -159,7 +164,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       return true;
    }
 
-   private boolean openShopDirectory(CommandSender sender) {
+   private boolean openShopDirectory(CommandSender sender, String shopPackId) {
       if (!(sender instanceof Player)) {
          sender.sendMessage(Lang.MSG_INGAMEONLY.toMsg());
          return true;
@@ -176,11 +181,40 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       }
 
       if (PermissionManager.hasPermission(player, "zaminshop.player.shop")) {
-         this.main.getShopManager().openShopDirectory(player);
+         if (shopPackId == null || shopPackId.trim().isEmpty()) {
+            this.main.getShopManager().openShopDirectory(player);
+         } else {
+            this.main.getShopManager().openShopPackMain(player, shopPackId, false, null);
+         }
       } else {
          player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
       }
 
+      return true;
+   }
+
+   private boolean handleScopedSearch(CommandSender sender, String[] args, String shopPackId) {
+      if (!(sender instanceof Player)) {
+         sender.sendMessage(Lang.MSG_INGAMEONLY.toMsg());
+         return true;
+      }
+
+      Player player = (Player)sender;
+      if (!this.canAccessShopCommand(player)) {
+         return true;
+      }
+
+      if (!Settings.searchEnabled) {
+         player.sendMessage(Lang.MSG_SEARCH_DISABLED.toMsg());
+         return true;
+      }
+
+      if (args.length < 2) {
+         player.sendMessage(Lang.MSG_CMD_ZAMINSHOP_SEARCH_USAGE.toMsg());
+         return true;
+      }
+
+      this.main.getShopManager().openSearchResults(player, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)), null, 0, shopPackId, null);
       return true;
    }
 
@@ -265,6 +299,6 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    }
 
    private boolean isShopLabel(String label) {
-      return "shop".equalsIgnoreCase(label);
+      return "shop".equalsIgnoreCase(label) || this.main.getShopManager().isShopPackCommand(label);
    }
 }

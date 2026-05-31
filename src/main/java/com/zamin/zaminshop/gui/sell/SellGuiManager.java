@@ -544,7 +544,7 @@ public class SellGuiManager {
             this.open(player);
          } else if (this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get(normalized.toLowerCase(Locale.ROOT)) != null) {
             this.main.getShopManager().openConfiguredMenu(player, normalized.toLowerCase(Locale.ROOT), "sell");
-         } else if (this.main.getShopManager().getShopById(normalized) != null) {
+         } else if (this.main.getShopManager().resolveShop(normalized, this.main.getShopManager().getDefaultShopPackId()) != null) {
             this.main.getShopManager().openShopMenu(player, normalized, true);
          }
       });

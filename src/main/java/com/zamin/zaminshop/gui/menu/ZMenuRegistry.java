@@ -21,7 +21,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.yaml.snakeyaml.error.MarkedYAMLException;
 
 public class ZMenuRegistry {
-   private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("shop-directory", "amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell"));
+   private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell"));
    private final Map<String, ZMenuDefinition> menus;
    private final Map<String, String> openCommands;
 
@@ -39,7 +39,6 @@ public class ZMenuRegistry {
       MenuSchemaValidator validator = new MenuSchemaValidator();
       Map<String, ZMenuDefinition> definitions = new LinkedHashMap<>();
       Map<String, String> fixedMenuFiles = fixedMenuFiles(plugin);
-      loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "shop-directory", plugin.getConfigShopDirectory());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "amount-selector", plugin.getConfigAmountSelector());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "bulk-buy", plugin.getConfigBulkBuy());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "bulk-sell", plugin.getConfigBulkSell());
@@ -47,6 +46,24 @@ public class ZMenuRegistry {
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "favorites", plugin.getConfigFavoritesMenu());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "search", plugin.getConfigSearchMenu());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "sell", plugin.getConfigSellGui());
+      for(com.zamin.zaminshop.feature.shop.ShopFileManager.ShopMenuSource source : plugin.getShopFileManager().getShopMenuSources(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport())) {
+         String menuId = source.getPack().getMenuId();
+         try {
+            MenuValidationReport report = validator.validate(source.getFileLabel(), source.getConfiguration());
+            if (report.hasErrors()) {
+               plugin.warning("Warning: shop pack menu '" + source.getFileLabel() + "' was skipped. " + firstError(report));
+               preservePreviousDefinition(previousRegistry, definitions, menuId);
+               continue;
+            }
+
+            ZMenuDefinition definition = loader.load(menuId, source.getConfiguration());
+            definitions.put(menuId, definition);
+            source.getPack().replaceCommandLabels(new java.util.LinkedHashSet<>(definition.getOpenCommands()));
+         } catch (Exception exception) {
+            plugin.warning("Warning: shop pack menu '" + source.getFileLabel() + "' was skipped. " + exception.getMessage());
+            preservePreviousDefinition(previousRegistry, definitions, menuId);
+         }
+      }
 
       File guiFolder = new File(plugin.getDataFolder(), "guis");
       if (guiFolder.isDirectory()) {
@@ -114,7 +131,6 @@ public class ZMenuRegistry {
 
    private static Map<String, String> fixedMenuFiles(ZaminShopPlugin plugin) {
       Map<String, String> files = new LinkedHashMap<>();
-      putMenuFile(files, "shop-directory", plugin.getConfigShopDirectory());
       putMenuFile(files, "amount-selector", plugin.getConfigAmountSelector());
       putMenuFile(files, "bulk-buy", plugin.getConfigBulkBuy());
       putMenuFile(files, "bulk-sell", plugin.getConfigBulkSell());

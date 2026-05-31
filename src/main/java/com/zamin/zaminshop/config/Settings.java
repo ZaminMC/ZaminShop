@@ -208,7 +208,7 @@ public class Settings {
 
    public static void setGuiConfigs(BConfig guiSettings, BConfig shopDirectory, BConfig amountSelector, BConfig bulkBuy, BConfig bulkSell) {
       guiSettingsConfig = guiSettings.getConfig();
-      shopDirectoryConfig = shopDirectory.getConfig();
+      shopDirectoryConfig = shopDirectory == null ? null : shopDirectory.getConfig();
       amountSelectorConfig = amountSelector.getConfig();
       bulkBuyConfig = bulkBuy.getConfig();
       bulkSellConfig = bulkSell.getConfig();
@@ -705,7 +705,7 @@ public class Settings {
    }
 
    public static FileConfiguration getShopDirectoryConfig() {
-      return shopDirectoryConfig == null ? config : shopDirectoryConfig;
+      return shopDirectoryConfig == null ? getGuiSettingsConfig() : shopDirectoryConfig;
    }
 
    public static FileConfiguration getAmountSelectorConfig() {

@@ -25,7 +25,7 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          return Collections.emptyList();
       }
 
-      return "shop".equalsIgnoreCase(alias) ? this.completeShop(sender, args) : this.completeAdmin(sender, args);
+      return "shop".equalsIgnoreCase(alias) || this.main.getShopManager().isShopPackCommand(alias) ? this.completeShop(sender, args) : this.completeAdmin(sender, args);
    }
 
    private List<String> completeShop(CommandSender sender, String[] args) {

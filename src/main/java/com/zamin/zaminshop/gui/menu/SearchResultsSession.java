@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 public class SearchResultsSession extends MenuSession {
    private final String query;
    private final Map<Integer, ShopItem> resultsBySlot = new HashMap<>();
+   private String previousMenuId;
    private String sortMode;
    private int page;
 
@@ -21,6 +22,14 @@ public class SearchResultsSession extends MenuSession {
 
    public String getQuery() {
       return this.query;
+   }
+
+   public String getPreviousMenuId() {
+      return this.previousMenuId;
+   }
+
+   public void setPreviousMenuId(String previousMenuId) {
+      this.previousMenuId = previousMenuId;
    }
 
    public void setResults(List<ShopItem> results) {

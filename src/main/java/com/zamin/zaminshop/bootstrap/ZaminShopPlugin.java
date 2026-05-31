@@ -11,6 +11,7 @@ import java.util.logging.Handler;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import com.zamin.zaminshop.bootstrap.metrics.ZaminShopMetrics;
+import com.zamin.zaminshop.command.DynamicShopCommandRegistrar;
 import com.zamin.zaminshop.command.SellItemsCommand;
 import com.zamin.zaminshop.command.ZaminShopCommand;
 import com.zamin.zaminshop.command.ZaminShopTabCompleterService;
@@ -83,6 +84,8 @@ public class ZaminShopPlugin extends JavaPlugin {
    private BConfig configSellGui;
    private SellItemsCommand sellCommand;
    private ZaminShopCommand shopCommand;
+   private ZaminShopTabCompleterService shopTabCompleter;
+   private DynamicShopCommandRegistrar dynamicShopCommandRegistrar;
    private DataManager dataManager;
    private EconomyManager economyManager;
    private ItemManager itemManager;
@@ -334,16 +337,16 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.itemManager.registerDefaultItemProviders();
       Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
       this.shopCommand = new ZaminShopCommand(this);
-      ZaminShopTabCompleterService tabCompleter = new ZaminShopTabCompleterService(this);
+      this.shopTabCompleter = new ZaminShopTabCompleterService(this);
       scheduler.runNextTick((task) -> {
          if (this.getCommand("shop") != null) {
             this.getCommand("shop").setExecutor(this.shopCommand);
-            this.getCommand("shop").setTabCompleter(tabCompleter);
+            this.getCommand("shop").setTabCompleter(this.shopTabCompleter);
          }
 
          if (this.getCommand("zaminshop") != null) {
             this.getCommand("zaminshop").setExecutor(this.shopCommand);
-            this.getCommand("zaminshop").setTabCompleter(tabCompleter);
+            this.getCommand("zaminshop").setTabCompleter(this.shopTabCompleter);
          }
       });
       if (!Settings.disableCommandSell) {
@@ -361,6 +364,7 @@ public class ZaminShopPlugin extends JavaPlugin {
    private void init() {
       this.shopFileManager = new ShopFileManager(this);
       this.shopManager = new ShopManager(this);
+      this.dynamicShopCommandRegistrar = new DynamicShopCommandRegistrar(this);
       this.economyManager = new EconomyManager(this);
       this.itemManager = new ItemManager(this);
       this.playerManager = new PlayerManager(this);
@@ -384,6 +388,7 @@ public class ZaminShopPlugin extends JavaPlugin {
    public void load() {
       ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
       this.activateConfigSnapshot(snapshot);
+      this.shopFileManager.loadDefaultShopConfigs();
       this.menuRegistry = ZMenuRegistry.load(this, this.menuRegistry);
       Settings.load();
       this.languageManager.reload(Settings.language);
@@ -430,6 +435,7 @@ public class ZaminShopPlugin extends JavaPlugin {
          } else {
             ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
             this.activateConfigSnapshot(snapshot);
+            this.shopFileManager.loadDefaultShopConfigs();
             this.menuRegistry = ZMenuRegistry.load(this, previousMenuRegistry);
             Settings.load();
             this.languageManager.reload(Settings.language);
@@ -457,6 +463,9 @@ public class ZaminShopPlugin extends JavaPlugin {
                this.shopFileManager.loadDefaultShopConfigs();
                this.shopManager.validateConfiguredShops();
                this.shopManager.load();
+               if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
+                  this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.shopCommand, this.shopTabCompleter);
+               }
                this.riskGuardService.analyze(this.shopManager);
                this.priceModifierManager.loadPriceModifiers();
                this.soundManager.loadSounds();
@@ -507,6 +516,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       try {
          ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
          this.activateConfigSnapshot(snapshot);
+         this.shopFileManager.loadDefaultShopConfigs();
          this.menuRegistry = ZMenuRegistry.load(this, previousMenuRegistry);
          Settings.load();
          this.languageManager.reload(Settings.language);
@@ -561,7 +571,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       String configResource = "config.yml";
       String guiResourceDirectory = "guis";
       BConfig mainConfig = new BConfig(this, "config.yml", configResource);
-      return new ConfigSnapshot(configResource, guiResourceDirectory, mainConfig, null, new BConfig(this, "pricemodifiers.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "gui-settings", "guis/gui-settings.yml"), guiResourceDirectory + "/gui-settings.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "shop-directory", "guis/shop-directory.yml"), guiResourceDirectory + "/shop-directory.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "amount-selector", "guis/amount-selector.yml"), guiResourceDirectory + "/amount-selector.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-buy", "guis/bulk-buy.yml"), guiResourceDirectory + "/bulk-buy.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-sell", "guis/bulk-sell.yml"), guiResourceDirectory + "/bulk-sell.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "recent", "guis/recent.yml"), guiResourceDirectory + "/recent.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "favorites", "guis/favorites.yml"), guiResourceDirectory + "/favorites.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "search", "guis/search.yml"), guiResourceDirectory + "/search.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "sell", "guis/sell.yml"), guiResourceDirectory + "/sell.yml"));
+      return new ConfigSnapshot(configResource, guiResourceDirectory, mainConfig, null, new BConfig(this, "pricemodifiers.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "gui-settings", "guis/gui-settings.yml"), guiResourceDirectory + "/gui-settings.yml"), null, new BConfig(this, this.resolveGuiMenuPath(mainConfig, "amount-selector", "guis/amount-selector.yml"), guiResourceDirectory + "/amount-selector.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-buy", "guis/bulk-buy.yml"), guiResourceDirectory + "/bulk-buy.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-sell", "guis/bulk-sell.yml"), guiResourceDirectory + "/bulk-sell.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "recent", "guis/recent.yml"), guiResourceDirectory + "/recent.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "favorites", "guis/favorites.yml"), guiResourceDirectory + "/favorites.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "search", "guis/search.yml"), guiResourceDirectory + "/search.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "sell", "guis/sell.yml"), guiResourceDirectory + "/sell.yml"));
    }
 
    private String resolveGuiMenuPath(BConfig mainConfig, String menuId, String defaultPath) {
@@ -628,7 +638,11 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.spawnerManager.setup();
       Settings.loadItemStacks();
       this.shopFileManager.loadDefaultShopConfigs();
+      this.menuRegistry = ZMenuRegistry.load(this, this.menuRegistry);
       this.shopManager.load();
+      if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
+         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.shopCommand, this.shopTabCompleter);
+      }
       this.riskGuardService.analyze(this.shopManager);
       this.priceModifierManager.loadPriceModifiers();
       this.soundManager.loadSounds();
@@ -660,6 +674,10 @@ public class ZaminShopPlugin extends JavaPlugin {
    public void onDisable() {
       if (this.metrics != null) {
          this.metrics.shutdown();
+      }
+
+      if (this.dynamicShopCommandRegistrar != null) {
+         this.dynamicShopCommandRegistrar.unregisterAll();
       }
 
       this.teardownPlaceholderApi();
