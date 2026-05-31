@@ -43,4 +43,24 @@ class PaginationLayoutTest {
 
       assertEquals(Arrays.asList(10, 11, 12), layout.windowFor("recent-item-slots", 0, 3, Arrays.asList()).getSlots());
    }
+
+   @Test
+   void twoPageLayoutsUseFirstAndLastWithoutMiddleFallback() {
+      YamlConfiguration config = new YamlConfiguration();
+      config.set("pagination.shop-item-slots.single-page", Arrays.asList("10-12"));
+      config.set("pagination.shop-item-slots.first-page", Arrays.asList("10-11"));
+      config.set("pagination.shop-item-slots.middle-page", Arrays.asList("20-22"));
+      config.set("pagination.shop-item-slots.last-page", Arrays.asList("30-32"));
+
+      PaginationLayout layout = PaginationLayout.from(config);
+
+      PaginationLayout.PageWindow firstPage = layout.windowFor("shop-item-slots", 0, 5, Arrays.asList());
+      PaginationLayout.PageWindow lastPage = layout.windowFor("shop-item-slots", 1, 5, Arrays.asList());
+
+      assertEquals(1, firstPage.getMaxPage());
+      assertEquals(Arrays.asList(10, 11), firstPage.getSlots());
+      assertEquals(Arrays.asList(30, 31, 32), lastPage.getSlots());
+      assertEquals(2, lastPage.getStart());
+      assertEquals(5, lastPage.getEnd());
+   }
 }

@@ -106,12 +106,52 @@ public final class PaginationLayout {
             return new PageWindow(0, 0, 0, 0, this.singlePageSlots);
          }
 
-         int maxPage = this.maxPage(itemCount);
+         List<PageWindow> windows = this.buildWindows(itemCount);
+         int maxPage = windows.size() - 1;
          int page = Math.max(0, Math.min(requestedPage, maxPage));
-         int start = this.startIndex(page, maxPage);
-         List<Integer> slots = this.slotsFor(page, maxPage);
-         int end = Math.min(itemCount, start + Math.max(1, slots.size()));
-         return new PageWindow(page, maxPage, start, end, slots);
+         return windows.get(page);
+      }
+
+      private List<PageWindow> buildWindows(int itemCount) {
+         int singleCapacity = capacity(this.singlePageSlots);
+         if (itemCount <= singleCapacity) {
+            return Collections.singletonList(new PageWindow(0, 0, 0, itemCount, this.singlePageSlots));
+         }
+
+         List<PageSlice> slices = new ArrayList<>();
+         int firstCapacity = capacity(this.firstPageSlots);
+         int middleCapacity = capacity(this.middlePageSlots);
+         int lastCapacity = capacity(this.lastPageSlots);
+
+         int start = 0;
+         int firstCount = Math.min(firstCapacity, itemCount);
+         slices.add(new PageSlice(start, start + firstCount, this.firstPageSlots));
+         start += firstCount;
+         int remaining = itemCount - firstCount;
+
+         while (remaining > lastCapacity) {
+            int middleCount = Math.min(middleCapacity, remaining - lastCapacity);
+            slices.add(new PageSlice(start, start + middleCount, this.middlePageSlots));
+            start += middleCount;
+            remaining -= middleCount;
+         }
+
+         slices.add(new PageSlice(start, start + remaining, this.lastPageSlots));
+         return toWindows(slices);
+      }
+
+      private static int capacity(List<Integer> slots) {
+         return Math.max(1, slots.size());
+      }
+
+      private static List<PageWindow> toWindows(List<PageSlice> slices) {
+         List<PageWindow> windows = new ArrayList<>(slices.size());
+         int maxPage = Math.max(0, slices.size() - 1);
+         for(int page = 0; page < slices.size(); ++page) {
+            PageSlice slice = slices.get(page);
+            windows.add(new PageWindow(page, maxPage, slice.start, slice.end, slice.slots));
+         }
+         return windows;
       }
 
       private List<Integer> slotsFor(int page, int maxPage) {
@@ -127,30 +167,16 @@ public final class PaginationLayout {
          return this.middlePageSlots;
       }
 
-      private int maxPage(int itemCount) {
-         if (itemCount <= Math.max(1, this.singlePageSlots.size())) {
-            return 0;
-         }
+      private static final class PageSlice {
+         private final int start;
+         private final int end;
+         private final List<Integer> slots;
 
-         int remaining = itemCount - Math.max(1, this.firstPageSlots.size());
-         int page = 0;
-         while (remaining > Math.max(1, this.lastPageSlots.size())) {
-            remaining -= Math.max(1, this.middlePageSlots.size());
-            page++;
+         private PageSlice(int start, int end, List<Integer> slots) {
+            this.start = start;
+            this.end = end;
+            this.slots = slots;
          }
-         return page + 1;
-      }
-
-      private int startIndex(int page, int maxPage) {
-         if (page <= 0) {
-            return 0;
-         }
-
-         int start = Math.max(1, this.firstPageSlots.size());
-         for(int currentPage = 1; currentPage < page; currentPage++) {
-            start += Math.max(1, currentPage >= maxPage ? this.lastPageSlots.size() : this.middlePageSlots.size());
-         }
-         return start;
       }
 
       private static List<Integer> readSlots(ConfigurationSection section, String path) {
