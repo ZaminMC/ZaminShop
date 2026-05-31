@@ -44,7 +44,7 @@ public class DynamicShopCommandRegistrar {
 
             String existingPack = resolvedMappings.putIfAbsent(normalized, pack.getId());
             if (existingPack != null) {
-               this.plugin.warning("Warning: duplicate shop open command '" + normalized + "' is used by shop packs '" + existingPack + "' and '" + pack.getId() + "'. Keeping '" + existingPack + "'.");
+               this.plugin.warning("Warning: command '" + normalized + "' is already registered to shop pack '" + existingPack + "'. Skipping duplicate registration from shop pack '" + pack.getId() + "'.");
                continue;
             }
 

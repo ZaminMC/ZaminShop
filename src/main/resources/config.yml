@@ -150,6 +150,7 @@ gui_menus:
 shops:
   default:
     folder: default
+    enabled: true
     file: main.yml
 
 # GUI behavior lives in plugins/ZaminShop/guis/gui-settings.yml

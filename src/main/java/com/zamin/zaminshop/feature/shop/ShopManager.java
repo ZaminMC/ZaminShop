@@ -155,7 +155,11 @@ public class ShopManager {
                continue;
             }
 
-            this.shopPackByCommand.putIfAbsent(commandLabel.trim().toLowerCase(Locale.ROOT), shopPack.getId());
+            String normalizedLabel = commandLabel.trim().toLowerCase(Locale.ROOT);
+            String existingPackId = this.shopPackByCommand.putIfAbsent(normalizedLabel, shopPack.getId());
+            if (existingPackId != null && !existingPackId.equalsIgnoreCase(shopPack.getId())) {
+               this.main.warning("Warning: command '" + normalizedLabel + "' is already mapped to shop pack '" + existingPackId + "'. Shop pack '" + shopPack.getId() + "' will not claim it.");
+            }
          }
       }
    }

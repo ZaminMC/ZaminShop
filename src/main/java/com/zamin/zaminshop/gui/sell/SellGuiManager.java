@@ -7,6 +7,7 @@ import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult.ShopTransactionResultType;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
+import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
@@ -45,6 +46,14 @@ public class SellGuiManager {
    }
 
    public void open(Player player) {
+      this.open(player, (MenuSession)null);
+   }
+
+   public void open(Player player, MenuSession sourceSession) {
+      this.open(player, sourceSession == null ? null : sourceSession.getShopPackId(), sourceSession == null ? null : sourceSession.getMenuId());
+   }
+
+   public void open(Player player, String sourceShopPackId, String sourceMenuId) {
       SellGuiConfig config = SellGuiConfig.load(this.main);
       if (!config.isEnabled()) {
          player.sendMessage(this.formatMessage(player, config, "disabled", "&cThe sell GUI is disabled.", null));
@@ -67,7 +76,7 @@ public class SellGuiManager {
       Inventory inventory = Bukkit.createInventory(holder, config.getSize(), title);
       holder.setInventory(inventory);
       this.renderStaticItems(player, inventory, config);
-      SellGuiSession session = new SellGuiSession(player.getUniqueId(), sessionId, inventory, config.getSellSlots());
+      SellGuiSession session = new SellGuiSession(player.getUniqueId(), sessionId, inventory, config.getSellSlots(), sourceShopPackId, sourceMenuId);
       this.sessions.put(player.getUniqueId(), session);
       this.refreshSummaryItems(player, session, config);
       if (this.main.getGuiOwnedItemService() != null) {
@@ -172,7 +181,7 @@ public class SellGuiManager {
    private void handleTopClick(InventoryClickEvent event, Player player, SellGuiSession session, SellGuiConfig config, int rawSlot) {
       SellGuiConfig.CustomItem customItem = config.getCustomItem(rawSlot);
       if (customItem != null) {
-         this.executeCustomActions(player, config, customItem, event.getClick());
+         this.executeCustomActions(player, session, config, customItem, event.getClick());
          return;
       }
 
@@ -487,7 +496,7 @@ public class SellGuiManager {
       this.playSound(player, config, "invalidItem");
    }
 
-   private void executeCustomActions(Player player, SellGuiConfig config, SellGuiConfig.CustomItem customItem, ClickType clickType) {
+   private void executeCustomActions(Player player, SellGuiSession session, SellGuiConfig config, SellGuiConfig.CustomItem customItem, ClickType clickType) {
       String click = clickType == null ? "left" : clickType.name().toLowerCase(Locale.ROOT);
       for(String action : customItem.getClickActions(click)) {
          ZAction parsed = ZMenuActionParser.parse(action);
@@ -500,7 +509,7 @@ public class SellGuiManager {
                this.main.getServer().getScheduler().runTask(this.main, player::closeInventory);
                break;
             case OPEN:
-               this.openTarget(player, parsed.getArgument());
+               this.openTarget(player, session, parsed.getArgument());
                break;
             case MESSAGE:
                player.sendMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, parsed.getArgument())));
@@ -527,7 +536,7 @@ public class SellGuiManager {
       }
    }
 
-   private void openTarget(Player player, String target) {
+   private void openTarget(Player player, SellGuiSession session, String target) {
       if (target == null || target.trim().isEmpty()) {
          return;
       }
@@ -539,13 +548,17 @@ public class SellGuiManager {
          } else if ("recent".equalsIgnoreCase(normalized) || "history".equalsIgnoreCase(normalized) || "transactions".equalsIgnoreCase(normalized)) {
             this.main.getShopManager().openRecentTransactions(player);
          } else if ("main".equalsIgnoreCase(normalized) || "shop".equalsIgnoreCase(normalized) || "shop-directory".equalsIgnoreCase(normalized) || "categories".equalsIgnoreCase(normalized)) {
-            this.main.getShopManager().openShopDirectory(player);
+            if (session != null && session.getSourceShopPackId() != null && !session.getSourceShopPackId().trim().isEmpty()) {
+               this.main.getShopManager().openShopPackMain(player, session.getSourceShopPackId(), false, session.getSourceMenuId());
+            } else {
+               this.main.getShopManager().openShopDirectory(player);
+            }
          } else if ("sell".equalsIgnoreCase(normalized)) {
-            this.open(player);
+            this.open(player, session == null ? null : session.getSourceShopPackId(), session == null ? null : session.getSourceMenuId());
          } else if (this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get(normalized.toLowerCase(Locale.ROOT)) != null) {
-            this.main.getShopManager().openConfiguredMenu(player, normalized.toLowerCase(Locale.ROOT), "sell");
-         } else if (this.main.getShopManager().resolveShop(normalized, this.main.getShopManager().getDefaultShopPackId()) != null) {
-            this.main.getShopManager().openShopMenu(player, normalized, true);
+            this.main.getShopManager().openConfiguredMenu(player, normalized.toLowerCase(Locale.ROOT), session == null ? "sell" : session.getSourceMenuId());
+         } else if (this.main.getShopManager().resolveShop(normalized, session == null ? this.main.getShopManager().getDefaultShopPackId() : session.getSourceShopPackId()) != null) {
+            this.main.getShopManager().openShopMenu(player, normalized, session == null ? this.main.getShopManager().getDefaultShopPackId() : session.getSourceShopPackId(), true);
          }
       });
    }

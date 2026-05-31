@@ -24,6 +24,7 @@ import org.bukkit.inventory.ItemStack;
 
 public class ConfiguredStaticMenu {
    private static final Set<String> WARNED_INVALID_GUI_ITEMS = Collections.synchronizedSet(new HashSet<>());
+   private static final Set<String> WARNED_INVALID_CATEGORY_TARGETS = Collections.synchronizedSet(new HashSet<>());
    private final ZaminShopPlugin plugin;
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
@@ -56,7 +57,7 @@ public class ConfiguredStaticMenu {
             continue;
          }
 
-         Map<String, List<String>> actions = this.resolveActions(item);
+         Map<String, List<String>> actions = this.resolveActions(item, session);
          for(int slot : item.getSlots()) {
             if (slot < 0 || slot >= inventory.getSize()) {
                continue;
@@ -135,14 +136,22 @@ public class ConfiguredStaticMenu {
       }
    }
 
-   private Map<String, List<String>> resolveActions(ZMenuItemDefinition item) {
+   private Map<String, List<String>> resolveActions(ZMenuItemDefinition item, MenuSession session) {
       Map<String, List<String>> actions = new LinkedHashMap<>(item.getClickActions());
       String type = item.getType() == null ? "" : item.getType().toUpperCase(Locale.ROOT);
       if (actions.isEmpty()) {
          if ("SHOP_CATEGORY".equals(type)) {
             String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
             if (shopId != null) {
-               actions.put("left", Collections.singletonList("[shop] " + shopId));
+               String shopPackId = session == null ? null : session.getShopPackId();
+               if (this.plugin.getShopManager().resolveShop(shopId, shopPackId) == null) {
+                  String warningKey = this.definition.getId() + ":" + item.getId() + ":" + shopId + ":" + (shopPackId == null ? "" : shopPackId);
+                  if (WARNED_INVALID_CATEGORY_TARGETS.add(warningKey)) {
+                     this.plugin.warning("[ZaminShop] Menu item disabled in " + this.definition.getId() + ": id=" + item.getId() + " references missing shop/category '" + shopId + "'.");
+                  }
+               } else {
+                  actions.put("left", Collections.singletonList("[shop] " + shopId));
+               }
             }
          } else if ("BACK".equals(type)) {
             actions.put("left", Collections.singletonList("[back]"));

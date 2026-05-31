@@ -187,7 +187,7 @@ final class ConfiguredMenuActionHandler {
                this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
             }
          } else if ("sell".equalsIgnoreCase(target) && this.plugin.getSellGuiManager() != null) {
-            this.plugin.getSellGuiManager().open(player);
+            this.plugin.getSellGuiManager().open(player, sourceSession);
          } else if (this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(target.toLowerCase(Locale.ROOT)) != null) {
             this.openRegisteredMenu(player, target, sourceSession);
          } else if (this.plugin.getShopManager().resolveShop(target, this.resolveShopPackId(sourceSession)) != null) {

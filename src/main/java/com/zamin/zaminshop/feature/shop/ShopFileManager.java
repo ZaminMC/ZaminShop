@@ -70,6 +70,11 @@ public class ShopFileManager {
             continue;
          }
 
+         if (!parsed.enabled) {
+            report.info("config.yml -> shops." + packId, "shop pack is disabled and will be ignored.");
+            continue;
+         }
+
          String normalizedFolder = parsed.folderName.toLowerCase(Locale.ROOT);
          String existingPack = usedFolders.putIfAbsent(normalizedFolder, packId);
          if (existingPack != null) {
@@ -77,7 +82,19 @@ public class ShopFileManager {
             continue;
          }
 
-         packs.add(new ShopPackDefinition(packId, parsed.folderName, parsed.mainFileName, new File(this.getShopsDirectory(), parsed.folderName)));
+         File packFolder = new File(this.getShopsDirectory(), parsed.folderName);
+         File mainFile = new File(packFolder, parsed.mainFileName);
+         if (!packFolder.isDirectory()) {
+            report.warn("config.yml -> shops." + packId, "shop pack folder '" + parsed.folderName + "' does not exist. Skipping pack.");
+            continue;
+         }
+
+         if (!mainFile.isFile()) {
+            report.warn("config.yml -> shops." + packId, "shop pack '" + packId + "' is missing " + parsed.mainFileName + ". Skipping pack.");
+            continue;
+         }
+
+         packs.add(new ShopPackDefinition(packId, parsed.folderName, parsed.mainFileName, packFolder));
       }
 
       if (packs.isEmpty()) {
@@ -196,10 +213,11 @@ public class ShopFileManager {
    }
 
    private ParsedShopPack parsePack(String packId, ConfigurationSection packSection, ShopLoadReport report) {
+      boolean enabled = packSection.getBoolean("enabled", true);
       String folderName = packSection.getString("folder");
       String mainFileName = packSection.getString("file", "main.yml");
       if (folderName != null && !folderName.trim().isEmpty()) {
-         return new ParsedShopPack(folderName.trim(), sanitizeFileName(mainFileName, "main.yml"));
+         return new ParsedShopPack(folderName.trim(), sanitizeFileName(mainFileName, "main.yml"), enabled);
       }
 
       for(String childKey : packSection.getKeys(false)) {
@@ -209,7 +227,7 @@ public class ShopFileManager {
          }
 
          String nestedFileName = childSection.getString("file", "main.yml");
-         return new ParsedShopPack(childKey.trim(), sanitizeFileName(nestedFileName, "main.yml"));
+         return new ParsedShopPack(childKey.trim(), sanitizeFileName(nestedFileName, "main.yml"), enabled);
       }
 
       report.error("config.yml -> shops." + packId, "missing shop pack folder. Use 'folder: <name>' or the nested '<folder-name>:' format.");
@@ -451,10 +469,12 @@ public class ShopFileManager {
    private static final class ParsedShopPack {
       private final String folderName;
       private final String mainFileName;
+      private final boolean enabled;
 
-      private ParsedShopPack(String folderName, String mainFileName) {
+      private ParsedShopPack(String folderName, String mainFileName, boolean enabled) {
          this.folderName = folderName;
          this.mainFileName = mainFileName;
+         this.enabled = enabled;
       }
    }
 
