@@ -67,11 +67,12 @@ public class ConfiguredShopMenuRenderer {
             continue;
          }
 
-         if ("NEXT_PAGE".equals(type) && page >= this.shop.getPages()) {
+         boolean showWhenUnavailable = item.getSourceSection() != null && item.getSourceSection().getBoolean("show-when-unavailable", false);
+         if ("NEXT_PAGE".equals(type) && page >= this.shop.getPages() && !showWhenUnavailable) {
             continue;
          }
 
-         if ("PREVIOUS_PAGE".equals(type) && page <= 1) {
+         if ("PREVIOUS_PAGE".equals(type) && page <= 1 && !showWhenUnavailable) {
             continue;
          }
 

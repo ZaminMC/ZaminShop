@@ -57,10 +57,10 @@ class ConfiguredListMenuTest {
       assertEquals(45, favorites.getInt("size"));
       assertEquals("&8Recent Items", recent.getString("menu_title"));
       assertEquals("&8Favorite Items", favorites.getString("menu_title"));
-      assertTrue(recent.getStringList("items.recent-item.slots").contains("9-17"));
-      assertTrue(recent.getStringList("items.recent-item.slots").contains("18-26"));
-      assertTrue(favorites.getStringList("items.favorite-item.slots").contains("9-17"));
-      assertTrue(favorites.getStringList("items.favorite-item.slots").contains("18-26"));
+      assertTrue(recent.getStringList("pagination.recent-item-slots.single-page").contains("9-17"));
+      assertTrue(recent.getStringList("pagination.recent-item-slots.single-page").contains("18-26"));
+      assertTrue(favorites.getStringList("pagination.favorite-item-slots.single-page").contains("9-17"));
+      assertTrue(favorites.getStringList("pagination.favorite-item-slots.single-page").contains("18-26"));
       assertEquals("RECENT_ITEM", recent.getString("items.recent-item.type"));
       assertEquals("FAVORITE_ITEM", favorites.getString("items.favorite-item.type"));
       assertEquals("SORT_CYCLE", recent.getString("items.sort.type"));
@@ -77,9 +77,9 @@ class ConfiguredListMenuTest {
       assertTrue(search.getString("menu_title", "").startsWith("&8ZaminShop"));
       assertTrue(search.getString("menu_title", "").contains("Search: %query%"));
       assertEquals("SEARCH_ITEM", search.getString("items.search-item.type"));
-      assertTrue(search.getStringList("items.search-item.slots").contains("9-17"));
-      assertTrue(search.getStringList("items.search-item.slots").contains("18-26"));
-      assertTrue(search.getStringList("items.search-item.slots").contains("27-35"));
+      assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("9-17"));
+      assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("18-26"));
+      assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("27-35"));
       assertEquals("SORT_CYCLE", search.getString("items.sort.type"));
       assertEquals("PREVIOUS_PAGE", search.getString("items.previous.type"));
       assertEquals("NEXT_PAGE", search.getString("items.next.type"));
@@ -93,7 +93,7 @@ class ConfiguredListMenuTest {
       config.set("menu_title", "&8Custom Search");
       config.set("size", 54);
       config.set("items.results.type", "SEARCH_ITEM");
-      config.set("items.results.slots", Arrays.asList("9-44"));
+      config.set("pagination.search-item-slots", Arrays.asList("9-44"));
 
       assertEquals(ConfiguredListMenu.Kind.SEARCH, ConfiguredListMenu.detectKind(new ZMenuLoader().load("player/custom-search", config)));
    }

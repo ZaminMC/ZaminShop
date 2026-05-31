@@ -128,3 +128,11 @@ items:
     buy-price: 150
     sell-price: 30
     slot: 31
+  back:
+    type: BACK
+    material: BARRIER
+    slot: 49
+    display-name: "&cBack"
+    left_click_actions:
+      - "[back]"
+    priority: 50

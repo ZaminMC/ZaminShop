@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
 class ShopItemLoaderTest {
@@ -60,6 +61,27 @@ class ShopItemLoaderTest {
       assertEquals(25.0D, item.getBuyPriceForAmount(32));
       assertEquals(10.0D, item.getSellPriceForAmount(64));
       assertEquals(5.0D, item.getSellPriceForAmount(32));
+   }
+
+   @Test
+   void menuOnlyCategoryControlsAreIgnoredByTransactionalShopItemLoader() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Blocks'\n" +
+            "items:\n" +
+            "  back:\n" +
+            "    type: BACK\n" +
+            "    material: BARRIER\n" +
+            "    slot: 49\n" +
+            "  next-page:\n" +
+            "    type: NEXT_PAGE\n" +
+            "    material: ARROW\n" +
+            "    slot: 50\n"));
+      Shop shop = newShop("blocks");
+      ShopLoadStats stats = new ShopItemLoader(mock(ZaminShopPlugin.class)).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+
+      assertEquals(0, stats.getLoadedItems());
+      assertEquals(0, stats.getSkippedItems());
+      assertTrue(shop.getShopItems().isEmpty());
    }
 
    private static Shop newShop(String id) {

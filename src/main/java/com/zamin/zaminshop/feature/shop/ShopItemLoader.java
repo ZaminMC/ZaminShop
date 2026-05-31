@@ -112,7 +112,7 @@ final class ShopItemLoader {
    private List<ShopItem> loadShopItem(Shop shop, String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
       ShopItemType itemType = this.readShopItemType(itemId, itemSection, source, report);
       if (itemType == null) {
-         return null;
+         return java.util.Collections.emptyList();
       }
 
       if (isNumericItemId(itemId)) {
@@ -145,6 +145,10 @@ final class ShopItemLoader {
    }
 
    private ShopItemType readShopItemType(String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report) {
+      if (isMenuOnlyItemType(itemSection.getString("type"))) {
+         return null;
+      }
+
       try {
          return this.resolveShopItemType(itemSection.getString("type"));
       } catch (IllegalArgumentException | NullPointerException exception) {
@@ -508,5 +512,14 @@ final class ShopItemLoader {
 
    private static boolean isNumericItemId(String itemId) {
       return itemId != null && itemId.matches("\\d+");
+   }
+
+   private static boolean isMenuOnlyItemType(String rawType) {
+      if (rawType == null) {
+         return false;
+      }
+
+      String normalized = rawType.trim().toUpperCase(Locale.ROOT).replace('-', '_');
+      return "CUSTOM".equals(normalized) || "SHOP_CATEGORY".equals(normalized) || "PREVIOUS_PAGE".equals(normalized) || "NEXT_PAGE".equals(normalized) || "BACK".equals(normalized) || "SORT_CYCLE".equals(normalized) || "FAVORITE_ITEM".equals(normalized) || "RECENT_ITEM".equals(normalized) || "SEARCH_ITEM".equals(normalized) || "SELL_SLOT".equals(normalized) || "SELL_ITEM".equals(normalized) || "SELL_SUMMARY".equals(normalized);
    }
 }

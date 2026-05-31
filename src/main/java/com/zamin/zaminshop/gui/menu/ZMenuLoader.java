@@ -66,7 +66,7 @@ public class ZMenuLoader {
 
       String title = firstNonBlank(root.getString("menu_title"));
       int size = normalizeSize(root.isSet("rows") ? root.getInt("rows", 6) * 9 : root.getInt("size", 54));
-      return new ZMenuDefinition(id, title, size, root.getInt("update_interval", root.getInt("refresh", 0)), readStringList(root, "open_command"), readStringList(root, "open_actions", "open_commands"), readStringList(root, "close_actions"), parseRequirement(root.getConfigurationSection("open_requirement")), items, PaginationLayout.from(root, Collections.emptyList()));
+      return new ZMenuDefinition(id, title, size, root.getInt("update_interval", root.getInt("refresh", 0)), readStringList(root, "open_command"), readStringList(root, "open_actions", "open_commands"), readStringList(root, "close_actions"), parseRequirement(root.getConfigurationSection("open_requirement")), items, PaginationLayout.from(root));
    }
 
    public static Map<String, List<String>> parseClickActions(ConfigurationSection section) {

@@ -19,7 +19,7 @@ public class ZMenuDefinition {
    private final PaginationLayout paginationLayout;
 
    public ZMenuDefinition(String id, String title, int size, int updateInterval, List<String> openCommands, List<String> openActions, List<String> closeActions, ZRequirement openRequirement, Map<String, ZMenuItemDefinition> items) {
-      this(id, title, size, updateInterval, openCommands, openActions, closeActions, openRequirement, items, PaginationLayout.simple(Collections.emptyList()));
+      this(id, title, size, updateInterval, openCommands, openActions, closeActions, openRequirement, items, PaginationLayout.empty());
    }
 
    public ZMenuDefinition(String id, String title, int size, int updateInterval, List<String> openCommands, List<String> openActions, List<String> closeActions, ZRequirement openRequirement, Map<String, ZMenuItemDefinition> items, PaginationLayout paginationLayout) {
@@ -32,7 +32,7 @@ public class ZMenuDefinition {
       this.closeActions = closeActions == null ? Collections.emptyList() : Collections.unmodifiableList(closeActions);
       this.openRequirement = openRequirement == null ? new ZRequirement(null, null) : openRequirement;
       this.items = items == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(items));
-      this.paginationLayout = paginationLayout == null ? PaginationLayout.simple(Collections.emptyList()) : paginationLayout;
+      this.paginationLayout = paginationLayout == null ? PaginationLayout.empty() : paginationLayout;
    }
 
    public String getId() {

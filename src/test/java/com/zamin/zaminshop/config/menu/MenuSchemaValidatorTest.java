@@ -51,15 +51,16 @@ class MenuSchemaValidatorTest {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
          "menu_title: '&8Mixed'\n" +
             "size: 54\n" +
+            "pagination:\n" +
+            "  favorite-item-slots:\n" +
+            "    - '9-17'\n" +
+            "  recent-item-slots:\n" +
+            "    - '18-26'\n" +
             "items:\n" +
             "  favorites:\n" +
             "    type: FAVORITE_ITEM\n" +
-            "    slots:\n" +
-            "      - '9-17'\n" +
             "  recent:\n" +
-            "    type: RECENT_ITEM\n" +
-            "    slots:\n" +
-            "      - '18-26'\n"));
+            "    type: RECENT_ITEM\n"));
 
       MenuValidationReport report = this.validator.validate("guis/example.yml", yaml);
 
@@ -112,8 +113,7 @@ class MenuSchemaValidatorTest {
          "menu_title: '&8Bad Pages'\n" +
             "size: 27\n" +
             "pagination:\n" +
-            "  mode: Fancy\n" +
-            "  item-slots:\n" +
+            "  search-item-slots:\n" +
             "    first-page:\n" +
             "      - '10-12'\n" +
             "      - 12\n" +
@@ -121,9 +121,7 @@ class MenuSchemaValidatorTest {
             "      - 99\n" +
             "items:\n" +
             "  item:\n" +
-            "    type: SEARCH_ITEM\n" +
-            "    slots:\n" +
-            "      - '10-12'\n"));
+            "    type: SEARCH_ITEM\n"));
 
       MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
 

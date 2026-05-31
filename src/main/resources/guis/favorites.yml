@@ -2,8 +2,7 @@ menu_title: "&8Favorite Items"
 size: 45
 
 pagination:
-  mode: Fancy
-  item-slots:
+  favorite-item-slots:
     single-page:
       - 9-17
       - 18-26
@@ -143,9 +142,6 @@ items:
 
   favorite-item:
     type: FAVORITE_ITEM
-    slots:
-      - 9-17
-      - 18-26
     display-name: "&e%zaminshop_item%"
     lore:
       - "&7Shop: &f%zaminshop_shop_name%"

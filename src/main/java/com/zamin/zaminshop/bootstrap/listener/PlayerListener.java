@@ -439,7 +439,7 @@ public class PlayerListener implements Listener {
    }
 
    private boolean handleFavoriteToggle(Player player, ClickType clickType, ShopItem shopItem) {
-      if (clickType != ClickType.MIDDLE || shopItem == null || !PermissionManager.hasPermission(player, "zaminshop.player.favorite")) {
+      if (clickType != ClickType.MIDDLE || shopItem == null || !PermissionManager.hasPermission(player, "zaminshop.player.favorite") || !this.main.getShopManager().isSearchableItemType(shopItem)) {
          return false;
       } else {
          boolean added = this.main.getFavoriteService().toggle(player, shopItem);

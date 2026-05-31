@@ -2,8 +2,7 @@ menu_title: "&8ZaminShop ➔ Search: %query%"
 size: 54
 
 pagination:
-  mode: Fancy
-  item-slots:
+  search-item-slots:
     single-page:
       - 10-16
       - 19-25
@@ -35,10 +34,6 @@ items:
 
   search-item:
     type: SEARCH_ITEM
-    slots:
-      - 9-17
-      - 18-26
-      - 27-35
     display-name: "&e%zaminshop_item%"
     lore:
       - "&7Shop: &f%zaminshop_shop_name%"

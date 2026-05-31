@@ -1,12 +1,5 @@
 menu_title: "%zaminshop_shop_food_title%"
 rows: 6
-buttons:
-  goBack:
-    slot: 49
-  previousPage:
-    slot: 39
-  nextPage:
-    slot: 41
 items:
   filler:
     type: CUSTOM
@@ -167,3 +160,11 @@ items:
     buy-price: 50
     sell-price: 10
     slot: 33
+  back:
+    type: BACK
+    material: BARRIER
+    slot: 49
+    display-name: "&cBack"
+    left_click_actions:
+      - "[back]"
+    priority: 50

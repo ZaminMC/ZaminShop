@@ -39,7 +39,7 @@ public class MenuSchemaValidator {
       this.validatePlaceholderSyntax(filePath, "menu_title", root.getString("menu_title"), report, false);
       this.validatePlaceholderSyntax(filePath, "open_actions", root.getStringList("open_actions"), report, false);
       this.validatePlaceholderSyntax(filePath, "close_actions", root.getStringList("close_actions"), report, false);
-      this.validatePagination(filePath, root.getConfigurationSection("pagination"), size, report);
+      Set<String> paginationFamilies = this.validatePagination(filePath, root.getConfigurationSection("pagination"), size, report);
       ConfigurationSection items = root.getConfigurationSection("items");
       if (items == null) {
          report.addWarning(filePath, "items", "items section is missing. The menu will render empty.");
@@ -55,7 +55,7 @@ public class MenuSchemaValidator {
             continue;
          }
 
-         String resolvedType = this.validateItem(filePath, size, itemId, item, report);
+         String resolvedType = this.validateItem(filePath, size, itemId, item, report, paginationFamilies);
          if (DYNAMIC_LIST_PROVIDER_TYPES.contains(resolvedType)) {
             dynamicProviders.add(resolvedType);
          }
@@ -85,7 +85,7 @@ public class MenuSchemaValidator {
       return Math.max(9, Math.min(54, rawSize));
    }
 
-   private String validateItem(String filePath, int menuSize, String itemId, ConfigurationSection item, MenuValidationReport report) {
+   private String validateItem(String filePath, int menuSize, String itemId, ConfigurationSection item, MenuValidationReport report, Set<String> paginationFamilies) {
       String prefix = "items." + itemId;
       for(String key : item.getKeys(false)) {
          if (!ITEM_KEYS.contains(key)) {
@@ -108,40 +108,41 @@ public class MenuSchemaValidator {
          this.validateSortCycleMaterials(filePath, prefix, item, report);
       }
 
-      this.validateSlots(filePath, prefix, item, menuSize, report);
+      this.validateSlots(filePath, prefix, item, menuSize, report, type, paginationFamilies);
       this.validateClickActions(filePath, prefix, item, report);
       this.validatePlaceholderSyntax(filePath, prefix + ".display-name", item.isString("display-name") ? item.getString("display-name") : item.getString("display_name"), report, false);
       this.validatePlaceholderSyntax(filePath, prefix + ".lore", item.getStringList("lore"), report, false);
       return type;
    }
 
-   private void validatePagination(String filePath, ConfigurationSection pagination, int menuSize, MenuValidationReport report) {
+   private Set<String> validatePagination(String filePath, ConfigurationSection pagination, int menuSize, MenuValidationReport report) {
+      Set<String> families = new LinkedHashSet<>();
       if (pagination == null) {
-         return;
+         return families;
       }
 
-      ConfigurationSection itemSlots = pagination.getConfigurationSection("item-slots");
-      if (itemSlots == null) {
-         return;
-      }
-
-      for(String key : Arrays.asList("single-page", "first-page", "middle-page", "last-page")) {
-         if (!itemSlots.isList(key)) {
+      for(String key : pagination.getKeys(false)) {
+         String normalized = key.toLowerCase(Locale.ROOT);
+         families.add(normalized);
+         if (pagination.isList(key)) {
+            this.validatePaginationSlots(filePath, "pagination." + key, pagination.getList(key, Collections.emptyList()), menuSize, report);
             continue;
          }
 
-         Set<Integer> seen = new HashSet<>();
-         for(Object token : itemSlots.getList(key, Collections.emptyList())) {
-            for(Integer slot : com.zamin.zaminshop.gui.menu.ZMenuLoader.parseSlotTokens(Collections.singletonList(token))) {
-               if (slot < 0 || slot >= menuSize) {
-                  report.addError(filePath, "pagination.item-slots." + key, "slot " + slot + " is outside menu size " + menuSize + ".");
-               }
-               if (!seen.add(slot)) {
-                  report.addError(filePath, "pagination.item-slots." + key, "duplicate slot " + slot + " is not allowed.");
-               }
+         ConfigurationSection familySection = pagination.getConfigurationSection(key);
+         if (familySection == null) {
+            report.addWarning(filePath, "pagination." + key, "pagination entry must be a slot list or a section with single-page/first-page/middle-page/last-page.");
+            continue;
+         }
+
+         for(String pageKey : Arrays.asList("single-page", "first-page", "middle-page", "last-page")) {
+            if (familySection.isList(pageKey)) {
+               this.validatePaginationSlots(filePath, "pagination." + key + "." + pageKey, familySection.getList(pageKey, Collections.emptyList()), menuSize, report);
             }
          }
       }
+
+      return families;
    }
 
    private boolean requiresMaterial(String type, String itemId, ConfigurationSection item) {
@@ -186,11 +187,14 @@ public class MenuSchemaValidator {
       }
    }
 
-   private void validateSlots(String filePath, String prefix, ConfigurationSection item, int menuSize, MenuValidationReport report) {
+   private void validateSlots(String filePath, String prefix, ConfigurationSection item, int menuSize, MenuValidationReport report, String type, Set<String> paginationFamilies) {
       boolean hasSlot = item.contains("slot");
       boolean hasSlots = item.contains("slots");
+      boolean suppliedByPagination = this.isDynamicListType(type) && paginationFamilies.contains(this.dynamicPaginationKey(type));
       if (!hasSlot && !hasSlots) {
-         report.addWarning(filePath, prefix + ".slot", "slot or slots must be provided. This item will be skipped.");
+         if (!suppliedByPagination) {
+            report.addWarning(filePath, prefix + ".slot", "slot or slots must be provided. This item will be skipped.");
+         }
          return;
       }
 
@@ -242,6 +246,34 @@ public class MenuSchemaValidator {
             }
          }
       }
+   }
+
+   private void validatePaginationSlots(String filePath, String path, List<?> tokens, int menuSize, MenuValidationReport report) {
+      Set<Integer> seen = new HashSet<>();
+      for(Object token : tokens) {
+         for(Integer slot : com.zamin.zaminshop.gui.menu.ZMenuLoader.parseSlotTokens(Collections.singletonList(token))) {
+            if (slot < 0 || slot >= menuSize) {
+               report.addError(filePath, path, "slot " + slot + " is outside menu size " + menuSize + ".");
+            }
+            if (!seen.add(slot)) {
+               report.addError(filePath, path, "duplicate slot " + slot + " is not allowed.");
+            }
+         }
+      }
+   }
+
+   private boolean isDynamicListType(String type) {
+      return "FAVORITE_ITEM".equals(type) || "RECENT_ITEM".equals(type) || "SEARCH_ITEM".equals(type);
+   }
+
+   private String dynamicPaginationKey(String type) {
+      if ("RECENT_ITEM".equals(type)) {
+         return "recent-item-slots";
+      }
+      if ("SEARCH_ITEM".equals(type)) {
+         return "search-item-slots";
+      }
+      return "favorite-item-slots";
    }
 
    private void validateClickActions(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {

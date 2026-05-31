@@ -561,10 +561,8 @@ public class ConfiguredListMenu {
       ZMenuItemDefinition dynamicSection = this.findDynamicItemDefinition();
       List<Integer> fallbackSlots = dynamicSection == null ? Collections.emptyList() : dynamicSection.getSlots();
       PaginationLayout layout = this.definition.getPaginationLayout();
-      if (layout.slotsFor(0, 0).isEmpty()) {
-         layout = PaginationLayout.simple(fallbackSlots);
-      }
-      PageWindow window = layout.windowFor(this.getPage(session), Math.max(0, entries.size()));
+      String familyKey = this.kind == Kind.RECENT ? "recent-item-slots" : this.kind == Kind.SEARCH ? "search-item-slots" : "favorite-item-slots";
+      PageWindow window = layout.windowFor(familyKey, this.getPage(session), Math.max(0, entries.size()), fallbackSlots);
       int page = window.getPage();
       int maxPage = window.getMaxPage();
       this.setPage(session, page);

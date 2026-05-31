@@ -1,18 +1,11 @@
 menu_title: "%zaminshop_shop_ores_title%"
 rows: 5
-buttons:
-  goBack:
-    slot: 40
-  previousPage:
-    slot: 36
-  nextPage:
-    slot: 45
 items:
   filler:
     type: CUSTOM
     material: BLACK_STAINED_GLASS_PANE
     slots:
-      - 0-53
+      - 0-44
     display-name: " "
     priority: 999
   coal:
@@ -79,3 +72,11 @@ items:
     buy-price: 20
     sell-price: 4
     slot: 23
+  back:
+    type: BACK
+    material: BARRIER
+    slot: 40
+    display-name: "&cBack"
+    left_click_actions:
+      - "[back]"
+    priority: 50
