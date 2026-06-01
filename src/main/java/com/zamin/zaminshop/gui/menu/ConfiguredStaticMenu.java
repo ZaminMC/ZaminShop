@@ -5,14 +5,11 @@ import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
-import com.zamin.zaminshop.hook.economy.EconomyProvider;
 import com.zamin.zaminshop.inventory.ConfiguredMenuInventoryHolder;
 import com.zamin.zaminshop.util.ChatUtils;
-import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,21 +27,23 @@ public class ConfiguredStaticMenu {
    private final ZaminShopPlugin plugin;
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
+   private final MenuPlaceholderContextBuilder placeholderContextBuilder;
 
    public ConfiguredStaticMenu(ZaminShopPlugin plugin, ZMenuDefinition definition) {
       this.plugin = plugin;
       this.definition = definition;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
+      this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
    }
 
    public Inventory render(Player player, MenuSession session) {
-      Map<String, String> placeholders = this.createCommonPlaceholders(player);
+      Map<String, String> placeholders = this.placeholderContextBuilder.createBase(player);
       String title = ChatUtils.fixColors(PlaceholderUtils.apply(player, this.definition.getTitle(), placeholders));
       Inventory inventory = (new ConfiguredMenuInventoryHolder(this.definition.getSize(), title)).getInventory();
       session.resetActions();
       session.setMenuId(this.definition.getId());
       session.setCloseActions(this.definition.getCloseActions());
-      Map<Integer, Integer> priorities = new HashMap<>();
+      MenuSlotBindingService slotBinder = new MenuSlotBindingService();
 
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
          if (item.getItemSpec() == null || item.getSlots().isEmpty()) {
@@ -55,7 +54,7 @@ public class ConfiguredStaticMenu {
             continue;
          }
 
-         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), new ZMenuContext(this.plugin, player, null, null, null, placeholders))) {
+         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), this.placeholderContextBuilder.createContext(player, null, null, null, placeholders))) {
             continue;
          }
 
@@ -67,23 +66,8 @@ public class ConfiguredStaticMenu {
          Map<String, List<String>> actions = this.resolveActions(player, item, session);
          rendered = this.applyCategoryAccessLore(player, rendered, item, session, placeholders, actions);
          for(int slot : item.getSlots()) {
-            if (slot < 0 || slot >= inventory.getSize()) {
-               continue;
-            }
-
-            Integer existingPriority = priorities.get(slot);
-            if (existingPriority != null && existingPriority <= item.getPriority()) {
-               continue;
-            }
-
-            priorities.put(slot, item.getPriority());
-            inventory.setItem(slot, rendered.clone());
-            session.registerAction(slot, "configured:" + slot);
-            if (!actions.isEmpty()) {
-               session.registerConfiguredClickActions(slot, deepCopy(actions));
-            }
-            if (!item.getClickRequirements().isEmpty()) {
-               session.registerConfiguredClickRequirements(slot, new LinkedHashMap<>(item.getClickRequirements()));
+            if (slotBinder.place(inventory, slot, item.getPriority(), rendered)) {
+               slotBinder.bindConfigured(session, slot, "configured:" + slot, actions, item.getClickRequirements());
             }
          }
       }
@@ -91,23 +75,9 @@ public class ConfiguredStaticMenu {
       return inventory;
    }
 
-   private Map<String, String> createCommonPlaceholders(Player player) {
-      Map<String, String> placeholders = new LinkedHashMap<>();
-      placeholders.put("%player_name%", player == null ? "" : player.getName());
-      if (this.plugin != null && this.plugin.getEconomyManager() != null && this.plugin.getEconomyManager().getDefaultEconomyProvider() != null && player != null) {
-         EconomyProvider provider = this.plugin.getEconomyManager().getDefaultEconomyProvider();
-         String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
-         placeholders.put("%balance%", balance);
-         placeholders.put("%zaminshop_balance%", balance);
-      }
-
-      return placeholders;
-   }
-
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
       try {
-         ItemStack compiled = ConfiguredItemCompilerSupport.compile(player, item.getSourceSection(), item.getItemSpec(), placeholders);
-         return ItemUtils.applyViewerPlaceholders(player, compiled, placeholders);
+         return ConfiguredItemRenderer.render(player, item.getSourceSection(), item.getItemSpec(), placeholders);
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + item.getId() + ":" + item.getItemSpec().getMaterial();
          if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
@@ -216,20 +186,11 @@ public class ConfiguredStaticMenu {
    }
 
    public boolean canOpen(Player player) {
-      return this.requirementEvaluator.test(player, this.definition.getOpenRequirement(), new ZMenuContext(this.plugin, player, null, null, null, this.createCommonPlaceholders(player)));
+      return this.requirementEvaluator.test(player, this.definition.getOpenRequirement(), this.placeholderContextBuilder.createContext(player, null, null, null, this.placeholderContextBuilder.createBase(player)));
    }
 
    public com.zamin.zaminshop.gui.menu.model.ZRequirementResult evaluateOpen(Player player) {
-      return this.requirementEvaluator.evaluate(player, this.definition.getOpenRequirement(), new ZMenuContext(this.plugin, player, null, null, null, this.createCommonPlaceholders(player)));
-   }
-
-   private static Map<String, List<String>> deepCopy(Map<String, List<String>> input) {
-      Map<String, List<String>> copy = new LinkedHashMap<>();
-      for(Map.Entry<String, List<String>> entry : input.entrySet()) {
-         copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-      }
-
-      return copy;
+      return this.requirementEvaluator.evaluate(player, this.definition.getOpenRequirement(), this.placeholderContextBuilder.createContext(player, null, null, null, this.placeholderContextBuilder.createBase(player)));
    }
 
    private static String firstNonBlank(String... values) {

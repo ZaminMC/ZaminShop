@@ -34,18 +34,20 @@ public class ConfiguredShopMenuRenderer {
    private final Shop shop;
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
+   private final MenuPlaceholderContextBuilder placeholderContextBuilder;
 
    public ConfiguredShopMenuRenderer(ZaminShopPlugin plugin, Shop shop) {
       this.plugin = plugin;
       this.shop = shop;
       this.definition = shop == null ? null : shop.getMenuDefinition();
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
+      this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
    }
 
    public Inventory render(Player player, ShopMenuSession session) {
       int page = session == null ? 1 : Math.max(1, session.getCurrentPage());
       int size = this.definition == null ? (this.shop == null ? 54 : this.shop.getSize()) : this.definition.getSize();
-      Map<String, String> placeholders = this.createCommonPlaceholders(player, page);
+      Map<String, String> placeholders = this.placeholderContextBuilder.createShop(player, this.shop, page);
       String rawTitle = this.definition == null ? this.shop.getName(page) : firstNonBlank(this.definition.getTitle(), this.shop.getName(page));
       String title = (new InventoryTitleResolver((new ServerCapabilityDetector()).detect())).resolve(PlaceholderUtils.apply(player, rawTitle, placeholders));
       Inventory inventory = (new ConfiguredMenuInventoryHolder(size, ChatUtils.fixColors(title))).getInventory();
@@ -62,7 +64,7 @@ public class ConfiguredShopMenuRenderer {
          return;
       }
 
-      Map<Integer, Integer> priorities = new HashMap<>();
+      MenuSlotBindingService slotBinder = new MenuSlotBindingService();
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
          String type = item.getType().toUpperCase(Locale.ROOT);
          if ("SHOP_ITEM".equals(type)) {
@@ -86,7 +88,7 @@ public class ConfiguredShopMenuRenderer {
             continue;
          }
 
-         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), new ZMenuContext(this.plugin, player, session, this.shop, null, placeholders))) {
+         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), this.placeholderContextBuilder.createContext(player, session, this.shop, null, placeholders))) {
             continue;
          }
 
@@ -96,20 +98,8 @@ public class ConfiguredShopMenuRenderer {
          }
 
          for(int slot : item.getSlots()) {
-            if (slot < 0 || slot >= inventory.getSize()) {
-               continue;
-            }
-
-            Integer existingPriority = priorities.get(slot);
-            if (existingPriority != null && existingPriority <= item.getPriority()) {
-               continue;
-            }
-
-            inventory.setItem(slot, rendered.clone());
-            priorities.put(slot, item.getPriority());
-            session.registerAction(slot, this.resolveStaticActionId(type, slot));
-            if (!item.getClickActions().isEmpty()) {
-               session.registerConfiguredClickActions(slot, deepCopy(item.getClickActions()));
+            if (slotBinder.place(inventory, slot, item.getPriority(), rendered)) {
+               slotBinder.bindConfigured(session, slot, this.resolveStaticActionId(type, slot), item.getClickActions(), item.getClickRequirements());
             }
          }
       }
@@ -137,13 +127,8 @@ public class ConfiguredShopMenuRenderer {
             continue;
          }
 
-         session.registerContextShopItem(shopItem.getSlot(), shopItem);
-         session.registerContextDynamicType(shopItem.getSlot(), "SHOP");
-         session.registerAction(shopItem.getSlot(), "shop-item:" + shopItem.getId());
          ZMenuItemDefinition definitionItem = configuredItems.get(shopItem.getId());
-         if (definitionItem != null && !definitionItem.getClickActions().isEmpty()) {
-            session.registerConfiguredClickActions(shopItem.getSlot(), deepCopy(definitionItem.getClickActions()));
-         }
+         (new MenuSlotBindingService()).bindDynamic(session, shopItem.getSlot(), "shop-item:" + shopItem.getId(), shopItem, "SHOP", null, definitionItem == null ? Collections.emptyMap() : definitionItem.getClickActions(), definitionItem == null ? Collections.emptyMap() : definitionItem.getClickRequirements());
       }
    }
 
@@ -211,21 +196,7 @@ public class ConfiguredShopMenuRenderer {
    }
 
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
-      return ItemUtils.applyViewerPlaceholders(player, ConfiguredItemCompilerSupport.compile(player, item.getSourceSection(), item.getItemSpec(), placeholders), placeholders);
-   }
-
-   private Map<String, String> createCommonPlaceholders(Player player, int page) {
-      Map<String, String> placeholders = new LinkedHashMap<>();
-      placeholders.put("%page%", String.valueOf(page));
-      placeholders.put("%max_page%", String.valueOf(Math.max(1, this.shop.getPages())));
-      placeholders.put("%zaminshop_page%", String.valueOf(page));
-      placeholders.put("%zaminshop_max_page%", String.valueOf(Math.max(1, this.shop.getPages())));
-      placeholders.put("%player_name%", player.getName());
-      EconomyProvider provider = this.shop.getEconomyProvider();
-      String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
-      placeholders.put("%balance%", balance);
-      placeholders.put("%zaminshop_balance%", balance);
-      return placeholders;
+      return ConfiguredItemRenderer.render(player, item.getSourceSection(), item.getItemSpec(), placeholders);
    }
 
    private static String resolveStaticActionId(String type, int slot) {
@@ -242,15 +213,6 @@ public class ConfiguredShopMenuRenderer {
       }
 
       return "shop-static:" + slot;
-   }
-
-   private static Map<String, List<String>> deepCopy(Map<String, List<String>> actions) {
-      Map<String, List<String>> copy = new LinkedHashMap<>();
-      for(Map.Entry<String, List<String>> entry : actions.entrySet()) {
-         copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-      }
-
-      return copy;
    }
 
    private static String firstNonBlank(String... values) {

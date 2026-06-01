@@ -8,6 +8,7 @@ import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.gui.menu.ConfiguredListMenu;
 import com.zamin.zaminshop.gui.menu.CustomMenuSession;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
+import com.zamin.zaminshop.gui.menu.MenuPlaceholderContextBuilder;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
 import com.zamin.zaminshop.gui.menu.SearchResultsSession;
@@ -40,11 +41,13 @@ final class ConfiguredMenuActionHandler {
    private final ZaminShopPlugin plugin;
    private final PlatformScheduler scheduler;
    private final ZMenuRequirementEvaluator requirementEvaluator;
+   private final MenuPlaceholderContextBuilder placeholderContextBuilder;
 
    ConfiguredMenuActionHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler) {
       this.plugin = plugin;
       this.scheduler = scheduler;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
+      this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
    }
 
    boolean handle(Player player, int slot, ClickType clickType, PlayerData playerData, MenuSession session, ShopItem shopItem) {
@@ -442,9 +445,8 @@ final class ConfiguredMenuActionHandler {
    }
 
    private ZMenuContext createRequirementContext(Player player, MenuSession session, ShopItem shopItem) {
-      Map<String, String> placeholders = new LinkedHashMap<>();
-      placeholders.put("%player_name%", player == null ? "" : player.getName());
+      Map<String, String> placeholders = this.placeholderContextBuilder.createBase(player);
       placeholders.put("%player%", player == null ? "" : player.getName());
-      return new ZMenuContext(this.plugin, player, session, session == null ? null : session.getShop(), shopItem, placeholders);
+      return this.placeholderContextBuilder.createContext(player, session, session == null ? null : session.getShop(), shopItem, placeholders);
    }
 }

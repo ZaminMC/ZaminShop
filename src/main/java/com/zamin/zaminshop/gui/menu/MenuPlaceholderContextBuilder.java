@@ -1,0 +1,83 @@
+package com.zamin.zaminshop.gui.menu;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
+import com.zamin.zaminshop.hook.economy.EconomyProvider;
+import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.ItemUtils;
+import java.text.SimpleDateFormat;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.bukkit.ChatColor;
+import org.bukkit.entity.Player;
+
+public final class MenuPlaceholderContextBuilder {
+   private final ZaminShopPlugin plugin;
+
+   public MenuPlaceholderContextBuilder(ZaminShopPlugin plugin) {
+      this.plugin = plugin;
+   }
+
+   public Map<String, String> createBase(Player player) {
+      Map<String, String> placeholders = new LinkedHashMap<>();
+      placeholders.put("%player_name%", player == null ? "" : player.getName());
+      if (this.plugin != null && this.plugin.getEconomyManager() != null && this.plugin.getEconomyManager().getDefaultEconomyProvider() != null && player != null) {
+         EconomyProvider provider = this.plugin.getEconomyManager().getDefaultEconomyProvider();
+         String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
+         placeholders.put("%balance%", balance);
+         placeholders.put("%zaminshop_balance%", balance);
+      }
+
+      return placeholders;
+   }
+
+   public Map<String, String> createMenu(Player player, int page, int maxPage, String query, int resultCount) {
+      Map<String, String> placeholders = this.createBase(player);
+      placeholders.put("%page%", String.valueOf(page));
+      placeholders.put("%max_page%", String.valueOf(maxPage));
+      placeholders.put("%zaminshop_page%", String.valueOf(page));
+      placeholders.put("%zaminshop_max_page%", String.valueOf(maxPage));
+      if (query != null) {
+         placeholders.put("%query%", query);
+         placeholders.put("%zaminshop_search_query%", query);
+         placeholders.put("%zaminshop_search_count%", String.valueOf(resultCount));
+      }
+
+      return placeholders;
+   }
+
+   public Map<String, String> createShop(Player player, Shop shop, int page) {
+      return this.createMenu(player, page, Math.max(1, shop == null ? 1 : shop.getPages()), null, 0);
+   }
+
+   public Map<String, String> createListEntry(Player player, ConfiguredListMenu.Entry entry) {
+      if (entry == null || entry.getItem() == null) {
+         return this.createBase(player);
+      } else {
+         Map<String, String> placeholders = this.createBase(player);
+         ShopItem item = entry.getItem();
+         Shop shop = item.getShop();
+         String itemName = ItemUtils.formatItemName(item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder(), player);
+         placeholders.put("%zaminshop_item%", itemName);
+         placeholders.put("%zaminshop_shop_name%", shop == null ? "" : ChatColor.stripColor(ChatUtils.fixColors(shop.getName(item.getPage()))));
+         placeholders.put("%zaminshop_buyprice%", shop == null ? String.valueOf(item.getBuyPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getBuyPrice(player)));
+         placeholders.put("%zaminshop_sellprice%", shop == null ? String.valueOf(item.getSellPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getSellPrice(player)));
+         placeholders.put("%zaminshop_favorites%", String.valueOf(this.plugin.getFavoriteService().getCount(player.getUniqueId())));
+         placeholders.put("%zaminshop_favorite_limit%", "-");
+         placeholders.put("%zaminshop_recent_count%", String.valueOf(this.plugin.getRecentTransactionService().getEntries(player.getUniqueId()).size()));
+         placeholders.put("%zaminshop_buy_count%", String.valueOf(this.plugin.getRecentTransactionService().getBoughtCount(player.getUniqueId())));
+         placeholders.put("%zaminshop_favorited_since%", "-");
+         RecentTransactionEntry recentEntry = entry.getRecentEntry();
+         placeholders.put("%zaminshop_last_used%", recentEntry == null ? "-" : (new SimpleDateFormat("yyyy-MM-dd HH:mm")).format(new java.util.Date(recentEntry.getTimestamp())));
+         return placeholders;
+      }
+   }
+
+   public ZMenuContext createContext(Player player, MenuSession session, Shop shop, ShopItem shopItem, Map<String, String> placeholders) {
+      return new ZMenuContext(this.plugin, player, session, shop, shopItem, placeholders == null ? Collections.emptyMap() : placeholders);
+   }
+}

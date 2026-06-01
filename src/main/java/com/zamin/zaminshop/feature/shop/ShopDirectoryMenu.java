@@ -9,8 +9,10 @@ import java.util.Map;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
+import com.zamin.zaminshop.gui.menu.ConfiguredItemRenderer;
 import com.zamin.zaminshop.gui.menu.ConfiguredStaticMenu;
-import com.zamin.zaminshop.gui.menu.ConfiguredItemCompilerSupport;
+import com.zamin.zaminshop.gui.menu.MenuPlaceholderContextBuilder;
+import com.zamin.zaminshop.gui.menu.MenuSlotBindingService;
 import com.zamin.zaminshop.gui.menu.ShopDirectorySession;
 import com.zamin.zaminshop.gui.menu.ZMenuRequirementEvaluator;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
@@ -19,8 +21,8 @@ import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElement;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElementType;
-import com.zamin.zaminshop.inventory.ShopDirectoryInventoryHolder;
 import com.zamin.zaminshop.hook.economy.EconomyProvider;
+import com.zamin.zaminshop.inventory.ShopDirectoryInventoryHolder;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.CollectionUtils;
 import com.zamin.zaminshop.util.ConfigLog;
@@ -182,11 +184,9 @@ public class ShopDirectoryMenu {
       session.setMenuId("shop-directory");
       session.setCloseActions(this.closeActions);
       if (!this.configuredDefinitions.isEmpty()) {
+         MenuSlotBindingService slotBinder = new MenuSlotBindingService();
          for(Map.Entry<Integer, ResolvedConfiguredItem> entry : this.resolveConfiguredItems(session.getPlayer(), this.size).entrySet()) {
-            session.registerAction(entry.getKey(), "directory-slot:" + entry.getKey());
-            if (!entry.getValue().actions.isEmpty()) {
-               session.registerConfiguredClickActions(entry.getKey(), deepCopyActions(entry.getValue().actions));
-            }
+            slotBinder.bindConfigured(session, entry.getKey(), "directory-slot:" + entry.getKey(), entry.getValue().actions, Collections.emptyMap());
          }
          return;
       }
@@ -194,14 +194,11 @@ public class ShopDirectoryMenu {
       session.registerDirectoryActions(this.items);
    }
 
-   private static ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
-      return ConfiguredItemCompilerSupport.compile(player, item.getSourceSection(), item.getItemSpec(), placeholders);
-   }
-
    private Map<Integer, ResolvedConfiguredItem> resolveConfiguredItems(Player player, int inventorySize) {
       Map<Integer, ResolvedConfiguredItem> resolved = new LinkedHashMap<>();
-      Map<Integer, Integer> priorities = new HashMap<>();
       Map<String, String> commonPlaceholders = this.createCommonPlaceholders(player);
+      MenuSlotBindingService slotBinder = new MenuSlotBindingService();
+      MenuPlaceholderContextBuilder contextBuilder = ZaminShopPlugin.getInstance() == null ? null : new MenuPlaceholderContextBuilder(ZaminShopPlugin.getInstance());
 
       ZMenuRequirementEvaluator requirementEvaluator = ZaminShopPlugin.getInstance() == null ? null : new ZMenuRequirementEvaluator(ZaminShopPlugin.getInstance());
       for(ZMenuItemDefinition item : this.configuredDefinitions) {
@@ -209,13 +206,13 @@ public class ShopDirectoryMenu {
             continue;
          }
 
-         if (requirementEvaluator != null && !requirementEvaluator.test(player, item.getViewRequirement(), new ZMenuContext(ZaminShopPlugin.getInstance(), player, null, null, null, commonPlaceholders))) {
+         if (requirementEvaluator != null && !requirementEvaluator.test(player, item.getViewRequirement(), contextBuilder == null ? new ZMenuContext(ZaminShopPlugin.getInstance(), player, null, null, null, commonPlaceholders) : contextBuilder.createContext(player, null, null, null, commonPlaceholders))) {
             continue;
          }
 
          ItemStack compiled;
          try {
-            compiled = compileConfiguredItem(player, item, commonPlaceholders);
+            compiled = ConfiguredItemRenderer.render(player, item.getSourceSection(), item.getItemSpec(), commonPlaceholders);
          } catch (RuntimeException exception) {
             ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
             if (plugin != null) {
@@ -224,7 +221,7 @@ public class ShopDirectoryMenu {
             continue;
          }
 
-         ItemStack rendered = ItemUtils.applyViewerPlaceholders(player, compiled, commonPlaceholders);
+         ItemStack rendered = compiled;
          if (rendered == null) {
             continue;
          }
@@ -259,30 +256,15 @@ public class ShopDirectoryMenu {
 
          int priority = item.getPriority();
          for(int slot : item.getSlots()) {
-            if (slot < 0 || slot >= inventorySize) {
+            if (slot < 0 || slot >= inventorySize || !slotBinder.canPlace(slot, priority)) {
                continue;
             }
 
-            Integer existingPriority = priorities.get(slot);
-            if (existingPriority != null && existingPriority <= priority) {
-               continue;
-            }
-
-            priorities.put(slot, priority);
             resolved.put(slot, new ResolvedConfiguredItem(rendered.clone(), actions, priority));
          }
       }
 
       return resolved;
-   }
-
-   private static Map<String, List<String>> deepCopyActions(Map<String, List<String>> actions) {
-      Map<String, List<String>> copy = new LinkedHashMap<>();
-      for(Map.Entry<String, List<String>> entry : actions.entrySet()) {
-         copy.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-      }
-
-      return copy;
    }
 
    private static List<String> castStringList(Object value) {
@@ -320,16 +302,7 @@ public class ShopDirectoryMenu {
    }
 
    private Map<String, String> createCommonPlaceholders(Player player) {
-      Map<String, String> placeholders = new LinkedHashMap<>();
-      placeholders.put("%player_name%", player == null ? "" : player.getName());
-      if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getEconomyManager() != null && ZaminShopPlugin.getInstance().getEconomyManager().getDefaultEconomyProvider() != null && player != null) {
-         EconomyProvider provider = ZaminShopPlugin.getInstance().getEconomyManager().getDefaultEconomyProvider();
-         String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
-         placeholders.put("%balance%", balance);
-         placeholders.put("%zaminshop_balance%", balance);
-      }
-
-      return placeholders;
+      return ZaminShopPlugin.getInstance() == null ? Collections.emptyMap() : (new MenuPlaceholderContextBuilder(ZaminShopPlugin.getInstance())).createBase(player);
    }
 
    private ItemStack applyCategoryAccessLore(Player player, ItemStack rendered, ZMenuItemDefinition item, Map<String, String> placeholders, Map<String, List<String>> actions, Shop targetShop) {

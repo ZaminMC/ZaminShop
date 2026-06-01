@@ -14,17 +14,14 @@ import com.zamin.zaminshop.inventory.SearchResultsInventoryHolder;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.text.InventoryTitleResolver;
 import com.zamin.zaminshop.service.favorite.FavoriteEntry;
-import com.zamin.zaminshop.service.recent.RecentTransactionAction;
 import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,7 +29,6 @@ import java.util.UUID;
 import java.util.Set;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -68,12 +64,14 @@ public class ConfiguredListMenu {
    private final Kind kind;
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
+   private final MenuPlaceholderContextBuilder placeholderContextBuilder;
 
    public ConfiguredListMenu(ZaminShopPlugin main, Kind kind, ZMenuDefinition definition) {
       this.main = main;
       this.kind = kind;
       this.definition = definition == null ? new ZMenuDefinition(defaultMenuId(kind), "", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap()) : definition;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(main);
+      this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(main);
    }
 
    public static Kind detectKind(ZMenuDefinition definition) {
@@ -126,7 +124,7 @@ public class ConfiguredListMenu {
    public Inventory render(Player player, MenuSession session, List<Entry> entries) {
       int size = normalizeSize(this.definition.getSize());
       PageState pageState = this.resolvePageState(session, entries);
-      String rawTitle = PlaceholderUtils.apply(player, firstNonBlank(this.definition.getTitle(), this.kind == Kind.RECENT ? "&8Recent Items" : this.kind == Kind.SEARCH ? "&8Search Results" : "&8Favorite Items"), this.createMenuPlaceholders(session, entries.size(), pageState));
+      String rawTitle = PlaceholderUtils.apply(player, firstNonBlank(this.definition.getTitle(), this.kind == Kind.RECENT ? "&8Recent Items" : this.kind == Kind.SEARCH ? "&8Search Results" : "&8Favorite Items"), this.createMenuPlaceholders(player, session, entries.size(), pageState));
       String title = (new InventoryTitleResolver((new ServerCapabilityDetector()).detect())).resolve(rawTitle);
       Inventory inventory = this.kind == Kind.RECENT ? (new RecentTransactionsInventoryHolder(size, ChatUtils.fixColors(title))).getInventory() : this.kind == Kind.SEARCH ? (new SearchResultsInventoryHolder(size, ChatUtils.fixColors(title))).getInventory() : (new FavoritesInventoryHolder(size, ChatUtils.fixColors(title))).getInventory();
       String sortMode = this.resolveSortMode(session);
@@ -139,7 +137,8 @@ public class ConfiguredListMenu {
    }
 
    private void renderConfiguredItems(Player player, MenuSession session, Inventory inventory, boolean empty, String sortMode, int resultCount, PageState pageState) {
-      Map<Integer, Integer> priorities = new HashMap<>();
+      MenuSlotBindingService slotBinder = new MenuSlotBindingService();
+      Map<String, String> menuPlaceholders = this.createMenuPlaceholders(player, session, resultCount, pageState);
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
          ConfigurationSection section = item.getSourceSection();
          if (section == null) {
@@ -159,7 +158,7 @@ public class ConfiguredListMenu {
             continue;
          }
 
-         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), null)) {
+         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), this.placeholderContextBuilder.createContext(player, session, null, null, menuPlaceholders))) {
             continue;
          }
 
@@ -168,14 +167,14 @@ public class ConfiguredListMenu {
          }
 
          if ("SORT_CYCLE".equals(type)) {
-            this.renderSortItem(player, session, inventory, item, sortMode, priorities);
+            this.renderSortItem(player, session, inventory, item, sortMode, slotBinder);
          } else {
-            this.renderCustomItem(player, session, inventory, item, this.createMenuPlaceholders(session, resultCount, pageState), priorities);
+            this.renderCustomItem(player, session, inventory, item, menuPlaceholders, slotBinder);
          }
       }
    }
 
-   private void renderSortItem(Player player, MenuSession session, Inventory inventory, ZMenuItemDefinition definition, String sortMode, Map<Integer, Integer> priorities) {
+   private void renderSortItem(Player player, MenuSession session, Inventory inventory, ZMenuItemDefinition definition, String sortMode, MenuSlotBindingService slotBinder) {
       ConfigurationSection section = definition.getSourceSection();
       if (section == null) {
          return;
@@ -199,22 +198,13 @@ public class ConfiguredListMenu {
       actions.put("shift_right", Collections.singletonList("[sort_reset]"));
 
       for(int slot : definition.getSlots()) {
-         if (slot < 0 || slot >= inventory.getSize()) {
-            continue;
+         if (slotBinder.place(inventory, slot, priority, rendered)) {
+            slotBinder.bindConfigured(session, slot, "sort-cycle:" + slot, actions, Collections.emptyMap());
          }
-
-         if (priorities.containsKey(slot) && priorities.get(slot) <= priority) {
-            continue;
-         }
-
-         inventory.setItem(slot, rendered.clone());
-         session.registerConfiguredClickActions(slot, new HashMap<>(actions));
-         session.registerAction(slot, "sort-cycle:" + slot);
-         priorities.put(slot, priority);
       }
    }
 
-   private void renderCustomItem(Player player, MenuSession session, Inventory inventory, ZMenuItemDefinition definition, Map<String, String> placeholders, Map<Integer, Integer> priorities) {
+   private void renderCustomItem(Player player, MenuSession session, Inventory inventory, ZMenuItemDefinition definition, Map<String, String> placeholders, MenuSlotBindingService slotBinder) {
       ConfigurationSection section = definition.getSourceSection();
       if (section == null) {
          return;
@@ -227,14 +217,8 @@ public class ConfiguredListMenu {
 
       int priority = definition.getPriority();
       for(int slot : definition.getSlots()) {
-         if (slot >= 0 && slot < inventory.getSize() && (!priorities.containsKey(slot) || priorities.get(slot) > priority)) {
-            inventory.setItem(slot, item.clone());
-            Map<String, List<String>> actions = definition.getClickActions();
-            if (!actions.isEmpty()) {
-               session.registerConfiguredClickActions(slot, new LinkedHashMap<>(actions));
-            }
-            session.registerAction(slot, "custom:" + slot);
-            priorities.put(slot, priority);
+         if (slotBinder.place(inventory, slot, priority, item)) {
+            slotBinder.bindConfigured(session, slot, "custom:" + slot, definition.getClickActions(), definition.getClickRequirements());
          }
       }
    }
@@ -285,11 +269,8 @@ public class ConfiguredListMenu {
          } else if (session instanceof SearchResultsSession) {
             ((SearchResultsSession)session).registerResult(slot, entry.getItem());
          }
-         session.registerAction(slot, this.dynamicActionKey(entry));
-         Map<String, List<String>> actions = dynamicDefinition.getClickActions();
-         if (!actions.isEmpty()) {
-            session.registerConfiguredClickActions(slot, new LinkedHashMap<>(actions));
-         }
+
+         (new MenuSlotBindingService()).bindDynamic(session, slot, this.dynamicActionKey(entry), entry.getItem(), this.kind.name(), entry.getRecentEntry() == null ? null : entry.getRecentEntry().getAction(), dynamicDefinition.getClickActions(), dynamicDefinition.getClickRequirements());
       }
    }
 
@@ -321,8 +302,7 @@ public class ConfiguredListMenu {
    private ItemStack createConfiguredItem(Player player, ConfigurationSection section, Map<String, String> placeholders) {
       String material = PlaceholderUtils.apply(player, section.getString("material", "STONE"), placeholders);
       try {
-         ItemStack stack = this.compileConfiguredItem(player, section, material, placeholders);
-         return ItemUtils.applyViewerPlaceholders(player, stack, placeholders);
+         return ConfiguredItemRenderer.render(player, section, material, placeholders);
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + section.getCurrentPath() + ":" + material;
          if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
@@ -332,70 +312,12 @@ public class ConfiguredListMenu {
       }
    }
 
-   private ItemStack compileConfiguredItem(Player player, ConfigurationSection section, String resolvedMaterial, Map<String, String> placeholders) {
-      YamlConfiguration yaml = new YamlConfiguration();
-      ConfigurationSection item = ConfiguredItemCompilerSupport.prepareSectionForLoading(yaml.createSection("item"), section, player, placeholders);
-      configureMaterial(item, resolvedMaterial);
-      return ItemUtils.loadItemStackFromConfig(yaml, "item");
-   }
-
-   private static void configureMaterial(ConfigurationSection item, String material) {
-      if (material == null) {
-         item.set("material", "STONE");
-         return;
-      }
-
-      if (material.regionMatches(true, 0, "head-", 0, 5)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("owner", material.substring(5));
-      } else if (material.regionMatches(true, 0, "texture-", 0, 8)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("skin", material.substring(8));
-      } else if (material.regionMatches(true, 0, "base64-", 0, 7)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("skin", material.substring(7));
-      } else {
-         item.set("material", material);
-      }
-   }
-
    private Map<String, String> createEntryPlaceholders(Player player, Entry entry) {
-      Map<String, String> placeholders = new LinkedHashMap<>();
-      ShopItem item = entry.getItem();
-      Shop shop = item.getShop();
-      String itemName = ItemUtils.formatItemName(item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder(), player);
-      placeholders.put("%zaminshop_item%", itemName);
-      placeholders.put("%zaminshop_shop_name%", shop == null ? "" : ChatColor.stripColor(ChatUtils.fixColors(shop.getName(item.getPage()))));
-      placeholders.put("%zaminshop_buyprice%", shop == null ? String.valueOf(item.getBuyPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getBuyPrice(player)));
-      placeholders.put("%zaminshop_sellprice%", shop == null ? String.valueOf(item.getSellPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getSellPrice(player)));
-      placeholders.put("%zaminshop_favorites%", String.valueOf(this.main.getFavoriteService().getCount(player.getUniqueId())));
-      placeholders.put("%zaminshop_favorite_limit%", "-");
-      placeholders.put("%zaminshop_recent_count%", String.valueOf(this.main.getRecentTransactionService().getEntries(player.getUniqueId()).size()));
-      placeholders.put("%zaminshop_buy_count%", String.valueOf(this.main.getRecentTransactionService().getBoughtCount(player.getUniqueId())));
-      placeholders.put("%zaminshop_favorited_since%", "-");
-      if (entry.getRecentEntry() != null) {
-         placeholders.put("%zaminshop_last_used%", (new SimpleDateFormat("yyyy-MM-dd HH:mm")).format(new java.util.Date(entry.getRecentEntry().getTimestamp())));
-      } else {
-         placeholders.put("%zaminshop_last_used%", "-");
-      }
-
-      return placeholders;
+      return this.placeholderContextBuilder.createListEntry(player, entry);
    }
 
-   private Map<String, String> createMenuPlaceholders(MenuSession session, int resultCount, PageState pageState) {
-      Map<String, String> placeholders = new LinkedHashMap<>();
-      placeholders.put("%page%", String.valueOf(pageState.page + 1));
-      placeholders.put("%max_page%", String.valueOf(pageState.maxPage + 1));
-      placeholders.put("%zaminshop_page%", String.valueOf(pageState.page + 1));
-      placeholders.put("%zaminshop_max_page%", String.valueOf(pageState.maxPage + 1));
-      String query = this.getQuery(session);
-      if (query != null) {
-         placeholders.put("%query%", query);
-         placeholders.put("%zaminshop_search_query%", query);
-         placeholders.put("%zaminshop_search_count%", String.valueOf(resultCount));
-      }
-
-      return placeholders;
+   private Map<String, String> createMenuPlaceholders(Player player, MenuSession session, int resultCount, PageState pageState) {
+      return this.placeholderContextBuilder.createMenu(player, pageState.page + 1, pageState.maxPage + 1, this.getQuery(session), resultCount);
    }
 
    private void sortEntries(Player player, List<Entry> entries, String sortMode) {
