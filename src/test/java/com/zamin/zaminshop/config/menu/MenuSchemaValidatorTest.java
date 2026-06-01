@@ -216,4 +216,31 @@ class MenuSchemaValidatorTest {
       assertFalse(report.hasErrors());
       assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key 'register_command'")));
    }
+
+   @Test
+   void acceptsModernConfiguredItemOptionKeys() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Modern'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  icon:\n" +
+            "    type: CUSTOM\n" +
+            "    material: SHIELD\n" +
+            "    slot: 0\n" +
+            "    dynamic_amount: '%amount%'\n" +
+            "    model_data: 12\n" +
+            "    base_color: WHITE\n" +
+            "    banner_meta:\n" +
+            "      - 'BLACK;BASE'\n" +
+            "    rgb: '10, 20, 30'\n" +
+            "    trim_material: iron\n" +
+            "    trim_pattern: sentry\n" +
+            "    potion_effects:\n" +
+            "      - 'SPEED;200;1'\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key")));
+   }
 }

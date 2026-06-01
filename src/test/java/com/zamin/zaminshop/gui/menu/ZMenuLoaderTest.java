@@ -5,6 +5,7 @@ import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import java.io.StringReader;
 import java.util.Arrays;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -163,5 +164,35 @@ class ZMenuLoaderTest {
 
       assertTrue(definition.isRegisterCommand());
       assertEquals(Arrays.asList("blocks"), definition.getOpenCommands());
+   }
+
+   @Test
+   void preservesModernItemOptionMetadataKeys() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Modern'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  icon:\n" +
+            "    material: SHIELD\n" +
+            "    slot: 0\n" +
+            "    dynamic_amount: '%amount%'\n" +
+            "    model_data: 12\n" +
+            "    base_color: WHITE\n" +
+            "    rgb: '10, 20, 30'\n" +
+            "    trim_material: iron\n" +
+            "    trim_pattern: sentry\n" +
+            "    potion_effects:\n" +
+            "      - 'SPEED;200;1'\n"));
+
+      ZMenuDefinition definition = this.loader.load("modern-menu", yaml);
+      ConfigurationSection source = definition.getItems().get("icon").getSourceSection();
+
+      assertEquals("%amount%", source.getString("dynamic_amount"));
+      assertEquals(12, source.getInt("model_data"));
+      assertEquals("WHITE", source.getString("base_color"));
+      assertEquals("10, 20, 30", source.getString("rgb"));
+      assertEquals("iron", source.getString("trim_material"));
+      assertEquals("sentry", source.getString("trim_pattern"));
+      assertEquals(Arrays.asList("SPEED;200;1"), source.getStringList("potion_effects"));
    }
 }
