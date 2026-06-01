@@ -1,7 +1,9 @@
 package com.zamin.zaminshop.command;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
+import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
 import com.zamin.zaminshop.util.PluginUtils;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -23,44 +25,61 @@ public class DynamicShopCommandRegistrar {
       this.plugin = plugin;
    }
 
-   public void reload(Map<String, ShopPackDefinition> packsById, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+   public void reload(Map<String, ShopPackDefinition> packsById, ZMenuRegistry menuRegistry, Set<Shop> shops, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
       this.unregisterAll();
-      if (packsById == null || packsById.isEmpty()) {
+      if ((packsById == null || packsById.isEmpty()) && (menuRegistry == null || menuRegistry.getMenus().isEmpty()) && (shops == null || shops.isEmpty())) {
          return;
       }
 
-      Map<String, String> resolvedMappings = new LinkedHashMap<>();
-      for(ShopPackDefinition pack : packsById.values()) {
-         Set<String> commands = pack.getCommandLabels();
-         if (commands == null) {
+      Map<String, String> resolvedRoots = new LinkedHashMap<>();
+      if (packsById != null) {
+         for(ShopPackDefinition pack : packsById.values()) {
+            this.registerCommands(pack.getCommandLabels(), "shop pack '" + pack.getId() + "'", resolvedRoots, executor, tabCompleter);
+         }
+      }
+
+      if (menuRegistry != null) {
+         for(Map.Entry<String, com.zamin.zaminshop.gui.menu.model.ZMenuDefinition> entry : menuRegistry.getMenus().entrySet()) {
+            this.registerCommands(entry.getValue().getOpenCommands(), "menu '" + entry.getKey() + "'", resolvedRoots, executor, tabCompleter);
+         }
+      }
+
+      if (shops != null) {
+         for(Shop shop : shops) {
+            if (shop != null && shop.getMenuDefinition() != null) {
+               this.registerCommands(shop.getMenuDefinition().getOpenCommands(), "shop '" + shop.getId() + "'", resolvedRoots, executor, tabCompleter);
+            }
+         }
+      }
+   }
+
+   private void registerCommands(Iterable<String> commandTexts, String owner, Map<String, String> resolvedRoots, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+      if (commandTexts == null) {
+         return;
+      }
+
+      for(String commandText : commandTexts) {
+         String rootLabel = rootLabel(commandText);
+         if (rootLabel.isEmpty()) {
             continue;
          }
 
-         for(String commandLabel : commands) {
-            String normalized = normalize(commandLabel);
-            if (normalized.isEmpty()) {
-               continue;
-            }
+         String existingOwner = resolvedRoots.putIfAbsent(rootLabel, owner);
+         if (existingOwner != null) {
+            this.plugin.warning("Warning: command '" + rootLabel + "' is already registered by " + existingOwner + ". Skipping duplicate registration from " + owner + ".");
+            continue;
+         }
 
-            String existingPack = resolvedMappings.putIfAbsent(normalized, pack.getId());
-            if (existingPack != null) {
-               this.plugin.warning("Warning: command '" + normalized + "' is already registered to shop pack '" + existingPack + "'. Skipping duplicate registration from shop pack '" + pack.getId() + "'.");
-               continue;
+         if (PluginUtils.isCommandRegistered(rootLabel)) {
+            if (!isHandledByBuiltInRoot(rootLabel)) {
+               this.plugin.warning("Warning: open command '" + rootLabel + "' is already registered by another command source. Skipping dynamic registration for " + owner + ".");
             }
+            continue;
+         }
 
-            if ("shop".equals(normalized) || "zaminshop".equals(normalized) || "zshop".equals(normalized) || "zhop".equals(normalized) || "sell".equals(normalized)) {
-               continue;
-            }
-
-            if (PluginUtils.isCommandRegistered(normalized)) {
-               this.plugin.warning("Warning: shop open command '" + normalized + "' is already registered by another command source. Skipping dynamic registration for shop pack '" + pack.getId() + "'.");
-               continue;
-            }
-
-            DynamicShopCommand command = new DynamicShopCommand(normalized, executor, tabCompleter);
-            if (registerCommand(command)) {
-               this.registeredCommands.put(normalized, command);
-            }
+         DynamicShopCommand command = new DynamicShopCommand(rootLabel, executor, tabCompleter);
+         if (registerCommand(command)) {
+            this.registeredCommands.put(rootLabel, command);
          }
       }
    }
@@ -104,5 +123,19 @@ public class DynamicShopCommandRegistrar {
 
       String normalized = value.trim().toLowerCase(Locale.ROOT);
       return normalized.startsWith("/") ? normalized.substring(1) : normalized;
+   }
+
+   private static String rootLabel(String value) {
+      String normalized = normalize(value);
+      if (normalized.isEmpty()) {
+         return "";
+      }
+
+      int separator = normalized.indexOf(' ');
+      return separator < 0 ? normalized : normalized.substring(0, separator);
+   }
+
+   private static boolean isHandledByBuiltInRoot(String rootLabel) {
+      return "shop".equals(rootLabel) || "zaminshop".equals(rootLabel) || "zshop".equals(rootLabel) || "zhop".equals(rootLabel);
    }
 }

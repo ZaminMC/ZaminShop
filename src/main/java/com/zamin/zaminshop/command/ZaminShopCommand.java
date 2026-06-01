@@ -23,6 +23,7 @@ import com.zamin.zaminshop.common.support.BCommand;
 import com.zamin.zaminshop.common.support.BSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.NumberUtils;
@@ -63,6 +64,14 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    }
 
    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+      if (this.tryOpenMenuCommand(sender, label, args)) {
+         return true;
+      }
+
+      if (this.tryOpenShopCommand(sender, label, args)) {
+         return true;
+      }
+
       if (this.isShopLabel(label)) {
          return this.handleShopCommand(sender, label, args);
       }
@@ -89,6 +98,18 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return this.openShopDirectory(sender, shopPackId);
       }
 
+      if (sender instanceof Player && this.main.getMenuRegistry() != null) {
+         String menuId = this.main.getMenuRegistry().findMenuByCommand(label, args);
+         if (menuId != null && !menuId.isEmpty()) {
+            return this.openMenuTarget((Player)sender, menuId);
+         }
+      }
+
+      Shop commandShop = this.main.getShopManager().resolveShopByCommand(label, args);
+      if (commandShop != null) {
+         return this.openShopTarget(sender, commandShop);
+      }
+
       if ("search".equalsIgnoreCase(args[0]) || "find".equalsIgnoreCase(args[0])) {
          return this.handleScopedSearch(sender, args, shopPackId);
       }
@@ -97,14 +118,6 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       if (subcommand != null) {
          subcommand.execute(sender, args);
          return true;
-      }
-
-      if (sender instanceof Player && this.main.getMenuRegistry() != null) {
-         String menuId = this.main.getMenuRegistry().findMenuByCommand(label, args);
-         if (menuId != null && !menuId.isEmpty()) {
-            this.main.getShopManager().openConfiguredMenu((Player)sender, menuId, null);
-            return true;
-         }
       }
 
       if (!(sender instanceof Player)) {
@@ -127,6 +140,18 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    }
 
    private boolean handleAdminCommand(CommandSender sender, String label, String[] args) {
+      if (sender instanceof Player && this.main.getMenuRegistry() != null) {
+         String menuId = this.main.getMenuRegistry().findMenuByCommand(label, args);
+         if (menuId != null && !menuId.isEmpty()) {
+            return this.openMenuTarget((Player)sender, menuId);
+         }
+      }
+
+      Shop commandShop = this.main.getShopManager().resolveShopByCommand(label, args);
+      if (commandShop != null) {
+         return this.openShopTarget(sender, commandShop);
+      }
+
       if (args.length < 1) {
          if (PermissionManager.hasPermission(sender, "zaminshop.admin.help")) {
             new HelpSubcommand(true).sendHelp(sender, 1);
@@ -141,14 +166,6 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       if (subcommand != null) {
          subcommand.execute(sender, args);
          return true;
-      }
-
-      if (sender instanceof Player && this.main.getMenuRegistry() != null) {
-         String menuId = this.main.getMenuRegistry().findMenuByCommand(label, args);
-         if (menuId != null && !menuId.isEmpty()) {
-            this.main.getShopManager().openConfiguredMenu((Player)sender, menuId, null);
-            return true;
-         }
       }
 
       if (!this.main.getShopManager().areShopsLoaded()) {
@@ -300,5 +317,64 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
 
    private boolean isShopLabel(String label) {
       return "shop".equalsIgnoreCase(label) || this.main.getShopManager().isShopPackCommand(label);
+   }
+
+   private boolean tryOpenMenuCommand(CommandSender sender, String label, String[] args) {
+      if (!(sender instanceof Player) || this.main.getMenuRegistry() == null) {
+         return false;
+      }
+
+      String menuId = this.main.getMenuRegistry().findMenuByCommand(label, args);
+      return menuId != null && !menuId.isEmpty() && this.openMenuTarget((Player)sender, menuId);
+   }
+
+   private boolean tryOpenShopCommand(CommandSender sender, String label, String[] args) {
+      Shop shop = this.main.getShopManager().resolveShopByCommand(label, args);
+      return shop != null && this.openShopTarget(sender, shop);
+   }
+
+   private boolean openMenuTarget(Player player, String menuId) {
+      if ("favorites".equalsIgnoreCase(menuId)) {
+         this.main.getShopManager().openFavorites(player);
+         return true;
+      }
+
+      if ("recent".equalsIgnoreCase(menuId)) {
+         this.main.getShopManager().openRecentTransactions(player);
+         return true;
+      }
+
+      if ("sell".equalsIgnoreCase(menuId)) {
+         this.main.getSellGuiManager().open(player);
+         return true;
+      }
+
+      if (menuId.startsWith("shop-pack:")) {
+         this.main.getShopManager().openShopPackMain(player, menuId.substring("shop-pack:".length()), false, null);
+         return true;
+      }
+
+      this.main.getShopManager().openConfiguredMenu(player, menuId, null);
+      return true;
+   }
+
+   private boolean openShopTarget(CommandSender sender, Shop shop) {
+      if (!(sender instanceof Player)) {
+         sender.sendMessage(Lang.MSG_INGAMEONLY.toMsg());
+         return true;
+      }
+
+      Player player = (Player)sender;
+      if (!this.main.getShopManager().areShopsLoaded()) {
+         this.sendNotLoaded(sender);
+         return true;
+      }
+
+      if (!this.canAccessShopCommand(player)) {
+         return true;
+      }
+
+      this.main.getShopManager().openShopMenu(player, shop, false);
+      return true;
    }
 }

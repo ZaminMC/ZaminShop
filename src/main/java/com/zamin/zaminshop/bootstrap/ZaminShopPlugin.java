@@ -463,9 +463,9 @@ public class ZaminShopPlugin extends JavaPlugin {
                this.shopFileManager.loadDefaultShopConfigs();
                this.shopManager.validateConfiguredShops();
                this.shopManager.load();
-               if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
-                  this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.shopCommand, this.shopTabCompleter);
-               }
+                if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
+                   this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.menuRegistry, this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
+                }
                this.riskGuardService.analyze(this.shopManager);
                this.priceModifierManager.loadPriceModifiers();
                this.soundManager.loadSounds();
@@ -640,9 +640,9 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.shopFileManager.loadDefaultShopConfigs();
       this.menuRegistry = ZMenuRegistry.load(this, this.menuRegistry);
       this.shopManager.load();
-      if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
-         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.shopCommand, this.shopTabCompleter);
-      }
+       if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
+          this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.menuRegistry, this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
+       }
       this.riskGuardService.analyze(this.shopManager);
       this.priceModifierManager.loadPriceModifiers();
       this.soundManager.loadSounds();

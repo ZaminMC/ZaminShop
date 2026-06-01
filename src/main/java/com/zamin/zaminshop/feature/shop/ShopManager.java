@@ -95,6 +95,7 @@ public class ShopManager {
    private ShopLoadReport lastLoadReport = new ShopLoadReport();
    private final Map<String, ShopPackDefinition> shopPacksById = new LinkedHashMap<>();
    private final Map<String, String> shopPackByCommand = new LinkedHashMap<>();
+   private final Map<String, String> shopByCommand = new LinkedHashMap<>();
 
    public ShopManager(ZaminShopPlugin plugin) {
       this.main = plugin;
@@ -141,6 +142,7 @@ public class ShopManager {
 
    private void refreshShopPackCommands() {
       this.shopPackByCommand.clear();
+      this.shopByCommand.clear();
       for(ShopPackDefinition shopPack : this.shopPacksById.values()) {
          if (this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get(shopPack.getMenuId()) != null) {
             shopPack.replaceCommandLabels(new java.util.LinkedHashSet<>(this.main.getMenuRegistry().get(shopPack.getMenuId()).getOpenCommands()));
@@ -162,10 +164,32 @@ public class ShopManager {
             }
          }
       }
+
+      for(Shop shop : this.shops) {
+         if (shop == null || shop.getMenuDefinition() == null) {
+            continue;
+         }
+
+         for(String openCommand : shop.getMenuDefinition().getOpenCommands()) {
+            String normalizedCommand = normalizeOpenCommand(openCommand);
+            if (normalizedCommand.isEmpty()) {
+               continue;
+            }
+
+            String existingShopId = this.shopByCommand.putIfAbsent(normalizedCommand, shop.getId());
+            if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
+               this.main.warning("Warning: command '" + normalizedCommand + "' is already mapped to shop '" + existingShopId + "'. Shop '" + shop.getId() + "' will not claim it.");
+            }
+         }
+      }
    }
 
    public Map<String, ShopPackDefinition> getShopPacksById() {
       return Collections.unmodifiableMap(this.shopPacksById);
+   }
+
+   public Map<String, String> getShopCommands() {
+      return Collections.unmodifiableMap(this.shopByCommand);
    }
 
    public boolean isShopPackCommand(String label) {
@@ -178,6 +202,16 @@ public class ShopManager {
       }
 
       return this.shopPackByCommand.get(label.trim().toLowerCase(Locale.ROOT));
+   }
+
+   public Shop resolveShopByCommand(String label, String[] args) {
+      String normalizedCommand = normalizeOpenCommand(label, args);
+      if (normalizedCommand.isEmpty()) {
+         return null;
+      }
+
+      String shopId = this.shopByCommand.get(normalizedCommand);
+      return shopId == null ? null : this.resolveShop(shopId, null);
    }
 
    public String getDefaultShopPackId() {
@@ -783,6 +817,27 @@ public class ShopManager {
       BUY,
       SELL,
       SELL_ALL;
+   }
+
+   private static String normalizeOpenCommand(String command) {
+      return command == null ? "" : command.trim().replaceFirst("^/", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+   }
+
+   private static String normalizeOpenCommand(String label, String[] args) {
+      List<String> parts = new ArrayList<>();
+      if (label != null && !label.trim().isEmpty()) {
+         parts.add(label.trim().toLowerCase(Locale.ROOT));
+      }
+
+      if (args != null) {
+         for(String arg : args) {
+            if (arg != null && !arg.trim().isEmpty()) {
+               parts.add(arg.trim().toLowerCase(Locale.ROOT));
+            }
+         }
+      }
+
+      return String.join(" ", parts);
    }
 }
 
