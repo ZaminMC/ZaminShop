@@ -123,7 +123,6 @@ public class AmountSelectorMenu extends MenuSession {
       }
 
       this.setInventory(inventory);
-      this.refreshSlotActions();
       this.handleAmountChange(this.getItemAmount());
    }
 
@@ -265,6 +264,7 @@ public class AmountSelectorMenu extends MenuSession {
          this.inventory.getItem(Settings.amountSelectionGUISettings.getButton("sellAll").getSlot()).setItemMeta(sellAllMeta);
       }
 
+      this.refreshSlotActions();
    }
 
    private boolean isSlotEmpty(int slot) {
@@ -334,26 +334,28 @@ public class AmountSelectorMenu extends MenuSession {
    }
 
    private void refreshSlotActions() {
+      int amount = this.getItemAmount();
+      int maxStackSize = this.getMaxStackSize();
       this.resetActions();
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("confirm"), "confirm");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("cancel"), "cancel");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set1"), "set1");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("remove10"), "remove10");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("remove1"), "remove1");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("add1"), "add1");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("add10"), "add10");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set16"), "set16");
-      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set64"), "set64");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("confirm"), "confirm", true);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("cancel"), "cancel", true);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set1"), "set1", amount > 1);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("remove10"), "remove10", amount > 10);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("remove1"), "remove1", amount > 1);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("add1"), "add1", amount < maxStackSize);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("add10"), "add10", amount <= maxStackSize - 10);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set16"), "set16", maxStackSize == 16 && amount < 16);
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set64"), "set64", maxStackSize == 64 && amount < 64);
       if (Settings.amountSelectionGUISettings.getButton("sellAll") != null) {
-         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("sellAll"), "sellAll");
+         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("sellAll"), "sellAll", this.actionType == ShopManager.ShopAction.SELL && Settings.enableSellGUISellAll && this.shop.isEnableSellGUISellAll());
       }
 
       if (Settings.amountSelectionGUISettings.getButton("buyMore") != null) {
-         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("buyMore"), "buyMore");
+         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("buyMore"), "buyMore", this.actionType == ShopManager.ShopAction.BUY && Settings.enableBuyMoreGUI && this.shopItem.isEnableBuyMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.buymore"));
       }
 
       if (Settings.amountSelectionGUISettings.getButton("sellMore") != null) {
-         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("sellMore"), "sellMore");
+         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("sellMore"), "sellMore", this.actionType == ShopManager.ShopAction.SELL && Settings.enableSellMoreGUI && this.shopItem.isEnableSellMoreGUI() && this.shopItem.getType() != ShopItemType.COMMAND && PermissionManager.hasPermission(this.player, "zaminshop.sellmore"));
       }
 
       for(Map.Entry<Integer, ItemStack> entry : Settings.amountSelectionGUISettings.getCustomItemsBySlot().entrySet()) {
@@ -369,8 +371,8 @@ public class AmountSelectorMenu extends MenuSession {
       }
    }
 
-   private void registerButtonActionIfVisible(GuiButton button, String actionId) {
-      if (button != null && this.canRenderButton(button)) {
+   private void registerButtonActionIfVisible(GuiButton button, String actionId, boolean active) {
+      if (active && button != null && this.canRenderButton(button)) {
          this.registerAction(button.getSlot(), actionId);
       }
    }
