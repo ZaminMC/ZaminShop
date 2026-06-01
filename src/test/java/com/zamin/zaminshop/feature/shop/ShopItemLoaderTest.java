@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -189,6 +190,40 @@ class ShopItemLoaderTest {
       assertEquals(Arrays.asList(10, 11), Arrays.asList(shop.getShopItem(1, 10).getSlot(), shop.getShopItem(1, 11).getSlot()));
       assertEquals(Arrays.asList(19, 20), Arrays.asList(shop.getShopItem(2, 19).getSlot(), shop.getShopItem(2, 20).getSlot()));
       assertEquals(Arrays.asList(28, 29), Arrays.asList(shop.getShopItem(3, 28).getSlot(), shop.getShopItem(3, 29).getSlot()));
+   }
+
+   @Test
+   void shopItemsAutoEnableMetaDamageAndPermissionLoreFromConfig() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "items:\n" +
+            "  custom_sword:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: DIAMOND_SWORD\n" +
+            "    slot: 10\n" +
+            "    buy-price: 50\n" +
+            "    display-name: '&bCustom Sword'\n" +
+            "    damage: 12\n" +
+            "    enchantments:\n" +
+            "      sharpness: 2\n" +
+            "    required-permissions:\n" +
+            "      - zaminshop.items.custom\n" +
+            "    permission-deny-lore:\n" +
+            "      - '&cLocked'\n"));
+      Shop shop = newShop("weapons");
+      ShopLoadStats stats;
+      try (MockedStatic<ShopConfigItemStackReader> itemReader = org.mockito.Mockito.mockStatic(ShopConfigItemStackReader.class)) {
+         itemReader.when(() -> ShopConfigItemStackReader.load(any())).thenReturn(new ItemStack(Material.DIAMOND_SWORD, 1));
+         stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      }
+
+      assertEquals(1, stats.getLoadedItems());
+      ShopItem item = shop.getShopItem("custom_sword");
+      assertNotNull(item);
+      assertTrue(item.isCompareMeta());
+      assertTrue(item.isCompareDamage());
+      assertFalse(item.getRequiredPermissions().isEmpty());
+      assertEquals(Collections.singletonList("zaminshop.items.custom"), item.getRequiredPermissions());
+      assertEquals(Collections.singletonList("&cLocked"), item.getPermissionDeniedLore());
    }
 
    private static Shop newShop(String id) {

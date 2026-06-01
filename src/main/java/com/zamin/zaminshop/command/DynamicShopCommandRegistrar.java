@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.command;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
 import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
@@ -70,13 +71,13 @@ public class DynamicShopCommandRegistrar {
 
          String existingOwner = resolvedRoots.putIfAbsent(rootLabel, owner);
          if (existingOwner != null) {
-            this.plugin.warning("Warning: command '" + rootLabel + "' is already registered by " + existingOwner + ". Skipping duplicate registration from " + owner + ".");
+            this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_DUPLICATE, rootLabel, existingOwner, owner));
             continue;
          }
 
          if (PluginUtils.isCommandRegistered(rootLabel)) {
             if (!isHandledByBuiltInRoot(rootLabel)) {
-               this.plugin.warning("Warning: open command '" + rootLabel + "' is already registered by another command source. Skipping dynamic registration for " + owner + ".");
+               this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_CONFLICT, rootLabel, "", owner));
             }
             continue;
          }
@@ -141,5 +142,9 @@ public class DynamicShopCommandRegistrar {
 
    private static boolean isHandledByBuiltInRoot(String rootLabel) {
       return "shop".equals(rootLabel) || "zaminshop".equals(rootLabel) || "zshop".equals(rootLabel) || "zhop".equals(rootLabel);
+   }
+
+   private String formatWarning(Lang template, String command, String existing, String target) {
+      return template.toString().replace("%command%", command).replace("%existing%", existing).replace("%target%", target);
    }
 }

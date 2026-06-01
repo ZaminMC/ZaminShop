@@ -65,6 +65,7 @@ public class ShopItem {
    private List<String> commandsOnClickConsole;
    private List<String> commandsOnBuyConsole;
    private List<String> commandsOnSellConsole;
+   private List<String> permissionDeniedLore;
 
    public ShopItem(Shop shop, String id, ShopItemType type) {
       this.shop = shop;
@@ -108,6 +109,7 @@ public class ShopItem {
       this.commandsOnClickConsole = new ArrayList<String>();
       this.commandsOnBuyConsole = new ArrayList<String>();
       this.commandsOnSellConsole = new ArrayList<String>();
+      this.permissionDeniedLore = new ArrayList<String>();
    }
 
    private void copyFrom(ShopItem source) {
@@ -160,6 +162,7 @@ public class ShopItem {
       this.commandsOnClickConsole = source.commandsOnClickConsole;
       this.commandsOnBuyConsole = source.commandsOnBuyConsole;
       this.commandsOnSellConsole = source.commandsOnSellConsole;
+      this.permissionDeniedLore = source.permissionDeniedLore;
    }
 
    public Shop getShop() {
@@ -614,6 +617,14 @@ public class ShopItem {
       this.commandsOnSellConsole = commandsOnSellConsole;
    }
 
+   public List<String> getPermissionDeniedLore() {
+      return this.permissionDeniedLore;
+   }
+
+   public void setPermissionDeniedLore(List<String> permissionDeniedLore) {
+      this.permissionDeniedLore = permissionDeniedLore;
+   }
+
    public int getMaxStackSize() {
       switch (this.type) {
          case ITEM:
@@ -678,12 +689,13 @@ public class ShopItem {
             && Objects.equals(this.commandsOnSell, otherItem.commandsOnSell)
             && Objects.equals(this.commandsOnClickConsole, otherItem.commandsOnClickConsole)
             && Objects.equals(this.commandsOnBuyConsole, otherItem.commandsOnBuyConsole)
-            && Objects.equals(this.commandsOnSellConsole, otherItem.commandsOnSellConsole);
+            && Objects.equals(this.commandsOnSellConsole, otherItem.commandsOnSellConsole)
+            && Objects.equals(this.permissionDeniedLore, otherItem.permissionDeniedLore);
    }
 
    @Override
    public int hashCode() {
-      return Objects.hash(this.shop, this.id, this.type, this.item, this.placeholder, this.page, this.slot, this.enchantmentLevel, this.buyPrice, this.sellPrice, this.originalStackSize, this.permissions, this.enchantment, this.commands, this.specialElement, this.runCommandsAsBuyer, this.requireInventorySpace, this.unstack, this.stacked, this.stripMeta, this.compareMeta, this.compareModel, this.compareDamage, this.compareNbt, this.itemStackSizeCappedAt, this.force, this.messageBuy, this.messageSell, this.messageSellAll, this.sellLimitMoney, this.sellLimitItems, this.enchantmentStackSizeLimit, this.requiredPermissions, this.commandsOnClick, this.commandsOnBuy, this.commandsOnSell, this.commandsOnClickConsole, this.commandsOnBuyConsole, this.commandsOnSellConsole);
+      return Objects.hash(this.shop, this.id, this.type, this.item, this.placeholder, this.page, this.slot, this.enchantmentLevel, this.buyPrice, this.sellPrice, this.originalStackSize, this.permissions, this.enchantment, this.commands, this.specialElement, this.runCommandsAsBuyer, this.requireInventorySpace, this.unstack, this.stacked, this.stripMeta, this.compareMeta, this.compareModel, this.compareDamage, this.compareNbt, this.itemStackSizeCappedAt, this.force, this.messageBuy, this.messageSell, this.messageSellAll, this.sellLimitMoney, this.sellLimitItems, this.enchantmentStackSizeLimit, this.requiredPermissions, this.commandsOnClick, this.commandsOnBuy, this.commandsOnSell, this.commandsOnClickConsole, this.commandsOnBuyConsole, this.commandsOnSellConsole, this.permissionDeniedLore);
    }
 }
 

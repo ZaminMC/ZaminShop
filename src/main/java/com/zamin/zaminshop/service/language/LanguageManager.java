@@ -429,6 +429,7 @@ public class LanguageManager {
       lists.put("HELP.FOOTER", java.util.Arrays.asList("&a--------------------"));
       lists.put("HELP.PLAYER", java.util.Arrays.asList("/shop :: Open shop menu", "/shop help :: Show player help", "/shop favorite :: Open favorites", "/shop recent :: Open recent transactions", "/shop search <item> :: Search shop items", "/shop sell :: Open the sell GUI"));
       lists.put("HELP.ADMIN", java.util.Arrays.asList("/zaminshop help :: Show admin help", "/zaminshop reload :: Reload plugin", "/zaminshop validate :: Validate shops", "/zaminshop risk list :: List economy risks", "/zaminshop language :: Manage languages"));
+      lists.put("SHOP.ITEM.NOACCESS.LORE", java.util.Arrays.asList("&cYou do not have permission to use this item."));
       return lists;
    }
 

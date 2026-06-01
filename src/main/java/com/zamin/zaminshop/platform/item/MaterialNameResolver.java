@@ -98,6 +98,37 @@ public final class MaterialNameResolver {
       registerLegacyAlias("JUNGLE_LEAVES", "LEAVES:3");
       registerLegacyAlias("ACACIA_LEAVES", "LEAVES_2:0");
       registerLegacyAlias("DARK_OAK_LEAVES", "LEAVES_2:1");
+      registerLegacyAlias("DANDELION", "YELLOW_FLOWER:0");
+      registerLegacyAlias("POPPY", "RED_ROSE:0");
+      registerLegacyAlias("BLUE_ORCHID", "RED_ROSE:1");
+      registerLegacyAlias("ALLIUM", "RED_ROSE:2");
+      registerLegacyAlias("AZURE_BLUET", "RED_ROSE:3");
+      registerLegacyAlias("RED_TULIP", "RED_ROSE:4");
+      registerLegacyAlias("ORANGE_TULIP", "RED_ROSE:5");
+      registerLegacyAlias("WHITE_TULIP", "RED_ROSE:6");
+      registerLegacyAlias("PINK_TULIP", "RED_ROSE:7");
+      registerLegacyAlias("OXEYE_DAISY", "RED_ROSE:8");
+      registerLegacyAlias("SUNFLOWER", "DOUBLE_PLANT:0");
+      registerLegacyAlias("LILAC", "DOUBLE_PLANT:1");
+      registerLegacyAlias("ROSE_BUSH", "DOUBLE_PLANT:4");
+      registerLegacyAlias("PEONY", "DOUBLE_PLANT:5");
+      registerLegacyAlias("BLACK_BANNER", "BANNER:0");
+      registerLegacyAlias("RED_BANNER", "BANNER:1");
+      registerLegacyAlias("GREEN_BANNER", "BANNER:2");
+      registerLegacyAlias("BROWN_BANNER", "BANNER:3");
+      registerLegacyAlias("BLUE_BANNER", "BANNER:4");
+      registerLegacyAlias("PURPLE_BANNER", "BANNER:5");
+      registerLegacyAlias("CYAN_BANNER", "BANNER:6");
+      registerLegacyAlias("LIGHT_GRAY_BANNER", "BANNER:7");
+      registerLegacyAlias("GRAY_BANNER", "BANNER:8");
+      registerLegacyAlias("PINK_BANNER", "BANNER:9");
+      registerLegacyAlias("LIME_BANNER", "BANNER:10");
+      registerLegacyAlias("YELLOW_BANNER", "BANNER:11");
+      registerLegacyAlias("LIGHT_BLUE_BANNER", "BANNER:12");
+      registerLegacyAlias("MAGENTA_BANNER", "BANNER:13");
+      registerLegacyAlias("ORANGE_BANNER", "BANNER:14");
+      registerLegacyAlias("WHITE_BANNER", "BANNER:15");
+      registerLegacyAlias("SPLASH_POTION", "POTION");
       registerLegacyAlias("TERRACOTTA", "HARD_CLAY");
       registerLegacyAlias("END_STONE", "ENDER_STONE");
       registerLegacyAlias("ENCHANTING_TABLE", "ENCHANTMENT_TABLE");
@@ -144,6 +175,36 @@ public final class MaterialNameResolver {
       registerModernAlias("LEAVES", 3, "JUNGLE_LEAVES");
       registerModernAlias("LEAVES_2", 0, "ACACIA_LEAVES");
       registerModernAlias("LEAVES_2", 1, "DARK_OAK_LEAVES");
+      registerModernAlias("YELLOW_FLOWER", 0, "DANDELION");
+      registerModernAlias("RED_ROSE", 0, "POPPY");
+      registerModernAlias("RED_ROSE", 1, "BLUE_ORCHID");
+      registerModernAlias("RED_ROSE", 2, "ALLIUM");
+      registerModernAlias("RED_ROSE", 3, "AZURE_BLUET");
+      registerModernAlias("RED_ROSE", 4, "RED_TULIP");
+      registerModernAlias("RED_ROSE", 5, "ORANGE_TULIP");
+      registerModernAlias("RED_ROSE", 6, "WHITE_TULIP");
+      registerModernAlias("RED_ROSE", 7, "PINK_TULIP");
+      registerModernAlias("RED_ROSE", 8, "OXEYE_DAISY");
+      registerModernAlias("DOUBLE_PLANT", 0, "SUNFLOWER");
+      registerModernAlias("DOUBLE_PLANT", 1, "LILAC");
+      registerModernAlias("DOUBLE_PLANT", 4, "ROSE_BUSH");
+      registerModernAlias("DOUBLE_PLANT", 5, "PEONY");
+      registerModernAlias("BANNER", 0, "BLACK_BANNER");
+      registerModernAlias("BANNER", 1, "RED_BANNER");
+      registerModernAlias("BANNER", 2, "GREEN_BANNER");
+      registerModernAlias("BANNER", 3, "BROWN_BANNER");
+      registerModernAlias("BANNER", 4, "BLUE_BANNER");
+      registerModernAlias("BANNER", 5, "PURPLE_BANNER");
+      registerModernAlias("BANNER", 6, "CYAN_BANNER");
+      registerModernAlias("BANNER", 7, "LIGHT_GRAY_BANNER");
+      registerModernAlias("BANNER", 8, "GRAY_BANNER");
+      registerModernAlias("BANNER", 9, "PINK_BANNER");
+      registerModernAlias("BANNER", 10, "LIME_BANNER");
+      registerModernAlias("BANNER", 11, "YELLOW_BANNER");
+      registerModernAlias("BANNER", 12, "LIGHT_BLUE_BANNER");
+      registerModernAlias("BANNER", 13, "MAGENTA_BANNER");
+      registerModernAlias("BANNER", 14, "ORANGE_BANNER");
+      registerModernAlias("BANNER", 15, "WHITE_BANNER");
       registerModernAlias("HARD_CLAY", 0, "TERRACOTTA");
       registerModernAlias("ENDER_STONE", 0, "END_STONE");
       registerModernAlias("ENCHANTMENT_TABLE", 0, "ENCHANTING_TABLE");
@@ -246,7 +307,7 @@ public final class MaterialNameResolver {
       }
    }
 
-   static String describeLegacyAlias(String materialName) {
+   public static String describeLegacyAlias(String materialName) {
       ParsedMaterialInput parsedInput = parseMaterialInput(materialName, (short)0);
       LegacyMaterialReference reference = parseLegacyAlias(parsedInput.token);
       if (reference != null) {

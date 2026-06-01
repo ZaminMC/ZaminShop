@@ -23,9 +23,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 public class ConfiguredShopMenuRenderer {
    private final ZaminShopPlugin plugin;
@@ -124,12 +126,17 @@ public class ConfiguredShopMenuRenderer {
             continue;
          }
 
-         ItemStack rendered = this.createShopItem(player, shopItem, placeholders);
+         boolean accessible = this.shop.hasAccessToItem(player, shopItem, false);
+         ItemStack rendered = accessible ? this.createShopItem(player, shopItem, placeholders) : this.createLockedShopItem(player, shopItem, placeholders);
          if (rendered == null) {
             continue;
          }
 
          inventory.setItem(shopItem.getSlot(), rendered);
+         if (!accessible) {
+            continue;
+         }
+
          session.registerContextShopItem(shopItem.getSlot(), shopItem);
          session.registerContextDynamicType(shopItem.getSlot(), "SHOP");
          session.registerAction(shopItem.getSlot(), "shop-item:" + shopItem.getId());
@@ -165,21 +172,70 @@ public class ConfiguredShopMenuRenderer {
       return ItemUtils.applyViewerPlaceholders(player, specialElement.getItemStack().clone(), merged);
    }
 
+   private ItemStack createLockedShopItem(Player player, ShopItem shopItem, Map<String, String> placeholders) {
+      ItemStack display = this.createShopItem(player, shopItem, placeholders);
+      if (display == null) {
+         return null;
+      }
+
+      ItemMeta meta = display.getItemMeta();
+      if (meta == null) {
+         return display;
+      }
+
+      List<String> denyLore = this.resolvePermissionDeniedLore(shopItem);
+      if (denyLore.isEmpty()) {
+         return display;
+      }
+
+      List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+      lore.addAll(ChatUtils.fixColors(PlaceholderUtils.apply(player, denyLore, placeholders)));
+      meta.setLore(lore);
+      display.setItemMeta(meta);
+      return display;
+   }
+
+   private List<String> resolvePermissionDeniedLore(ShopItem shopItem) {
+      if (shopItem.getPermissionDeniedLore() != null && !shopItem.getPermissionDeniedLore().isEmpty()) {
+         return shopItem.getPermissionDeniedLore();
+      }
+
+      if (this.plugin.getLanguageManager() != null) {
+         List<String> configuredLore = this.plugin.getLanguageManager().getStringList("SHOP.ITEM.NOACCESS.LORE");
+         if (!configuredLore.isEmpty()) {
+            return configuredLore;
+         }
+      }
+
+      return Collections.singletonList(com.zamin.zaminshop.config.Lang.MSG_ITEM_NOACCESS.toString());
+   }
+
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
       org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
       org.bukkit.configuration.ConfigurationSection section = yaml.createSection("item");
+      copyConfiguredSection(item.getSourceSection(), section);
       ConfiguredStaticMenu.configureMaterial(section, PlaceholderUtils.apply(player, item.getItemSpec().getMaterial(), placeholders));
-      section.set("damage", item.getItemSpec().getDamage());
+      section.set("damage", PlaceholderUtils.apply(player, item.getItemSpec().getDamage(), placeholders));
       section.set("quantity", item.getItemSpec().getQuantity());
       section.set("name", item.getItemSpec().getName());
-      section.set("lore", item.getItemSpec().getLore());
-      section.set("glow", item.getItemSpec().isGlow());
-      section.set("flags", item.getItemSpec().getFlags());
-      if (item.getItemSpec().getCustomModelData() != null) {
-         section.set("model", item.getItemSpec().getCustomModelData());
-      }
 
       return ItemUtils.applyViewerPlaceholders(player, ItemUtils.loadItemStackFromConfig(yaml, "item"), placeholders);
+   }
+
+   private static void copyConfiguredSection(ConfigurationSection source, ConfigurationSection target) {
+      if (source == null || target == null) {
+         return;
+      }
+
+      for(String key : source.getKeys(false)) {
+         Object value = source.get(key);
+         if (value instanceof ConfigurationSection) {
+            ConfigurationSection child = target.createSection(key);
+            copyConfiguredSection((ConfigurationSection)value, child);
+         } else {
+            target.set(key, value);
+         }
+      }
    }
 
    private Map<String, String> createCommonPlaceholders(Player player, int page) {

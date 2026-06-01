@@ -169,6 +169,13 @@ MSG.ITEM.SOLDALLFREE: "Removed all matching &a%item%&f (&a%amount% total&f)."
 MSG.SELL.LIMIT.REACHED: "You reached the %period% sell limit for this item. Remaining money: &c%remaining_money%&f, remaining items: &c%remaining_items%&f."
 MSG.SUSPICIOUS.SELL.BLOCKED: "Selling is temporarily blocked due to suspicious activity checks. Please wait and try again."
 MSG.ITEM.NOACCESS: "You are not allowed to use this item."
+SHOP.ITEM.NOACCESS.LORE:
+  - "&cYou do not have permission to use this item."
+WARN.COMMAND.PACK.DUPLICATE: "Warning: command '%command%' is already mapped to shop pack '%existing%'. Shop pack '%target%' will not claim it."
+WARN.COMMAND.SHOP.DUPLICATE: "Warning: command '%command%' is already mapped to shop '%existing%'. Shop '%target%' will not claim it."
+WARN.COMMAND.SHOP.SUB.DUPLICATE: "Warning: command '%command%' is already mapped to shop '%existing%'. Shop '%target%' will not claim it."
+WARN.COMMAND.ROOT.DUPLICATE: "Warning: command '%command%' is already registered by %existing%. Skipping duplicate registration from %target%."
+WARN.COMMAND.ROOT.CONFLICT: "Warning: open command '%command%' is already registered by another command source. Skipping dynamic registration for %target%."
 
 # -----------------------------------------------------------------------------
 # Enchantments

@@ -22,7 +22,7 @@ import org.bukkit.configuration.ConfigurationSection;
 public class MenuSchemaValidator {
    private static final Set<String> DYNAMIC_LIST_PROVIDER_TYPES = setOf("FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM");
    private static final Set<String> ROOT_KEYS = setOf("menu_title", "open_command", "size", "rows", "update_interval", "refresh", "open_requirement", "open_actions", "close_actions", "pagination", "items");
-   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "slot", "slots", "display_name", "display-name", "display_page", "display-page", "lore", "priority", "update", "view_requirement", "view-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "damage", "data", "default", "modes", "current", "shop", "category", "custom-model-data", "custom_model_data", "model", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
+   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "slot", "slots", "display_name", "display-name", "display_page", "display-page", "lore", "priority", "update", "view_requirement", "view-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "damage", "data", "default", "modes", "current", "shop", "category", "permission", "permissions", "required-permissions", "required_permissions", "permission-deny-lore", "permission_deny_lore", "no-access-lore", "no_access_lore", "permission-lore", "permission_lore", "custom-model-data", "custom_model_data", "model", "name", "owner", "skin", "skullOwner", "skullowner", "headOwner", "head-owner", "enchantments", "enchants", "color", "patterns", "potion", "fireworkEffects", "fireworkPower", "instrument", "mob", "mobType", "nbt", "nbt_strings", "nbt_integers", "nbt_doubles", "nbt_booleans", "nbt_lists", "nbt_compounds", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private static final Set<String> ITEM_TYPES = setOf("CUSTOM", "SHOP_ITEM", "SHOP_CATEGORY", "FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM", "SELL_SLOT", "SELL_ITEM", "SELL_SUMMARY", "PREVIOUS_PAGE", "NEXT_PAGE", "BACK", "SORT_CYCLE");
    private static final Set<String> CLICK_KEYS = setOf("left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private final SoundResolver soundResolver = createSoundResolver();
@@ -444,7 +444,7 @@ public class MenuSchemaValidator {
       }
 
       String normalized = trimmed.toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
-      return Material.getMaterial(normalized) != null;
+      return Material.getMaterial(normalized) != null || MaterialNameResolver.describeLegacyAlias(normalized) != null;
    }
 
    private boolean isDynamicMaterial(String material) {

@@ -51,6 +51,7 @@ public class Shop {
    private GuiButton buttonNextPage;
    private ZMenuDefinition menuDefinition;
    private List<String> openSubCommands = Collections.emptyList();
+   private List<String> requiredPermissions = Collections.emptyList();
 
    public Shop(String id, String name, Map<Integer, String> namePerPage, int size, EconomyType economyType, ItemStack fillItem, GuiClickActions guiClickActions, List<String> worldsWhitelist, List<String> worldsBlacklist) {
       this.id = id;
@@ -314,6 +315,14 @@ public class Shop {
       this.openSubCommands = openSubCommands == null ? Collections.emptyList() : new ArrayList<>(openSubCommands);
    }
 
+   public List<String> getRequiredPermissions() {
+      return this.requiredPermissions;
+   }
+
+   public void setRequiredPermissions(List<String> requiredPermissions) {
+      this.requiredPermissions = requiredPermissions == null ? Collections.emptyList() : new ArrayList<>(requiredPermissions);
+   }
+
    private GuiButton resolveButton(GuiButton shopButton, GuiButton defaultButton) {
       return shopButton == null ? defaultButton : shopButton;
    }
@@ -323,7 +332,7 @@ public class Shop {
    }
 
    public boolean hasAccess(Player player) {
-      return PermissionManager.hasPermission(player, "zaminshop.shops." + this.id);
+      return PermissionManager.hasPermission(player, "zaminshop.shops." + this.id) && (this.requiredPermissions == null || this.requiredPermissions.stream().allMatch(player::hasPermission));
    }
 
    public boolean hasAccessToItem(Player player, ShopItem shopItem, boolean notifyPlayer) {

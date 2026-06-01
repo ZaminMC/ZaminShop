@@ -157,11 +157,11 @@ public class ShopManager {
                continue;
             }
 
-            String normalizedLabel = commandLabel.trim().toLowerCase(Locale.ROOT);
-            String existingPackId = this.shopPackByCommand.putIfAbsent(normalizedLabel, shopPack.getId());
-            if (existingPackId != null && !existingPackId.equalsIgnoreCase(shopPack.getId())) {
-               this.main.warning("Warning: command '" + normalizedLabel + "' is already mapped to shop pack '" + existingPackId + "'. Shop pack '" + shopPack.getId() + "' will not claim it.");
-            }
+              String normalizedLabel = commandLabel.trim().toLowerCase(Locale.ROOT);
+              String existingPackId = this.shopPackByCommand.putIfAbsent(normalizedLabel, shopPack.getId());
+              if (existingPackId != null && !existingPackId.equalsIgnoreCase(shopPack.getId())) {
+                this.main.warning(this.formatWarning(Lang.WARN_COMMAND_PACK_DUPLICATE, normalizedLabel, existingPackId, shopPack.getId()));
+              }
          }
       }
 
@@ -176,10 +176,10 @@ public class ShopManager {
                continue;
             }
 
-            String existingShopId = this.shopByCommand.putIfAbsent(normalizedCommand, shop.getId());
-            if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
-               this.main.warning("Warning: command '" + normalizedCommand + "' is already mapped to shop '" + existingShopId + "'. Shop '" + shop.getId() + "' will not claim it.");
-            }
+             String existingShopId = this.shopByCommand.putIfAbsent(normalizedCommand, shop.getId());
+             if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
+                this.main.warning(this.formatWarning(Lang.WARN_COMMAND_SHOP_DUPLICATE, normalizedCommand, existingShopId, shop.getId()));
+              }
          }
 
          ShopPackDefinition shopPack = shop.getPackId() == null ? null : this.getShopPack(shop.getPackId());
@@ -199,11 +199,11 @@ public class ShopManager {
                   continue;
                }
 
-               String fullCommand = normalizedPackCommand + " " + normalizedSubCommand;
-               String existingShopId = this.shopByCommand.putIfAbsent(fullCommand, shop.getId());
-               if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
-                  this.main.warning("Warning: command '" + fullCommand + "' is already mapped to shop '" + existingShopId + "'. Shop '" + shop.getId() + "' will not claim it.");
-               }
+                String fullCommand = normalizedPackCommand + " " + normalizedSubCommand;
+                String existingShopId = this.shopByCommand.putIfAbsent(fullCommand, shop.getId());
+                if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
+                  this.main.warning(this.formatWarning(Lang.WARN_COMMAND_SHOP_SUB_DUPLICATE, fullCommand, existingShopId, shop.getId()));
+                }
             }
          }
       }
@@ -351,6 +351,10 @@ public class ShopManager {
       this.lastLoadReport = this.reloadService.loadInto(this.shops);
       this.refreshShopPackCommands();
       this.shopsLoaded = true;
+   }
+
+   private String formatWarning(Lang template, String command, String existing, String target) {
+      return template.toString().replace("%command%", command).replace("%existing%", existing).replace("%target%", target);
    }
 
    public ShopLoadReport validateConfiguredShops() {

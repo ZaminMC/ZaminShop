@@ -9,6 +9,7 @@ import java.util.Map;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
+import com.zamin.zaminshop.gui.menu.ConfiguredStaticMenu;
 import com.zamin.zaminshop.gui.menu.ShopDirectorySession;
 import com.zamin.zaminshop.gui.menu.ZMenuRequirementEvaluator;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
@@ -195,16 +196,11 @@ public class ShopDirectoryMenu {
    private static ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
       org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
       org.bukkit.configuration.ConfigurationSection section = yaml.createSection("item");
+      ConfiguredStaticMenu.copyConfiguredSection(item.getSourceSection(), section);
       configureMaterial(section, com.zamin.zaminshop.util.PlaceholderUtils.apply(player, item.getItemSpec().getMaterial(), placeholders));
-      section.set("damage", item.getItemSpec().getDamage());
+      section.set("damage", com.zamin.zaminshop.util.PlaceholderUtils.apply(player, item.getItemSpec().getDamage(), placeholders));
       section.set("quantity", item.getItemSpec().getQuantity());
       section.set("name", item.getItemSpec().getName());
-      section.set("lore", item.getItemSpec().getLore());
-      section.set("glow", item.getItemSpec().isGlow());
-      section.set("flags", item.getItemSpec().getFlags());
-      if (item.getItemSpec().getCustomModelData() != null) {
-         section.set("model", item.getItemSpec().getCustomModelData());
-      }
 
       return ItemUtils.loadItemStackFromConfig(yaml, "item");
    }
@@ -258,12 +254,18 @@ public class ShopDirectoryMenu {
          }
 
          Map<String, List<String>> actions = new LinkedHashMap<>(item.getClickActions());
+         Shop targetShop = null;
          if (actions.isEmpty()) {
             String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
             if ("SHOP_CATEGORY".equalsIgnoreCase(item.getType()) && shopId != null) {
-               actions.put("left", Collections.singletonList("[shop] " + shopId));
+               targetShop = ZaminShopPlugin.getInstance() == null ? null : ZaminShopPlugin.getInstance().getShopManager().resolveShop(shopId, null);
+               if (targetShop != null && targetShop.hasAccess(player)) {
+                  actions.put("left", Collections.singletonList("[shop] " + shopId));
+               }
             }
          }
+
+         rendered = this.applyCategoryAccessLore(player, rendered, item, commonPlaceholders, actions, targetShop);
 
          List<String> playerCommands = castStringList(item.getMetadata().get("commandsOnClick"));
          if (!playerCommands.isEmpty()) {
@@ -352,6 +354,39 @@ public class ShopDirectoryMenu {
       }
 
       return placeholders;
+   }
+
+   private ItemStack applyCategoryAccessLore(Player player, ItemStack rendered, ZMenuItemDefinition item, Map<String, String> placeholders, Map<String, List<String>> actions, Shop targetShop) {
+      if (!"SHOP_CATEGORY".equalsIgnoreCase(item.getType()) || !actions.isEmpty()) {
+         return rendered;
+      }
+
+      if (targetShop == null) {
+         String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
+         if (shopId != null && ZaminShopPlugin.getInstance() != null) {
+            targetShop = ZaminShopPlugin.getInstance().getShopManager().resolveShop(shopId, null);
+         }
+      }
+
+      if (targetShop == null || player == null || targetShop.hasAccess(player)) {
+         return rendered;
+      }
+
+      org.bukkit.inventory.meta.ItemMeta meta = rendered.getItemMeta();
+      if (meta == null) {
+         return rendered;
+      }
+
+      List<String> denyLore = ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getLanguageManager() != null ? ZaminShopPlugin.getInstance().getLanguageManager().getStringList("SHOP.ITEM.NOACCESS.LORE") : Collections.emptyList();
+      if (denyLore.isEmpty()) {
+         denyLore = Collections.singletonList(com.zamin.zaminshop.config.Lang.MSG_ITEM_NOACCESS.toString());
+      }
+
+      List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
+      lore.addAll(ChatUtils.fixColors(com.zamin.zaminshop.util.PlaceholderUtils.apply(player, denyLore, placeholders)));
+      meta.setLore(lore);
+      rendered.setItemMeta(meta);
+      return rendered;
    }
 
    private static final class ResolvedConfiguredItem {

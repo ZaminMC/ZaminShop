@@ -335,6 +335,7 @@ public class ConfiguredListMenu {
    private ItemStack compileConfiguredItem(ConfigurationSection section, String resolvedMaterial) {
       YamlConfiguration yaml = new YamlConfiguration();
       ConfigurationSection item = yaml.createSection("item");
+      ConfiguredStaticMenu.copyConfiguredSection(section, item);
       configureMaterial(item, resolvedMaterial);
       item.set("quantity", section.getInt("amount", section.getInt("quantity", 1)));
       if (section.isString("data")) {
@@ -345,27 +346,6 @@ public class ConfiguredListMenu {
       String displayName = firstNonBlank(section.getString("display-name"), section.getString("display_name"));
       if (displayName != null && !displayName.isEmpty()) {
          item.set("name", displayName);
-      }
-      if (section.isList("lore")) {
-         item.set("lore", section.getStringList("lore"));
-      }
-      if (section.isBoolean("glow")) {
-         item.set("glow", section.getBoolean("glow"));
-      }
-      if (section.isList("item-flags")) {
-         item.set("item_flags", section.getStringList("item-flags"));
-      } else if (section.isList("item_flags")) {
-         item.set("item_flags", section.getStringList("item_flags"));
-      } else if (section.isList("flags")) {
-         item.set("flags", section.getStringList("flags"));
-      }
-
-      if (section.isSet("custom-model-data")) {
-         item.set("custom-model-data", section.get("custom-model-data"));
-      } else if (section.isSet("custom_model_data")) {
-         item.set("custom-model-data", section.get("custom_model_data"));
-      } else if (section.isSet("model")) {
-         item.set("model", section.get("model"));
       }
 
       return ItemUtils.loadItemStackFromConfig(yaml, "item");

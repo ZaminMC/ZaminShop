@@ -16,6 +16,7 @@ final class ShopConfigItemStackReader {
 
       YamlConfiguration yaml = new YamlConfiguration();
       ConfigurationSection item = yaml.createSection("item");
+      copySection(section, item);
       item.set("material", section.getString("material"));
       item.set("quantity", section.getInt("amount", section.getInt("quantity", 1)));
       if (section.isSet("damage")) {
@@ -23,10 +24,7 @@ final class ShopConfigItemStackReader {
       } else if (section.isSet("data")) {
          item.set("damage", section.get("data"));
       }
-
       item.set("name", readString(section, "display-name", "display_name", "name"));
-      item.set("lore", section.getStringList("lore"));
-      item.set("glow", section.getBoolean("glow", false));
       if (section.isList("item-flags")) {
          item.set("flags", section.getStringList("item-flags"));
       } else if (section.isList("item_flags")) {
@@ -39,6 +37,18 @@ final class ShopConfigItemStackReader {
       }
 
       return ItemUtils.loadItemStackFromConfig(yaml, "item");
+   }
+
+   private static void copySection(ConfigurationSection source, ConfigurationSection target) {
+      for(String key : source.getKeys(false)) {
+         Object value = source.get(key);
+         if (value instanceof ConfigurationSection) {
+            ConfigurationSection child = target.createSection(key);
+            copySection((ConfigurationSection)value, child);
+         } else {
+            target.set(key, value);
+         }
+      }
    }
 
    private static String readString(ConfigurationSection section, String... keys) {

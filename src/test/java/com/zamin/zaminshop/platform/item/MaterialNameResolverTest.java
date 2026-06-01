@@ -20,6 +20,10 @@ class MaterialNameResolverTest {
       assertEquals("LEAVES_2:1", MaterialNameResolver.describeLegacyAlias("DARK_OAK_LEAVES"));
       assertEquals("LEASH", MaterialNameResolver.describeLegacyAlias("LEAD"));
       assertEquals("INK_SACK:7", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_DYE"));
+      assertEquals("RED_ROSE:8", MaterialNameResolver.describeLegacyAlias("OXEYE_DAISY"));
+      assertEquals("DOUBLE_PLANT:0", MaterialNameResolver.describeLegacyAlias("SUNFLOWER"));
+      assertEquals("BANNER:15", MaterialNameResolver.describeLegacyAlias("WHITE_BANNER"));
+      assertEquals("BANNER:0", MaterialNameResolver.describeLegacyAlias("BLACK_BANNER"));
    }
 
    @Test

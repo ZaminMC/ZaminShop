@@ -236,10 +236,10 @@ final class ShopItemLoader {
 
    private void configureRegularItem(ShopItem shopItem, ConfigurationSection itemSection) {
       shopItem.setStripMeta(readBoolean(itemSection, "strip-item-meta", Settings.defaultItemSettingsStripItemMeta));
-      shopItem.setCompareMeta(readBoolean(itemSection, "compare-meta", Settings.defaultItemSettingsCompareMeta));
+      shopItem.setCompareMeta(readBoolean(itemSection, "compare-meta", this.hasConfiguredItemMeta(itemSection) || Settings.defaultItemSettingsCompareMeta));
       shopItem.setCompareModel(readBoolean(itemSection, "compare-model", Settings.defaultItemSettingsCompareModel));
-      shopItem.setCompareDamage(readBoolean(itemSection, "compare-damage", Settings.defaultItemSettingsCompareDamage));
-      shopItem.setCompareNbt(readBoolean(itemSection, "compare-nbt", Settings.defaultItemSettingsCompareNbt));
+      shopItem.setCompareDamage(readBoolean(itemSection, "compare-damage", this.hasConfiguredDamage(itemSection) || Settings.defaultItemSettingsCompareDamage));
+      shopItem.setCompareNbt(readBoolean(itemSection, "compare-nbt", this.hasConfiguredNbt(itemSection) || Settings.defaultItemSettingsCompareNbt));
       shopItem.setCompareRepairCost(readBoolean(itemSection, "compare-repair-cost", Settings.defaultItemSettingsCompareRepairCost));
       int maxStackSize = readInt(itemSection, "max-stack-size", -1);
       shopItem.setItemStackSizeCappedAt(maxStackSize > 0 ? maxStackSize : -1);
@@ -407,7 +407,8 @@ final class ShopItemLoader {
       shopItem.setMessageCannotAfford(readString(itemSection, "message-cannot-afford", shop.getMessageCannotAfford()));
       shopItem.setSellLimitMoney(itemSection.getDouble("maximum.money.by.selling.player.can.make", -1.0D));
       shopItem.setSellLimitItems(itemSection.getInt("maximum.items.player.can.sell", -1));
-      this.applyOptionalStringList(itemSection, "required-permissions", shopItem::setRequiredPermissions);
+      shopItem.setRequiredPermissions(this.readRequiredPermissions(shopItem.getType(), itemSection));
+      shopItem.setPermissionDeniedLore(this.readStringListValue(itemSection, "permission-deny-lore", "permission_deny_lore", "no-access-lore", "no_access_lore", "permission-lore", "permission_lore"));
       this.applyOptionalStringList(itemSection, "commands-on-click", shopItem::setCommandsOnClick);
       this.applyOptionalStringList(itemSection, "commands-on-buy", shopItem::setCommandsOnBuy);
       this.applyOptionalStringList(itemSection, "commands-on-sell", shopItem::setCommandsOnSell);
@@ -430,10 +431,76 @@ final class ShopItemLoader {
    }
 
    private void applyOptionalStringList(ConfigurationSection section, String path, Consumer<List<String>> consumer) {
-      String resolvedPath = resolvePath(section, path);
-      if (resolvedPath != null && section.isList(resolvedPath)) {
-         consumer.accept(section.getStringList(resolvedPath));
+      List<String> values = this.readStringListValue(section, path, path.replace('-', '_'));
+      if (!values.isEmpty()) {
+         consumer.accept(values);
       }
+   }
+
+   private List<String> readRequiredPermissions(ShopItemType itemType, ConfigurationSection section) {
+      List<String> permissions = this.readStringListValue(section, "required-permissions", "required_permissions");
+      if (!permissions.isEmpty()) {
+         return permissions;
+      }
+
+      if (itemType == ShopItemType.SHOP_LINK) {
+         return this.readStringListValue(section, "permission", "permissions");
+      }
+
+      return Collections.emptyList();
+   }
+
+   private List<String> readStringListValue(ConfigurationSection section, String... keys) {
+      for(String key : keys) {
+         if (section.isList(key)) {
+            return new ArrayList<>(section.getStringList(key));
+         }
+
+         if (section.isString(key)) {
+            return Collections.singletonList(section.getString(key));
+         }
+      }
+
+      return Collections.emptyList();
+   }
+
+   private boolean hasConfiguredItemMeta(ConfigurationSection section) {
+      return section.isString("display-name")
+         || section.isString("display_name")
+         || section.isString("name")
+         || section.isList("lore")
+         || section.isList("enchantments")
+         || section.isList("flags")
+         || section.isList("item-flags")
+         || section.isList("item_flags")
+         || section.isString("color")
+         || section.isConfigurationSection("patterns")
+         || section.isConfigurationSection("potion")
+         || section.isBoolean("unbreakable")
+         || section.isString("musicInstrument")
+         || section.isConfigurationSection("armorTrim")
+         || section.isString("skin")
+         || section.isString("owner")
+         || section.isString("skullOwner")
+         || section.isString("headOwner")
+         || section.isString("skullowner")
+         || section.isConfigurationSection("fireworkEffects")
+         || section.isString("fireworkColor")
+         || section.isString("fireworkFadeColor");
+   }
+
+   private boolean hasConfiguredDamage(ConfigurationSection section) {
+      return section.isSet("damage") || section.isSet("data");
+   }
+
+   private boolean hasConfiguredNbt(ConfigurationSection section) {
+      for(String key : section.getKeys(false)) {
+         if (key != null && key.toLowerCase(Locale.ROOT).startsWith("nbt_")) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    private List<ShopItem> expandShopItemPagesAndSlots(ShopItem template, List<Integer> pages, List<Integer> slots) {

@@ -123,6 +123,7 @@ final class ShopDefinitionLoader {
    private void applyShopOptions(Shop shop, ConfigurationSection shopSection) {
       shop.setDenyDirectAccess(shopSection.getBoolean("denyDirectAccess", false));
       shop.setEnablePerItemPermissions(shopSection.getBoolean("enablePerItemPermissions", false));
+      shop.setRequiredPermissions(this.readPermissionList(shopSection));
       shop.setEnableBuyGUI(shopSection.getBoolean("enableBuyGUI", Settings.enableBuyGUI));
       shop.setEnableSellGUI(shopSection.getBoolean("enableSellGUI", Settings.enableSellGUI));
       shop.setEnableBuyMoreGUI(shopSection.getBoolean("enableBuyMoreGUI", Settings.enableBuyMoreGUI));
@@ -192,6 +193,34 @@ final class ShopDefinitionLoader {
          if (section.isString(key)) {
             return Collections.singletonList(section.getString(key));
          }
+      }
+
+      return Collections.emptyList();
+   }
+
+   private List<String> readPermissionList(ConfigurationSection section) {
+      if (section == null) {
+         return Collections.emptyList();
+      }
+
+      if (section.isList("required-permissions")) {
+         return new ArrayList<>(section.getStringList("required-permissions"));
+      }
+
+      if (section.isList("required_permissions")) {
+         return new ArrayList<>(section.getStringList("required_permissions"));
+      }
+
+      if (section.isString("permission")) {
+         return Collections.singletonList(section.getString("permission"));
+      }
+
+      if (section.isList("permissions")) {
+         return new ArrayList<>(section.getStringList("permissions"));
+      }
+
+      if (section.isString("permissions")) {
+         return Collections.singletonList(section.getString("permissions"));
       }
 
       return Collections.emptyList();
