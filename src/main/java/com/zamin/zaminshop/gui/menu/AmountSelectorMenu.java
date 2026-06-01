@@ -133,6 +133,7 @@ public class AmountSelectorMenu extends MenuSession {
       ItemStack displayedItem = this.itemStack.clone();
       this.inventory.setItem(Settings.amountSelectionGUISettings.getItemSlot(), displayedItem);
       this.handleAmountChange(amount);
+      this.player.updateInventory();
    }
 
    private void loadLore() {
