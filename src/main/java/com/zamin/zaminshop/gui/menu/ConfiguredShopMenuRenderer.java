@@ -6,6 +6,8 @@ import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElement;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElementType;
+import com.zamin.zaminshop.gui.pagination.MenuPageState;
+import com.zamin.zaminshop.gui.pagination.MenuPaginationService;
 import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
@@ -18,12 +20,10 @@ import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -35,6 +35,8 @@ public class ConfiguredShopMenuRenderer {
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
+   private final MenuPaginationService paginationService;
+   private final MenuAccessPresentationService accessPresentationService;
 
    public ConfiguredShopMenuRenderer(ZaminShopPlugin plugin, Shop shop) {
       this.plugin = plugin;
@@ -42,6 +44,8 @@ public class ConfiguredShopMenuRenderer {
       this.definition = shop == null ? null : shop.getMenuDefinition();
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
+      this.paginationService = new MenuPaginationService();
+      this.accessPresentationService = new MenuAccessPresentationService(plugin);
    }
 
    public Inventory render(Player player, ShopMenuSession session) {
@@ -64,6 +68,7 @@ public class ConfiguredShopMenuRenderer {
          return;
       }
 
+      MenuPageState pageState = this.paginationService.resolveShopPage(page, this.shop.getPages());
       MenuSlotBindingService slotBinder = new MenuSlotBindingService();
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
          String type = item.getType().toUpperCase(Locale.ROOT);
@@ -76,11 +81,7 @@ public class ConfiguredShopMenuRenderer {
          }
 
          boolean showWhenUnavailable = item.getSourceSection() != null && item.getSourceSection().getBoolean("show-when-unavailable", false);
-         if ("NEXT_PAGE".equals(type) && page >= this.shop.getPages() && !showWhenUnavailable) {
-            continue;
-         }
-
-         if ("PREVIOUS_PAGE".equals(type) && page <= 1 && !showWhenUnavailable) {
+         if (!this.paginationService.shouldRenderControl(type, showWhenUnavailable, pageState)) {
             continue;
          }
 
@@ -168,31 +169,7 @@ public class ConfiguredShopMenuRenderer {
          return display;
       }
 
-      List<String> denyLore = this.resolvePermissionDeniedLore(shopItem);
-      if (denyLore.isEmpty()) {
-         return display;
-      }
-
-      List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-      lore.addAll(ChatUtils.fixColors(PlaceholderUtils.apply(player, denyLore, placeholders)));
-      meta.setLore(lore);
-      display.setItemMeta(meta);
-      return display;
-   }
-
-   private List<String> resolvePermissionDeniedLore(ShopItem shopItem) {
-      if (shopItem.getPermissionDeniedLore() != null && !shopItem.getPermissionDeniedLore().isEmpty()) {
-         return shopItem.getPermissionDeniedLore();
-      }
-
-      if (this.plugin.getLanguageManager() != null) {
-         List<String> configuredLore = this.plugin.getLanguageManager().getStringList("SHOP.ITEM.NOACCESS.LORE");
-         if (!configuredLore.isEmpty()) {
-            return configuredLore;
-         }
-      }
-
-      return Collections.singletonList(com.zamin.zaminshop.config.Lang.MSG_ITEM_NOACCESS.toString());
+      return this.accessPresentationService.applyLockedShopItemState(player, display, shopItem, placeholders);
    }
 
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {

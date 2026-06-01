@@ -10,6 +10,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
 import com.zamin.zaminshop.gui.menu.ConfiguredItemRenderer;
+import com.zamin.zaminshop.gui.menu.MenuAccessPresentationService;
 import com.zamin.zaminshop.gui.menu.ConfiguredStaticMenu;
 import com.zamin.zaminshop.gui.menu.MenuPlaceholderContextBuilder;
 import com.zamin.zaminshop.gui.menu.MenuSlotBindingService;
@@ -201,6 +202,7 @@ public class ShopDirectoryMenu {
       MenuPlaceholderContextBuilder contextBuilder = ZaminShopPlugin.getInstance() == null ? null : new MenuPlaceholderContextBuilder(ZaminShopPlugin.getInstance());
 
       ZMenuRequirementEvaluator requirementEvaluator = ZaminShopPlugin.getInstance() == null ? null : new ZMenuRequirementEvaluator(ZaminShopPlugin.getInstance());
+      MenuAccessPresentationService accessPresentationService = ZaminShopPlugin.getInstance() == null ? null : new MenuAccessPresentationService(ZaminShopPlugin.getInstance());
       for(ZMenuItemDefinition item : this.configuredDefinitions) {
          if (item.getItemSpec() == null) {
             continue;
@@ -238,7 +240,7 @@ public class ShopDirectoryMenu {
             }
          }
 
-         rendered = this.applyCategoryAccessLore(player, rendered, item, commonPlaceholders, actions, targetShop);
+         rendered = accessPresentationService == null ? rendered : accessPresentationService.applyCategoryAccessState(player, rendered, item, null, commonPlaceholders, actions);
 
          List<String> playerCommands = castStringList(item.getMetadata().get("commandsOnClick"));
          if (!playerCommands.isEmpty()) {
@@ -303,39 +305,6 @@ public class ShopDirectoryMenu {
 
    private Map<String, String> createCommonPlaceholders(Player player) {
       return ZaminShopPlugin.getInstance() == null ? Collections.emptyMap() : (new MenuPlaceholderContextBuilder(ZaminShopPlugin.getInstance())).createBase(player);
-   }
-
-   private ItemStack applyCategoryAccessLore(Player player, ItemStack rendered, ZMenuItemDefinition item, Map<String, String> placeholders, Map<String, List<String>> actions, Shop targetShop) {
-      if (!"SHOP_CATEGORY".equalsIgnoreCase(item.getType()) || !actions.isEmpty()) {
-         return rendered;
-      }
-
-      if (targetShop == null) {
-         String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
-         if (shopId != null && ZaminShopPlugin.getInstance() != null) {
-            targetShop = ZaminShopPlugin.getInstance().getShopManager().resolveShop(shopId, null);
-         }
-      }
-
-      if (targetShop == null || player == null || targetShop.hasAccess(player)) {
-         return rendered;
-      }
-
-      org.bukkit.inventory.meta.ItemMeta meta = rendered.getItemMeta();
-      if (meta == null) {
-         return rendered;
-      }
-
-      List<String> denyLore = ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getLanguageManager() != null ? ZaminShopPlugin.getInstance().getLanguageManager().getStringList("SHOP.ITEM.NOACCESS.LORE") : Collections.emptyList();
-      if (denyLore.isEmpty()) {
-         denyLore = Collections.singletonList(com.zamin.zaminshop.config.Lang.MSG_ITEM_NOACCESS.toString());
-      }
-
-      List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-      lore.addAll(ChatUtils.fixColors(com.zamin.zaminshop.util.PlaceholderUtils.apply(player, denyLore, placeholders)));
-      meta.setLore(lore);
-      rendered.setItemMeta(meta);
-      return rendered;
    }
 
    private static final class ResolvedConfiguredItem {

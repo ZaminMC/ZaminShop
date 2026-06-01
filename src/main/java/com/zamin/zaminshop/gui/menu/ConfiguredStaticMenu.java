@@ -28,12 +28,14 @@ public class ConfiguredStaticMenu {
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
+   private final MenuAccessPresentationService accessPresentationService;
 
    public ConfiguredStaticMenu(ZaminShopPlugin plugin, ZMenuDefinition definition) {
       this.plugin = plugin;
       this.definition = definition;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
+      this.accessPresentationService = new MenuAccessPresentationService(plugin);
    }
 
    public Inventory render(Player player, MenuSession session) {
@@ -153,36 +155,7 @@ public class ConfiguredStaticMenu {
    }
 
    private ItemStack applyCategoryAccessLore(Player player, ItemStack rendered, ZMenuItemDefinition item, MenuSession session, Map<String, String> placeholders, Map<String, List<String>> actions) {
-      if (!"SHOP_CATEGORY".equalsIgnoreCase(item.getType()) || !actions.isEmpty()) {
-         return rendered;
-      }
-
-      String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
-      if (shopId == null) {
-         return rendered;
-      }
-
-      String shopPackId = session == null ? null : session.getShopPackId();
-      Shop targetShop = this.plugin.getShopManager().resolveShop(shopId, shopPackId);
-      if (targetShop == null || player == null || targetShop.hasAccess(player)) {
-         return rendered;
-      }
-
-      ItemMeta meta = rendered.getItemMeta();
-      if (meta == null) {
-         return rendered;
-      }
-
-      List<String> denyLore = this.plugin.getLanguageManager() == null ? Collections.emptyList() : this.plugin.getLanguageManager().getStringList("SHOP.ITEM.NOACCESS.LORE");
-      if (denyLore.isEmpty()) {
-         denyLore = Collections.singletonList(com.zamin.zaminshop.config.Lang.MSG_ITEM_NOACCESS.toString());
-      }
-
-      List<String> lore = meta.hasLore() && meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
-      lore.addAll(ChatUtils.fixColors(PlaceholderUtils.apply(player, denyLore, placeholders)));
-      meta.setLore(lore);
-      rendered.setItemMeta(meta);
-      return rendered;
+      return this.accessPresentationService.applyCategoryAccessState(player, rendered, item, session == null ? null : session.getShopPackId(), placeholders, actions);
    }
 
    public boolean canOpen(Player player) {

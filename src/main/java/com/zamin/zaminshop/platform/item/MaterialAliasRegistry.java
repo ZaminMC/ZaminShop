@@ -8,8 +8,8 @@ import java.util.Map;
 import org.bukkit.Material;
 
 final class MaterialAliasRegistry {
-   private static final String[] COLOR_ORDER = new String[]{"WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY", "SILVER", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"};
-   private static final String[] DYE_COLOR_ORDER = new String[]{"BLACK", "RED", "GREEN", "BROWN", "BLUE", "PURPLE", "CYAN", "SILVER", "GRAY", "PINK", "LIME", "YELLOW", "LIGHT_BLUE", "MAGENTA", "ORANGE", "WHITE"};
+   private static final String[] COLOR_ORDER = new String[]{"WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY", "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"};
+   private static final String[] DYE_COLOR_ORDER = new String[]{"BLACK", "RED", "GREEN", "BROWN", "BLUE", "PURPLE", "CYAN", "LIGHT_GRAY", "GRAY", "PINK", "LIME", "YELLOW", "LIGHT_BLUE", "MAGENTA", "ORANGE", "WHITE"};
    private final Map<String, String> modernToLegacyAliases = new LinkedHashMap<>();
    private final Map<String, LegacyMaterialReference> legacyToModernAliases = new LinkedHashMap<>();
    private final Map<String, LegacyColorFamily> legacyColorFamilies = new LinkedHashMap<>();
@@ -196,6 +196,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("WHITE_BANNER", "BANNER:15");
       this.registerLegacyAlias("SPLASH_POTION", "POTION");
       this.registerLegacyAlias("TERRACOTTA", "HARD_CLAY");
+      this.registerLegacyAlias("HARDENED_CLAY", "HARD_CLAY");
       this.registerLegacyAlias("END_STONE", "ENDER_STONE");
       this.registerLegacyAlias("ENCHANTING_TABLE", "ENCHANTMENT_TABLE");
       this.registerLegacyAlias("GUNPOWDER", "SULPHUR");
@@ -313,6 +314,7 @@ final class MaterialAliasRegistry {
       this.registerColorFamily("STAINED_GLASS_PANE", "STAINED_GLASS_PANE");
       this.registerColorFamily("STAINED_CLAY", "TERRACOTTA");
       this.registerColorFamily("CARPET", "CARPET");
+      this.registerStainedClayAliases();
       this.registerDyeAliases();
    }
 
@@ -341,6 +343,12 @@ final class MaterialAliasRegistry {
       this.legacyDyeDamage.put("LAPIS_LAZULI", 4);
       this.legacyDyeDamage.put("DANDELION_YELLOW", 11);
       this.legacyDyeDamage.put("LIGHT_GRAY_DYE", 7);
+   }
+
+    private void registerStainedClayAliases() {
+      for(int index = 0; index < COLOR_ORDER.length; ++index) {
+         this.registerLegacyAlias(COLOR_ORDER[index] + "_STAINED_CLAY", "STAINED_CLAY:" + index);
+      }
    }
 
    private static String buildLegacyLookupKey(String materialName, short damage) {

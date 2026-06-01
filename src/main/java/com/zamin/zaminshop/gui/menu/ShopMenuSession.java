@@ -3,6 +3,8 @@ package com.zamin.zaminshop.gui.menu;
 import java.util.Map;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.gui.pagination.MenuPageState;
+import com.zamin.zaminshop.gui.pagination.MenuPaginationService;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 
@@ -83,17 +85,19 @@ public class ShopMenuSession extends MenuSession {
          return;
       }
 
+      MenuPaginationService paginationService = new MenuPaginationService();
+      MenuPageState pageState = paginationService.resolveShopPage(this.currentPage, this.shop.getPages());
       for(int slot : this.shop.getButtonGoBack().getSlots()) {
          this.registerAction(slot, "back");
       }
 
-      if (this.shopInventory != null && this.shopInventory.containsKey(this.currentPage - 1)) {
+      if (pageState.hasPrevious()) {
          for(int slot : this.shop.getButtonPreviousPage().getSlots()) {
             this.registerAction(slot, "previous-page");
          }
       }
 
-      if (this.shopInventory != null && this.shopInventory.containsKey(this.currentPage + 1)) {
+      if (pageState.hasNext()) {
          for(int slot : this.shop.getButtonNextPage().getSlots()) {
             this.registerAction(slot, "next-page");
          }

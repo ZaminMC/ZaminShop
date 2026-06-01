@@ -20,10 +20,15 @@ class MaterialNameResolverTest {
       assertEquals("LEAVES_2:1", MaterialNameResolver.describeLegacyAlias("DARK_OAK_LEAVES"));
       assertEquals("LEASH", MaterialNameResolver.describeLegacyAlias("LEAD"));
       assertEquals("INK_SACK:7", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_DYE"));
+      assertEquals("WOOL:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_WOOL"));
       assertEquals("RED_ROSE:8", MaterialNameResolver.describeLegacyAlias("OXEYE_DAISY"));
       assertEquals("DOUBLE_PLANT:0", MaterialNameResolver.describeLegacyAlias("SUNFLOWER"));
       assertEquals("BANNER:15", MaterialNameResolver.describeLegacyAlias("WHITE_BANNER"));
       assertEquals("BANNER:0", MaterialNameResolver.describeLegacyAlias("BLACK_BANNER"));
+      assertEquals("STAINED_GLASS:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_STAINED_GLASS"));
+      assertEquals("STAINED_GLASS_PANE:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_STAINED_GLASS_PANE"));
+      assertEquals("STAINED_CLAY:0", MaterialNameResolver.describeLegacyAlias("WHITE_STAINED_CLAY"));
+      assertEquals("STAINED_CLAY:15", MaterialNameResolver.describeLegacyAlias("BLACK_STAINED_CLAY"));
    }
 
    @Test
@@ -37,6 +42,7 @@ class MaterialNameResolverTest {
       assertEquals("BREWING_STAND_ITEM", MaterialNameResolver.describeLegacyAlias("BREWING_STAND"));
       assertEquals("CAULDRON_ITEM", MaterialNameResolver.describeLegacyAlias("CAULDRON"));
       assertEquals("REDSTONE_TORCH_ON", MaterialNameResolver.describeLegacyAlias("REDSTONE_TORCH"));
+      assertEquals("HARD_CLAY", MaterialNameResolver.describeLegacyAlias("HARDENED_CLAY"));
       assertEquals("GOLDEN_APPLE:1", MaterialNameResolver.describeLegacyAlias("ENCHANTED_GOLDEN_APPLE"));
       assertEquals("MUSHROOM_SOUP", MaterialNameResolver.describeLegacyAlias("MUSHROOM_STEW"));
       assertEquals("COOKED_FISH:0", MaterialNameResolver.describeLegacyAlias("COOKED_COD"));

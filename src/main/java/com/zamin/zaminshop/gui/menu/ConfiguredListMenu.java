@@ -6,8 +6,9 @@ import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
+import com.zamin.zaminshop.gui.pagination.MenuPageState;
+import com.zamin.zaminshop.gui.pagination.MenuPaginationService;
 import com.zamin.zaminshop.gui.pagination.PaginationLayout;
-import com.zamin.zaminshop.gui.pagination.PaginationLayout.PageWindow;
 import com.zamin.zaminshop.inventory.FavoritesInventoryHolder;
 import com.zamin.zaminshop.inventory.RecentTransactionsInventoryHolder;
 import com.zamin.zaminshop.inventory.SearchResultsInventoryHolder;
@@ -65,6 +66,7 @@ public class ConfiguredListMenu {
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
+   private final MenuPaginationService paginationService;
 
    public ConfiguredListMenu(ZaminShopPlugin main, Kind kind, ZMenuDefinition definition) {
       this.main = main;
@@ -72,6 +74,7 @@ public class ConfiguredListMenu {
       this.definition = definition == null ? new ZMenuDefinition(defaultMenuId(kind), "", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap()) : definition;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(main);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(main);
+      this.paginationService = new MenuPaginationService();
    }
 
    public static Kind detectKind(ZMenuDefinition definition) {
@@ -123,7 +126,7 @@ public class ConfiguredListMenu {
 
    public Inventory render(Player player, MenuSession session, List<Entry> entries) {
       int size = normalizeSize(this.definition.getSize());
-      PageState pageState = this.resolvePageState(session, entries);
+      MenuPageState pageState = this.resolvePageState(session, entries);
       String rawTitle = PlaceholderUtils.apply(player, firstNonBlank(this.definition.getTitle(), this.kind == Kind.RECENT ? "&8Recent Items" : this.kind == Kind.SEARCH ? "&8Search Results" : "&8Favorite Items"), this.createMenuPlaceholders(player, session, entries.size(), pageState));
       String title = (new InventoryTitleResolver((new ServerCapabilityDetector()).detect())).resolve(rawTitle);
       Inventory inventory = this.kind == Kind.RECENT ? (new RecentTransactionsInventoryHolder(size, ChatUtils.fixColors(title))).getInventory() : this.kind == Kind.SEARCH ? (new SearchResultsInventoryHolder(size, ChatUtils.fixColors(title))).getInventory() : (new FavoritesInventoryHolder(size, ChatUtils.fixColors(title))).getInventory();
@@ -136,7 +139,7 @@ public class ConfiguredListMenu {
       return inventory;
    }
 
-   private void renderConfiguredItems(Player player, MenuSession session, Inventory inventory, boolean empty, String sortMode, int resultCount, PageState pageState) {
+   private void renderConfiguredItems(Player player, MenuSession session, Inventory inventory, boolean empty, String sortMode, int resultCount, MenuPageState pageState) {
       MenuSlotBindingService slotBinder = new MenuSlotBindingService();
       Map<String, String> menuPlaceholders = this.createMenuPlaceholders(player, session, resultCount, pageState);
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
@@ -150,7 +153,7 @@ public class ConfiguredListMenu {
             continue;
          }
 
-         if (!item.isVisibleOnPage(pageState.page + 1)) {
+         if (!item.isVisibleOnPage(pageState.getPage() + 1)) {
             continue;
          }
 
@@ -223,22 +226,22 @@ public class ConfiguredListMenu {
       }
    }
 
-   private void renderDynamicItems(Player player, MenuSession session, Inventory inventory, List<Entry> rawEntries, String sortMode, PageState pageState) {
+   private void renderDynamicItems(Player player, MenuSession session, Inventory inventory, List<Entry> rawEntries, String sortMode, MenuPageState pageState) {
       ZMenuItemDefinition dynamicDefinition = this.findDynamicItemDefinition();
       if (dynamicDefinition == null || dynamicDefinition.getSourceSection() == null) {
          return;
       }
 
       ConfigurationSection section = dynamicDefinition.getSourceSection();
-      List<Integer> slots = pageState.slots;
+      List<Integer> slots = pageState.getSlots();
       if (slots.isEmpty()) {
          return;
       }
 
       List<Entry> entries = new ArrayList<>(rawEntries);
       this.sortEntries(player, entries, sortMode);
-      int start = pageState.start;
-      int end = Math.min(entries.size(), pageState.end);
+      int start = pageState.getStart();
+      int end = Math.min(entries.size(), pageState.getEnd());
       if (session instanceof RecentTransactionsSession) {
          ((RecentTransactionsSession)session).clearDynamicItems();
       } else if (session instanceof FavoritesSession) {
@@ -316,8 +319,8 @@ public class ConfiguredListMenu {
       return this.placeholderContextBuilder.createListEntry(player, entry);
    }
 
-   private Map<String, String> createMenuPlaceholders(Player player, MenuSession session, int resultCount, PageState pageState) {
-      return this.placeholderContextBuilder.createMenu(player, pageState.page + 1, pageState.maxPage + 1, this.getQuery(session), resultCount);
+   private Map<String, String> createMenuPlaceholders(Player player, MenuSession session, int resultCount, MenuPageState pageState) {
+      return this.placeholderContextBuilder.createMenu(player, pageState.getPage() + 1, pageState.getMaxPage() + 1, this.getQuery(session), resultCount);
    }
 
    private void sortEntries(Player player, List<Entry> entries, String sortMode) {
@@ -435,58 +438,18 @@ public class ConfiguredListMenu {
       return mode;
    }
 
-   private int getPage(MenuSession session) {
-      if (session instanceof RecentTransactionsSession) {
-         return ((RecentTransactionsSession)session).getPage();
-      }
-
-      if (session instanceof SearchResultsSession) {
-         return ((SearchResultsSession)session).getPage();
-      }
-
-      if (session instanceof FavoritesSession) {
-         return ((FavoritesSession)session).getPage();
-      }
-
-      return session instanceof CustomMenuSession ? ((CustomMenuSession)session).getPage() : 0;
-   }
-
-   private PageState resolvePageState(MenuSession session, List<Entry> entries) {
+   private MenuPageState resolvePageState(MenuSession session, List<Entry> entries) {
       ZMenuItemDefinition dynamicSection = this.findDynamicItemDefinition();
       List<Integer> fallbackSlots = dynamicSection == null ? Collections.emptyList() : dynamicSection.getSlots();
       PaginationLayout layout = this.definition.getPaginationLayout();
       String familyKey = this.kind == Kind.RECENT ? "recent-item-slots" : this.kind == Kind.SEARCH ? "search-item-slots" : "favorite-item-slots";
-      PageWindow window = layout.windowFor(familyKey, this.getPage(session), Math.max(0, entries.size()), fallbackSlots);
-      int page = window.getPage();
-      int maxPage = window.getMaxPage();
-      this.setPage(session, page);
-      return new PageState(page, maxPage, window.getStart(), window.getEnd(), window.getSlots(), page > 0, page < maxPage);
+      return this.paginationService.resolveListPage(session, layout, familyKey, fallbackSlots, Math.max(0, entries.size()));
    }
 
-   private void setPage(MenuSession session, int page) {
-      if (session instanceof RecentTransactionsSession) {
-         ((RecentTransactionsSession)session).setPage(page);
-      } else if (session instanceof SearchResultsSession) {
-         ((SearchResultsSession)session).setPage(page);
-      } else if (session instanceof FavoritesSession) {
-         ((FavoritesSession)session).setPage(page);
-      } else if (session instanceof CustomMenuSession) {
-         ((CustomMenuSession)session).setPage(page);
-      }
-   }
-
-   private boolean shouldRenderPageControl(String type, ZMenuItemDefinition item, PageState pageState) {
+   private boolean shouldRenderPageControl(String type, ZMenuItemDefinition item, MenuPageState pageState) {
       ConfigurationSection section = item.getSourceSection();
       boolean showWhenUnavailable = section != null && section.getBoolean("show-when-unavailable", false);
-      if ("PREVIOUS_PAGE".equals(type)) {
-         return pageState.hasPrevious || showWhenUnavailable;
-      }
-
-      if ("NEXT_PAGE".equals(type)) {
-         return pageState.hasNext || showWhenUnavailable;
-      }
-
-      return true;
+      return this.paginationService.shouldRenderControl(type, showWhenUnavailable, pageState);
    }
 
    private ConfigurationSection getSortSection() {
@@ -674,25 +637,5 @@ public class ConfiguredListMenu {
    private static int normalizeSize(int size) {
       int normalized = Math.max(9, Math.min(54, size));
       return normalized % 9 == 0 ? normalized : ((normalized / 9) + 1) * 9;
-   }
-
-   private static final class PageState {
-      private final int page;
-      private final int maxPage;
-      private final int start;
-      private final int end;
-      private final List<Integer> slots;
-      private final boolean hasPrevious;
-      private final boolean hasNext;
-
-      private PageState(int page, int maxPage, int start, int end, List<Integer> slots, boolean hasPrevious, boolean hasNext) {
-         this.page = page;
-         this.maxPage = maxPage;
-         this.start = start;
-         this.end = end;
-         this.slots = slots;
-         this.hasPrevious = hasPrevious;
-         this.hasNext = hasNext;
-      }
    }
 }
