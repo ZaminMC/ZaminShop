@@ -1,0 +1,401 @@
+package com.zamin.zaminshop.platform.item;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
+import org.bukkit.Material;
+
+final class MaterialAliasRegistry {
+   private static final String[] COLOR_ORDER = new String[]{"WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY", "SILVER", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"};
+   private static final String[] DYE_COLOR_ORDER = new String[]{"BLACK", "RED", "GREEN", "BROWN", "BLUE", "PURPLE", "CYAN", "SILVER", "GRAY", "PINK", "LIME", "YELLOW", "LIGHT_BLUE", "MAGENTA", "ORANGE", "WHITE"};
+   private final Map<String, String> modernToLegacyAliases = new LinkedHashMap<>();
+   private final Map<String, LegacyMaterialReference> legacyToModernAliases = new LinkedHashMap<>();
+   private final Map<String, LegacyColorFamily> legacyColorFamilies = new LinkedHashMap<>();
+   private final Map<String, Integer> legacyDyeDamage = new LinkedHashMap<>();
+
+   private MaterialAliasRegistry() {
+   }
+
+   static MaterialAliasRegistry createDefault() {
+      MaterialAliasRegistry registry = new MaterialAliasRegistry();
+      registry.registerDefaults();
+      return registry;
+   }
+
+   Map<String, String> getModernToLegacyAliases() {
+      return Collections.unmodifiableMap(this.modernToLegacyAliases);
+   }
+
+   Map<String, LegacyMaterialReference> getLegacyToModernAliases() {
+      return Collections.unmodifiableMap(this.legacyToModernAliases);
+   }
+
+   Map<String, LegacyColorFamily> getLegacyColorFamilies() {
+      return Collections.unmodifiableMap(this.legacyColorFamilies);
+   }
+
+   Map<String, Integer> getLegacyDyeDamage() {
+      return Collections.unmodifiableMap(this.legacyDyeDamage);
+   }
+
+   String describeLegacyAlias(String materialName) {
+      LegacyMaterialReference alias = this.parseLegacyAlias(materialName);
+      if (alias != null) {
+         return alias.hasOwnDamage() ? alias.getMaterialName() + ":" + alias.getDamage() : alias.getMaterialName();
+      }
+
+      alias = this.findColoredFamilyAlias(materialName);
+      if (alias != null) {
+         return alias.getMaterialName() + ":" + alias.getDamage();
+      }
+
+      alias = this.findModernDyeAlias(materialName);
+      return alias == null ? null : alias.getMaterialName() + ":" + alias.getDamage();
+   }
+
+   LegacyMaterialReference parseLegacyAlias(String token) {
+      String alias = this.modernToLegacyAliases.get(token);
+      if (alias == null) {
+         return null;
+      }
+
+      String[] aliasParts = alias.split(":");
+      short aliasDamage = aliasParts.length >= 2 ? MaterialNameResolver.parseDamageValue(aliasParts[1]) : 0;
+      return new LegacyMaterialReference(aliasParts[0], aliasDamage, aliasParts.length >= 2);
+   }
+
+   LegacyMaterialReference findColoredFamilyAlias(String token) {
+      for(LegacyColorFamily family : this.legacyColorFamilies.values()) {
+         LegacyMaterialReference reference = family.toLegacyMaterial(token);
+         if (reference != null) {
+            return reference;
+         }
+      }
+
+      return null;
+   }
+
+   LegacyMaterialReference findModernDyeAlias(String token) {
+      Integer damage = this.legacyDyeDamage.get(token);
+      return damage == null ? null : new LegacyMaterialReference("INK_SACK", damage.shortValue(), true);
+   }
+
+   String toModernDyeName(short damage) {
+      if (damage < 0 || damage >= DYE_COLOR_ORDER.length) {
+         return null;
+      }
+
+      return DYE_COLOR_ORDER[damage] + "_DYE";
+   }
+
+   private void registerDefaults() {
+      this.registerLegacyAlias("SNOWBALL", "SNOW_BALL");
+      this.registerLegacyAlias("WHEAT_SEEDS", "SEEDS");
+      this.registerLegacyAlias("MELON_SLICE", "MELON");
+      this.registerLegacyAlias("NETHER_WART", "NETHER_STALK");
+      this.registerLegacyAlias("FIREWORK_STAR", "FIREWORK_CHARGE");
+      this.registerLegacyAlias("FIRE_CHARGE", "FIREBALL");
+      this.registerLegacyAlias("OAK_SIGN", "SIGN");
+      this.registerLegacyAlias("OAK_WALL_SIGN", "SIGN");
+      this.registerLegacyAlias("OAK_BOAT", "BOAT");
+      this.registerLegacyAlias("CLOCK", "WATCH");
+      this.registerLegacyAlias("CARROT", "CARROT_ITEM");
+      this.registerLegacyAlias("POTATO", "POTATO_ITEM");
+      this.registerLegacyAlias("WRITABLE_BOOK", "BOOK_AND_QUILL");
+      this.registerLegacyAlias("BREWING_STAND", "BREWING_STAND_ITEM");
+      this.registerLegacyAlias("CAULDRON", "CAULDRON_ITEM");
+      this.registerLegacyAlias("REDSTONE_TORCH", "REDSTONE_TORCH_ON");
+      this.registerLegacyAlias("RED_BED", "BED");
+      this.registerLegacyAlias("LEAD", "LEASH");
+      this.registerLegacyAlias("STONEBRICKS", "SMOOTH_BRICK");
+      this.registerLegacyAlias("STONE_BRICK", "SMOOTH_BRICK");
+      this.registerLegacyAlias("STONE_BRICKS", "SMOOTH_BRICK");
+      this.registerLegacyAlias("MOSSY_STONE_BRICKS", "SMOOTH_BRICK:1");
+      this.registerLegacyAlias("CRACKED_STONE_BRICKS", "SMOOTH_BRICK:2");
+      this.registerLegacyAlias("CHISELED_STONE_BRICKS", "SMOOTH_BRICK:3");
+      this.registerLegacyAlias("GRASS_BLOCK", "GRASS");
+      this.registerLegacyAlias("RED_SAND", "SAND:1");
+      this.registerLegacyAlias("GRANITE", "STONE:1");
+      this.registerLegacyAlias("POLISHED_GRANITE", "STONE:2");
+      this.registerLegacyAlias("DIORITE", "STONE:3");
+      this.registerLegacyAlias("POLISHED_DIORITE", "STONE:4");
+      this.registerLegacyAlias("ANDESITE", "STONE:5");
+      this.registerLegacyAlias("POLISHED_ANDESITE", "STONE:6");
+      this.registerLegacyAlias("COARSE_DIRT", "DIRT:1");
+      this.registerLegacyAlias("PODZOL", "DIRT:2");
+      this.registerLegacyAlias("PRISMARINE_BRICKS", "PRISMARINE:1");
+      this.registerLegacyAlias("DARK_PRISMARINE", "PRISMARINE:2");
+      this.registerLegacyAlias("PLAYER_HEAD", "SKULL_ITEM:3");
+      this.registerLegacyAlias("PLAYER_WALL_HEAD", "SKULL_ITEM:3");
+      this.registerLegacyAlias("GOLDEN_HELMET", "GOLD_HELMET");
+      this.registerLegacyAlias("GOLDEN_CHESTPLATE", "GOLD_CHESTPLATE");
+      this.registerLegacyAlias("GOLDEN_LEGGINGS", "GOLD_LEGGINGS");
+      this.registerLegacyAlias("GOLDEN_BOOTS", "GOLD_BOOTS");
+      this.registerLegacyAlias("WOODEN_SWORD", "WOOD_SWORD");
+      this.registerLegacyAlias("GOLDEN_SWORD", "GOLD_SWORD");
+      this.registerLegacyAlias("WOODEN_PICKAXE", "WOOD_PICKAXE");
+      this.registerLegacyAlias("GOLDEN_PICKAXE", "GOLD_PICKAXE");
+      this.registerLegacyAlias("WOODEN_AXE", "WOOD_AXE");
+      this.registerLegacyAlias("GOLDEN_AXE", "GOLD_AXE");
+      this.registerLegacyAlias("WOODEN_SHOVEL", "WOOD_SPADE");
+      this.registerLegacyAlias("STONE_SHOVEL", "STONE_SPADE");
+      this.registerLegacyAlias("IRON_SHOVEL", "IRON_SPADE");
+      this.registerLegacyAlias("DIAMOND_SHOVEL", "DIAMOND_SPADE");
+      this.registerLegacyAlias("GOLDEN_SHOVEL", "GOLD_SPADE");
+      this.registerLegacyAlias("WOODEN_HOE", "WOOD_HOE");
+      this.registerLegacyAlias("GOLDEN_HOE", "GOLD_HOE");
+      this.registerLegacyAlias("OAK_SAPLING", "SAPLING:0");
+      this.registerLegacyAlias("SPRUCE_SAPLING", "SAPLING:1");
+      this.registerLegacyAlias("BIRCH_SAPLING", "SAPLING:2");
+      this.registerLegacyAlias("JUNGLE_SAPLING", "SAPLING:3");
+      this.registerLegacyAlias("ACACIA_SAPLING", "SAPLING:4");
+      this.registerLegacyAlias("DARK_OAK_SAPLING", "SAPLING:5");
+      this.registerLegacyAlias("OAK_LOG", "LOG:0");
+      this.registerLegacyAlias("SPRUCE_LOG", "LOG:1");
+      this.registerLegacyAlias("BIRCH_LOG", "LOG:2");
+      this.registerLegacyAlias("JUNGLE_LOG", "LOG:3");
+      this.registerLegacyAlias("ACACIA_LOG", "LOG_2:0");
+      this.registerLegacyAlias("DARK_OAK_LOG", "LOG_2:1");
+      this.registerLegacyAlias("OAK_LEAVES", "LEAVES:0");
+      this.registerLegacyAlias("SPRUCE_LEAVES", "LEAVES:1");
+      this.registerLegacyAlias("BIRCH_LEAVES", "LEAVES:2");
+      this.registerLegacyAlias("JUNGLE_LEAVES", "LEAVES:3");
+      this.registerLegacyAlias("ACACIA_LEAVES", "LEAVES_2:0");
+      this.registerLegacyAlias("DARK_OAK_LEAVES", "LEAVES_2:1");
+      this.registerLegacyAlias("DANDELION", "YELLOW_FLOWER:0");
+      this.registerLegacyAlias("POPPY", "RED_ROSE:0");
+      this.registerLegacyAlias("BLUE_ORCHID", "RED_ROSE:1");
+      this.registerLegacyAlias("ALLIUM", "RED_ROSE:2");
+      this.registerLegacyAlias("AZURE_BLUET", "RED_ROSE:3");
+      this.registerLegacyAlias("RED_TULIP", "RED_ROSE:4");
+      this.registerLegacyAlias("ORANGE_TULIP", "RED_ROSE:5");
+      this.registerLegacyAlias("WHITE_TULIP", "RED_ROSE:6");
+      this.registerLegacyAlias("PINK_TULIP", "RED_ROSE:7");
+      this.registerLegacyAlias("OXEYE_DAISY", "RED_ROSE:8");
+      this.registerLegacyAlias("SUNFLOWER", "DOUBLE_PLANT:0");
+      this.registerLegacyAlias("LILAC", "DOUBLE_PLANT:1");
+      this.registerLegacyAlias("ROSE_BUSH", "DOUBLE_PLANT:4");
+      this.registerLegacyAlias("PEONY", "DOUBLE_PLANT:5");
+      this.registerLegacyAlias("BLACK_BANNER", "BANNER:0");
+      this.registerLegacyAlias("RED_BANNER", "BANNER:1");
+      this.registerLegacyAlias("GREEN_BANNER", "BANNER:2");
+      this.registerLegacyAlias("BROWN_BANNER", "BANNER:3");
+      this.registerLegacyAlias("BLUE_BANNER", "BANNER:4");
+      this.registerLegacyAlias("PURPLE_BANNER", "BANNER:5");
+      this.registerLegacyAlias("CYAN_BANNER", "BANNER:6");
+      this.registerLegacyAlias("LIGHT_GRAY_BANNER", "BANNER:7");
+      this.registerLegacyAlias("GRAY_BANNER", "BANNER:8");
+      this.registerLegacyAlias("PINK_BANNER", "BANNER:9");
+      this.registerLegacyAlias("LIME_BANNER", "BANNER:10");
+      this.registerLegacyAlias("YELLOW_BANNER", "BANNER:11");
+      this.registerLegacyAlias("LIGHT_BLUE_BANNER", "BANNER:12");
+      this.registerLegacyAlias("MAGENTA_BANNER", "BANNER:13");
+      this.registerLegacyAlias("ORANGE_BANNER", "BANNER:14");
+      this.registerLegacyAlias("WHITE_BANNER", "BANNER:15");
+      this.registerLegacyAlias("SPLASH_POTION", "POTION");
+      this.registerLegacyAlias("TERRACOTTA", "HARD_CLAY");
+      this.registerLegacyAlias("END_STONE", "ENDER_STONE");
+      this.registerLegacyAlias("ENCHANTING_TABLE", "ENCHANTMENT_TABLE");
+      this.registerLegacyAlias("GUNPOWDER", "SULPHUR");
+      this.registerLegacyAlias("INK_SAC", "INK_SACK");
+      this.registerLegacyAlias("ENCHANTED_GOLDEN_APPLE", "GOLDEN_APPLE:1");
+      this.registerLegacyAlias("MUSHROOM_STEW", "MUSHROOM_SOUP");
+      this.registerLegacyAlias("COOKED_COD", "COOKED_FISH:0");
+      this.registerLegacyAlias("COOKED_SALMON", "COOKED_FISH:1");
+      this.registerLegacyAlias("COOKED_PORKCHOP", "GRILLED_PORK");
+
+      this.registerModernAlias("SMOOTH_BRICK", 0, "STONE_BRICKS");
+      this.registerModernAlias("SMOOTH_BRICK", 1, "MOSSY_STONE_BRICKS");
+      this.registerModernAlias("SMOOTH_BRICK", 2, "CRACKED_STONE_BRICKS");
+      this.registerModernAlias("SMOOTH_BRICK", 3, "CHISELED_STONE_BRICKS");
+      this.registerModernAlias("GRASS", 0, "GRASS_BLOCK");
+      this.registerModernAlias("SAND", 1, "RED_SAND");
+      this.registerModernAlias("STONE", 1, "GRANITE");
+      this.registerModernAlias("STONE", 2, "POLISHED_GRANITE");
+      this.registerModernAlias("STONE", 3, "DIORITE");
+      this.registerModernAlias("STONE", 4, "POLISHED_DIORITE");
+      this.registerModernAlias("STONE", 5, "ANDESITE");
+      this.registerModernAlias("STONE", 6, "POLISHED_ANDESITE");
+      this.registerModernAlias("DIRT", 1, "COARSE_DIRT");
+      this.registerModernAlias("DIRT", 2, "PODZOL");
+      this.registerModernAlias("PRISMARINE", 1, "PRISMARINE_BRICKS");
+      this.registerModernAlias("PRISMARINE", 2, "DARK_PRISMARINE");
+      this.registerModernAlias("SKULL_ITEM", 3, "PLAYER_HEAD");
+      this.registerModernAlias("SAPLING", 0, "OAK_SAPLING");
+      this.registerModernAlias("SAPLING", 1, "SPRUCE_SAPLING");
+      this.registerModernAlias("SAPLING", 2, "BIRCH_SAPLING");
+      this.registerModernAlias("SAPLING", 3, "JUNGLE_SAPLING");
+      this.registerModernAlias("SAPLING", 4, "ACACIA_SAPLING");
+      this.registerModernAlias("SAPLING", 5, "DARK_OAK_SAPLING");
+      this.registerModernAlias("LOG", 0, "OAK_LOG");
+      this.registerModernAlias("LOG", 1, "SPRUCE_LOG");
+      this.registerModernAlias("LOG", 2, "BIRCH_LOG");
+      this.registerModernAlias("LOG", 3, "JUNGLE_LOG");
+      this.registerModernAlias("LOG_2", 0, "ACACIA_LOG");
+      this.registerModernAlias("LOG_2", 1, "DARK_OAK_LOG");
+      this.registerModernAlias("LEAVES", 0, "OAK_LEAVES");
+      this.registerModernAlias("LEAVES", 1, "SPRUCE_LEAVES");
+      this.registerModernAlias("LEAVES", 2, "BIRCH_LEAVES");
+      this.registerModernAlias("LEAVES", 3, "JUNGLE_LEAVES");
+      this.registerModernAlias("LEAVES_2", 0, "ACACIA_LEAVES");
+      this.registerModernAlias("LEAVES_2", 1, "DARK_OAK_LEAVES");
+      this.registerModernAlias("YELLOW_FLOWER", 0, "DANDELION");
+      this.registerModernAlias("RED_ROSE", 0, "POPPY");
+      this.registerModernAlias("RED_ROSE", 1, "BLUE_ORCHID");
+      this.registerModernAlias("RED_ROSE", 2, "ALLIUM");
+      this.registerModernAlias("RED_ROSE", 3, "AZURE_BLUET");
+      this.registerModernAlias("RED_ROSE", 4, "RED_TULIP");
+      this.registerModernAlias("RED_ROSE", 5, "ORANGE_TULIP");
+      this.registerModernAlias("RED_ROSE", 6, "WHITE_TULIP");
+      this.registerModernAlias("RED_ROSE", 7, "PINK_TULIP");
+      this.registerModernAlias("RED_ROSE", 8, "OXEYE_DAISY");
+      this.registerModernAlias("DOUBLE_PLANT", 0, "SUNFLOWER");
+      this.registerModernAlias("DOUBLE_PLANT", 1, "LILAC");
+      this.registerModernAlias("DOUBLE_PLANT", 4, "ROSE_BUSH");
+      this.registerModernAlias("DOUBLE_PLANT", 5, "PEONY");
+      this.registerModernAlias("BANNER", 0, "BLACK_BANNER");
+      this.registerModernAlias("BANNER", 1, "RED_BANNER");
+      this.registerModernAlias("BANNER", 2, "GREEN_BANNER");
+      this.registerModernAlias("BANNER", 3, "BROWN_BANNER");
+      this.registerModernAlias("BANNER", 4, "BLUE_BANNER");
+      this.registerModernAlias("BANNER", 5, "PURPLE_BANNER");
+      this.registerModernAlias("BANNER", 6, "CYAN_BANNER");
+      this.registerModernAlias("BANNER", 7, "LIGHT_GRAY_BANNER");
+      this.registerModernAlias("BANNER", 8, "GRAY_BANNER");
+      this.registerModernAlias("BANNER", 9, "PINK_BANNER");
+      this.registerModernAlias("BANNER", 10, "LIME_BANNER");
+      this.registerModernAlias("BANNER", 11, "YELLOW_BANNER");
+      this.registerModernAlias("BANNER", 12, "LIGHT_BLUE_BANNER");
+      this.registerModernAlias("BANNER", 13, "MAGENTA_BANNER");
+      this.registerModernAlias("BANNER", 14, "ORANGE_BANNER");
+      this.registerModernAlias("BANNER", 15, "WHITE_BANNER");
+      this.registerModernAlias("HARD_CLAY", 0, "TERRACOTTA");
+      this.registerModernAlias("ENDER_STONE", 0, "END_STONE");
+      this.registerModernAlias("ENCHANTMENT_TABLE", 0, "ENCHANTING_TABLE");
+      this.registerModernAlias("SULPHUR", 0, "GUNPOWDER");
+      this.registerModernAlias("GOLD_HELMET", 0, "GOLDEN_HELMET");
+      this.registerModernAlias("GOLD_CHESTPLATE", 0, "GOLDEN_CHESTPLATE");
+      this.registerModernAlias("GOLD_LEGGINGS", 0, "GOLDEN_LEGGINGS");
+      this.registerModernAlias("GOLD_BOOTS", 0, "GOLDEN_BOOTS");
+      this.registerModernAlias("WOOD_SWORD", 0, "WOODEN_SWORD");
+      this.registerModernAlias("GOLD_SWORD", 0, "GOLDEN_SWORD");
+      this.registerModernAlias("WOOD_PICKAXE", 0, "WOODEN_PICKAXE");
+      this.registerModernAlias("GOLD_PICKAXE", 0, "GOLDEN_PICKAXE");
+      this.registerModernAlias("WOOD_AXE", 0, "WOODEN_AXE");
+      this.registerModernAlias("GOLD_AXE", 0, "GOLDEN_AXE");
+      this.registerModernAlias("WOOD_SPADE", 0, "WOODEN_SHOVEL");
+      this.registerModernAlias("STONE_SPADE", 0, "STONE_SHOVEL");
+      this.registerModernAlias("IRON_SPADE", 0, "IRON_SHOVEL");
+      this.registerModernAlias("DIAMOND_SPADE", 0, "DIAMOND_SHOVEL");
+      this.registerModernAlias("GOLD_SPADE", 0, "GOLDEN_SHOVEL");
+      this.registerModernAlias("WOOD_HOE", 0, "WOODEN_HOE");
+      this.registerModernAlias("GOLD_HOE", 0, "GOLDEN_HOE");
+      this.registerModernAlias("BED", 0, "RED_BED");
+      this.registerModernAlias("WATCH", 0, "CLOCK");
+      this.registerModernAlias("CARROT_ITEM", 0, "CARROT");
+      this.registerModernAlias("POTATO_ITEM", 0, "POTATO");
+      this.registerModernAlias("BOOK_AND_QUILL", 0, "WRITABLE_BOOK");
+      this.registerModernAlias("BREWING_STAND_ITEM", 0, "BREWING_STAND");
+      this.registerModernAlias("CAULDRON_ITEM", 0, "CAULDRON");
+      this.registerModernAlias("REDSTONE_TORCH_ON", 0, "REDSTONE_TORCH");
+      this.registerModernAlias("LEASH", 0, "LEAD");
+      this.registerModernAlias("FIREBALL", 0, "FIRE_CHARGE");
+      this.registerModernAlias("GOLDEN_APPLE", 1, "ENCHANTED_GOLDEN_APPLE");
+      this.registerModernAlias("MUSHROOM_SOUP", 0, "MUSHROOM_STEW");
+      this.registerModernAlias("COOKED_FISH", 0, "COOKED_COD");
+      this.registerModernAlias("COOKED_FISH", 1, "COOKED_SALMON");
+      this.registerModernAlias("GRILLED_PORK", 0, "COOKED_PORKCHOP");
+
+      this.registerColorFamily("WOOL", "WOOL");
+      this.registerColorFamily("STAINED_GLASS", "STAINED_GLASS");
+      this.registerColorFamily("STAINED_GLASS_PANE", "STAINED_GLASS_PANE");
+      this.registerColorFamily("STAINED_CLAY", "TERRACOTTA");
+      this.registerColorFamily("CARPET", "CARPET");
+      this.registerDyeAliases();
+   }
+
+   private void registerLegacyAlias(String modernName, String legacyAlias) {
+      this.modernToLegacyAliases.put(modernName, legacyAlias);
+   }
+
+   private void registerModernAlias(String legacyMaterial, int damage, String modernMaterial) {
+      this.legacyToModernAliases.put(buildLegacyLookupKey(legacyMaterial, (short)damage), new LegacyMaterialReference(modernMaterial, (short)0, true));
+   }
+
+   private void registerColorFamily(String legacyMaterial, String modernSuffix) {
+      this.legacyColorFamilies.put(legacyMaterial, new LegacyColorFamily(legacyMaterial, modernSuffix));
+   }
+
+   private void registerDyeAliases() {
+      for(int index = 0; index < DYE_COLOR_ORDER.length; ++index) {
+         String color = DYE_COLOR_ORDER[index];
+         this.legacyDyeDamage.put(color + "_DYE", index);
+      }
+
+      this.legacyDyeDamage.put("BONE_MEAL", 15);
+      this.legacyDyeDamage.put("ROSE_RED", 1);
+      this.legacyDyeDamage.put("CACTUS_GREEN", 2);
+      this.legacyDyeDamage.put("COCOA_BEANS", 3);
+      this.legacyDyeDamage.put("LAPIS_LAZULI", 4);
+      this.legacyDyeDamage.put("DANDELION_YELLOW", 11);
+      this.legacyDyeDamage.put("LIGHT_GRAY_DYE", 7);
+   }
+
+   private static String buildLegacyLookupKey(String materialName, short damage) {
+      return materialName.trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_') + ":" + damage;
+   }
+
+   static final class LegacyMaterialReference {
+      private final String materialName;
+      private final short damage;
+      private final boolean ownDamage;
+
+      LegacyMaterialReference(String materialName, short damage, boolean ownDamage) {
+         this.materialName = materialName;
+         this.damage = damage;
+         this.ownDamage = ownDamage;
+      }
+
+      String getMaterialName() {
+         return this.materialName;
+      }
+
+      short getDamage() {
+         return this.damage;
+      }
+
+      boolean hasOwnDamage() {
+         return this.ownDamage;
+      }
+   }
+
+   static final class LegacyColorFamily {
+      private final String legacyMaterial;
+      private final String modernSuffix;
+
+      LegacyColorFamily(String legacyMaterial, String modernSuffix) {
+         this.legacyMaterial = legacyMaterial;
+         this.modernSuffix = modernSuffix;
+      }
+
+      Material toModernMaterial(short damage) {
+         if (damage < 0 || damage >= COLOR_ORDER.length) {
+            return null;
+         }
+
+         return Material.getMaterial(COLOR_ORDER[damage] + "_" + this.modernSuffix);
+      }
+
+      LegacyMaterialReference toLegacyMaterial(String token) {
+         String suffix = "_" + this.modernSuffix;
+         if (!token.endsWith(suffix)) {
+            return null;
+         }
+
+         int colorIndex = Arrays.asList(COLOR_ORDER).indexOf(token.substring(0, token.length() - suffix.length()));
+         return colorIndex < 0 ? null : new LegacyMaterialReference(this.legacyMaterial, (short)colorIndex, true);
+      }
+   }
+}
