@@ -15,8 +15,12 @@ import com.zamin.zaminshop.gui.menu.ShopDirectorySession;
 import com.zamin.zaminshop.gui.menu.ShopMenuSession;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
+import com.zamin.zaminshop.gui.menu.ZMenuRequirementEvaluator;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
+import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
+import com.zamin.zaminshop.gui.menu.model.ZRequirement;
+import com.zamin.zaminshop.gui.menu.model.ZRequirementResult;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.tcoded.folialib.impl.PlatformScheduler;
 import com.zamin.zaminshop.platform.sound.ResolvedSound;
@@ -24,8 +28,10 @@ import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -33,16 +39,27 @@ import org.bukkit.event.inventory.ClickType;
 final class ConfiguredMenuActionHandler {
    private final ZaminShopPlugin plugin;
    private final PlatformScheduler scheduler;
+   private final ZMenuRequirementEvaluator requirementEvaluator;
 
    ConfiguredMenuActionHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler) {
       this.plugin = plugin;
       this.scheduler = scheduler;
+      this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
    }
 
    boolean handle(Player player, int slot, ClickType clickType, PlayerData playerData, MenuSession session, ShopItem shopItem) {
       List<String> actions = session.getConfiguredClickActions(slot, this.toConfiguredClickKey(clickType));
       if (actions == null || actions.isEmpty()) {
          return false;
+      }
+
+      ZRequirement requirement = session.getConfiguredClickRequirement(slot, this.toConfiguredClickKey(clickType));
+      if (requirement != null && !requirement.isEmpty()) {
+         ZRequirementResult result = this.requirementEvaluator.evaluate(player, requirement, this.createRequirementContext(player, session, shopItem));
+         this.executeActions(player, playerData, result.getTriggeredActions(), session, shopItem);
+         if (!result.passed()) {
+            return true;
+         }
       }
 
       for(String action : actions) {
@@ -213,6 +230,16 @@ final class ConfiguredMenuActionHandler {
             this.plugin.getShopManager().openShopMenu(player, target, this.resolveShopPackId(sourceSession), true);
          }
       }, 1L);
+   }
+
+   private void executeActions(Player player, PlayerData playerData, List<String> actions, MenuSession session, ShopItem shopItem) {
+      if (actions == null || actions.isEmpty()) {
+         return;
+      }
+
+      for(String action : actions) {
+         this.execute(player, playerData, action, session, shopItem);
+      }
    }
 
    private void openRegisteredMenu(Player player, String target, MenuSession sourceSession) {
@@ -412,5 +439,12 @@ final class ConfiguredMenuActionHandler {
 
       String shopPackId = session.getShopPackId();
       return shopPackId == null || shopPackId.trim().isEmpty() ? null : shopPackId;
+   }
+
+   private ZMenuContext createRequirementContext(Player player, MenuSession session, ShopItem shopItem) {
+      Map<String, String> placeholders = new LinkedHashMap<>();
+      placeholders.put("%player_name%", player == null ? "" : player.getName());
+      placeholders.put("%player%", player == null ? "" : player.getName());
+      return new ZMenuContext(this.plugin, player, session, session == null ? null : session.getShop(), shopItem, placeholders);
    }
 }

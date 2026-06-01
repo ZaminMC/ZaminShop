@@ -60,7 +60,7 @@ public class ZMenuLoader {
             }
 
             CanonicalItemSpec spec = hasRenderableItem(section) ? CanonicalItemSpec.fromConfig(remapItemSection(section)) : null;
-            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), readDisplayPage(section), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), metadata, section));
+            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), readDisplayPage(section), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), parseClickRequirements(section), metadata, section));
          }
       }
 
@@ -159,7 +159,7 @@ public class ZMenuLoader {
 
    public static ZRequirement parseRequirement(ConfigurationSection section) {
       if (section == null) {
-         return new ZRequirement(null, null);
+         return new ZRequirement(null, 0, false, null, null);
       }
 
       Map<String, ZRequirementRule> rules = new LinkedHashMap<>();
@@ -171,18 +171,33 @@ public class ZMenuLoader {
                continue;
             }
 
-            Map<String, String> options = new LinkedHashMap<>();
+            Map<String, Object> options = new LinkedHashMap<>();
             for(String optionKey : ruleSection.getKeys(false)) {
-               if (!ruleSection.isConfigurationSection(optionKey) && !ruleSection.isList(optionKey)) {
-                  options.put(optionKey, String.valueOf(ruleSection.get(optionKey)));
+               if (!"success_actions".equalsIgnoreCase(optionKey) && !"success_commands".equalsIgnoreCase(optionKey) && !"deny_actions".equalsIgnoreCase(optionKey) && !"deny_commands".equalsIgnoreCase(optionKey)) {
+                  options.put(optionKey, ruleSection.get(optionKey));
                }
             }
 
-            rules.put(key, new ZRequirementRule(key, ruleSection.getString("type"), options));
+            rules.put(key, new ZRequirementRule(key, ruleSection.getString("type"), options, ruleSection.getBoolean("optional", false), readStringList(ruleSection, "success_actions", "success_commands"), readStringList(ruleSection, "deny_actions", "deny_commands")));
          }
       }
 
-      return new ZRequirement(rules, readStringList(section, "deny_actions", "deny_commands"));
+      return new ZRequirement(rules, section.getInt("minimum_requirements", 0), section.getBoolean("stop_at_success", false), readStringList(section, "success_actions", "success_commands"), readStringList(section, "deny_actions", "deny_commands"));
+   }
+
+   public static Map<String, ZRequirement> parseClickRequirements(ConfigurationSection section) {
+      Map<String, ZRequirement> requirements = new LinkedHashMap<>();
+      if (section == null) {
+         return requirements;
+      }
+
+      copyRequirement(section, requirements, "click_requirement", "click-requirement", "click");
+      copyRequirement(section, requirements, "left_click_requirement", "left-click-requirement", "left");
+      copyRequirement(section, requirements, "right_click_requirement", "right-click-requirement", "right");
+      copyRequirement(section, requirements, "shift_left_click_requirement", "shift-left-click-requirement", "shift_left");
+      copyRequirement(section, requirements, "shift_right_click_requirement", "shift-right-click-requirement", "shift_right");
+      copyRequirement(section, requirements, "middle_click_requirement", "middle-click-requirement", "middle");
+      return requirements;
    }
 
    private static boolean hasRenderableItem(ConfigurationSection section) {
@@ -238,7 +253,7 @@ public class ZMenuLoader {
 
    private static boolean isKnownItemKey(String key) {
       String normalized = key.toLowerCase(Locale.ROOT);
-      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("display_page") || normalized.equals("display-page") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
+      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("display_page") || normalized.equals("display-page") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("click_requirement") || normalized.equals("click-requirement") || normalized.equals("left_click_requirement") || normalized.equals("left-click-requirement") || normalized.equals("right_click_requirement") || normalized.equals("right-click-requirement") || normalized.equals("shift_left_click_requirement") || normalized.equals("shift-left-click-requirement") || normalized.equals("shift_right_click_requirement") || normalized.equals("shift-right-click-requirement") || normalized.equals("middle_click_requirement") || normalized.equals("middle-click-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
    }
 
    private static boolean isMetadataItemKey(String key) {
@@ -283,5 +298,18 @@ public class ZMenuLoader {
       }
 
       return 0;
+   }
+
+   private static void copyRequirement(ConfigurationSection section, Map<String, ZRequirement> target, String primaryKey, String aliasKey, String clickKey) {
+      ConfigurationSection requirementSection = section.getConfigurationSection(primaryKey);
+      if (requirementSection == null) {
+         requirementSection = section.getConfigurationSection(aliasKey);
+      }
+
+      if (requirementSection == null) {
+         return;
+      }
+
+      target.put(clickKey, parseRequirement(requirementSection));
    }
 }

@@ -30,7 +30,7 @@ public class ZMenuDefinition {
       this.openCommands = openCommands == null ? Collections.emptyList() : Collections.unmodifiableList(openCommands);
       this.openActions = openActions == null ? Collections.emptyList() : Collections.unmodifiableList(openActions);
       this.closeActions = closeActions == null ? Collections.emptyList() : Collections.unmodifiableList(closeActions);
-      this.openRequirement = openRequirement == null ? new ZRequirement(null, null) : openRequirement;
+      this.openRequirement = openRequirement == null ? new ZRequirement(null, 0, false, null, null) : openRequirement;
       this.items = items == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(items));
       this.paginationLayout = paginationLayout == null ? PaginationLayout.empty() : paginationLayout;
    }

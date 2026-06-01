@@ -172,4 +172,28 @@ class MenuSchemaValidatorTest {
       assertTrue(report.hasWarnings());
       assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getLocation() != null && diagnostic.getLocation().endsWith(".display-page")));
    }
+
+   @Test
+   void acceptsConfiguredClickRequirementKeys() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Req'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  gated:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 0\n" +
+            "    click_actions:\n" +
+            "      - '[message] ok'\n" +
+            "    click_requirement:\n" +
+            "      requirements:\n" +
+            "        perm:\n" +
+            "          type: has permission\n" +
+            "          permission: zaminshop.test\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key 'click_requirement'")));
+   }
 }

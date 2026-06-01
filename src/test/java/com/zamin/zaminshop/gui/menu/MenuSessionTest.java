@@ -4,10 +4,12 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 class MenuSessionTest {
    @Test
@@ -37,5 +39,17 @@ class MenuSessionTest {
    void returnsNullWhenSlotHasNoConfiguredActions() {
       MenuSession session = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
       assertNull(session.getConfiguredClickActions(99, "left"));
+   }
+
+   @Test
+   void fallsBackToGenericClickRequirementWhenSpecificBindingIsMissing() {
+      MenuSession session = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
+      Map<String, ZRequirement> requirements = new HashMap<>();
+      ZRequirement generic = new ZRequirement(Collections.emptyMap(), 0, false, Collections.singletonList("[message] ok"), Collections.emptyList());
+      requirements.put("click", generic);
+      session.registerConfiguredClickRequirements(18, requirements);
+
+      assertSame(generic, session.getConfiguredClickRequirement(18, "left"));
+      assertSame(generic, session.getConfiguredClickRequirement(18, "shift_right"));
    }
 }

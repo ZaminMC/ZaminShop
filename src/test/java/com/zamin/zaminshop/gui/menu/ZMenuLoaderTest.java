@@ -2,6 +2,7 @@ package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
+import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import java.io.StringReader;
 import java.util.Arrays;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -88,6 +89,45 @@ class ZMenuLoaderTest {
       assertEquals(1, gated.getPriority());
       assertFalse(gated.getViewRequirement().isEmpty());
       assertEquals("has permission", gated.getViewRequirement().getRules().get("perm").getType());
+   }
+
+   @Test
+   void parsesClickRequirementsWithMinimumRequirementsAndActions() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Req Test'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  gated:\n" +
+            "    material: DIAMOND\n" +
+            "    slot: 0\n" +
+            "    click_actions:\n" +
+            "      - '[message] clicked'\n" +
+            "    click_requirement:\n" +
+            "      minimum_requirements: 1\n" +
+            "      stop_at_success: true\n" +
+            "      success_actions:\n" +
+            "        - '[message] allowed'\n" +
+            "      deny_actions:\n" +
+            "        - '[message] denied'\n" +
+            "      requirements:\n" +
+            "        perm_a:\n" +
+            "          type: has permission\n" +
+            "          permission: zaminshop.a\n" +
+            "          optional: true\n" +
+            "        perm_b:\n" +
+            "          type: has permission\n" +
+            "          permission: zaminshop.b\n" +
+            "          optional: true\n"));
+
+      ZMenuDefinition definition = this.loader.load("test", yaml);
+      ZMenuItemDefinition gated = definition.getItems().get("gated");
+      ZRequirement requirement = gated.getClickRequirement("left");
+
+      assertEquals(1, requirement.getMinimumRequirements());
+      assertTrue(requirement.isStopAtSuccess());
+      assertEquals(Arrays.asList("[message] allowed"), requirement.getSuccessActions());
+      assertEquals(Arrays.asList("[message] denied"), requirement.getDenyActions());
+      assertTrue(requirement.getRules().get("perm_a").isOptional());
    }
 
    @Test

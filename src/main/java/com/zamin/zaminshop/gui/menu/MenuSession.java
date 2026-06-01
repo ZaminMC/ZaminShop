@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import com.tcoded.folialib.wrapper.task.WrappedTask;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.service.recent.RecentTransactionAction;
@@ -25,6 +26,7 @@ public class MenuSession {
    protected final long openedAt;
    protected final Map<Integer, String> slotActions;
    protected final Map<Integer, Map<String, List<String>>> configuredClickActions;
+   protected final Map<Integer, Map<String, ZRequirement>> configuredClickRequirements;
    protected final Map<Integer, ShopItem> contextualShopItems;
    protected final Map<Integer, RecentTransactionAction> contextualRecentActions;
    protected final Map<Integer, String> contextualDynamicTypes;
@@ -44,6 +46,7 @@ public class MenuSession {
       this.openedAt = System.currentTimeMillis();
       this.slotActions = new HashMap<>();
       this.configuredClickActions = new HashMap<>();
+      this.configuredClickRequirements = new HashMap<>();
       this.contextualShopItems = new HashMap<>();
       this.contextualRecentActions = new HashMap<>();
       this.contextualDynamicTypes = new HashMap<>();
@@ -124,6 +127,7 @@ public class MenuSession {
    public void resetActions() {
       this.slotActions.clear();
       this.configuredClickActions.clear();
+      this.configuredClickRequirements.clear();
       this.contextualShopItems.clear();
       this.contextualRecentActions.clear();
       this.contextualDynamicTypes.clear();
@@ -173,6 +177,12 @@ public class MenuSession {
       }
    }
 
+   public void registerConfiguredClickRequirements(int slot, Map<String, ZRequirement> requirements) {
+      if (slot >= 0 && requirements != null && !requirements.isEmpty()) {
+         this.configuredClickRequirements.put(slot, requirements);
+      }
+   }
+
    public void registerContextShopItem(int slot, ShopItem item) {
       if (slot >= 0 && item != null) {
          this.contextualShopItems.put(slot, item);
@@ -215,6 +225,20 @@ public class MenuSession {
       }
 
       return actions.get("click");
+   }
+
+   public ZRequirement getConfiguredClickRequirement(int slot, String clickKey) {
+      Map<String, ZRequirement> requirements = this.configuredClickRequirements.get(slot);
+      if (requirements == null || requirements.isEmpty()) {
+         return null;
+      }
+
+      ZRequirement exact = requirements.get(clickKey);
+      if (exact != null && !exact.isEmpty()) {
+         return exact;
+      }
+
+      return requirements.get("click");
    }
 
    public boolean matchesTopInventory(Inventory inventory) {

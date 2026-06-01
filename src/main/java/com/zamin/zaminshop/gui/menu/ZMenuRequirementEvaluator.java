@@ -3,10 +3,13 @@ package com.zamin.zaminshop.gui.menu;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
 import com.zamin.zaminshop.gui.menu.model.ZRequirement;
+import com.zamin.zaminshop.gui.menu.model.ZRequirementResult;
 import com.zamin.zaminshop.gui.menu.model.ZRequirementRule;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.apache.commons.lang.StringUtils;
@@ -22,17 +25,53 @@ public class ZMenuRequirementEvaluator {
    }
 
    public boolean test(Player player, ZRequirement requirement, ZMenuContext context) {
+      return this.evaluate(player, requirement, context).passed();
+   }
+
+   public ZRequirementResult evaluate(Player player, ZRequirement requirement, ZMenuContext context) {
       if (requirement == null || requirement.isEmpty()) {
-         return true;
+         return new ZRequirementResult(true, requirement == null ? java.util.Collections.emptyList() : requirement.getSuccessActions(), java.util.Collections.emptyList());
       }
 
+      List<String> successActions = new ArrayList<>();
+      List<String> denyActions = new ArrayList<>();
+      List<ZRequirementRule> optionalRules = new ArrayList<>();
+
       for(ZRequirementRule rule : requirement.getRules().values()) {
-         if (!this.testRule(player, rule, context)) {
-            return false;
+         if (rule.isOptional()) {
+            optionalRules.add(rule);
+            continue;
+         }
+
+         boolean passed = this.testRule(player, rule, context);
+         this.collectRuleActions(rule, passed, successActions, denyActions);
+         if (!passed) {
+            denyActions.addAll(requirement.getDenyActions());
+            return new ZRequirementResult(false, successActions, denyActions);
          }
       }
 
-      return true;
+      int requiredOptionalMatches = optionalRules.isEmpty() ? 0 : this.resolveOptionalRequirementCount(requirement, optionalRules.size());
+      int matchedOptionalRules = 0;
+      for(ZRequirementRule rule : optionalRules) {
+         boolean passed = this.testRule(player, rule, context);
+         this.collectRuleActions(rule, passed, successActions, denyActions);
+         if (passed) {
+            ++matchedOptionalRules;
+            if (requirement.isStopAtSuccess() && matchedOptionalRules >= requiredOptionalMatches) {
+               break;
+            }
+         }
+      }
+
+      boolean passed = matchedOptionalRules >= requiredOptionalMatches;
+      if (passed) {
+         successActions.addAll(requirement.getSuccessActions());
+      } else {
+         denyActions.addAll(requirement.getDenyActions());
+      }
+
+      return new ZRequirementResult(passed, successActions, denyActions);
    }
 
    private boolean testRule(Player player, ZRequirementRule rule, ZMenuContext context) {
@@ -156,5 +195,25 @@ public class ZMenuRequirementEvaluator {
 
    private static String normalizeType(String type) {
       return type == null ? "" : type.trim().toLowerCase(java.util.Locale.ROOT);
+   }
+
+   private void collectRuleActions(ZRequirementRule rule, boolean passed, List<String> successActions, List<String> denyActions) {
+      if (passed) {
+         successActions.addAll(rule.getSuccessActions());
+      } else {
+         denyActions.addAll(rule.getDenyActions());
+      }
+   }
+
+   private int resolveOptionalRequirementCount(ZRequirement requirement, int optionalRuleCount) {
+      if (optionalRuleCount <= 0) {
+         return 0;
+      }
+
+      if (requirement.getMinimumRequirements() <= 0) {
+         return optionalRuleCount;
+      }
+
+      return Math.min(requirement.getMinimumRequirements(), optionalRuleCount);
    }
 }

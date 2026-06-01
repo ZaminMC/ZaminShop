@@ -18,10 +18,11 @@ public class ZMenuItemDefinition {
    private final boolean showWhenEmpty;
    private final ZRequirement viewRequirement;
    private final Map<String, List<String>> clickActions;
+   private final Map<String, ZRequirement> clickRequirements;
    private final Map<String, Object> metadata;
    private final ConfigurationSection sourceSection;
 
-   public ZMenuItemDefinition(String id, String type, CanonicalItemSpec itemSpec, List<Integer> slots, int priority, int displayPage, boolean update, boolean showWhenEmpty, ZRequirement viewRequirement, Map<String, List<String>> clickActions, Map<String, Object> metadata, ConfigurationSection sourceSection) {
+   public ZMenuItemDefinition(String id, String type, CanonicalItemSpec itemSpec, List<Integer> slots, int priority, int displayPage, boolean update, boolean showWhenEmpty, ZRequirement viewRequirement, Map<String, List<String>> clickActions, Map<String, ZRequirement> clickRequirements, Map<String, Object> metadata, ConfigurationSection sourceSection) {
       this.id = id == null ? "" : id;
       this.type = type == null ? "CUSTOM" : type;
       this.itemSpec = itemSpec;
@@ -30,8 +31,9 @@ public class ZMenuItemDefinition {
       this.displayPage = Math.max(0, displayPage);
       this.update = update;
       this.showWhenEmpty = showWhenEmpty;
-      this.viewRequirement = viewRequirement == null ? new ZRequirement(null, null) : viewRequirement;
+      this.viewRequirement = viewRequirement == null ? new ZRequirement(null, 0, false, null, null) : viewRequirement;
       this.clickActions = clickActions == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(clickActions));
+      this.clickRequirements = clickRequirements == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(clickRequirements));
       this.metadata = metadata == null ? Collections.emptyMap() : Collections.unmodifiableMap(new LinkedHashMap<>(metadata));
       this.sourceSection = sourceSection;
    }
@@ -87,6 +89,19 @@ public class ZMenuItemDefinition {
       }
 
       return this.clickActions.getOrDefault("click", Collections.emptyList());
+   }
+
+   public Map<String, ZRequirement> getClickRequirements() {
+      return this.clickRequirements;
+   }
+
+   public ZRequirement getClickRequirement(String clickKey) {
+      ZRequirement exact = this.clickRequirements.get(clickKey);
+      if (exact != null && !exact.isEmpty()) {
+         return exact;
+      }
+
+      return this.clickRequirements.get("click");
    }
 
    public Map<String, Object> getMetadata() {

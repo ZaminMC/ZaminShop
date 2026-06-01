@@ -82,6 +82,9 @@ public class ConfiguredStaticMenu {
             if (!actions.isEmpty()) {
                session.registerConfiguredClickActions(slot, deepCopy(actions));
             }
+            if (!item.getClickRequirements().isEmpty()) {
+               session.registerConfiguredClickRequirements(slot, new LinkedHashMap<>(item.getClickRequirements()));
+            }
          }
       }
 
@@ -222,6 +225,10 @@ public class ConfiguredStaticMenu {
 
    public boolean canOpen(Player player) {
       return this.requirementEvaluator.test(player, this.definition.getOpenRequirement(), new ZMenuContext(this.plugin, player, null, null, null, this.createCommonPlaceholders(player)));
+   }
+
+   public com.zamin.zaminshop.gui.menu.model.ZRequirementResult evaluateOpen(Player player) {
+      return this.requirementEvaluator.evaluate(player, this.definition.getOpenRequirement(), new ZMenuContext(this.plugin, player, null, null, null, this.createCommonPlaceholders(player)));
    }
 
    private static Map<String, List<String>> deepCopy(Map<String, List<String>> input) {
