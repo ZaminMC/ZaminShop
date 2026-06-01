@@ -3,6 +3,7 @@ package com.zamin.zaminshop.platform.item;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MaterialNameResolverTest {
    @Test
@@ -51,6 +52,7 @@ class MaterialNameResolverTest {
       assertEquals("BOOK_AND_QUILL", MaterialNameResolver.describeLegacyAlias("WRITABLE_BOOK"));
       assertEquals("BREWING_STAND_ITEM", MaterialNameResolver.describeLegacyAlias("BREWING_STAND"));
       assertEquals("CAULDRON_ITEM", MaterialNameResolver.describeLegacyAlias("CAULDRON"));
+      assertEquals("FLOWER_POT_ITEM", MaterialNameResolver.describeLegacyAlias("FLOWER_POT"));
       assertEquals("REDSTONE_TORCH_ON", MaterialNameResolver.describeLegacyAlias("REDSTONE_TORCH"));
       assertEquals("HARD_CLAY", MaterialNameResolver.describeLegacyAlias("HARDENED_CLAY"));
       assertEquals("WEB", MaterialNameResolver.describeLegacyAlias("COBWEB"));
@@ -61,5 +63,19 @@ class MaterialNameResolverTest {
       assertEquals("COOKED_FISH:0", MaterialNameResolver.describeLegacyAlias("COOKED_COD"));
       assertEquals("COOKED_FISH:1", MaterialNameResolver.describeLegacyAlias("COOKED_SALMON"));
       assertEquals("GRILLED_PORK", MaterialNameResolver.describeLegacyAlias("COOKED_PORKCHOP"));
+   }
+
+   @Test
+   void resolvesLegacyBlockItemSplitsToItemForms() {
+      ResolvedMaterial brewingStand = MaterialNameResolver.resolveLegacyRuntime("BREWING_STAND", (short)0);
+      ResolvedMaterial cauldron = MaterialNameResolver.resolveLegacyRuntime("CAULDRON", (short)0);
+      ResolvedMaterial flowerPot = MaterialNameResolver.resolveLegacyRuntime("FLOWER_POT", (short)0);
+
+      assertTrue(brewingStand.getMaterial().name().endsWith("BREWING_STAND_ITEM"));
+      assertTrue(cauldron.getMaterial().name().endsWith("CAULDRON_ITEM"));
+      assertTrue(flowerPot.getMaterial().name().endsWith("FLOWER_POT_ITEM"));
+      assertTrue(brewingStand.isAliasApplied());
+      assertTrue(cauldron.isAliasApplied());
+      assertTrue(flowerPot.isAliasApplied());
    }
 }

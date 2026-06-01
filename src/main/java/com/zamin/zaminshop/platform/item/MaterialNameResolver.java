@@ -29,19 +29,7 @@ public final class MaterialNameResolver {
       }
 
       ParsedMaterialInput parsedInput = parseMaterialInput(materialName, damage);
-      RuntimeMaterialResolver resolver = isLegacyRuntime() ? new LegacyRuntimeMaterialResolver() : new ModernRuntimeMaterialResolver();
-
-      ResolvedMaterial resolved = tryResolveNumericId(parsedInput.token, parsedInput.damage, materialName);
-      if (resolved != null) {
-         return resolved;
-      }
-
-      resolved = resolver.resolveDirect(parsedInput.token, parsedInput.damage);
-      if (resolved != null) {
-         return resolved;
-      }
-
-      resolved = resolver.resolveAlias(parsedInput.token, parsedInput.damage);
+      ResolvedMaterial resolved = resolveInternal(parsedInput.token, parsedInput.damage, materialName, isLegacyRuntime() ? new LegacyRuntimeMaterialResolver() : new ModernRuntimeMaterialResolver());
       if (resolved != null) {
          return resolved;
       }
@@ -53,6 +41,16 @@ public final class MaterialNameResolver {
       }
 
       throw new InvalidMaterialException(message + ".");
+   }
+
+   static ResolvedMaterial resolveLegacyRuntime(String materialName, short damage) {
+      ParsedMaterialInput parsedInput = parseMaterialInput(materialName, damage);
+      ResolvedMaterial resolved = resolveInternal(parsedInput.token, parsedInput.damage, materialName, new LegacyRuntimeMaterialResolver());
+      if (resolved != null) {
+         return resolved;
+      }
+
+      throw new InvalidMaterialException("Unknown material '" + materialName + "'.");
    }
 
    public static String describeLegacyAlias(String materialName) {
@@ -182,6 +180,29 @@ public final class MaterialNameResolver {
       return normalizeMaterialName(materialName) + ":" + damage;
    }
 
+   private static Material resolveAliasMaterial(String materialName) {
+      Material material = Material.getMaterial(materialName);
+      if (material != null) {
+         return material;
+      }
+
+      return Material.getMaterial("LEGACY_" + materialName);
+   }
+
+   private static ResolvedMaterial resolveInternal(String token, short damage, String originalInput, RuntimeMaterialResolver resolver) {
+      ResolvedMaterial resolved = tryResolveNumericId(token, damage, originalInput);
+      if (resolved != null) {
+         return resolved;
+      }
+
+      resolved = resolver.resolveAlias(token, damage);
+      if (resolved != null) {
+         return resolved;
+      }
+
+      return resolver.resolveDirect(token, damage);
+   }
+
    private interface RuntimeMaterialResolver {
       ResolvedMaterial resolveDirect(String token, short damage);
 
@@ -199,7 +220,7 @@ public final class MaterialNameResolver {
       public ResolvedMaterial resolveAlias(String token, short damage) {
          MaterialAliasRegistry.LegacyMaterialReference alias = ALIAS_REGISTRY.parseLegacyAlias(token);
          if (alias != null) {
-            Material material = Material.getMaterial(alias.getMaterialName());
+            Material material = resolveAliasMaterial(alias.getMaterialName());
             if (material != null) {
                short resolvedDamage = alias.hasOwnDamage() ? alias.getDamage() : damage;
                return new ResolvedMaterial(material, resolvedDamage, token, true);
@@ -208,7 +229,7 @@ public final class MaterialNameResolver {
 
          alias = ALIAS_REGISTRY.findColoredFamilyAlias(token);
          if (alias != null) {
-            Material material = Material.getMaterial(alias.getMaterialName());
+            Material material = resolveAliasMaterial(alias.getMaterialName());
             if (material != null) {
                return new ResolvedMaterial(material, alias.getDamage(), alias.getMaterialName(), true);
             }
@@ -216,7 +237,7 @@ public final class MaterialNameResolver {
 
          alias = ALIAS_REGISTRY.findModernDyeAlias(token);
          if (alias != null) {
-            Material material = Material.getMaterial(alias.getMaterialName());
+            Material material = resolveAliasMaterial(alias.getMaterialName());
             if (material != null) {
                return new ResolvedMaterial(material, alias.getDamage(), token, true);
             }

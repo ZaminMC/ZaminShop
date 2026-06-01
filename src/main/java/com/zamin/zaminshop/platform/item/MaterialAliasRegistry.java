@@ -106,6 +106,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("WRITABLE_BOOK", "BOOK_AND_QUILL");
       this.registerLegacyAlias("BREWING_STAND", "BREWING_STAND_ITEM");
       this.registerLegacyAlias("CAULDRON", "CAULDRON_ITEM");
+      this.registerLegacyAlias("FLOWER_POT", "FLOWER_POT_ITEM");
       this.registerLegacyAlias("REDSTONE_TORCH", "REDSTONE_TORCH_ON");
       this.registerLegacyAlias("RED_BED", "BED");
       this.registerLegacyAlias("LEAD", "LEASH");
@@ -332,6 +333,7 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("BOOK_AND_QUILL", 0, "WRITABLE_BOOK");
       this.registerModernAlias("BREWING_STAND_ITEM", 0, "BREWING_STAND");
       this.registerModernAlias("CAULDRON_ITEM", 0, "CAULDRON");
+      this.registerModernAlias("FLOWER_POT_ITEM", 0, "FLOWER_POT");
       this.registerModernAlias("REDSTONE_TORCH_ON", 0, "REDSTONE_TORCH");
       this.registerModernAlias("LEASH", 0, "LEAD");
       this.registerModernAlias("FIREBALL", 0, "FIRE_CHARGE");
