@@ -2,7 +2,6 @@ package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.util.ItemUtils;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,72 +17,26 @@ public final class ConfiguredItemRenderer {
    }
 
    public static ItemStack render(Player player, ConfigurationSection sourceSection, CanonicalItemSpec itemSpec, Map<String, String> placeholders) {
-      if (isStaticRenderable(sourceSection)) {
-         ItemStack cached = STATIC_RENDER_CACHE.computeIfAbsent(StaticRenderKey.forItemSpec(sourceSection, itemSpec), (key) -> ConfiguredItemCompiler.compile(null, sourceSection, itemSpec, java.util.Collections.emptyMap()));
-         return cached == null ? null : cached.clone();
-      }
-
-      ItemStack compiled = ConfiguredItemCompiler.compile(player, sourceSection, itemSpec, placeholders);
-      return compiled == null ? null : ItemUtils.applyViewerPlaceholders(player, compiled, placeholders);
+      return render(player, sourceSection, placeholders, StaticRenderKey.forItemSpec(sourceSection, itemSpec), () -> ConfiguredItemCompiler.compile(null, sourceSection, itemSpec, java.util.Collections.emptyMap()), () -> ConfiguredItemCompiler.compile(player, sourceSection, itemSpec, placeholders));
    }
 
    public static ItemStack render(Player player, ConfigurationSection sourceSection, String resolvedMaterial, Map<String, String> placeholders) {
-      if (isStaticRenderable(sourceSection)) {
-         ItemStack cached = STATIC_RENDER_CACHE.computeIfAbsent(StaticRenderKey.forMaterial(sourceSection, resolvedMaterial), (key) -> ConfiguredItemCompiler.compile(null, sourceSection, resolvedMaterial, java.util.Collections.emptyMap()));
-         return cached == null ? null : cached.clone();
-      }
-
-      ItemStack compiled = ConfiguredItemCompiler.compile(player, sourceSection, resolvedMaterial, placeholders);
-      return compiled == null ? null : ItemUtils.applyViewerPlaceholders(player, compiled, placeholders);
+      return render(player, sourceSection, placeholders, StaticRenderKey.forMaterial(sourceSection, resolvedMaterial), () -> ConfiguredItemCompiler.compile(null, sourceSection, resolvedMaterial, java.util.Collections.emptyMap()), () -> ConfiguredItemCompiler.compile(player, sourceSection, resolvedMaterial, placeholders));
    }
 
    public static void clearStaticCache() {
       STATIC_RENDER_CACHE.clear();
    }
 
-   private static boolean isStaticRenderable(ConfigurationSection section) {
-      if (section == null) {
-         return false;
+   private static ItemStack render(Player player, ConfigurationSection sourceSection, Map<String, String> placeholders, StaticRenderKey cacheKey, java.util.function.Supplier<ItemStack> staticCompiler, java.util.function.Supplier<ItemStack> dynamicCompiler) {
+      ConfiguredItemRenderProfile renderProfile = ConfiguredItemRenderProfile.inspect(sourceSection);
+      if (renderProfile.isCacheable()) {
+         ItemStack cached = STATIC_RENDER_CACHE.computeIfAbsent(cacheKey, ignored -> staticCompiler.get());
+         return cached == null ? null : cached.clone();
       }
 
-      for(String key : section.getKeys(false)) {
-         Object value = section.get(key);
-         if (value instanceof ConfigurationSection) {
-            if (!isStaticRenderable((ConfigurationSection)value)) {
-               return false;
-            }
-            continue;
-         }
-
-         String normalizedKey = key == null ? "" : key.trim().toLowerCase();
-         if ("dynamic_amount".equals(normalizedKey) || "dynamic-amount".equals(normalizedKey)) {
-            return false;
-         }
-
-         if (containsPlaceholders(value)) {
-            return false;
-         }
-      }
-
-      return true;
-   }
-
-   private static boolean containsPlaceholders(Object value) {
-      if (value instanceof String) {
-         return ((String)value).contains("%");
-      }
-
-      if (!(value instanceof List<?> listValue)) {
-         return false;
-      }
-
-      for(Object entry : listValue) {
-         if (entry instanceof String && ((String)entry).contains("%")) {
-            return true;
-         }
-      }
-
-      return false;
+      ItemStack compiled = dynamicCompiler.get();
+      return compiled == null ? null : ItemUtils.applyViewerPlaceholders(player, compiled, placeholders);
    }
 
    private static final class StaticRenderKey {
