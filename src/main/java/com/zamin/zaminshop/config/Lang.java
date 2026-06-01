@@ -113,6 +113,7 @@ public enum Lang {
    WARN_COMMAND_SHOP_SUB_DUPLICATE("Warning: command '%command%' is already mapped to shop '%existing%'. Shop '%target%' will not claim it."),
    WARN_COMMAND_ROOT_DUPLICATE("Warning: command '%command%' is already registered by %existing%. Skipping duplicate registration from %target%."),
    WARN_COMMAND_ROOT_CONFLICT("Warning: open command '%command%' is already registered by another command source. Skipping dynamic registration for %target%."),
+   WARN_COMMAND_ROOT_FALLBACK("Warning: open command '%command%' is already registered by another command source. Registered fallback alias '/zaminshop:%command%' for %target%."),
    MSG_ENCHANT_CANNOTAPPLY("&c%enchantment%&f cannot be applied to the item in your hand."),
    MSG_ENCHANT_ALREADYAPPLIED("The item already has &c%enchantment%&f."),
    MSG_ENCHANT_LEVELDIFF("The item must already have &c%enchantment% %level%&f or higher."),

@@ -35,7 +35,8 @@ public class DynamicShopCommandRegistrar {
       Map<String, String> resolvedRoots = new LinkedHashMap<>();
       if (packsById != null) {
          for(ShopPackDefinition pack : packsById.values()) {
-            this.registerCommands(pack.getCommandLabels(), "shop pack '" + pack.getId() + "'", resolvedRoots, executor, tabCompleter);
+            boolean registerCommand = menuRegistry != null && menuRegistry.get(pack.getMenuId()) != null && menuRegistry.get(pack.getMenuId()).isRegisterCommand();
+            this.registerCommands(pack.getCommandLabels(), registerCommand, "shop pack '" + pack.getId() + "'", resolvedRoots, executor, tabCompleter);
          }
       }
 
@@ -45,20 +46,20 @@ public class DynamicShopCommandRegistrar {
                continue;
             }
 
-            this.registerCommands(entry.getValue().getOpenCommands(), "menu '" + entry.getKey() + "'", resolvedRoots, executor, tabCompleter);
+            this.registerCommands(entry.getValue().getOpenCommands(), entry.getValue().isRegisterCommand(), "menu '" + entry.getKey() + "'", resolvedRoots, executor, tabCompleter);
          }
       }
 
       if (shops != null) {
          for(Shop shop : shops) {
             if (shop != null && shop.getMenuDefinition() != null) {
-               this.registerCommands(shop.getMenuDefinition().getOpenCommands(), "shop '" + shop.getId() + "'", resolvedRoots, executor, tabCompleter);
+               this.registerCommands(shop.getMenuDefinition().getOpenCommands(), shop.getMenuDefinition().isRegisterCommand(), "shop '" + shop.getId() + "'", resolvedRoots, executor, tabCompleter);
             }
          }
       }
    }
 
-   private void registerCommands(Iterable<String> commandTexts, String owner, Map<String, String> resolvedRoots, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+   private void registerCommands(Iterable<String> commandTexts, boolean registerFallbackAlias, String owner, Map<String, String> resolvedRoots, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
       if (commandTexts == null) {
          return;
       }
@@ -77,7 +78,11 @@ public class DynamicShopCommandRegistrar {
 
          if (PluginUtils.isCommandRegistered(rootLabel)) {
             if (!isHandledByBuiltInRoot(rootLabel)) {
-               this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_CONFLICT, rootLabel, "", owner));
+               if (registerFallbackAlias && this.registerFallbackCommand(rootLabel, executor, tabCompleter)) {
+                  this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_FALLBACK, rootLabel, "", owner));
+               } else {
+                  this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_CONFLICT, rootLabel, "", owner));
+               }
             }
             continue;
          }
@@ -113,6 +118,11 @@ public class DynamicShopCommandRegistrar {
          this.plugin.getLogger().warning("Failed to register dynamic shop command '" + command.getName() + "': " + exception.getMessage());
          return false;
       }
+   }
+
+   private boolean registerFallbackCommand(String rootLabel, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+      DynamicShopCommand command = new DynamicShopCommand(rootLabel, executor, tabCompleter);
+      return this.registerCommand(command);
    }
 
    private static CommandMap getCommandMap() throws ReflectiveOperationException {

@@ -176,6 +176,7 @@ WARN.COMMAND.SHOP.DUPLICATE: "Warning: command '%command%' is already mapped to 
 WARN.COMMAND.SHOP.SUB.DUPLICATE: "Warning: command '%command%' is already mapped to shop '%existing%'. Shop '%target%' will not claim it."
 WARN.COMMAND.ROOT.DUPLICATE: "Warning: command '%command%' is already registered by %existing%. Skipping duplicate registration from %target%."
 WARN.COMMAND.ROOT.CONFLICT: "Warning: open command '%command%' is already registered by another command source. Skipping dynamic registration for %target%."
+WARN.COMMAND.ROOT.FALLBACK: "Warning: open command '%command%' is already registered by another command source. Registered fallback alias '/zaminshop:%command%' for %target%."
 
 # -----------------------------------------------------------------------------
 # Enchantments

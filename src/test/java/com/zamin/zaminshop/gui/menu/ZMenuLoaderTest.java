@@ -149,4 +149,19 @@ class ZMenuLoaderTest {
       assertFalse(item.isVisibleOnPage(1));
       assertTrue(item.isVisibleOnPage(2));
    }
+
+   @Test
+   void parsesOptionalRegisterCommandFlag() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Root'\n" +
+            "size: 9\n" +
+            "register_command: true\n" +
+            "open_command:\n" +
+            "  - blocks\n"));
+
+      ZMenuDefinition definition = this.loader.load("root-menu", yaml);
+
+      assertTrue(definition.isRegisterCommand());
+      assertEquals(Arrays.asList("blocks"), definition.getOpenCommands());
+   }
 }

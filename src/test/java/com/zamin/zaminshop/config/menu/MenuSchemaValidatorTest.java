@@ -196,4 +196,24 @@ class MenuSchemaValidatorTest {
       assertFalse(report.hasErrors());
       assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key 'click_requirement'")));
    }
+
+   @Test
+   void acceptsRegisterCommandRootKey() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Root'\n" +
+            "size: 9\n" +
+            "register_command: true\n" +
+            "open_command:\n" +
+            "  - blocks\n" +
+            "items:\n" +
+            "  icon:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 0\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key 'register_command'")));
+   }
 }
