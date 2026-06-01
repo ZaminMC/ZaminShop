@@ -13,6 +13,11 @@ class MaterialNameResolverTest {
       assertEquals("SAPLING:5", MaterialNameResolver.describeLegacyAlias("DARK_OAK_SAPLING"));
       assertEquals("LOG:1", MaterialNameResolver.describeLegacyAlias("SPRUCE_LOG"));
       assertEquals("LOG_2:1", MaterialNameResolver.describeLegacyAlias("DARK_OAK_LOG"));
+      assertEquals("LEAVES:0", MaterialNameResolver.describeLegacyAlias("OAK_LEAVES"));
+      assertEquals("LEAVES:1", MaterialNameResolver.describeLegacyAlias("SPRUCE_LEAVES"));
+      assertEquals("LEAVES:2", MaterialNameResolver.describeLegacyAlias("BIRCH_LEAVES"));
+      assertEquals("LEAVES_2:0", MaterialNameResolver.describeLegacyAlias("ACACIA_LEAVES"));
+      assertEquals("LEAVES_2:1", MaterialNameResolver.describeLegacyAlias("DARK_OAK_LEAVES"));
       assertEquals("LEASH", MaterialNameResolver.describeLegacyAlias("LEAD"));
       assertEquals("INK_SACK:7", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_DYE"));
    }

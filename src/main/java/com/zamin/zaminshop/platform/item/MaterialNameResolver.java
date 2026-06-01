@@ -92,6 +92,12 @@ public final class MaterialNameResolver {
       registerLegacyAlias("JUNGLE_LOG", "LOG:3");
       registerLegacyAlias("ACACIA_LOG", "LOG_2:0");
       registerLegacyAlias("DARK_OAK_LOG", "LOG_2:1");
+      registerLegacyAlias("OAK_LEAVES", "LEAVES:0");
+      registerLegacyAlias("SPRUCE_LEAVES", "LEAVES:1");
+      registerLegacyAlias("BIRCH_LEAVES", "LEAVES:2");
+      registerLegacyAlias("JUNGLE_LEAVES", "LEAVES:3");
+      registerLegacyAlias("ACACIA_LEAVES", "LEAVES_2:0");
+      registerLegacyAlias("DARK_OAK_LEAVES", "LEAVES_2:1");
       registerLegacyAlias("TERRACOTTA", "HARD_CLAY");
       registerLegacyAlias("END_STONE", "ENDER_STONE");
       registerLegacyAlias("ENCHANTING_TABLE", "ENCHANTMENT_TABLE");
@@ -132,6 +138,12 @@ public final class MaterialNameResolver {
       registerModernAlias("LOG", 3, "JUNGLE_LOG");
       registerModernAlias("LOG_2", 0, "ACACIA_LOG");
       registerModernAlias("LOG_2", 1, "DARK_OAK_LOG");
+      registerModernAlias("LEAVES", 0, "OAK_LEAVES");
+      registerModernAlias("LEAVES", 1, "SPRUCE_LEAVES");
+      registerModernAlias("LEAVES", 2, "BIRCH_LEAVES");
+      registerModernAlias("LEAVES", 3, "JUNGLE_LEAVES");
+      registerModernAlias("LEAVES_2", 0, "ACACIA_LEAVES");
+      registerModernAlias("LEAVES_2", 1, "DARK_OAK_LEAVES");
       registerModernAlias("HARD_CLAY", 0, "TERRACOTTA");
       registerModernAlias("ENDER_STONE", 0, "END_STONE");
       registerModernAlias("ENCHANTMENT_TABLE", 0, "ENCHANTING_TABLE");
