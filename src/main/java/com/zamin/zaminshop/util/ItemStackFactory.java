@@ -61,6 +61,8 @@ import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.inventory.meta.trim.ArmorTrim;
 import org.bukkit.inventory.meta.trim.TrimMaterial;
 import org.bukkit.inventory.meta.trim.TrimPattern;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
 import org.bukkit.profile.PlayerProfile;
@@ -173,29 +175,38 @@ public final class ItemStackFactory {
    private static ItemStack applyPotionMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
       if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)
             || !ArrayUtils.contains(MATERIALS_WITH_POTION_META, itemStack.getType().name())
-            || !itemConfig.contains("potion")) {
+            || !itemConfig.contains("potion") && !itemConfig.isList("potion_effects")) {
          return itemStack;
       }
 
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
+      if (itemConfig.contains("potion") && NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
          return applyOminousBottleMeta(itemConfig, itemStack);
       }
 
       PotionMeta potionMeta = (PotionMeta) itemStack.getItemMeta();
-      PotionType potionType = parsePotionType(itemConfig.getString("potion.type", "INSTANT_HEAL"));
-      boolean modernPotionMeta = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21)
-            || (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(2));
-      if (modernPotionMeta) {
-         potionMeta.setBasePotionType(potionType);
-      } else {
-         boolean extended = itemConfig.getBoolean("potion.extended", false);
-         boolean upgraded = itemConfig.getInt("potion.level", 0) > 1;
-         potionMeta.setBasePotionData(new PotionData(potionType, extended, upgraded));
+      if (itemConfig.contains("potion")) {
+         PotionType potionType = parsePotionType(itemConfig.getString("potion.type", "INSTANT_HEAL"));
+         boolean modernPotionMeta = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21)
+               || (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(2));
+         if (modernPotionMeta) {
+            potionMeta.setBasePotionType(potionType);
+         } else {
+            boolean extended = itemConfig.getBoolean("potion.extended", false);
+            boolean upgraded = itemConfig.getInt("potion.level", 0) > 1;
+            potionMeta.setBasePotionData(new PotionData(potionType, extended, upgraded));
+         }
       }
 
-      Color potionColor = ColorUtils.getColor(itemConfig.getString("potion.color"));
+      Color potionColor = ColorUtils.getColor(firstNonBlank(itemConfig.getString("potion.color"), itemConfig.getString("rgb")));
       if (potionColor != null) {
          potionMeta.setColor(potionColor);
+      }
+
+      for (String effectLine : itemConfig.getStringList("potion_effects")) {
+         PotionEffect effect = parsePotionEffect(effectLine);
+         if (effect != null) {
+            potionMeta.addCustomEffect(effect, true);
+         }
       }
 
       itemStack.setItemMeta(potionMeta);
@@ -277,23 +288,11 @@ public final class ItemStackFactory {
 
       BannerMeta bannerMeta = (BannerMeta) itemStack.getItemMeta();
       if (NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_13)) {
-         bannerMeta.setBaseColor(getDyeColor(itemConfig.getString("color", "BLACK")));
+         bannerMeta.setBaseColor(getDyeColor(firstNonBlank(itemConfig.getString("base_color"), itemConfig.getString("color"), "BLACK")));
       }
 
       ConfigurationSection patternsConfig = itemConfig.getConfigurationSection("patterns");
-      if (patternsConfig == null) {
-         return itemStack;
-      }
-
-      for (String patternKey : patternsConfig.getKeys(false)) {
-         try {
-            DyeColor color = getDyeColor(patternsConfig.getString(patternKey + ".color", "BLACK"));
-            PatternType patternType = PatternType.valueOf(patternsConfig.getString(patternKey + ".type", "BASE"));
-            bannerMeta.addPattern(new Pattern(color, patternType));
-         } catch (IllegalArgumentException ignored) {
-            // Invalid banner patterns are ignored to preserve legacy behavior.
-         }
-      }
+      applyBannerPatterns(bannerMeta::addPattern, patternsConfig, itemConfig.getStringList("banner_meta"));
 
       itemStack.setItemMeta(bannerMeta);
       return itemStack;
@@ -310,20 +309,10 @@ public final class ItemStackFactory {
       }
 
       Banner banner = (Banner) blockStateMeta.getBlockState();
-      banner.setBaseColor(getDyeColor(itemConfig.getString("color", "BLACK")));
+      banner.setBaseColor(getDyeColor(firstNonBlank(itemConfig.getString("base_color"), itemConfig.getString("color"), "BLACK")));
       ConfigurationSection patternsConfig = itemConfig.getConfigurationSection("patterns");
-      if (patternsConfig != null) {
-         for (String patternKey : patternsConfig.getKeys(false)) {
-            try {
-               DyeColor color = getDyeColor(patternsConfig.getString(patternKey + ".color", "BLACK"));
-               PatternType patternType = PatternType.valueOf(patternsConfig.getString(patternKey + ".type", "BASE"));
-               banner.addPattern(new Pattern(color, patternType));
-               banner.update();
-            } catch (IllegalArgumentException ignored) {
-               // Invalid shield patterns are ignored to preserve legacy behavior.
-            }
-         }
-      }
+      applyBannerPatterns(banner::addPattern, patternsConfig, itemConfig.getStringList("banner_meta"));
+      banner.update();
 
       blockStateMeta.setBlockState(banner);
       itemStack.setItemMeta(blockStateMeta);
@@ -400,7 +389,7 @@ public final class ItemStackFactory {
          return itemStack;
       }
 
-      Color color = ColorUtils.getColor(itemConfig.getString("color"));
+      Color color = ColorUtils.getColor(firstNonBlank(itemConfig.getString("color"), itemConfig.getString("rgb")));
       if (color != null) {
          LeatherArmorMeta armorMeta = (LeatherArmorMeta) itemStack.getItemMeta();
          armorMeta.setColor(color);
@@ -440,15 +429,17 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyArmorTrim(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!itemConfig.isConfigurationSection("armorTrim")
+      if (!itemConfig.isConfigurationSection("armorTrim") && !itemConfig.isSet("trim_material") && !itemConfig.isSet("trim_pattern")
             || !NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20)
             || !ItemMetadataService.isArmorPiece(itemStack)) {
          return itemStack;
       }
 
       try {
-         TrimMaterial trimMaterial = Registry.TRIM_MATERIAL.get(NamespacedKey.minecraft(itemConfig.getString("armorTrim.material", "").toLowerCase()));
-         TrimPattern trimPattern = Registry.TRIM_PATTERN.get(NamespacedKey.minecraft(itemConfig.getString("armorTrim.pattern", "").toLowerCase()));
+         String trimMaterialName = firstNonBlank(itemConfig.getString("armorTrim.material"), itemConfig.getString("trim_material"), "");
+         String trimPatternName = firstNonBlank(itemConfig.getString("armorTrim.pattern"), itemConfig.getString("trim_pattern"), "");
+         TrimMaterial trimMaterial = Registry.TRIM_MATERIAL.get(NamespacedKey.minecraft(trimMaterialName.toLowerCase()));
+         TrimPattern trimPattern = Registry.TRIM_PATTERN.get(NamespacedKey.minecraft(trimPatternName.toLowerCase()));
          if (trimMaterial == null || trimPattern == null) {
             throw new InvalidArmorTrimException();
          }
@@ -545,8 +536,9 @@ public final class ItemStackFactory {
       if (itemConfig.getBoolean("unbreakable")) {
          setUnbreakable(itemMeta);
       }
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14) && itemConfig.isSet("model")) {
-         itemMeta.setCustomModelData(parseModel(itemConfig.getString("model")));
+      String modelValue = firstNonBlank(itemConfig.getString("model"), itemConfig.getString("model_data"), itemConfig.getString("custom-model-data"), itemConfig.getString("custom_model_data"));
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14) && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
+         itemMeta.setCustomModelData(parseModel(modelValue));
       }
 
       itemStack.setItemMeta(itemMeta);
@@ -639,5 +631,57 @@ public final class ItemStackFactory {
 
    private static Color getFireworkColor(String colorName) {
       return getDyeColor(colorName).getFireworkColor();
+   }
+
+   private static void applyBannerPatterns(java.util.function.Consumer<Pattern> consumer, ConfigurationSection patternsConfig, List<String> bannerMetaLines) {
+      if (patternsConfig != null) {
+         for (String patternKey : patternsConfig.getKeys(false)) {
+            addBannerPattern(consumer, patternsConfig.getString(patternKey + ".color", "BLACK"), patternsConfig.getString(patternKey + ".type", "BASE"));
+         }
+      }
+
+      for (String bannerMetaLine : bannerMetaLines) {
+         String[] parts = bannerMetaLine.split(";");
+         if (parts.length >= 2) {
+            addBannerPattern(consumer, parts[0].trim(), parts[1].trim());
+         }
+      }
+   }
+
+   private static void addBannerPattern(java.util.function.Consumer<Pattern> consumer, String colorName, String patternName) {
+      try {
+         consumer.accept(new Pattern(getDyeColor(colorName), PatternType.valueOf(patternName)));
+      } catch (IllegalArgumentException ignored) {
+      }
+   }
+
+   private static PotionEffect parsePotionEffect(String effectLine) {
+      String[] parts = effectLine.split(";");
+      if (parts.length < 3) {
+         return null;
+      }
+
+      PotionEffectType effectType = PotionEffectType.getByName(parts[0].trim().toUpperCase());
+      Integer duration = parseInteger(parts[1].trim());
+      Integer amplifier = parseInteger(parts[2].trim());
+      return effectType == null || duration == null || amplifier == null ? null : new PotionEffect(effectType, duration, amplifier);
+   }
+
+   private static Integer parseInteger(String value) {
+      try {
+         return Integer.parseInt(value);
+      } catch (NumberFormatException ignored) {
+         return null;
+      }
+   }
+
+   private static String firstNonBlank(String... values) {
+      for (String value : values) {
+         if (value != null && !value.trim().isEmpty()) {
+            return value;
+         }
+      }
+
+      return null;
    }
 }

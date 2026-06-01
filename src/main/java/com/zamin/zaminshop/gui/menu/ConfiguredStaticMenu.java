@@ -106,15 +106,7 @@ public class ConfiguredStaticMenu {
 
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
       try {
-         org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
-         org.bukkit.configuration.ConfigurationSection section = yaml.createSection("item");
-         copyConfiguredSection(item.getSourceSection(), section);
-         configureMaterial(section, PlaceholderUtils.apply(player, item.getItemSpec().getMaterial(), placeholders));
-         section.set("damage", PlaceholderUtils.apply(player, item.getItemSpec().getDamage(), placeholders));
-         section.set("quantity", item.getItemSpec().getQuantity());
-         section.set("name", item.getItemSpec().getName());
-
-         ItemStack compiled = ItemUtils.loadItemStackFromConfig(yaml, "item");
+         ItemStack compiled = ConfiguredItemCompilerSupport.compile(player, item.getSourceSection(), item.getItemSpec(), placeholders);
          return ItemUtils.applyViewerPlaceholders(player, compiled, placeholders);
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + item.getId() + ":" + item.getItemSpec().getMaterial();

@@ -321,7 +321,7 @@ public class ConfiguredListMenu {
    private ItemStack createConfiguredItem(Player player, ConfigurationSection section, Map<String, String> placeholders) {
       String material = PlaceholderUtils.apply(player, section.getString("material", "STONE"), placeholders);
       try {
-         ItemStack stack = this.compileConfiguredItem(section, material);
+         ItemStack stack = this.compileConfiguredItem(player, section, material, placeholders);
          return ItemUtils.applyViewerPlaceholders(player, stack, placeholders);
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + section.getCurrentPath() + ":" + material;
@@ -332,22 +332,10 @@ public class ConfiguredListMenu {
       }
    }
 
-   private ItemStack compileConfiguredItem(ConfigurationSection section, String resolvedMaterial) {
+   private ItemStack compileConfiguredItem(Player player, ConfigurationSection section, String resolvedMaterial, Map<String, String> placeholders) {
       YamlConfiguration yaml = new YamlConfiguration();
-      ConfigurationSection item = yaml.createSection("item");
-      ConfiguredStaticMenu.copyConfiguredSection(section, item);
+      ConfigurationSection item = ConfiguredItemCompilerSupport.prepareSectionForLoading(yaml.createSection("item"), section, player, placeholders);
       configureMaterial(item, resolvedMaterial);
-      item.set("quantity", section.getInt("amount", section.getInt("quantity", 1)));
-      if (section.isString("data")) {
-         item.set("damage", section.getString("data"));
-      } else if (section.isString("damage")) {
-         item.set("damage", section.getString("damage"));
-      }
-      String displayName = firstNonBlank(section.getString("display-name"), section.getString("display_name"));
-      if (displayName != null && !displayName.isEmpty()) {
-         item.set("name", displayName);
-      }
-
       return ItemUtils.loadItemStackFromConfig(yaml, "item");
    }
 

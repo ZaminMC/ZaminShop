@@ -211,31 +211,7 @@ public class ConfiguredShopMenuRenderer {
    }
 
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
-      org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
-      org.bukkit.configuration.ConfigurationSection section = yaml.createSection("item");
-      copyConfiguredSection(item.getSourceSection(), section);
-      ConfiguredStaticMenu.configureMaterial(section, PlaceholderUtils.apply(player, item.getItemSpec().getMaterial(), placeholders));
-      section.set("damage", PlaceholderUtils.apply(player, item.getItemSpec().getDamage(), placeholders));
-      section.set("quantity", item.getItemSpec().getQuantity());
-      section.set("name", item.getItemSpec().getName());
-
-      return ItemUtils.applyViewerPlaceholders(player, ItemUtils.loadItemStackFromConfig(yaml, "item"), placeholders);
-   }
-
-   private static void copyConfiguredSection(ConfigurationSection source, ConfigurationSection target) {
-      if (source == null || target == null) {
-         return;
-      }
-
-      for(String key : source.getKeys(false)) {
-         Object value = source.get(key);
-         if (value instanceof ConfigurationSection) {
-            ConfigurationSection child = target.createSection(key);
-            copyConfiguredSection((ConfigurationSection)value, child);
-         } else {
-            target.set(key, value);
-         }
-      }
+      return ItemUtils.applyViewerPlaceholders(player, ConfiguredItemCompilerSupport.compile(player, item.getSourceSection(), item.getItemSpec(), placeholders), placeholders);
    }
 
    private Map<String, String> createCommonPlaceholders(Player player, int page) {

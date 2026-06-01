@@ -10,6 +10,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
 import com.zamin.zaminshop.gui.menu.ConfiguredStaticMenu;
+import com.zamin.zaminshop.gui.menu.ConfiguredItemCompilerSupport;
 import com.zamin.zaminshop.gui.menu.ShopDirectorySession;
 import com.zamin.zaminshop.gui.menu.ZMenuRequirementEvaluator;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
@@ -194,32 +195,7 @@ public class ShopDirectoryMenu {
    }
 
    private static ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
-      org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
-      org.bukkit.configuration.ConfigurationSection section = yaml.createSection("item");
-      ConfiguredStaticMenu.copyConfiguredSection(item.getSourceSection(), section);
-      configureMaterial(section, com.zamin.zaminshop.util.PlaceholderUtils.apply(player, item.getItemSpec().getMaterial(), placeholders));
-      section.set("damage", com.zamin.zaminshop.util.PlaceholderUtils.apply(player, item.getItemSpec().getDamage(), placeholders));
-      section.set("quantity", item.getItemSpec().getQuantity());
-      section.set("name", item.getItemSpec().getName());
-
-      return ItemUtils.loadItemStackFromConfig(yaml, "item");
-   }
-
-   private static void configureMaterial(org.bukkit.configuration.ConfigurationSection item, String material) {
-      if (material == null) {
-         item.set("material", "STONE");
-      } else if (material.regionMatches(true, 0, "head-", 0, 5)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("owner", material.substring(5));
-      } else if (material.regionMatches(true, 0, "texture-", 0, 8)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("skin", material.substring(8));
-      } else if (material.regionMatches(true, 0, "base64-", 0, 7)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("skin", material.substring(7));
-      } else {
-         item.set("material", material);
-      }
+      return ConfiguredItemCompilerSupport.compile(player, item.getSourceSection(), item.getItemSpec(), placeholders);
    }
 
    private Map<Integer, ResolvedConfiguredItem> resolveConfiguredItems(Player player, int inventorySize) {
