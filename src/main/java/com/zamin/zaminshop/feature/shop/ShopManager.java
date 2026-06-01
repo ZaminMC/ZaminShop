@@ -181,6 +181,31 @@ public class ShopManager {
                this.main.warning("Warning: command '" + normalizedCommand + "' is already mapped to shop '" + existingShopId + "'. Shop '" + shop.getId() + "' will not claim it.");
             }
          }
+
+         ShopPackDefinition shopPack = shop.getPackId() == null ? null : this.getShopPack(shop.getPackId());
+         if (shopPack == null || shopPack.getCommandLabels().isEmpty() || shop.getOpenSubCommands().isEmpty()) {
+            continue;
+         }
+
+         for(String packCommand : shopPack.getCommandLabels()) {
+            String normalizedPackCommand = normalizeOpenCommand(packCommand);
+            if (normalizedPackCommand.isEmpty()) {
+               continue;
+            }
+
+            for(String openSubCommand : shop.getOpenSubCommands()) {
+               String normalizedSubCommand = normalizeOpenCommand(openSubCommand);
+               if (normalizedSubCommand.isEmpty()) {
+                  continue;
+               }
+
+               String fullCommand = normalizedPackCommand + " " + normalizedSubCommand;
+               String existingShopId = this.shopByCommand.putIfAbsent(fullCommand, shop.getId());
+               if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
+                  this.main.warning("Warning: command '" + fullCommand + "' is already mapped to shop '" + existingShopId + "'. Shop '" + shop.getId() + "' will not claim it.");
+               }
+            }
+         }
       }
    }
 

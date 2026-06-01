@@ -14,6 +14,7 @@ import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -49,6 +50,7 @@ public class Shop {
    private GuiButton buttonPreviousPage;
    private GuiButton buttonNextPage;
    private ZMenuDefinition menuDefinition;
+   private List<String> openSubCommands = Collections.emptyList();
 
    public Shop(String id, String name, Map<Integer, String> namePerPage, int size, EconomyType economyType, ItemStack fillItem, GuiClickActions guiClickActions, List<String> worldsWhitelist, List<String> worldsBlacklist) {
       this.id = id;
@@ -302,6 +304,14 @@ public class Shop {
 
    public void setMenuDefinition(ZMenuDefinition menuDefinition) {
       this.menuDefinition = menuDefinition;
+   }
+
+   public List<String> getOpenSubCommands() {
+      return this.openSubCommands;
+   }
+
+   public void setOpenSubCommands(List<String> openSubCommands) {
+      this.openSubCommands = openSubCommands == null ? Collections.emptyList() : new ArrayList<>(openSubCommands);
    }
 
    private GuiButton resolveButton(GuiButton shopButton, GuiButton defaultButton) {

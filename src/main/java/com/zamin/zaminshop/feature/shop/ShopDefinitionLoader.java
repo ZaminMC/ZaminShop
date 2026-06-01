@@ -12,6 +12,7 @@ import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -38,6 +39,7 @@ final class ShopDefinitionLoader {
       shop.setPackId(source.getShopPackId());
       shop.setLocalId(source.getLocalShopId());
       shop.setMenuDefinition((new ZMenuLoader()).load(shopId, shopSection));
+      shop.setOpenSubCommands(this.readStringList(shopSection, "open_sub_command", "open_sub_commands"));
       this.applyShopOptions(shop, shopSection);
       this.applyShopButtons(shop, shopSection, source, report);
       return shop;
@@ -179,5 +181,19 @@ final class ShopDefinitionLoader {
          report.warn(source.describe(path), "invalid " + label + " button item, using default button: " + exception.getMessage());
          return null;
       }
+   }
+
+   private List<String> readStringList(ConfigurationSection section, String... keys) {
+      for(String key : keys) {
+         if (section.isList(key)) {
+            return new ArrayList<>(section.getStringList(key));
+         }
+
+         if (section.isString(key)) {
+            return Collections.singletonList(section.getString(key));
+         }
+      }
+
+      return Collections.emptyList();
    }
 }

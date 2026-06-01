@@ -40,6 +40,10 @@ public class DynamicShopCommandRegistrar {
 
       if (menuRegistry != null) {
          for(Map.Entry<String, com.zamin.zaminshop.gui.menu.model.ZMenuDefinition> entry : menuRegistry.getMenus().entrySet()) {
+            if (entry.getKey() != null && entry.getKey().startsWith("shop-pack:")) {
+               continue;
+            }
+
             this.registerCommands(entry.getValue().getOpenCommands(), "menu '" + entry.getKey() + "'", resolvedRoots, executor, tabCompleter);
          }
       }
