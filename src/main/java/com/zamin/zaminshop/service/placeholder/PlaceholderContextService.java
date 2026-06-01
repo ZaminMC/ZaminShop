@@ -113,10 +113,15 @@ public class PlaceholderContextService {
    }
 
    public void updateMenuContext(Player player, String menuType, Shop shop, int page, String query) {
+      this.updateMenuContext(player, menuType, shop, page, query, shop == null ? null : shop.getPackId());
+   }
+
+   public void updateMenuContext(Player player, String menuType, Shop shop, int page, String query, String shopPackKey) {
       if (player != null) {
          this.setPlayerValue(player, "menu_type", menuType);
          this.setPlayerValue(player, "page", page <= 0 ? "" : String.valueOf(page));
          this.setPlayerValue(player, "query", query);
+         this.applyShopPackContext(player, shopPackKey);
          if (shop != null) {
             this.setPlayerValue(player, "shop", shop.getId());
             this.setPlayerValue(player, "shop_id", shop.getId());
@@ -137,6 +142,7 @@ public class PlaceholderContextService {
    public void updateItemContext(Player player, ShopItem item, int amount, Double price, String transactionId, String reason) {
       if (player != null && item != null) {
          Shop shop = item.getShop();
+         this.applyShopPackContext(player, shop == null ? null : shop.getPackId());
          ItemStack reference = item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder();
          this.setPlayerValue(player, "item", ItemUtils.formatItemName(reference, player));
          this.setPlayerValue(player, "item_id", item.getId());
@@ -194,7 +200,7 @@ public class PlaceholderContextService {
          return;
       }
 
-      this.updateMenuContext(player, "AMOUNT_SELECTION", item.getShop(), item.getPage(), null);
+      this.updateMenuContext(player, "AMOUNT_SELECTION", item.getShop(), item.getPage(), null, item.getShop() == null ? null : item.getShop().getPackId());
       ItemStack reference = item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder();
       String formattedItemName = reference == null ? "" : ItemUtils.formatItemName(reference, player);
       this.setPlayerValue(player, "item", formattedItemName);
@@ -278,6 +284,26 @@ public class PlaceholderContextService {
 
    private String resolveCategoryDisplayName(Shop shop) {
       return this.formatCategoryName(this.resolveCategoryId(shop));
+   }
+
+   private void applyShopPackContext(Player player, String shopPackKey) {
+      if (player == null) {
+         return;
+      }
+
+      String normalizedPackKey = shopPackKey == null || shopPackKey.trim().isEmpty() ? "" : shopPackKey.trim();
+      String shopPackFolder = "";
+      if (!normalizedPackKey.isEmpty() && this.main.getShopManager() != null) {
+         com.zamin.zaminshop.feature.shop.ShopPackDefinition shopPack = this.main.getShopManager().getShopPack(normalizedPackKey);
+         if (shopPack != null) {
+            normalizedPackKey = shopPack.getId();
+            shopPackFolder = shopPack.getFolderName() == null ? "" : shopPack.getFolderName();
+         }
+      }
+
+      this.setPlayerValue(player, "current_shop_pack", normalizedPackKey);
+      this.setPlayerValue(player, "current_shop_pack_name", normalizedPackKey);
+      this.setPlayerValue(player, "current_shop_pack_id", shopPackFolder);
    }
 
    private String formatCategoryName(String rawCategoryId) {

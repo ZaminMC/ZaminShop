@@ -7,6 +7,8 @@ import java.nio.file.Paths;
 import java.util.UUID;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.ShopManager;
+import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
@@ -67,13 +69,21 @@ class PlaceholderContextServiceTest {
 
       Shop shop = mock(Shop.class);
       when(shop.getId()).thenReturn("survival:building_blocks");
+      when(shop.getPackId()).thenReturn("survival");
       when(shop.getLocalId()).thenReturn("building_blocks");
       when(shop.getName(2)).thenReturn("&8Blocks Shop Page 2");
+
+      ShopManager shopManager = mock(ShopManager.class);
+      when(plugin.getShopManager()).thenReturn(shopManager);
+      when(shopManager.getShopPack("survival")).thenReturn(new ShopPackDefinition("survival", "survival_shop", "main.yml", new java.io.File("survival_shop")));
 
       service.updateMenuContext(player, "SHOP", shop, 2, null);
 
       assertEquals("Building Blocks", service.getValue(player, "current_category"));
       assertEquals("building_blocks", service.getValue(player, "current_category_id"));
       assertEquals("Building Blocks", service.getValue(player, "category_name"));
+      assertEquals("survival", service.getValue(player, "current_shop_pack"));
+      assertEquals("survival", service.getValue(player, "current_shop_pack_name"));
+      assertEquals("survival_shop", service.getValue(player, "current_shop_pack_id"));
    }
 }

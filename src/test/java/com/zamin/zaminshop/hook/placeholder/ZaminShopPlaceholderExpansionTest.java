@@ -42,6 +42,8 @@ class ZaminShopPlaceholderExpansionTest {
       when(placeholderContextService.getValue(player, "currentcategoryid")).thenReturn("building_blocks");
       when(placeholderContextService.getValue(player, "currentitem")).thenReturn("Melon Seeds");
       when(placeholderContextService.getValue(player, "currentitemid")).thenReturn("melon_seeds");
+      when(placeholderContextService.getValue(player, "currentshoppack")).thenReturn("survival");
+      when(placeholderContextService.getValue(player, "currentshoppackid")).thenReturn("survival_shop");
       when(placeholderContextService.getValue(player, "transactionid")).thenReturn("A1B2C3D4");
       when(placeholderContextService.getValue(player, "playername")).thenReturn("Abasing");
       when(placeholderContextService.getValue(player, "prefix")).thenReturn("&aZaminShop > &f");
@@ -71,6 +73,8 @@ class ZaminShopPlaceholderExpansionTest {
       assertEquals("building_blocks", expansion.onPlaceholderRequest(player, "current_category_id"));
       assertEquals("Melon Seeds", expansion.onPlaceholderRequest(player, "current_item"));
       assertEquals("melon_seeds", expansion.onPlaceholderRequest(player, "current_item_id"));
+      assertEquals("survival", expansion.onPlaceholderRequest(player, "current_shop_pack"));
+      assertEquals("survival_shop", expansion.onPlaceholderRequest(player, "current_shop_pack_id"));
       assertEquals("A1B2C3D4", expansion.onPlaceholderRequest(player, "transaction_id"));
       assertEquals("Abasing", expansion.onPlaceholderRequest(player, "player_name"));
       assertEquals("&aZaminShop > &f", expansion.onPlaceholderRequest(player, "prefix"));

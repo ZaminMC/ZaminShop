@@ -347,7 +347,7 @@ public class ShopManager {
          player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else {
          if (this.main.getPlaceholderContextService() != null) {
-            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.MAIN.name(), (Shop)null, 0, (String)null);
+            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.MAIN.name(), (Shop)null, 0, (String)null, (String)null);
          }
 
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
@@ -381,7 +381,7 @@ public class ShopManager {
       }
 
       if (this.main.getPlaceholderContextService() != null) {
-         this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.MAIN.name(), (Shop)null, 0, (String)null);
+         this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.MAIN.name(), (Shop)null, 0, (String)null, shopPack.getId());
       }
 
       this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
@@ -413,7 +413,7 @@ public class ShopManager {
          player.sendMessage(Lang.MSG_SEARCH_DISABLED.toMsg());
       } else {
          if (this.main.getPlaceholderContextService() != null) {
-            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SEARCH_RESULTS.name(), (Shop)null, 0, query);
+            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SEARCH_RESULTS.name(), (Shop)null, 0, query, shopPackId);
          }
 
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
