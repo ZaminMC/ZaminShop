@@ -36,12 +36,13 @@ public class ConfiguredStaticMenu {
    }
 
    public Inventory render(Player player, MenuSession session) {
-      Inventory inventory = (new ConfiguredMenuInventoryHolder(this.definition.getSize(), ChatUtils.fixColors(this.definition.getTitle()))).getInventory();
+      Map<String, String> placeholders = this.createCommonPlaceholders(player);
+      String title = ChatUtils.fixColors(PlaceholderUtils.apply(player, this.definition.getTitle(), placeholders));
+      Inventory inventory = (new ConfiguredMenuInventoryHolder(this.definition.getSize(), title)).getInventory();
       session.resetActions();
       session.setMenuId(this.definition.getId());
       session.setCloseActions(this.definition.getCloseActions());
       Map<Integer, Integer> priorities = new HashMap<>();
-      Map<String, String> placeholders = this.createCommonPlaceholders(player);
 
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
          if (item.getItemSpec() == null || item.getSlots().isEmpty()) {

@@ -83,6 +83,7 @@ public class AmountSelectorMenu extends MenuSession {
 
    private void createInventory() {
       MenuWithItemSettings settings = Settings.amountSelectionGUISettings;
+      this.updateAmountSelectorPlaceholderContext();
       String inventoryTitle = "";
       String configuredName = settings.getName();
       if (this.actionType == ShopManager.ShopAction.BUY) {
@@ -91,14 +92,13 @@ public class AmountSelectorMenu extends MenuSession {
          inventoryTitle = (configuredName == null || configuredName.trim().isEmpty() ? Lang.DIALOG_AMOUNTSELECTION_SELL_NAME.toString() : configuredName).replace("%item%", ItemUtils.formatItemName(this.itemStack, this.player));
       }
 
-      inventoryTitle = ChatUtils.fixColors(inventoryTitle);
+      inventoryTitle = ChatUtils.fixColors(PlaceholderUtils.apply(this.player, inventoryTitle, this.createAmountPlaceholders(this.getItemAmount())));
       if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) && inventoryTitle.length() > 26) {
          inventoryTitle = inventoryTitle.substring(0, 26);
       }
 
       Inventory inventory = (new AmountSelectorMenuInventoryHolder(settings.getRows() * 9, inventoryTitle)).getInventory();
       this.setInventory(inventory);
-      this.updateAmountSelectorPlaceholderContext();
       this.rebuildInventoryLayout();
    }
 
@@ -137,7 +137,7 @@ public class AmountSelectorMenu extends MenuSession {
 
       for(int slot = 0; slot < this.inventory.getSize(); ++slot) {
          if (this.inventory.getItem(slot) == null || this.inventory.getItem(slot).getType() == Material.AIR) {
-            this.inventory.setItem(slot, settings.getFillItem().clone());
+            this.inventory.setItem(slot, this.applyViewerPlaceholders(settings.getFillItem()));
          }
       }
 
@@ -175,7 +175,7 @@ public class AmountSelectorMenu extends MenuSession {
 
    private void renderControlButton(GuiButton button, boolean active) {
       if (active && this.canRenderButton(button)) {
-         button.setInInventory(this.inventory);
+         this.renderButton(button, this.inventory);
       }
    }
 
@@ -263,7 +263,7 @@ public class AmountSelectorMenu extends MenuSession {
 
    private void renderButtonIfAllowed(GuiButton button, Inventory inventory) {
       if (this.canRenderButton(button)) {
-         button.setInInventory(inventory);
+         this.renderButton(button, inventory);
       }
    }
 
@@ -321,9 +321,47 @@ public class AmountSelectorMenu extends MenuSession {
       for(Map.Entry<Integer, ItemStack> entry : settings.getCustomItemsBySlot().entrySet()) {
          int slot = entry.getKey();
          if (slot >= 0 && slot < inventory.getSize()) {
-            inventory.setItem(slot, entry.getValue().clone());
+            inventory.setItem(slot, this.applyViewerPlaceholders(entry.getValue()));
          }
       }
+   }
+
+   private void renderButton(GuiButton button, Inventory inventory) {
+      if (button == null || inventory == null) {
+         return;
+      }
+
+      button.setInInventory(inventory);
+      for(int slot : button.getSlots()) {
+         if (slot < 0 || slot >= inventory.getSize()) {
+            continue;
+         }
+
+         ItemStack rendered = inventory.getItem(slot);
+         if (rendered != null && rendered.getType() != Material.AIR) {
+            inventory.setItem(slot, this.applyViewerPlaceholders(rendered));
+         }
+      }
+   }
+
+   private ItemStack applyViewerPlaceholders(ItemStack itemStack) {
+      if (itemStack == null) {
+         return null;
+      }
+
+      return ItemUtils.applyViewerPlaceholders(this.player, itemStack.clone(), this.createAmountPlaceholders(this.getItemAmount()));
+   }
+
+   private Map<String, String> createAmountPlaceholders(int amount) {
+      Map<String, String> placeholders = new HashMap<>();
+      placeholders.put("%amount%", String.valueOf(Math.max(1, amount)));
+      placeholders.put("%quantity%", String.valueOf(Math.max(1, amount)));
+      if (this.shopItem != null && this.shop != null) {
+         placeholders.put("%buy%", ChatUtils.formatCurrencyString(this.shop, this.shopItem.getBuyPriceForAmount(this.player, Math.max(1, amount))));
+         placeholders.put("%sell%", ChatUtils.formatCurrencyString(this.shop, this.shopItem.getSellPriceForAmount(this.player, Math.max(1, amount))));
+      }
+
+      return placeholders;
    }
 
    private void updateAmountSelectorPlaceholderContext() {

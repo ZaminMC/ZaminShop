@@ -15,6 +15,7 @@ import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.NmsUtils;
 import com.zamin.zaminshop.util.NmsVersion;
+import com.zamin.zaminshop.util.PlaceholderUtils;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -83,14 +84,14 @@ public class BulkAmountSelectorMenu extends MenuSession {
          inventoryTitle = (configuredName == null || configuredName.trim().isEmpty() ? Lang.DIALOG_AMOUNTSELECTION_BULKSELL_NAME.toString() : configuredName).replace("%item%", ItemUtils.formatItemName(this.itemStack, this.player));
       }
 
-      inventoryTitle = ChatUtils.fixColors(inventoryTitle);
+      inventoryTitle = ChatUtils.fixColors(PlaceholderUtils.apply(this.player, inventoryTitle));
       if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) && inventoryTitle.length() > 26) {
          inventoryTitle = inventoryTitle.substring(0, 26);
       }
 
       Inventory inventory = (new BulkAmountSelectorMenuInventoryHolder(this.menuSettings.getRows() * 9, inventoryTitle)).getInventory();
       this.renderConfiguredStaticItems(inventory);
-      this.menuSettings.getButton("cancel").setInInventory(inventory);
+      this.renderButton(this.menuSettings.getButton("cancel"), inventory);
       if (this.shopAction == ShopManager.ShopAction.BUY) {
          for(GuiButton button : this.menuSettings.getButtons("buy")) {
             if (this.menuSettings.isReplaceButtonsType()) {
@@ -98,7 +99,7 @@ public class BulkAmountSelectorMenu extends MenuSession {
             }
 
             button.replacePlaceholder("%buy%", ChatUtils.formatCurrencyString(this.shopItem.getShop(), this.shopItem.getBuyPriceForAmount(this.player, button.getItemQuantityValue(Settings.getMaxStackSize(this.itemStack)))));
-            button.setInInventory(inventory);
+            this.renderButton(button, inventory);
          }
       } else if (this.shopAction == ShopManager.ShopAction.SELL) {
          for(GuiButton button : this.menuSettings.getButtons("sell")) {
@@ -107,13 +108,13 @@ public class BulkAmountSelectorMenu extends MenuSession {
             }
 
             button.replacePlaceholder("%sell%", ChatUtils.formatCurrencyString(this.shop, this.shopItem.getSellPriceForAmount(this.player, button.getItemQuantityValue(Settings.getMaxStackSize(this.itemStack)))));
-            button.setInInventory(inventory);
+            this.renderButton(button, inventory);
          }
       }
 
       for(int slot = 0; slot < inventory.getSize(); ++slot) {
          if (inventory.getItem(slot) == null || inventory.getItem(slot).getType() == Material.AIR) {
-            inventory.setItem(slot, this.menuSettings.getFillItem().clone());
+            inventory.setItem(slot, this.applyViewerPlaceholders(this.menuSettings.getFillItem()));
          }
       }
 
@@ -142,9 +143,35 @@ public class BulkAmountSelectorMenu extends MenuSession {
       for(Map.Entry<Integer, ItemStack> entry : this.menuSettings.getCustomItemsBySlot().entrySet()) {
          int slot = entry.getKey();
          if (slot >= 0 && slot < inventory.getSize()) {
-            inventory.setItem(slot, entry.getValue().clone());
+            inventory.setItem(slot, this.applyViewerPlaceholders(entry.getValue()));
          }
       }
+   }
+
+   private void renderButton(GuiButton button, Inventory inventory) {
+      if (button == null || inventory == null) {
+         return;
+      }
+
+      button.setInInventory(inventory);
+      for(int slot : button.getSlots()) {
+         if (slot < 0 || slot >= inventory.getSize()) {
+            continue;
+         }
+
+         ItemStack rendered = inventory.getItem(slot);
+         if (rendered != null && rendered.getType() != Material.AIR) {
+            inventory.setItem(slot, this.applyViewerPlaceholders(rendered));
+         }
+      }
+   }
+
+   private ItemStack applyViewerPlaceholders(ItemStack itemStack) {
+      if (itemStack == null) {
+         return null;
+      }
+
+      return ItemUtils.applyViewerPlaceholders(this.player, itemStack.clone());
    }
 }
 

@@ -127,7 +127,8 @@ public class ShopDirectoryMenu {
    }
 
    public Inventory getInventory(Player player) {
-      Inventory inventory = (new ShopDirectoryInventoryHolder(this.size, ChatUtils.fixColors(this.name))).getInventory();
+      Map<String, String> commonPlaceholders = this.createCommonPlaceholders(player);
+      Inventory inventory = (new ShopDirectoryInventoryHolder(this.size, ChatUtils.fixColors(com.zamin.zaminshop.util.PlaceholderUtils.apply(player, this.name, commonPlaceholders)))).getInventory();
       if (!this.configuredDefinitions.isEmpty()) {
          for(Map.Entry<Integer, ResolvedConfiguredItem> entry : this.resolveConfiguredItems(player, inventory.getSize()).entrySet()) {
             if (entry.getKey() >= 0 && entry.getKey() < inventory.getSize() && entry.getValue().item != null) {
@@ -228,15 +229,7 @@ public class ShopDirectoryMenu {
    private Map<Integer, ResolvedConfiguredItem> resolveConfiguredItems(Player player, int inventorySize) {
       Map<Integer, ResolvedConfiguredItem> resolved = new LinkedHashMap<>();
       Map<Integer, Integer> priorities = new HashMap<>();
-      Map<String, String> commonPlaceholders = Collections.emptyMap();
-      if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getEconomyManager() != null && ZaminShopPlugin.getInstance().getEconomyManager().getDefaultEconomyProvider() != null && player != null) {
-         HashMap<String, String> placeholders = new HashMap<>();
-         EconomyProvider provider = ZaminShopPlugin.getInstance().getEconomyManager().getDefaultEconomyProvider();
-         String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
-         placeholders.put("%balance%", balance);
-         placeholders.put("%zaminshop_balance%", balance);
-         commonPlaceholders = placeholders;
-      }
+      Map<String, String> commonPlaceholders = this.createCommonPlaceholders(player);
 
       ZMenuRequirementEvaluator requirementEvaluator = ZaminShopPlugin.getInstance() == null ? null : new ZMenuRequirementEvaluator(ZaminShopPlugin.getInstance());
       for(ZMenuItemDefinition item : this.configuredDefinitions) {
@@ -346,6 +339,19 @@ public class ShopDirectoryMenu {
       }
 
       return null;
+   }
+
+   private Map<String, String> createCommonPlaceholders(Player player) {
+      Map<String, String> placeholders = new LinkedHashMap<>();
+      placeholders.put("%player_name%", player == null ? "" : player.getName());
+      if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getEconomyManager() != null && ZaminShopPlugin.getInstance().getEconomyManager().getDefaultEconomyProvider() != null && player != null) {
+         EconomyProvider provider = ZaminShopPlugin.getInstance().getEconomyManager().getDefaultEconomyProvider();
+         String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
+         placeholders.put("%balance%", balance);
+         placeholders.put("%zaminshop_balance%", balance);
+      }
+
+      return placeholders;
    }
 
    private static final class ResolvedConfiguredItem {
