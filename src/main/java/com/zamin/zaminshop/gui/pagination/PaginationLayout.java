@@ -130,7 +130,7 @@ public final class PaginationLayout {
          int remaining = itemCount - firstCount;
 
          while (remaining > lastCapacity) {
-            int middleCount = Math.min(middleCapacity, remaining - lastCapacity);
+            int middleCount = Math.min(middleCapacity, remaining - 1);
             slices.add(new PageSlice(start, start + middleCount, this.middlePageSlots));
             start += middleCount;
             remaining -= middleCount;

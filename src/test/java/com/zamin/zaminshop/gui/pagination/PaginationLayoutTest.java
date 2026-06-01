@@ -63,4 +63,26 @@ class PaginationLayoutTest {
       assertEquals(2, lastPage.getStart());
       assertEquals(5, lastPage.getEnd());
    }
+
+   @Test
+   void multiPageLayoutsKeepMiddlePagesFullUntilFinalRemainder() {
+      YamlConfiguration config = new YamlConfiguration();
+      config.set("pagination.shop-item-slots.single-page", Arrays.asList("10-16", "19-25", "30-32"));
+      config.set("pagination.shop-item-slots.first-page", Arrays.asList("10-16", "19-25", "30-32"));
+      config.set("pagination.shop-item-slots.middle-page", Arrays.asList("10-16", "19-25", "30-32"));
+      config.set("pagination.shop-item-slots.last-page", Arrays.asList("10-16", "19-25", "30-32"));
+
+      PaginationLayout layout = PaginationLayout.from(config);
+
+      PaginationLayout.PageWindow pageFour = layout.windowFor("shop-item-slots", 3, 74, Arrays.asList());
+      PaginationLayout.PageWindow pageFive = layout.windowFor("shop-item-slots", 4, 74, Arrays.asList());
+
+      assertEquals(4, pageFour.getMaxPage());
+      assertEquals(17, pageFour.getEnd() - pageFour.getStart());
+      assertEquals(6, pageFive.getEnd() - pageFive.getStart());
+      assertEquals(51, pageFour.getStart());
+      assertEquals(68, pageFour.getEnd());
+      assertEquals(68, pageFive.getStart());
+      assertEquals(74, pageFive.getEnd());
+   }
 }
