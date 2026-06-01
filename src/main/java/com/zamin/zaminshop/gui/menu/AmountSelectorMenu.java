@@ -98,19 +98,19 @@ public class AmountSelectorMenu extends MenuSession {
 
       Inventory inventory = (new AmountSelectorMenuInventoryHolder(settings.getRows() * 9, inventoryTitle)).getInventory();
       this.renderConfiguredStaticItems(settings, inventory);
-      settings.getButton("confirm").setInInventory(inventory);
-      settings.getButton("cancel").setInInventory(inventory);
+      this.renderButtonIfAllowed(settings.getButton("confirm"), inventory);
+      this.renderButtonIfAllowed(settings.getButton("cancel"), inventory);
       if (this.actionType == ShopManager.ShopAction.BUY && (this.shopItem.getType() == ShopItemType.ITEM || this.shopItem.getType() == ShopItemType.COMMAND)) {
          if (Settings.enableBuyMoreGUI && this.shopItem.isEnableBuyMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.buymore")) {
-            settings.getButton("buyMore").setInInventory(inventory);
+            this.renderButtonIfAllowed(settings.getButton("buyMore"), inventory);
          }
       } else if (this.actionType == ShopManager.ShopAction.SELL && this.shopItem.getType() != ShopItemType.COMMAND) {
          if (Settings.enableSellMoreGUI && this.shopItem.isEnableSellMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.sellmore")) {
-            settings.getButton("sellMore").setInInventory(inventory);
+            this.renderButtonIfAllowed(settings.getButton("sellMore"), inventory);
          }
 
          if (Settings.enableSellGUISellAll && this.shop.isEnableSellGUISellAll()) {
-            settings.getButton("sellAll").setInInventory(inventory);
+            this.renderButtonIfAllowed(settings.getButton("sellAll"), inventory);
          }
       }
 
@@ -151,47 +151,54 @@ public class AmountSelectorMenu extends MenuSession {
 
    private void handleAmountChange(int amount) {
       int maxStackSize = this.getMaxStackSize();
-      if (amount > 1 && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("set1").getSlot())) {
-         Settings.amountSelectionGUISettings.getButton("set1").setInInventory(this.inventory);
-      } else if (amount == 1 && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("set1").getSlot())) {
-         this.clearControlButton(Settings.amountSelectionGUISettings.getButton("set1"));
+      GuiButton set1Button = Settings.amountSelectionGUISettings.getButton("set1");
+      if (amount > 1 && this.canRenderButton(set1Button) && this.isSlotEmpty(set1Button.getSlot())) {
+         set1Button.setInInventory(this.inventory);
+      } else if (amount == 1 && !this.isSlotEmpty(set1Button.getSlot())) {
+         this.clearControlButton(set1Button);
       }
 
-      if (amount > 1 && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("remove1").getSlot())) {
-         Settings.amountSelectionGUISettings.getButton("remove1").setInInventory(this.inventory);
-      } else if (amount <= 1 && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("remove1").getSlot())) {
-         this.clearControlButton(Settings.amountSelectionGUISettings.getButton("remove1"));
+      GuiButton remove1Button = Settings.amountSelectionGUISettings.getButton("remove1");
+      if (amount > 1 && this.canRenderButton(remove1Button) && this.isSlotEmpty(remove1Button.getSlot())) {
+         remove1Button.setInInventory(this.inventory);
+      } else if (amount <= 1 && !this.isSlotEmpty(remove1Button.getSlot())) {
+         this.clearControlButton(remove1Button);
       }
 
-      if (amount > 10 && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("remove10").getSlot())) {
-         Settings.amountSelectionGUISettings.getButton("remove10").setInInventory(this.inventory);
-      } else if (amount <= 10 && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("remove10").getSlot())) {
-         this.clearControlButton(Settings.amountSelectionGUISettings.getButton("remove10"));
+      GuiButton remove10Button = Settings.amountSelectionGUISettings.getButton("remove10");
+      if (amount > 10 && this.canRenderButton(remove10Button) && this.isSlotEmpty(remove10Button.getSlot())) {
+         remove10Button.setInInventory(this.inventory);
+      } else if (amount <= 10 && !this.isSlotEmpty(remove10Button.getSlot())) {
+         this.clearControlButton(remove10Button);
       }
 
-      if (amount < maxStackSize && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("add1").getSlot())) {
-         Settings.amountSelectionGUISettings.getButton("add1").setInInventory(this.inventory);
-      } else if (amount >= maxStackSize && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("add1").getSlot())) {
-         this.clearControlButton(Settings.amountSelectionGUISettings.getButton("add1"));
+      GuiButton add1Button = Settings.amountSelectionGUISettings.getButton("add1");
+      if (amount < maxStackSize && this.canRenderButton(add1Button) && this.isSlotEmpty(add1Button.getSlot())) {
+         add1Button.setInInventory(this.inventory);
+      } else if (amount >= maxStackSize && !this.isSlotEmpty(add1Button.getSlot())) {
+         this.clearControlButton(add1Button);
       }
 
-      if (amount <= maxStackSize - 10 && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("add10").getSlot())) {
-         Settings.amountSelectionGUISettings.getButton("add10").setInInventory(this.inventory);
-      } else if (amount > maxStackSize - 10 && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("add10").getSlot())) {
-         this.clearControlButton(Settings.amountSelectionGUISettings.getButton("add10"));
+      GuiButton add10Button = Settings.amountSelectionGUISettings.getButton("add10");
+      if (amount <= maxStackSize - 10 && this.canRenderButton(add10Button) && this.isSlotEmpty(add10Button.getSlot())) {
+         add10Button.setInInventory(this.inventory);
+      } else if (amount > maxStackSize - 10 && !this.isSlotEmpty(add10Button.getSlot())) {
+         this.clearControlButton(add10Button);
       }
 
+      GuiButton set16Button = Settings.amountSelectionGUISettings.getButton("set16");
+      GuiButton set64Button = Settings.amountSelectionGUISettings.getButton("set64");
       if (maxStackSize == 16) {
-         if (amount < 16 && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("set16").getSlot())) {
-            Settings.amountSelectionGUISettings.getButton("set16").setInInventory(this.inventory);
-         } else if (amount == 16 && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("set16").getSlot())) {
-            this.clearControlButton(Settings.amountSelectionGUISettings.getButton("set16"));
+         if (amount < 16 && this.canRenderButton(set16Button) && this.isSlotEmpty(set16Button.getSlot())) {
+            set16Button.setInInventory(this.inventory);
+         } else if (amount == 16 && !this.isSlotEmpty(set16Button.getSlot())) {
+            this.clearControlButton(set16Button);
          }
       } else if (maxStackSize == 64) {
-         if (amount < 64 && this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("set64").getSlot())) {
-            Settings.amountSelectionGUISettings.getButton("set64").setInInventory(this.inventory);
-         } else if (amount == 64 && !this.isSlotEmpty(Settings.amountSelectionGUISettings.getButton("set64").getSlot())) {
-            this.clearControlButton(Settings.amountSelectionGUISettings.getButton("set64"));
+         if (amount < 64 && this.canRenderButton(set64Button) && this.isSlotEmpty(set64Button.getSlot())) {
+            set64Button.setInInventory(this.inventory);
+         } else if (amount == 64 && !this.isSlotEmpty(set64Button.getSlot())) {
+            this.clearControlButton(set64Button);
          }
       }
 
@@ -274,6 +281,27 @@ public class AmountSelectorMenu extends MenuSession {
       return configuredBlank != null && ItemUtils.compareItemStacks(item, configuredBlank, true, true, true, true, true);
    }
 
+   private boolean canRenderButton(GuiButton button) {
+      if (button == null) {
+         return false;
+      }
+
+      for(int slot : button.getSlots()) {
+         Integer customPriority = Settings.amountSelectionGUISettings.getCustomItemPriority(slot);
+         if (customPriority != null && Settings.amountSelectionGUISettings.hasCustomItemAt(slot) && customPriority <= button.getPriority()) {
+            return false;
+         }
+      }
+
+      return true;
+   }
+
+   private void renderButtonIfAllowed(GuiButton button, Inventory inventory) {
+      if (this.canRenderButton(button)) {
+         button.setInInventory(inventory);
+      }
+   }
+
    private void clearControlButton(GuiButton button) {
       if (button == null) {
          return;
@@ -307,33 +335,43 @@ public class AmountSelectorMenu extends MenuSession {
 
    private void refreshSlotActions() {
       this.resetActions();
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("confirm").getSlot(), "confirm");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("cancel").getSlot(), "cancel");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("set1").getSlot(), "set1");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("remove10").getSlot(), "remove10");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("remove1").getSlot(), "remove1");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("add1").getSlot(), "add1");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("add10").getSlot(), "add10");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("set16").getSlot(), "set16");
-      this.registerAction(Settings.amountSelectionGUISettings.getButton("set64").getSlot(), "set64");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("confirm"), "confirm");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("cancel"), "cancel");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set1"), "set1");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("remove10"), "remove10");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("remove1"), "remove1");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("add1"), "add1");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("add10"), "add10");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set16"), "set16");
+      this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("set64"), "set64");
       if (Settings.amountSelectionGUISettings.getButton("sellAll") != null) {
-         this.registerAction(Settings.amountSelectionGUISettings.getButton("sellAll").getSlot(), "sellAll");
+         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("sellAll"), "sellAll");
       }
 
       if (Settings.amountSelectionGUISettings.getButton("buyMore") != null) {
-         this.registerAction(Settings.amountSelectionGUISettings.getButton("buyMore").getSlot(), "buyMore");
+         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("buyMore"), "buyMore");
       }
 
       if (Settings.amountSelectionGUISettings.getButton("sellMore") != null) {
-         this.registerAction(Settings.amountSelectionGUISettings.getButton("sellMore").getSlot(), "sellMore");
+         this.registerButtonActionIfVisible(Settings.amountSelectionGUISettings.getButton("sellMore"), "sellMore");
       }
 
       for(Map.Entry<Integer, ItemStack> entry : Settings.amountSelectionGUISettings.getCustomItemsBySlot().entrySet()) {
+         if (this.hasAction(entry.getKey())) {
+            continue;
+         }
+
          this.registerAction(entry.getKey(), "configured:" + entry.getKey());
          Map<String, List<String>> actions = Settings.amountSelectionGUISettings.getCustomClickActions(entry.getKey());
          if (actions != null && !actions.isEmpty()) {
             this.registerConfiguredClickActions(entry.getKey(), actions);
          }
+      }
+   }
+
+   private void registerButtonActionIfVisible(GuiButton button, String actionId) {
+      if (button != null && this.canRenderButton(button)) {
+         this.registerAction(button.getSlot(), actionId);
       }
    }
 

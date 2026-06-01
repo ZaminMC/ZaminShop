@@ -106,37 +106,42 @@ final class AmountMenuClickHandler {
          return;
       }
 
+      String actionId = amountMenu.getActionId(slot);
+      if (actionId == null || actionId.startsWith("configured:")) {
+         return;
+      }
+
       int maxStackSize = amountMenu.getShopItem().getMaxStackSize();
-      if (Settings.amountSelectionGUISettings.getButton("set1").getSlots().contains(slot)) {
+      if (actionId.equals("set1")) {
          amountMenu.setItemAmount(playerData, 1);
-      } else if (Settings.amountSelectionGUISettings.getButton("remove10").getSlots().contains(slot)) {
+      } else if (actionId.equals("remove10")) {
          if (amountMenu.getItemAmount() - 10 >= 1) {
             amountMenu.setItemAmount(playerData, amountMenu.getItemAmount() - 10);
          }
-      } else if (Settings.amountSelectionGUISettings.getButton("remove1").getSlots().contains(slot)) {
+      } else if (actionId.equals("remove1")) {
          if (amountMenu.getItemAmount() - 1 >= 1) {
             amountMenu.setItemAmount(playerData, amountMenu.getItemAmount() - 1);
          }
-      } else if (Settings.amountSelectionGUISettings.getButton("add1").getSlots().contains(slot)) {
+      } else if (actionId.equals("add1")) {
          if (amountMenu.getItemAmount() + 1 <= maxStackSize) {
             amountMenu.setItemAmount(playerData, amountMenu.getItemAmount() + 1);
          }
-      } else if (Settings.amountSelectionGUISettings.getButton("add10").getSlots().contains(slot)) {
+      } else if (actionId.equals("add10")) {
          if (amountMenu.getItemAmount() + 10 <= maxStackSize) {
             amountMenu.setItemAmount(playerData, amountMenu.getItemAmount() + 10);
          }
-      } else if (Settings.amountSelectionGUISettings.getButton("set64").getSlots().contains(slot)) {
+      } else if (actionId.equals("set64") || actionId.equals("set16")) {
          amountMenu.setItemAmount(playerData, maxStackSize);
-      } else if (Settings.amountSelectionGUISettings.getButton("confirm").getSlots().contains(slot)) {
+      } else if (actionId.equals("confirm")) {
          this.confirmAmountSelection(player, amountMenu);
-      } else if (Settings.amountSelectionGUISettings.getButton("sellAll").getSlots().contains(slot)) {
+      } else if (actionId.equals("sellAll")) {
          this.sellAllFromAmountMenu(player, amountMenu);
-      } else if (Settings.amountSelectionGUISettings.getButton("cancel").getSlots().contains(slot)) {
+      } else if (actionId.equals("cancel")) {
          this.plugin.getSoundManager().playSound(player, SoundAction.CANCEL);
          this.returnFromAmountMenu(player, amountMenu);
-      } else if (Settings.amountSelectionGUISettings.getButton("buyMore").getSlots().contains(slot) && amountMenu.getActionType() == ShopManager.ShopAction.BUY && amountMenu.getShopItem().isEnableBuyMoreGUI()) {
+      } else if (actionId.equals("buyMore") && amountMenu.getActionType() == ShopManager.ShopAction.BUY && amountMenu.getShopItem().isEnableBuyMoreGUI()) {
          this.openBulkBuyMenu(player, playerData, amountMenu);
-      } else if (Settings.amountSelectionGUISettings.getButton("sellMore").getSlots().contains(slot) && amountMenu.getActionType() == ShopManager.ShopAction.SELL && amountMenu.getShopItem().isEnableSellMoreGUI() && amountMenu.getShopItem().getType() != ShopItemType.COMMAND && PermissionManager.hasPermission(player, "zaminshop.sellmore")) {
+      } else if (actionId.equals("sellMore") && amountMenu.getActionType() == ShopManager.ShopAction.SELL && amountMenu.getShopItem().isEnableSellMoreGUI() && amountMenu.getShopItem().getType() != ShopItemType.COMMAND && PermissionManager.hasPermission(player, "zaminshop.sellmore")) {
          this.openBulkSellMenu(player, playerData, amountMenu);
       }
    }

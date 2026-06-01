@@ -9,12 +9,14 @@ import org.bukkit.inventory.ItemStack;
 public class GuiButton extends GuiElementInInventory {
    private String id;
    private Map<GuiButtonValueType, Integer> values;
+   private int priority;
 
    public GuiButton(List<Integer> slots, String id, ItemStack itemStack, int value) {
       super(slots);
       this.id = id;
       this.values = new HashMap<>(Map.of(GuiButtonValueType.VALUE, value));
       this.itemStack = itemStack;
+      this.priority = Integer.MAX_VALUE;
    }
 
    public GuiButton(int slot, String id, ItemStack itemStack, int value) {
@@ -71,6 +73,14 @@ public class GuiButton extends GuiElementInInventory {
 
    public Map<GuiButtonValueType, Integer> getValues() {
       return this.values;
+   }
+
+   public int getPriority() {
+      return this.priority;
+   }
+
+   public void setPriority(int priority) {
+      this.priority = priority;
    }
 
    public void addValue(GuiButtonValueType valueType, int value) {

@@ -84,6 +84,14 @@ public class MenuSettings {
       return this.customClickActionsBySlot.get(slot);
    }
 
+   public Integer getCustomItemPriority(int slot) {
+      return this.customItemPrioritiesBySlot.get(slot);
+   }
+
+   public boolean hasCustomItemAt(int slot) {
+      return this.customItemsBySlot.containsKey(slot);
+   }
+
    public List<String> getOpenActions() {
       return this.openActions;
    }
@@ -160,6 +168,7 @@ public class MenuSettings {
 
       GuiButton button = new GuiButton(slots, definition.getId(), this.compileItem(definition.getItemSpec()), value);
       button.setFillItem(this.fillItem);
+      button.setPriority(definition.getPriority());
       return this.buttons.add(button);
    }
 
