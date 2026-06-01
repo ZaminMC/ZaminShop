@@ -7,12 +7,15 @@ import com.zamin.zaminshop.gui.menu.model.ZRequirementResult;
 import com.zamin.zaminshop.gui.menu.model.ZRequirementRule;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.util.ItemUtils;
+import com.zamin.zaminshop.util.NumberUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import org.apache.commons.lang.StringUtils;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -76,17 +79,25 @@ public class ZMenuRequirementEvaluator {
 
    private boolean testRule(Player player, ZRequirementRule rule, ZMenuContext context) {
       String type = normalizeType(rule.getType());
+      boolean inverted = type.startsWith("!");
+      String baseType = inverted ? normalizeType(type.substring(1)) : type;
+      boolean matched = this.testRuleInternal(player, rule, context, baseType);
+      return inverted ? !matched : matched;
+   }
+
+   private boolean testRuleInternal(Player player, ZRequirementRule rule, ZMenuContext context, String type) {
       if ("has permission".equals(type)) {
-         return PermissionManager.hasPermission(player, this.resolve(rule.getOption("permission"), player, context));
+         return player != null && PermissionManager.hasPermission(player, this.resolve(rule.getOption("permission"), player, context));
       }
 
-      if ("!has permission".equals(type)) {
-         return !PermissionManager.hasPermission(player, this.resolve(rule.getOption("permission"), player, context));
+      if ("has permissions".equals(type)) {
+         return this.hasPermissions(player, rule, context);
       }
 
       if ("has money".equals(type)) {
          try {
-            return this.plugin.getEconomyManager().getDefaultEconomyProvider().has(player, Double.parseDouble(this.resolve(rule.getOption("amount"), player, context)));
+            String rawAmount = firstNonBlank(rule.getOption("amount"), rule.getOption("placeholder"));
+            return this.plugin != null && this.plugin.getEconomyManager() != null && this.plugin.getEconomyManager().getDefaultEconomyProvider() != null && player != null && this.plugin.getEconomyManager().getDefaultEconomyProvider().has(player, Double.parseDouble(this.resolve(rawAmount, player, context)));
          } catch (NumberFormatException ignored) {
             return false;
          }
@@ -126,6 +137,18 @@ public class ZMenuRequirementEvaluator {
 
       if ("regex matches".equals(type)) {
          return Pattern.compile(this.resolve(rule.getOption("regex"), player, context)).matcher(this.resolve(rule.getOption("input"), player, context)).matches();
+      }
+
+      if ("string length".equals(type)) {
+         return this.checkStringLength(rule, player, context);
+      }
+
+      if ("is object".equals(type)) {
+         return this.isObject(rule, player, context);
+      }
+
+      if ("has exp".equals(type)) {
+         return this.hasExperience(player, rule, context);
       }
 
       if (">".equals(type) || ">=".equals(type) || "==".equals(type) || "<=".equals(type) || "<".equals(type)) {
@@ -197,6 +220,82 @@ public class ZMenuRequirementEvaluator {
       return type == null ? "" : type.trim().toLowerCase(java.util.Locale.ROOT);
    }
 
+   private boolean hasPermissions(Player player, ZRequirementRule rule, ZMenuContext context) {
+      if (player == null) {
+         return false;
+      }
+
+      List<String> permissions = rule.getStringListOption("permissions");
+      if (permissions.isEmpty()) {
+         return false;
+      }
+
+      int matchedPermissions = 0;
+      for(String permission : permissions) {
+         if (PermissionManager.hasPermission(player, this.resolve(permission, player, context))) {
+            ++matchedPermissions;
+         }
+      }
+
+      int minimumPermissions = parseAmount(this.resolve(rule.getOption("minimum"), player, context));
+      if (rule.getOption("minimum") == null) {
+         minimumPermissions = permissions.size();
+      }
+
+      return matchedPermissions >= Math.min(minimumPermissions, permissions.size());
+   }
+
+   private boolean hasExperience(Player player, ZRequirementRule rule, ZMenuContext context) {
+      if (player == null) {
+         return false;
+      }
+
+      String resolvedAmount = this.resolve(rule.getOption("amount"), player, context);
+      int requiredAmount;
+      try {
+         requiredAmount = Integer.parseInt(resolvedAmount);
+      } catch (NumberFormatException ignored) {
+         return false;
+      }
+
+      boolean levelCheck = Boolean.parseBoolean(this.resolve(rule.getOption("level"), player, context));
+      return levelCheck ? player.getLevel() >= requiredAmount : player.getTotalExperience() >= requiredAmount;
+   }
+
+   private boolean checkStringLength(ZRequirementRule rule, Player player, ZMenuContext context) {
+      String input = this.resolve(rule.getOption("input"), player, context);
+      Integer minimumLength = parseInteger(this.resolve(rule.getOption("min"), player, context));
+      Integer maximumLength = parseInteger(this.resolve(rule.getOption("max"), player, context));
+      if (minimumLength != null && input.length() < minimumLength) {
+         return false;
+      }
+
+      return maximumLength == null || input.length() <= maximumLength;
+   }
+
+   private boolean isObject(ZRequirementRule rule, Player player, ZMenuContext context) {
+      String input = this.resolve(rule.getOption("input"), player, context);
+      String objectType = normalizeType(rule.getOption("object"));
+      switch (objectType) {
+         case "int":
+         case "integer":
+            return NumberUtils.isPositiveInteger(input) || parseInteger(input) != null;
+         case "double":
+            return isDouble(input);
+         case "uuid":
+            try {
+               UUID.fromString(input);
+               return true;
+            } catch (IllegalArgumentException ignored) {
+               return false;
+            }
+         case "player":
+            return Bukkit.getPlayerExact(input) != null || isPlayerUuid(input);
+         default:
+            return false;
+      }
+   }
+
    private void collectRuleActions(ZRequirementRule rule, boolean passed, List<String> successActions, List<String> denyActions) {
       if (passed) {
          successActions.addAll(rule.getSuccessActions());
@@ -215,5 +314,49 @@ public class ZMenuRequirementEvaluator {
       }
 
       return Math.min(requirement.getMinimumRequirements(), optionalRuleCount);
+   }
+
+   private static Integer parseInteger(String value) {
+      if (value == null) {
+         return null;
+      }
+
+      try {
+         return Integer.parseInt(value.trim());
+      } catch (NumberFormatException ignored) {
+         return null;
+      }
+   }
+
+   private static boolean isDouble(String value) {
+      if (value == null) {
+         return false;
+      }
+
+      try {
+         Double.parseDouble(value.trim());
+         return true;
+      } catch (NumberFormatException ignored) {
+         return false;
+      }
+   }
+
+   private static boolean isPlayerUuid(String value) {
+      try {
+         UUID uuid = UUID.fromString(value);
+         return Bukkit.getPlayer(uuid) != null;
+      } catch (IllegalArgumentException ignored) {
+         return false;
+      }
+   }
+
+   private static String firstNonBlank(String... values) {
+      for(String value : values) {
+         if (value != null && !value.trim().isEmpty()) {
+            return value;
+         }
+      }
+
+      return null;
    }
 }
