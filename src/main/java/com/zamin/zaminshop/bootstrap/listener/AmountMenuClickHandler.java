@@ -13,6 +13,7 @@ import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.service.sound.SoundAction;
 import com.zamin.zaminshop.util.InventoryUtils;
+import com.zamin.zaminshop.util.ItemUtils;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.Inventory;
@@ -103,6 +104,12 @@ final class AmountMenuClickHandler {
          return;
       }
       if (Settings.enableAmountSelectionFix && playerData.getLastAmountMenuClick() != 0L && System.currentTimeMillis() - playerData.getLastAmountMenuClick() <= 100L) {
+         return;
+      }
+
+      ItemStack visibleItem = inventory.getItem(slot);
+      ItemStack configuredCustomItem = Settings.amountSelectionGUISettings.getCustomItemsBySlot().get(slot);
+      if (visibleItem != null && configuredCustomItem != null && ItemUtils.compareItemStacks(visibleItem, configuredCustomItem, true, true, true, true, true)) {
          return;
       }
 
