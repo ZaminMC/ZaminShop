@@ -10,17 +10,17 @@ Unfortunately, services such as Ko-fi, Buy Me a Coffee, and GitHub Sponsors are 
 
 I am currently saving for a **Toyota Corolla GLi 2000**.
 
-**Progress:** PKR 5,000 / PKR 1,500,000 (~$17.96 / ~$5,300 USD)
+**Progress:** PKR 5,000 / PKR 1,500,000 (~$18 / ~$5,300 USD)
 
 ## Donators
 
 Thank you to everyone who has supported my work.
 
-| Name             | Amount |
-| ---------------- | ------ |
-| no one :( | —      |
+| Name                        | Amount |
+| --------------------------- | ------ |
+| *Be the first supporter ❤️* | —      |
 
-*If you donate and would like to be listed here, please include your name in the transfer note or contact me after donating.*
+*If you donate and would like to be listed here, please include your name in the transfer note or contact me afterward.*
 
 ## Bank Details
 
@@ -36,7 +36,10 @@ Thank you to everyone who has supported my work.
 
 **SWIFT/BIC:** HABBPKKA
 
+## Important
+
+Please make sure any transfer fees are covered by the sender if possible, as intermediary banks may deduct fees from international transfers.
+
+If a service requires a phone number or additional information, feel free to contact me on Discord: **Abasing**
 
 Thank you for your support ❤️
-
-*If it requires a phone number, please message me on Discord: "Abasing"*.
