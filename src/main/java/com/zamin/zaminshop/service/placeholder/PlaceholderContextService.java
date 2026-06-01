@@ -121,7 +121,15 @@ public class PlaceholderContextService {
             this.setPlayerValue(player, "shop", shop.getId());
             this.setPlayerValue(player, "shop_id", shop.getId());
             this.setPlayerValue(player, "shop_name", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
-            this.setPlayerValue(player, "category", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
+            this.setPlayerValue(player, "category", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "category_id", this.resolveCategoryId(shop));
+            this.setPlayerValue(player, "category_name", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "current_category", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "current_category_id", this.resolveCategoryId(shop));
+            this.setPlayerValue(player, "current_category_name", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "current_shop", shop.getId());
+            this.setPlayerValue(player, "current_shop_id", shop.getId());
+            this.setPlayerValue(player, "current_shop_name", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
          }
       }
    }
@@ -141,8 +149,16 @@ public class PlaceholderContextService {
             this.setPlayerValue(player, "shop", shop.getId());
             this.setPlayerValue(player, "shop_id", shop.getId());
             this.setPlayerValue(player, "shop_name", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
-            this.setPlayerValue(player, "category", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
+            this.setPlayerValue(player, "category", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "category_id", this.resolveCategoryId(shop));
+            this.setPlayerValue(player, "category_name", this.resolveCategoryDisplayName(shop));
             this.setPlayerValue(player, "page", String.valueOf(item.getPage()));
+            this.setPlayerValue(player, "current_category", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "current_category_id", this.resolveCategoryId(shop));
+            this.setPlayerValue(player, "current_category_name", this.resolveCategoryDisplayName(shop));
+            this.setPlayerValue(player, "current_shop", shop.getId());
+            this.setPlayerValue(player, "current_shop_id", shop.getId());
+            this.setPlayerValue(player, "current_shop_name", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
          }
 
          if (reference != null) {
@@ -166,6 +182,31 @@ public class PlaceholderContextService {
             this.setPlayerValue(player, "enchantment", ChatUtils.formatEnchantmentName(item.getEnchantment()));
             this.setPlayerValue(player, "level", String.valueOf(item.getEnchantmentLevel()));
          }
+
+         this.setPlayerValue(player, "current_item", ItemUtils.formatItemName(reference, player));
+         this.setPlayerValue(player, "current_item_id", item.getId());
+         this.setPlayerValue(player, "current_item_name", ItemUtils.formatItemName(reference, player));
+      }
+   }
+
+   public void updateAmountSelectorContext(Player player, ShopItem item, int amount) {
+      if (player == null || item == null) {
+         return;
+      }
+
+      this.updateMenuContext(player, "AMOUNT_SELECTION", item.getShop(), item.getPage(), null);
+      ItemStack reference = item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder();
+      String formattedItemName = reference == null ? "" : ItemUtils.formatItemName(reference, player);
+      this.setPlayerValue(player, "item", formattedItemName);
+      this.setPlayerValue(player, "item_id", item.getId());
+      this.setPlayerValue(player, "amount", amount > 0 ? String.valueOf(amount) : "");
+      this.setPlayerValue(player, "quantity", amount > 0 ? String.valueOf(amount) : "");
+      this.setPlayerValue(player, "current_item", formattedItemName);
+      this.setPlayerValue(player, "current_item_id", item.getId());
+      this.setPlayerValue(player, "current_item_name", formattedItemName);
+      if (reference != null) {
+         this.setPlayerValue(player, "material", reference.getType().name());
+         this.setPlayerValue(player, "damage", String.valueOf(reference.getDurability()));
       }
    }
 
@@ -221,5 +262,47 @@ public class PlaceholderContextService {
       } else {
          return key.replace("%", "").replace("{", "").replace("}", "").replaceAll("[^A-Za-z0-9]", "").toLowerCase();
       }
+   }
+
+   private String resolveCategoryId(Shop shop) {
+      if (shop == null) {
+         return "";
+      }
+
+      if (shop.getLocalId() != null && !shop.getLocalId().trim().isEmpty()) {
+         return shop.getLocalId();
+      }
+
+      return shop.getId() == null ? "" : shop.getId();
+   }
+
+   private String resolveCategoryDisplayName(Shop shop) {
+      return this.formatCategoryName(this.resolveCategoryId(shop));
+   }
+
+   private String formatCategoryName(String rawCategoryId) {
+      if (rawCategoryId == null || rawCategoryId.trim().isEmpty()) {
+         return "";
+      }
+
+      String[] words = rawCategoryId.trim().replace('-', ' ').replace('_', ' ').split("\\s+");
+      StringBuilder displayName = new StringBuilder();
+
+      for(String word : words) {
+         if (word == null || word.isEmpty()) {
+            continue;
+         }
+
+         if (displayName.length() > 0) {
+            displayName.append(' ');
+         }
+
+         displayName.append(Character.toUpperCase(word.charAt(0)));
+         if (word.length() > 1) {
+            displayName.append(word.substring(1).toLowerCase());
+         }
+      }
+
+      return displayName.toString();
    }
 }

@@ -98,6 +98,7 @@ public class AmountSelectorMenu extends MenuSession {
 
       Inventory inventory = (new AmountSelectorMenuInventoryHolder(settings.getRows() * 9, inventoryTitle)).getInventory();
       this.setInventory(inventory);
+      this.updateAmountSelectorPlaceholderContext();
       this.rebuildInventoryLayout();
    }
 
@@ -105,6 +106,7 @@ public class AmountSelectorMenu extends MenuSession {
       playerData.setLastGuiClick(System.currentTimeMillis());
       this.itemStack = this.itemStack.clone();
       this.itemStack.setAmount(amount);
+      this.updateAmountSelectorPlaceholderContext();
       this.rebuildInventoryLayout();
       this.player.updateInventory();
    }
@@ -321,6 +323,13 @@ public class AmountSelectorMenu extends MenuSession {
          if (slot >= 0 && slot < inventory.getSize()) {
             inventory.setItem(slot, entry.getValue().clone());
          }
+      }
+   }
+
+   private void updateAmountSelectorPlaceholderContext() {
+      com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
+      if (plugin != null && plugin.getPlaceholderContextService() != null) {
+         plugin.getPlaceholderContextService().updateAmountSelectorContext(this.player, this.shopItem, this.getItemAmount());
       }
    }
 }

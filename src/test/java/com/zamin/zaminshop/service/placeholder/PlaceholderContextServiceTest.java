@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.UUID;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.feature.shop.Shop;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
@@ -54,5 +55,25 @@ class PlaceholderContextServiceTest {
       String pluginYaml = new String(Files.readAllBytes(Paths.get("src/main/resources/plugin.yml")), StandardCharsets.UTF_8);
       assertTrue(pluginYaml.contains("softdepend:"));
       assertTrue(pluginYaml.contains("PlaceholderAPI"));
+   }
+
+   @Test
+   void formatsCurrentCategoryContextFromCategoryId() {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      PlaceholderContextService service = new PlaceholderContextService(plugin);
+      UUID playerId = UUID.randomUUID();
+      Player player = mock(Player.class);
+      when(player.getUniqueId()).thenReturn(playerId);
+
+      Shop shop = mock(Shop.class);
+      when(shop.getId()).thenReturn("survival:building_blocks");
+      when(shop.getLocalId()).thenReturn("building_blocks");
+      when(shop.getName(2)).thenReturn("&8Blocks Shop Page 2");
+
+      service.updateMenuContext(player, "SHOP", shop, 2, null);
+
+      assertEquals("Building Blocks", service.getValue(player, "current_category"));
+      assertEquals("building_blocks", service.getValue(player, "current_category_id"));
+      assertEquals("Building Blocks", service.getValue(player, "category_name"));
    }
 }
