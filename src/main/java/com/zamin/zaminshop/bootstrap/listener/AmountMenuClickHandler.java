@@ -109,7 +109,7 @@ final class AmountMenuClickHandler {
 
       ItemStack visibleItem = inventory.getItem(slot);
       ItemStack configuredCustomItem = Settings.amountSelectionGUISettings.getCustomItemsBySlot().get(slot);
-      if (visibleItem != null && configuredCustomItem != null && ItemUtils.compareItemStacks(visibleItem, configuredCustomItem, true, true, true, true, true)) {
+      if (visibleItem != null && configuredCustomItem != null && ItemUtils.compareItemStacks(visibleItem, configuredCustomItem, true, true, true, false, true)) {
          return;
       }
 

@@ -273,12 +273,12 @@ public class AmountSelectorMenu extends MenuSession {
       }
 
       ItemStack item = this.inventory.getItem(slot);
-      if (item == null || item.getType() == Material.AIR || ItemUtils.compareItemStacks(item, Settings.amountSelectionGUISettings.getFillItem(), true, true, true, true, true)) {
+      if (item == null || item.getType() == Material.AIR || ItemUtils.compareItemStacks(item, Settings.amountSelectionGUISettings.getFillItem(), true, true, true, false, true)) {
          return true;
       }
 
       ItemStack configuredBlank = Settings.amountSelectionGUISettings.getCustomItemsBySlot().get(slot);
-      return configuredBlank != null && ItemUtils.compareItemStacks(item, configuredBlank, true, true, true, true, true);
+      return configuredBlank != null && ItemUtils.compareItemStacks(item, configuredBlank, true, true, true, false, true);
    }
 
    private boolean canRenderButton(GuiButton button) {
