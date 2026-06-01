@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
@@ -83,7 +84,7 @@ public class ConfiguredStaticMenu {
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + item.getId() + ":" + item.getItemSpec().getMaterial();
          if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
-            this.plugin.warning("[ZaminShop] GUI item skipped in " + this.definition.getId() + ": id=" + item.getId() + " material=" + item.getItemSpec().getMaterial() + " reason=" + exception.getMessage());
+            this.plugin.warning(Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%material%", item.getItemSpec().getMaterial(), "%reason%", exception.getMessage()));
          }
          return null;
       }
@@ -134,7 +135,7 @@ public class ConfiguredStaticMenu {
                if (targetShop == null) {
                   String warningKey = this.definition.getId() + ":" + item.getId() + ":" + shopId + ":" + (shopPackId == null ? "" : shopPackId);
                   if (WARNED_INVALID_CATEGORY_TARGETS.add(warningKey)) {
-                     this.plugin.warning("[ZaminShop] Menu item disabled in " + this.definition.getId() + ": id=" + item.getId() + " references missing shop/category '" + shopId + "'.");
+                     this.plugin.warning(Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%shop%", shopId));
                   }
                } else if (player != null && !targetShop.hasAccess(player)) {
                   return Collections.emptyMap();

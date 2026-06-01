@@ -21,11 +21,10 @@ import com.zamin.zaminshop.gui.element.special.GuiSpecialElementType;
 import com.zamin.zaminshop.service.modifier.PriceModifierType;
 import com.zamin.zaminshop.config.menu.MenuSettings;
 import com.zamin.zaminshop.config.menu.MenuWithItemSettings;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ConfigLog;
 import com.zamin.zaminshop.util.ItemUtils;
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
@@ -33,6 +32,7 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.inventory.ItemStack;
 
 public class Settings {
+   private static final ItemRuntimeSupport ITEM_RUNTIME = ItemRuntimeSupport.current();
    public static String databaseMySQLHost;
    public static String databaseMySQLDatabase;
    public static String databaseMySQLUser;
@@ -279,7 +279,7 @@ public class Settings {
                continue;
             }
 
-            if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) && (itemStack.getType() == Material.POTION || itemStack.getType() == Material.LINGERING_POTION || itemStack.getType() == Material.SPLASH_POTION) && itemStack.hasItemMeta()) {
+            if (usesPotionMetaComparison(itemStack)) {
                comparePotion = true;
             }
 
@@ -300,7 +300,7 @@ public class Settings {
                continue;
             }
 
-            if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) && (itemStack.getType() == Material.POTION || itemStack.getType() == Material.LINGERING_POTION || itemStack.getType() == Material.SPLASH_POTION) && itemStack.hasItemMeta()) {
+            if (usesPotionMetaComparison(itemStack)) {
                comparePotion = true;
             }
 
@@ -635,7 +635,7 @@ public class Settings {
 
    public static int getMaxStackSize(ItemStack itemStack) {
       ItemStackSizeLimitEntry matchingLimit = null;
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) && (itemStack.getType() == Material.POTION || itemStack.getType() == Material.LINGERING_POTION || itemStack.getType() == Material.SPLASH_POTION) && itemStack.hasItemMeta()) {
+      if (usesPotionMetaComparison(itemStack)) {
          for(ItemStackSizeLimitEntry limitEntry : itemStackSizeCappedAt) {
             if (ItemUtils.compareItemStacks(itemStack, limitEntry.getItemStack(), false, false, false, false, true, false)) {
                matchingLimit = limitEntry;
@@ -734,6 +734,16 @@ public class Settings {
          configuredRows = config.getInt("shopMenuSize", 9);
          return configuredRows > 0 ? configuredRows : 9;
       }
+   }
+
+   private static boolean usesPotionMetaComparison(ItemStack itemStack) {
+      if (itemStack == null || !ITEM_RUNTIME.supportsPotionMeta() || !itemStack.hasItemMeta()) {
+         return false;
+      }
+
+      // Potion meta comparisons are only meaningful for items that can actually carry potion data.
+      Material type = itemStack.getType();
+      return type == Material.POTION || type == Material.LINGERING_POTION || type == Material.SPLASH_POTION;
    }
 
    public static enum RoundType {

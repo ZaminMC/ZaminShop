@@ -20,6 +20,7 @@ import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.CompiledItemStack;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import com.zamin.zaminshop.platform.item.ItemStackCompiler;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
@@ -78,6 +79,7 @@ public final class ItemStackFactory {
    private static final String[] LEATHER_ARMOR_MATERIALS = {
          "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS", "LEATHER_HORSE_ARMOR"
    };
+   private static final ItemRuntimeSupport ITEM_RUNTIME = ItemRuntimeSupport.current();
 
    private ItemStackFactory() {
    }
@@ -156,7 +158,7 @@ public final class ItemStackFactory {
       if (!ItemMetadataService.isSpawnEgg(itemStack)) {
          return itemStack;
       }
-      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) || !NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_13)) {
+      if (!ITEM_RUNTIME.supportsLegacySpawnEggEntityTag()) {
          return itemStack;
       }
 
@@ -179,22 +181,20 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyPotionMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)
+      if (!ITEM_RUNTIME.supportsPotionMeta()
             || !ArrayUtils.contains(MATERIALS_WITH_POTION_META, itemStack.getType().name())
             || !itemConfig.contains("potion") && !itemConfig.isList("potion_effects")) {
          return itemStack;
       }
 
-      if (itemConfig.contains("potion") && NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
+      if (itemConfig.contains("potion") && ITEM_RUNTIME.supportsOminousBottleMeta() && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
          return applyOminousBottleMeta(itemConfig, itemStack);
       }
 
       PotionMeta potionMeta = (PotionMeta) itemStack.getItemMeta();
       if (itemConfig.contains("potion")) {
          PotionType potionType = parsePotionType(itemConfig.getString("potion.type", "INSTANT_HEAL"));
-         boolean modernPotionMeta = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21)
-               || (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(2));
-         if (modernPotionMeta) {
+         if (ITEM_RUNTIME.supportsModernPotionBaseType()) {
             potionMeta.setBasePotionType(potionType);
          } else {
             boolean extended = itemConfig.getBoolean("potion.extended", false);
@@ -269,7 +269,7 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyHeadSkin(ItemStack itemStack, String skin) {
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20)) {
+      if (ITEM_RUNTIME.supportsPlayerProfileHeads()) {
          try {
             PlayerProfile profile = Bukkit.createPlayerProfile(Constants.BASE64_HEADS_PROFILE_UUID, Constants.BASE64_HEADS_PROFILE_NAME);
             PlayerTextures textures = profile.getTextures();
@@ -284,16 +284,16 @@ public final class ItemStackFactory {
          }
       }
 
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_8) ? NmsUtils.setHeadSkin(itemStack, skin) : itemStack;
+      return ITEM_RUNTIME.supportsLegacyHeadProfile() ? NmsUtils.setHeadSkin(itemStack, skin) : itemStack;
    }
 
    private static ItemStack applyBannerMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_8) || !ItemMetadataService.isBanner(itemStack)) {
+      if (!ITEM_RUNTIME.supportsBannerMeta() || !ItemMetadataService.isBanner(itemStack)) {
          return itemStack;
       }
 
       BannerMeta bannerMeta = (BannerMeta) itemStack.getItemMeta();
-      if (NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_13)) {
+      if (ITEM_RUNTIME.requiresLegacyBannerBaseColor()) {
          bannerMeta.setBaseColor(getDyeColor(firstNonBlank(itemConfig.getString("base_color"), itemConfig.getString("color"), "BLACK")));
       }
 
@@ -305,7 +305,7 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyShieldMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9) || !ItemMetadataService.isShield(itemStack)) {
+      if (!ITEM_RUNTIME.supportsShieldMeta() || !ItemMetadataService.isShield(itemStack)) {
          return itemStack;
       }
 
@@ -405,7 +405,7 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyGoatHornMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_19) || !ItemMetadataService.isGoatHorn(itemStack)) {
+      if (!ITEM_RUNTIME.supportsGoatHorns() || !ItemMetadataService.isGoatHorn(itemStack)) {
          return itemStack;
       }
 
@@ -436,7 +436,7 @@ public final class ItemStackFactory {
 
    private static ItemStack applyArmorTrim(ConfigurationSection itemConfig, ItemStack itemStack) {
       if (!itemConfig.isConfigurationSection("armorTrim") && !itemConfig.isSet("trim_material") && !itemConfig.isSet("trim_pattern")
-            || !NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20)
+            || !ITEM_RUNTIME.supportsArmorTrim()
             || !ItemMetadataService.isArmorPiece(itemStack)) {
          return itemStack;
       }
@@ -543,7 +543,7 @@ public final class ItemStackFactory {
          setUnbreakable(itemMeta);
       }
       String modelValue = firstNonBlank(itemConfig.getString("model"), itemConfig.getString("model_data"), itemConfig.getString("custom-model-data"), itemConfig.getString("custom_model_data"));
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14) && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
+      if (ITEM_RUNTIME.supportsCustomModelData() && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
          itemMeta.setCustomModelData(parseModel(modelValue));
       }
 
@@ -567,9 +567,7 @@ public final class ItemStackFactory {
       }
 
       itemMeta.addItemFlags(flags.toArray(new ItemFlag[0]));
-      boolean supportsAttributeModifierReset = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21)
-            || (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(4));
-      if (supportsAttributeModifierReset && flags.contains(ItemFlag.HIDE_ATTRIBUTES)) {
+      if (ITEM_RUNTIME.supportsAttributeModifierReset() && flags.contains(ItemFlag.HIDE_ATTRIBUTES)) {
          itemMeta.setAttributeModifiers(ImmutableMultimap.of());
       }
    }
@@ -596,7 +594,7 @@ public final class ItemStackFactory {
    }
 
    private static void setUnbreakable(ItemMeta itemMeta) {
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)) {
+      if (ITEM_RUNTIME.supportsUnbreakableApi()) {
          itemMeta.setUnbreakable(true);
          return;
       }

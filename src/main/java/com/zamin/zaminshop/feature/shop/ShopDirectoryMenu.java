@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
 import com.zamin.zaminshop.gui.menu.ConfiguredItemRenderer;
@@ -218,7 +219,7 @@ public class ShopDirectoryMenu {
          } catch (RuntimeException exception) {
             ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
             if (plugin != null) {
-               plugin.warning("[ZaminShop] GUI item skipped in shop-directory: id=" + item.getId() + " material=" + item.getItemSpec().getMaterial() + " reason=" + exception.getMessage());
+               plugin.warning(Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", "shop-directory", "%item%", item.getId(), "%material%", item.getItemSpec().getMaterial(), "%reason%", exception.getMessage()));
             }
             continue;
          }

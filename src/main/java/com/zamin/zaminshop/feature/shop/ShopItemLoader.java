@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
@@ -103,7 +104,7 @@ final class ShopItemLoader {
             String page = entry.getKey().split("-")[0];
             String slot = entry.getKey().split("-")[1];
             Logger logger = this.plugin.getLogger();
-            logger.warning("Shop '" + shop.getId() + "' has items with IDs " + ChatUtils.getValuesList(entry.getValue().stream().map(itemId -> "'" + itemId + "'").collect(Collectors.toList())) + " configured to use the same slot (Slot " + slot + " on Page " + page + "). Please ensure all Shop Items have unique slots to prevent conflicts.");
+            logger.warning(Lang.WARN_SHOP_ITEM_DUPLICATE_SLOT.format("%shop%", shop.getId(), "%items%", ChatUtils.getValuesList(entry.getValue().stream().map(itemId -> "'" + itemId + "'").collect(Collectors.toList())), "%slot%", slot, "%page%", page));
          }
       }
    }
@@ -247,7 +248,7 @@ final class ShopItemLoader {
 
    private boolean configurePermissionItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId) {
       if (!this.plugin.enablePermissions()) {
-         this.plugin.warning("Permissions are not enabled, item " + shop.getId() + " > " + itemId + " not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_PERMISSIONS_DISABLED.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
       }
 
@@ -274,7 +275,7 @@ final class ShopItemLoader {
          return permissions;
       }
       if (!itemSection.isConfigurationSection("permissions")) {
-         this.plugin.warning("Missing permissions for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_MISSING_PERMISSIONS.format("%shop%", shop.getId(), "%item%", itemId));
          return null;
       }
 
@@ -282,7 +283,7 @@ final class ShopItemLoader {
       for(String key : permissionsSection.getKeys(false)) {
          String permission = permissionsSection.getString(key + ".permission");
          if (permission == null) {
-            this.plugin.warning("Missing permissions for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+            this.plugin.warning(Lang.WARN_SHOP_ITEM_MISSING_PERMISSIONS.format("%shop%", shop.getId(), "%item%", itemId));
          } else {
             permissions.add(new ShopItemPermission(permission, permissionsSection.getString(key + ".world")));
          }
@@ -300,12 +301,12 @@ final class ShopItemLoader {
          enchantmentLevel = itemSection.getInt("enchantmentLevel");
          stackSizeLimit = itemSection.getInt("enchantmentStackSizeLimit");
       } catch (IllegalArgumentException | NullPointerException exception) {
-         this.plugin.warning("Missing or invalid enchantment type/level for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_ENCHANT.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
       }
 
       if (enchantment == null) {
-         this.plugin.warning("Missing or invalid enchantment type/level for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_ENCHANT.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
       }
 
@@ -320,7 +321,7 @@ final class ShopItemLoader {
       try {
          commands = itemSection.getStringList("commands");
       } catch (NullPointerException exception) {
-         this.plugin.warning("Missing commands for item " + shop.getId() + " > " + itemId + ", item not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_MISSING_COMMANDS.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
       }
 
@@ -337,12 +338,12 @@ final class ShopItemLoader {
       int linkedPage = itemSection.getInt("link.page", 1);
       Shop linkedShop = linkedShopId == null ? null : this.findShop(availableShops, linkedShopId);
       if (linkedShop == null) {
-         this.plugin.warning("Invalid shop ID specified for shop link " + shop.getId() + " > " + itemId + ", item not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_LINK.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
       }
 
       if (linkedPage < 1 || linkedPage > linkedShop.getPages() && linkedPage != 1) {
-         this.plugin.warning("Invalid shop page specified for shop link " + shop.getId() + " > " + itemId + ", defaulted to page 1.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_LINK_PAGE.format("%shop%", shop.getId(), "%item%", itemId));
          linkedPage = 1;
       }
 
@@ -360,7 +361,7 @@ final class ShopItemLoader {
             throw new IllegalArgumentException("Invalid special type");
          }
       } catch (IllegalArgumentException exception) {
-         this.plugin.warning("Invalid special item type specified for " + shop.getId() + " > " + itemId + ", item not loaded.");
+         this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_SPECIAL.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
       }
 
@@ -368,7 +369,7 @@ final class ShopItemLoader {
       if (specialElement == null) {
          specialElement = this.createFallbackSpecialElement(specialElementType);
          if (specialElement == null) {
-            this.plugin.warning("Invalid special item type specified for " + shop.getId() + " > " + itemId + ", item not loaded.");
+            this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_SPECIAL.format("%shop%", shop.getId(), "%item%", itemId));
             return false;
          }
       }

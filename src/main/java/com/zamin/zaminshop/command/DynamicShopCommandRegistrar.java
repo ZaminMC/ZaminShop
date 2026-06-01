@@ -115,7 +115,7 @@ public class DynamicShopCommandRegistrar {
          commandMap.register(this.plugin.getName().toLowerCase(Locale.ROOT), command);
          return true;
       } catch (ReflectiveOperationException exception) {
-         this.plugin.getLogger().warning("Failed to register dynamic shop command '" + command.getName() + "': " + exception.getMessage());
+         this.plugin.getLogger().warning(Lang.WARN_DYNAMIC_COMMAND_REGISTER_FAILED.format("%command%", command.getName(), "%reason%", exception.getMessage()));
          return false;
       }
    }

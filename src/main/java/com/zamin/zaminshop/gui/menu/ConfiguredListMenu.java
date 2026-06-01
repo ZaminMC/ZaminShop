@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
@@ -309,7 +310,7 @@ public class ConfiguredListMenu {
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + section.getCurrentPath() + ":" + material;
          if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
-            this.main.warning("Warning: invalid " + this.kind.name().toLowerCase(Locale.ROOT) + " GUI item material '" + material + "'. Item was skipped.");
+            this.main.warning(Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", itemKey(section), "%material%", material, "%reason%", exception.getMessage()));
          }
          return null;
       }
@@ -632,6 +633,16 @@ public class ConfiguredListMenu {
       }
 
       return null;
+   }
+
+   private static String itemKey(ConfigurationSection section) {
+      if (section == null || section.getCurrentPath() == null) {
+         return "unknown";
+      }
+
+      String path = section.getCurrentPath();
+      int separator = Math.max(path.lastIndexOf('.'), path.lastIndexOf('/'));
+      return separator >= 0 ? path.substring(separator + 1) : path;
    }
 
    private static int normalizeSize(int size) {

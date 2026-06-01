@@ -2,6 +2,7 @@ package com.zamin.zaminshop.util;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.hook.item.ItemProvider;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.bukkit.Material;
@@ -12,6 +13,8 @@ import org.bukkit.inventory.meta.SkullMeta;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 
 public final class ItemComparisonService {
+   private static final ItemRuntimeSupport ITEM_RUNTIME = ItemRuntimeSupport.current();
+
    private ItemComparisonService() {
    }
 
@@ -48,7 +51,7 @@ public final class ItemComparisonService {
       if (comparePotion && isPotion(firstItem) && !firstItem.getItemMeta().equals(secondItem.getItemMeta())) {
          return false;
       }
-      if (compareModel && NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14) && !compareCustomModelData(firstItem, secondItem)) {
+      if (compareModel && ITEM_RUNTIME.supportsCustomModelData() && !compareCustomModelData(firstItem, secondItem)) {
          return false;
       }
       if (compareNbt && !(new NBTItem(firstItem)).equals(new NBTItem(secondItem))) {
@@ -112,7 +115,7 @@ public final class ItemComparisonService {
    }
 
    private static boolean compareUnbreakable(ItemStack firstItem, ItemStack secondItem) {
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)) {
+      if (ITEM_RUNTIME.supportsUnbreakableApi()) {
          boolean firstUnbreakable = firstItem.hasItemMeta() && firstItem.getItemMeta().isUnbreakable();
          boolean secondUnbreakable = secondItem.hasItemMeta() && secondItem.getItemMeta().isUnbreakable();
          return firstUnbreakable == secondUnbreakable;
@@ -139,7 +142,7 @@ public final class ItemComparisonService {
    }
 
    private static boolean isPotion(ItemStack itemStack) {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)
+      return ITEM_RUNTIME.supportsPotionMeta()
             && (itemStack.getType() == Material.POTION
             || itemStack.getType() == Material.LINGERING_POTION
             || itemStack.getType() == Material.SPLASH_POTION);

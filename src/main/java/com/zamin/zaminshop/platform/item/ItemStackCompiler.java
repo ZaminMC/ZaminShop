@@ -9,8 +9,6 @@ import com.zamin.zaminshop.exception.item.InvalidModelException;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.text.ColorResolver;
 import com.zamin.zaminshop.util.ChatUtils;
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -23,9 +21,11 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 public class ItemStackCompiler {
    private final ServerCapabilities capabilities;
+   private final ItemRuntimeSupport runtimeSupport;
 
    public ItemStackCompiler(ServerCapabilities capabilities) {
       this.capabilities = capabilities;
+      this.runtimeSupport = new ItemRuntimeSupport(capabilities);
    }
 
    public CompiledItemStack compile(CanonicalItemSpec spec, String path) {
@@ -81,8 +81,8 @@ public class ItemStackCompiler {
       }
 
       itemMeta.addItemFlags(itemFlags.toArray(new ItemFlag[0]));
-      boolean canClearAttributes = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) || NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(4);
-      if (itemFlags.contains(ItemFlag.HIDE_ATTRIBUTES) && canClearAttributes) {
+      // Clearing attribute modifiers keeps the item visually honest once HIDE_ATTRIBUTES is requested.
+      if (itemFlags.contains(ItemFlag.HIDE_ATTRIBUTES) && this.runtimeSupport.supportsAttributeModifierReset()) {
          itemMeta.setAttributeModifiers(ImmutableMultimap.of());
       }
    }

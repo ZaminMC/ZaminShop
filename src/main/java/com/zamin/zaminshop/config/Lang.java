@@ -114,6 +114,18 @@ public enum Lang {
    WARN_COMMAND_ROOT_DUPLICATE("Warning: command '%command%' is already registered by %existing%. Skipping duplicate registration from %target%."),
    WARN_COMMAND_ROOT_CONFLICT("Warning: open command '%command%' is already registered by another command source. Skipping dynamic registration for %target%."),
    WARN_COMMAND_ROOT_FALLBACK("Warning: open command '%command%' is already registered by another command source. Registered fallback alias '/zaminshop:%command%' for %target%."),
+   WARN_DYNAMIC_COMMAND_REGISTER_FAILED("Failed to register dynamic shop command '%command%': %reason%."),
+   WARN_GUI_ITEM_SKIPPED("GUI item skipped in %menu%: id=%item% material=%material% reason=%reason%."),
+   WARN_GUI_REQUIRED_ITEM_MISSING("GUI item failed to load in %menu%: id=%item% reason=%reason%."),
+   WARN_MENU_ITEM_DISABLED_TARGET("Menu item disabled in %menu%: id=%item% references missing shop/category '%shop%'."),
+   WARN_SHOP_ITEM_DUPLICATE_SLOT("Shop '%shop%' has items with IDs %items% configured to use the same slot (slot %slot% on page %page%). Ensure all shop items have unique slots."),
+   WARN_SHOP_ITEM_PERMISSIONS_DISABLED("Permissions are not enabled, item %shop% > %item% not loaded."),
+   WARN_SHOP_ITEM_MISSING_PERMISSIONS("Missing permissions for item %shop% > %item%, item not loaded."),
+   WARN_SHOP_ITEM_INVALID_ENCHANT("Missing or invalid enchantment type/level for item %shop% > %item%, item not loaded."),
+   WARN_SHOP_ITEM_MISSING_COMMANDS("Missing commands for item %shop% > %item%, item not loaded."),
+   WARN_SHOP_ITEM_INVALID_LINK("Invalid shop ID specified for shop link %shop% > %item%, item not loaded."),
+   WARN_SHOP_ITEM_INVALID_LINK_PAGE("Invalid shop page specified for shop link %shop% > %item%, defaulted to page 1."),
+   WARN_SHOP_ITEM_INVALID_SPECIAL("Invalid special item type specified for %shop% > %item%, item not loaded."),
    MSG_ENCHANT_CANNOTAPPLY("&c%enchantment%&f cannot be applied to the item in your hand."),
    MSG_ENCHANT_ALREADYAPPLIED("The item already has &c%enchantment%&f."),
    MSG_ENCHANT_LEVELDIFF("The item must already have &c%enchantment% %level%&f or higher."),
@@ -189,6 +201,24 @@ public enum Lang {
       String prefix = languageManager == null ? PREFIX.getDefaultValue() : languageManager.get(PREFIX.getPath());
       String message = languageManager == null ? this.defaultValue : languageManager.get(this.getPath());
       return this == PREFIX ? this.fixColors(prefix) : this.fixColors(prefix + message);
+   }
+
+   public String format(Object... replacements) {
+      String message = this.toString();
+      if (replacements == null) {
+         return message;
+      }
+
+      for(int index = 0; index + 1 < replacements.length; index += 2) {
+         message = message.replace(String.valueOf(replacements[index]), String.valueOf(replacements[index + 1]));
+      }
+
+      return message;
+   }
+
+   public String toMsg(Object... replacements) {
+      String prefix = languageManager == null ? PREFIX.getDefaultValue() : languageManager.get(PREFIX.getPath());
+      return this == PREFIX ? this.fixColors(prefix) : this.fixColors(prefix + this.format(replacements));
    }
 
    private String fixColors(String value) {

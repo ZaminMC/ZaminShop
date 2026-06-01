@@ -175,6 +175,18 @@ WARN.COMMAND.SHOP.SUB.DUPLICATE: "Warning: command '%command%' is already mapped
 WARN.COMMAND.ROOT.DUPLICATE: "Warning: command '%command%' is already registered by %existing%. Skipping duplicate registration from %target%."
 WARN.COMMAND.ROOT.CONFLICT: "Warning: open command '%command%' is already registered by another command source. Skipping dynamic registration for %target%."
 WARN.COMMAND.ROOT.FALLBACK: "Warning: open command '%command%' is already registered by another command source. Registered fallback alias '/zaminshop:%command%' for %target%."
+WARN.DYNAMIC.COMMAND.REGISTER.FAILED: "Failed to register dynamic shop command '%command%': %reason%."
+WARN.GUI.ITEM.SKIPPED: "GUI item skipped in %menu%: id=%item% material=%material% reason=%reason%."
+WARN.GUI.REQUIRED.ITEM.MISSING: "GUI item failed to load in %menu%: id=%item% reason=%reason%."
+WARN.MENU.ITEM.DISABLED.TARGET: "Menu item disabled in %menu%: id=%item% references missing shop/category '%shop%'."
+WARN.SHOP.ITEM.DUPLICATE.SLOT: "Shop '%shop%' has items with IDs %items% configured to use the same slot (slot %slot% on page %page%). Ensure all shop items have unique slots."
+WARN.SHOP.ITEM.PERMISSIONS.DISABLED: "Permissions are not enabled, item %shop% > %item% not loaded."
+WARN.SHOP.ITEM.MISSING.PERMISSIONS: "Missing permissions for item %shop% > %item%, item not loaded."
+WARN.SHOP.ITEM.INVALID.ENCHANT: "Missing or invalid enchantment type/level for item %shop% > %item%, item not loaded."
+WARN.SHOP.ITEM.MISSING.COMMANDS: "Missing commands for item %shop% > %item%, item not loaded."
+WARN.SHOP.ITEM.INVALID.LINK: "Invalid shop ID specified for shop link %shop% > %item%, item not loaded."
+WARN.SHOP.ITEM.INVALID.LINK.PAGE: "Invalid shop page specified for shop link %shop% > %item%, defaulted to page 1."
+WARN.SHOP.ITEM.INVALID.SPECIAL: "Invalid special item type specified for %shop% > %item%, item not loaded."
 
 # -----------------------------------------------------------------------------
 # GUI access / navigation / lore

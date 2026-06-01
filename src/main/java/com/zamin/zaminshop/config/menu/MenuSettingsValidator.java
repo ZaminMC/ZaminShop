@@ -2,6 +2,7 @@ package com.zamin.zaminshop.config.menu;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
 import java.io.File;
@@ -33,7 +34,7 @@ public class MenuSettingsValidator {
       boolean missingRequiredButtons = false;
       for(String buttonId : AMOUNT_SELECTION_GUI_REQUIRED_BUTTON_IDS) {
          if (Settings.amountSelectionGUISettings.getButton(buttonId) == null) {
-            this.main.getLogger().warning("Menu item 'items." + buttonId + "' in guis/amount-selector.yml failed to load. Required amount selector actions must exist; set slot to -1 to hide an item safely.");
+            this.main.getLogger().warning(Lang.WARN_GUI_REQUIRED_ITEM_MISSING.format("%menu%", "guis/amount-selector.yml", "%item%", "items." + buttonId, "%reason%", "required amount selector actions must exist; set slot to -1 to hide an item safely"));
             missingRequiredButtons = true;
          }
       }

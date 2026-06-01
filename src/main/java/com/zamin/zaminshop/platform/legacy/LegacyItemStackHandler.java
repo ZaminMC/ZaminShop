@@ -1,7 +1,6 @@
 package com.zamin.zaminshop.platform.legacy;
 
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
@@ -25,12 +24,12 @@ public class LegacyItemStackHandler {
 
    public static boolean isBanner(Material material) {
       String materialName = material.name();
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13) ? materialName.endsWith("BANNER") : materialName.equals("BANNER");
+      return ItemRuntimeSupport.current().supportsFlattening() ? materialName.endsWith("BANNER") : materialName.equals("BANNER");
    }
 
    public static boolean isPlayerHead(ItemStack itemStack) {
       Material material = itemStack.getType();
-      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13)) {
+      if (ItemRuntimeSupport.current().supportsFlattening()) {
          return material.name().equals("PLAYER_HEAD");
       } else {
          return material.name().equals("SKULL_ITEM") && itemStack.getDurability() == LEGACY_PLAYER_HEAD_DATA;
@@ -38,12 +37,12 @@ public class LegacyItemStackHandler {
    }
 
    public static boolean isSpawnEgg(Material material) {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13) ? material.name().contains("SPAWN_EGG") : material.name().equals("MONSTER_EGG");
+      return ItemRuntimeSupport.current().supportsFlattening() ? material.name().contains("SPAWN_EGG") : material.name().equals("MONSTER_EGG");
    }
 
    private static boolean matchesByVersion(Material material, String modernName, String legacyName) {
       String materialName = material.name();
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13) ? materialName.equals(modernName) : materialName.equals(legacyName);
+      return ItemRuntimeSupport.current().supportsFlattening() ? materialName.equals(modernName) : materialName.equals(legacyName);
    }
 }
 
