@@ -58,6 +58,19 @@ class LanguageManagerTest {
       assertEquals("Sin acceso.", manager.get("MSG.NOACCESS"));
    }
 
+   @Test
+   void resolvesLegacyGuiKeysThroughCanonicalAliases() {
+      ZaminShopPlugin plugin = this.mockPluginWithCanonicalGuiKeys();
+      LanguageManager manager = new LanguageManager(plugin);
+
+      manager.reload("en_US");
+
+      assertEquals("&ePrevious Page", manager.getIfPresent("zaminshop_previous_page"));
+      assertEquals("&7Click here to return", manager.getIfPresent("zaminshop_button_go_back_lore_1"));
+      assertEquals(1, manager.getStringList("SHOP.ITEM.NOACCESS.LORE").size());
+      assertEquals("&cYou do not have permission to use this item.", manager.getStringList("SHOP.ITEM.NOACCESS.LORE").get(0));
+   }
+
    private ZaminShopPlugin mockPlugin() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());
@@ -89,6 +102,22 @@ class LanguageManagerTest {
             return null;
          }
 
+         return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
+      });
+      return plugin;
+   }
+
+   private ZaminShopPlugin mockPluginWithCanonicalGuiKeys() {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());
+      when(plugin.getLogger()).thenReturn(Logger.getLogger("ZaminShopTest"));
+      when(plugin.getResource(anyString())).thenAnswer((invocation) -> {
+         String path = invocation.getArgument(0);
+         if (!"lang/en_US.yml".equals(path)) {
+            return null;
+         }
+
+         String content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\nGUI:\n  ACCESS:\n    ITEM_NOACCESS:\n      LORE:\n        - \"&cYou do not have permission to use this item.\"\n  NAVIGATION:\n    PREVIOUS: \"&ePrevious Page\"\n  BUTTONS:\n    GO_BACK:\n      LORE:\n        - \"&7Click here to return\"\n        - \"&7to the shop directory\"\n";
          return new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8));
       });
       return plugin;

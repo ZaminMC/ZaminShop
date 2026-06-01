@@ -116,6 +116,9 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("CRACKED_STONE_BRICKS", "SMOOTH_BRICK:2");
       this.registerLegacyAlias("CHISELED_STONE_BRICKS", "SMOOTH_BRICK:3");
       this.registerLegacyAlias("GRASS_BLOCK", "GRASS");
+      this.registerLegacyAlias("COBWEB", "WEB");
+      this.registerLegacyAlias("LILY_PAD", "WATER_LILY");
+      this.registerLegacyAlias("FERN", "LONG_GRASS:2");
       this.registerLegacyAlias("RED_SAND", "SAND:1");
       this.registerLegacyAlias("GRANITE", "STONE:1");
       this.registerLegacyAlias("POLISHED_GRANITE", "STONE:2");
@@ -147,6 +150,12 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("WOODEN_HOE", "WOOD_HOE");
       this.registerLegacyAlias("GOLDEN_HOE", "GOLD_HOE");
       this.registerLegacyAlias("OAK_SAPLING", "SAPLING:0");
+      this.registerLegacyAlias("OAK_PLANKS", "WOOD:0");
+      this.registerLegacyAlias("SPRUCE_PLANKS", "WOOD:1");
+      this.registerLegacyAlias("BIRCH_PLANKS", "WOOD:2");
+      this.registerLegacyAlias("JUNGLE_PLANKS", "WOOD:3");
+      this.registerLegacyAlias("ACACIA_PLANKS", "WOOD:4");
+      this.registerLegacyAlias("DARK_OAK_PLANKS", "WOOD:5");
       this.registerLegacyAlias("SPRUCE_SAPLING", "SAPLING:1");
       this.registerLegacyAlias("BIRCH_SAPLING", "SAPLING:2");
       this.registerLegacyAlias("JUNGLE_SAPLING", "SAPLING:3");
@@ -164,6 +173,13 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("JUNGLE_LEAVES", "LEAVES:3");
       this.registerLegacyAlias("ACACIA_LEAVES", "LEAVES_2:0");
       this.registerLegacyAlias("DARK_OAK_LEAVES", "LEAVES_2:1");
+      this.registerLegacyAlias("OAK_STAIRS", "WOOD_STAIRS");
+      this.registerLegacyAlias("OAK_FENCE", "FENCE");
+      this.registerLegacyAlias("OAK_FENCE_GATE", "FENCE_GATE");
+      this.registerLegacyAlias("OAK_DOOR", "WOOD_DOOR");
+      this.registerLegacyAlias("OAK_TRAPDOOR", "TRAP_DOOR");
+      this.registerLegacyAlias("OAK_PRESSURE_PLATE", "WOOD_PLATE");
+      this.registerLegacyAlias("OAK_BUTTON", "WOOD_BUTTON");
       this.registerLegacyAlias("DANDELION", "YELLOW_FLOWER:0");
       this.registerLegacyAlias("POPPY", "RED_ROSE:0");
       this.registerLegacyAlias("BLUE_ORCHID", "RED_ROSE:1");
@@ -212,7 +228,16 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("SMOOTH_BRICK", 2, "CRACKED_STONE_BRICKS");
       this.registerModernAlias("SMOOTH_BRICK", 3, "CHISELED_STONE_BRICKS");
       this.registerModernAlias("GRASS", 0, "GRASS_BLOCK");
+      this.registerModernAlias("WEB", 0, "COBWEB");
+      this.registerModernAlias("WATER_LILY", 0, "LILY_PAD");
+      this.registerModernAlias("LONG_GRASS", 2, "FERN");
       this.registerModernAlias("SAND", 1, "RED_SAND");
+      this.registerModernAlias("WOOD", 0, "OAK_PLANKS");
+      this.registerModernAlias("WOOD", 1, "SPRUCE_PLANKS");
+      this.registerModernAlias("WOOD", 2, "BIRCH_PLANKS");
+      this.registerModernAlias("WOOD", 3, "JUNGLE_PLANKS");
+      this.registerModernAlias("WOOD", 4, "ACACIA_PLANKS");
+      this.registerModernAlias("WOOD", 5, "DARK_OAK_PLANKS");
       this.registerModernAlias("STONE", 1, "GRANITE");
       this.registerModernAlias("STONE", 2, "POLISHED_GRANITE");
       this.registerModernAlias("STONE", 3, "DIORITE");
@@ -242,6 +267,13 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("LEAVES", 3, "JUNGLE_LEAVES");
       this.registerModernAlias("LEAVES_2", 0, "ACACIA_LEAVES");
       this.registerModernAlias("LEAVES_2", 1, "DARK_OAK_LEAVES");
+      this.registerModernAlias("WOOD_STAIRS", 0, "OAK_STAIRS");
+      this.registerModernAlias("FENCE", 0, "OAK_FENCE");
+      this.registerModernAlias("FENCE_GATE", 0, "OAK_FENCE_GATE");
+      this.registerModernAlias("WOOD_DOOR", 0, "OAK_DOOR");
+      this.registerModernAlias("TRAP_DOOR", 0, "OAK_TRAPDOOR");
+      this.registerModernAlias("WOOD_PLATE", 0, "OAK_PRESSURE_PLATE");
+      this.registerModernAlias("WOOD_BUTTON", 0, "OAK_BUTTON");
       this.registerModernAlias("YELLOW_FLOWER", 0, "DANDELION");
       this.registerModernAlias("RED_ROSE", 0, "POPPY");
       this.registerModernAlias("RED_ROSE", 1, "BLUE_ORCHID");
@@ -315,6 +347,7 @@ final class MaterialAliasRegistry {
       this.registerColorFamily("STAINED_CLAY", "TERRACOTTA");
       this.registerColorFamily("CARPET", "CARPET");
       this.registerStainedClayAliases();
+      this.registerColoredTerracottaAliases();
       this.registerDyeAliases();
    }
 
@@ -348,6 +381,12 @@ final class MaterialAliasRegistry {
     private void registerStainedClayAliases() {
       for(int index = 0; index < COLOR_ORDER.length; ++index) {
          this.registerLegacyAlias(COLOR_ORDER[index] + "_STAINED_CLAY", "STAINED_CLAY:" + index);
+      }
+   }
+
+   private void registerColoredTerracottaAliases() {
+      for(int index = 0; index < COLOR_ORDER.length; ++index) {
+         this.registerLegacyAlias(COLOR_ORDER[index] + "_TERRACOTTA", "STAINED_CLAY:" + index);
       }
    }
 

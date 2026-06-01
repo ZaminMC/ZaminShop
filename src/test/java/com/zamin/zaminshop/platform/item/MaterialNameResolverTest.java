@@ -18,6 +18,15 @@ class MaterialNameResolverTest {
       assertEquals("LEAVES:2", MaterialNameResolver.describeLegacyAlias("BIRCH_LEAVES"));
       assertEquals("LEAVES_2:0", MaterialNameResolver.describeLegacyAlias("ACACIA_LEAVES"));
       assertEquals("LEAVES_2:1", MaterialNameResolver.describeLegacyAlias("DARK_OAK_LEAVES"));
+      assertEquals("WOOD:0", MaterialNameResolver.describeLegacyAlias("OAK_PLANKS"));
+      assertEquals("WOOD:5", MaterialNameResolver.describeLegacyAlias("DARK_OAK_PLANKS"));
+      assertEquals("WOOD_STAIRS", MaterialNameResolver.describeLegacyAlias("OAK_STAIRS"));
+      assertEquals("FENCE", MaterialNameResolver.describeLegacyAlias("OAK_FENCE"));
+      assertEquals("FENCE_GATE", MaterialNameResolver.describeLegacyAlias("OAK_FENCE_GATE"));
+      assertEquals("WOOD_DOOR", MaterialNameResolver.describeLegacyAlias("OAK_DOOR"));
+      assertEquals("TRAP_DOOR", MaterialNameResolver.describeLegacyAlias("OAK_TRAPDOOR"));
+      assertEquals("WOOD_PLATE", MaterialNameResolver.describeLegacyAlias("OAK_PRESSURE_PLATE"));
+      assertEquals("WOOD_BUTTON", MaterialNameResolver.describeLegacyAlias("OAK_BUTTON"));
       assertEquals("LEASH", MaterialNameResolver.describeLegacyAlias("LEAD"));
       assertEquals("INK_SACK:7", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_DYE"));
       assertEquals("WOOL:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_WOOL"));
@@ -29,6 +38,7 @@ class MaterialNameResolverTest {
       assertEquals("STAINED_GLASS_PANE:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_STAINED_GLASS_PANE"));
       assertEquals("STAINED_CLAY:0", MaterialNameResolver.describeLegacyAlias("WHITE_STAINED_CLAY"));
       assertEquals("STAINED_CLAY:15", MaterialNameResolver.describeLegacyAlias("BLACK_STAINED_CLAY"));
+      assertEquals("STAINED_CLAY:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_TERRACOTTA"));
    }
 
    @Test
@@ -43,6 +53,9 @@ class MaterialNameResolverTest {
       assertEquals("CAULDRON_ITEM", MaterialNameResolver.describeLegacyAlias("CAULDRON"));
       assertEquals("REDSTONE_TORCH_ON", MaterialNameResolver.describeLegacyAlias("REDSTONE_TORCH"));
       assertEquals("HARD_CLAY", MaterialNameResolver.describeLegacyAlias("HARDENED_CLAY"));
+      assertEquals("WEB", MaterialNameResolver.describeLegacyAlias("COBWEB"));
+      assertEquals("WATER_LILY", MaterialNameResolver.describeLegacyAlias("LILY_PAD"));
+      assertEquals("LONG_GRASS:2", MaterialNameResolver.describeLegacyAlias("FERN"));
       assertEquals("GOLDEN_APPLE:1", MaterialNameResolver.describeLegacyAlias("ENCHANTED_GOLDEN_APPLE"));
       assertEquals("MUSHROOM_SOUP", MaterialNameResolver.describeLegacyAlias("MUSHROOM_STEW"));
       assertEquals("COOKED_FISH:0", MaterialNameResolver.describeLegacyAlias("COOKED_COD"));

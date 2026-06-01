@@ -24,7 +24,7 @@ public final class ConfiguredItemCompiler {
          item.set("damage", PlaceholderUtils.apply(player, itemSpec.getDamage(), placeholders));
          item.set("quantity", ConfiguredItemNormalizer.resolveAmount(sourceSection, player, placeholders, itemSpec.getQuantity()));
          item.set("name", itemSpec.getName());
-         return ItemUtils.loadItemStackFromConfig(yaml, "item");
+         return ItemUtils.loadItemStackFromSection(item, sourceSection.getCurrentPath());
       }
    }
 
@@ -33,6 +33,6 @@ public final class ConfiguredItemCompiler {
       ConfigurationSection item = yaml.createSection("item");
       ConfiguredItemNormalizer.normalizeInto(item, sourceSection, player, placeholders);
       ConfiguredStaticMenu.configureMaterial(item, resolvedMaterial);
-      return ItemUtils.loadItemStackFromConfig(yaml, "item");
+      return ItemUtils.loadItemStackFromSection(item, sourceSection == null ? "item" : sourceSection.getCurrentPath());
    }
 }

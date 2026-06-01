@@ -29,22 +29,17 @@ public final class PlaceholderUtils {
          return null;
       } else {
          String output = replaceBuiltInPlayerPlaceholders(player, input);
-         if (placeholders != null && !placeholders.isEmpty()) {
-            output = replaceMappedPlaceholders(output, placeholders);
+         boolean hasMappedPlaceholders = placeholders != null && !placeholders.isEmpty();
+
+         for(int pass = 0; pass < 2; ++pass) {
+            if (hasMappedPlaceholders) {
+               output = replaceMappedPlaceholders(output, placeholders);
+            }
+
+            output = replaceLanguagePlaceholders(output);
+            output = replaceInternalDynamicPlaceholders(player, output);
          }
 
-         output = replaceLanguagePlaceholders(output);
-         if (placeholders != null && !placeholders.isEmpty()) {
-            output = replaceMappedPlaceholders(output, placeholders);
-         }
-
-         output = replaceInternalDynamicPlaceholders(player, output);
-         output = replaceLanguagePlaceholders(output);
-         if (placeholders != null && !placeholders.isEmpty()) {
-            output = replaceMappedPlaceholders(output, placeholders);
-         }
-
-         output = replaceInternalDynamicPlaceholders(player, output);
          return applyPlaceholderApi(player, output);
       }
    }

@@ -1,13 +1,12 @@
 package com.zamin.zaminshop.gui.sell;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
+import com.zamin.zaminshop.gui.menu.ConfiguredItemRenderer;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
-import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
-import com.zamin.zaminshop.platform.item.ItemStackCompiler;
+import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.ChatUtils;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -211,18 +210,19 @@ public class SellGuiConfig {
    }
 
    private static ItemStack compileItem(ConfigurationSection section, String path) {
-      ItemStack itemStack = new ItemStack(Material.STONE);
       try {
-         itemStack = (new ItemStackCompiler((new ServerCapabilityDetector()).detect())).compile(CanonicalItemSpec.fromConfig(section), path).getItemStack();
+         return ItemUtils.loadItemStackFromSection(section, path);
       } catch (RuntimeException exception) {
          throw new ItemLoadException(exception.getMessage());
       }
-
-      return itemStack;
    }
 
    private static ItemStack compileItem(ZMenuItemDefinition definition) {
-      return (new ItemStackCompiler((new ServerCapabilityDetector()).detect())).compile(definition.getItemSpec(), definition.getSourceSection() == null ? definition.getId() : definition.getSourceSection().getCurrentPath()).getItemStack();
+      try {
+         return ConfiguredItemRenderer.render(null, definition.getSourceSection(), definition.getItemSpec(), Collections.emptyMap());
+      } catch (RuntimeException exception) {
+         throw new ItemLoadException(exception.getMessage());
+      }
    }
 
    private static Map<String, List<String>> loadClickActions(ConfigurationSection section) {

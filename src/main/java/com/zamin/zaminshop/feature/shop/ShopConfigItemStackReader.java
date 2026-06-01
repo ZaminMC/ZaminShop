@@ -12,7 +12,7 @@ final class ShopConfigItemStackReader {
 
    static ItemStack load(ConfigurationSection section) {
       if (section.isConfigurationSection("item")) {
-         return ItemUtils.loadItemStackFromConfig(section, "item");
+         return ItemUtils.loadItemStackFromSection(section.getConfigurationSection("item"), section.getCurrentPath() + ".item");
       }
 
       YamlConfiguration yaml = new YamlConfiguration();
@@ -26,7 +26,7 @@ final class ShopConfigItemStackReader {
       item.set("quantity", section.getInt("amount", section.getInt("quantity", 1)));
       item.set("name", readString(section, "display-name", "display_name", "name"));
 
-      return ItemUtils.loadItemStackFromConfig(yaml, "item");
+      return ItemUtils.loadItemStackFromSection(item, section.getCurrentPath());
    }
 
    private static String readString(ConfigurationSection section, String... keys) {

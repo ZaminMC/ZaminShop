@@ -21,6 +21,7 @@ import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.CompiledItemStack;
 import com.zamin.zaminshop.platform.item.ItemStackCompiler;
+import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.item.ResolvedMaterial;
 import java.lang.reflect.InvocationTargetException;
@@ -88,14 +89,20 @@ public final class ItemStackFactory {
 
    public static ItemStack loadItemStackFromConfig(ConfigurationSection rootConfig, String path) {
       ConfigurationSection itemConfig = path.isEmpty() ? rootConfig : rootConfig.getConfigurationSection(path);
+      return loadItemStackFromSection(itemConfig, path);
+   }
+
+   public static ItemStack loadItemStackFromSection(ConfigurationSection itemConfig, String path) {
       if (itemConfig == null) {
          throw new MissingItemDefinitionException();
       }
 
+      ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
+      new VersionedItemFeatureSupport(capabilities).warnRuntimeUnsupportedFeatures(ZaminShopPlugin.getInstance(), itemConfig, path);
       int quantity = Math.max(1, itemConfig.getInt("quantity", 1));
       ItemStack itemStack = ZaminShopPlugin.getInstance().getItemManager().loadItem(itemConfig);
       if (itemStack == null) {
-         itemStack = compileCanonicalItem(itemConfig, quantity);
+         itemStack = compileCanonicalItem(itemConfig, quantity, capabilities);
       } else {
          itemStack.setAmount(quantity);
       }
@@ -121,7 +128,7 @@ public final class ItemStackFactory {
       return applyArmorTrim(itemConfig, itemStack);
    }
 
-   private static ItemStack compileCanonicalItem(ConfigurationSection itemConfig, int quantity) {
+   private static ItemStack compileCanonicalItem(ConfigurationSection itemConfig, int quantity, ServerCapabilities capabilities) {
       CanonicalItemSpec spec = CanonicalItemSpec.fromConfig(itemConfig);
       if (quantity != spec.getQuantity()) {
          spec = new CanonicalItemSpec(
@@ -135,7 +142,6 @@ public final class ItemStackFactory {
                spec.getCustomModelData());
       }
 
-      ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
       CompiledItemStack compiledItem = new ItemStackCompiler(capabilities).compile(spec, itemConfig.getCurrentPath());
       ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
       if (plugin != null) {

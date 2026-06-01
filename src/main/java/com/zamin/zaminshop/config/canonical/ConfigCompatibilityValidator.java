@@ -5,6 +5,7 @@ import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
+import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.gui.sell.SellGuiConfig;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,10 +20,12 @@ import org.bukkit.configuration.ConfigurationSection;
 public class ConfigCompatibilityValidator {
    private final ZaminShopPlugin main;
    private final ServerCapabilities capabilities;
+   private final VersionedItemFeatureSupport itemFeatureSupport;
 
    public ConfigCompatibilityValidator(ZaminShopPlugin main, ServerCapabilities capabilities) {
       this.main = main;
       this.capabilities = capabilities;
+      this.itemFeatureSupport = new VersionedItemFeatureSupport(capabilities);
    }
 
    public ConfigCompatibilityReport validate() {
@@ -106,6 +109,10 @@ public class ConfigCompatibilityValidator {
 
    private void scanSection(String path, ConfigurationSection section, ConfigCompatibilityReport report) {
       this.validateTitle(path, section, report);
+      for(CompatibilityWarning warning : this.itemFeatureSupport.inspect(section, path)) {
+         report.warn(warning.getPath(), warning.getMessage());
+      }
+
       for(String key : section.getKeys(false)) {
          String childPath = path + "." + key;
          if (section.isConfigurationSection(key)) {

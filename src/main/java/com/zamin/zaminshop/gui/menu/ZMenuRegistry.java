@@ -35,6 +35,7 @@ public class ZMenuRegistry {
    }
 
    public static ZMenuRegistry load(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry) {
+      ConfiguredItemRenderer.clearStaticCache();
       ZMenuLoader loader = new ZMenuLoader();
       MenuSchemaValidator validator = new MenuSchemaValidator();
       Map<String, ZMenuDefinition> definitions = new LinkedHashMap<>();

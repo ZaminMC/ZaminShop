@@ -25,6 +25,10 @@ public final class ItemUtils {
         return ItemStackFactory.loadItemStackFromConfig(rootConfig, path);
     }
 
+    public static ItemStack loadItemStackFromSection(ConfigurationSection itemConfig, String path) {
+        return ItemStackFactory.loadItemStackFromSection(itemConfig, path);
+    }
+
     public static ItemStack applyViewerPlaceholders(Player player, ItemStack itemStack) {
         return ItemDisplayFormatter.applyViewerPlaceholders(player, itemStack);
     }

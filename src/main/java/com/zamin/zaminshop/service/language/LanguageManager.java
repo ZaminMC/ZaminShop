@@ -99,20 +99,16 @@ public class LanguageManager {
       }
 
       Language selected = this.selectedLanguage;
-      if (selected != null) {
-         String value = selected.get(normalizedKey);
-         if (value != null) {
-            return value;
-         }
+      String value = this.resolveStringValue(selected, normalizedKey);
+      if (value != null) {
+         return value;
       }
 
       Language fallback = this.fallbackLanguage;
-      if (fallback != null) {
-         String value = fallback.get(normalizedKey);
-         if (value != null) {
-            this.warnMissingKeyOnce(normalizedKey, selected);
-            return value;
-         }
+      value = this.resolveStringValue(fallback, normalizedKey);
+      if (value != null) {
+         this.warnMissingKeyOnce(normalizedKey, selected);
+         return value;
       }
 
       this.warnMissingKeyOnce(normalizedKey, selected);
@@ -139,15 +135,13 @@ public class LanguageManager {
       }
 
       Language selected = this.selectedLanguage;
-      if (selected != null) {
-         String value = selected.get(normalizedKey);
-         if (value != null) {
-            return value;
-         }
+      String value = this.resolveStringValue(selected, normalizedKey);
+      if (value != null) {
+         return value;
       }
 
       Language fallback = this.fallbackLanguage;
-      return fallback == null ? null : fallback.get(normalizedKey);
+      return this.resolveStringValue(fallback, normalizedKey);
    }
 
    public List<String> getStringList(String key) {
@@ -157,20 +151,16 @@ public class LanguageManager {
       }
 
       Language selected = this.selectedLanguage;
-      if (selected != null) {
-         List<String> value = selected.getList(normalizedKey);
-         if (value != null) {
-            return value;
-         }
+      List<String> value = this.resolveListValue(selected, normalizedKey);
+      if (value != null) {
+         return value;
       }
 
       Language fallback = this.fallbackLanguage;
-      if (fallback != null) {
-         List<String> value = fallback.getList(normalizedKey);
-         if (value != null) {
-            this.warnMissingKeyOnce(normalizedKey, selected);
-            return value;
-         }
+      value = this.resolveListValue(fallback, normalizedKey);
+      if (value != null) {
+         this.warnMissingKeyOnce(normalizedKey, selected);
+         return value;
       }
 
       this.warnMissingKeyOnce(normalizedKey, selected);
@@ -256,6 +246,17 @@ public class LanguageManager {
       values.put("LANGUAGE.CODE", DEFAULT_LANGUAGE);
       values.put("LANGUAGE.NAME", "English");
       values.put("LANGUAGE.AUTHOR", "Zamin");
+      values.put("GUI.NAVIGATION.PREVIOUS", "&ePrevious Page");
+      values.put("GUI.NAVIGATION.NEXT", "&eNext Page");
+      values.put("GUI.NAVIGATION.BACK", "&aBack");
+      values.put("GUI.BUTTONS.PREVIOUS_PAGE", "&e&lPrevious page");
+      values.put("GUI.BUTTONS.NEXT_PAGE", "&e&lNext page");
+      values.put("GUI.BUTTONS.GO_BACK.NAME", "&c&lGo back to categories");
+      values.put("GUI.LORE.ITEM.BUY_PRICE", "&7Buy price: &c%buy%");
+      values.put("GUI.LORE.ITEM.SELL_PRICE", "&7Sell price: &a%sell%");
+      values.put("GUI.LORE.BUY_MENU.PRICE", "&7Buy price: &c%buy%");
+      values.put("GUI.LORE.SELL_MENU.PRICE", "&7Sell price: &a%sell%");
+      values.put("GUI.LORE.SELL_MENU.SELL_ALL_PRICE", "&7Sell all for: &a%sell%");
       Map<String, List<String>> lists = this.createDefaultLists();
       for(Lang entry : Lang.values()) {
          values.put(entry.getPath(), entry.getDefaultValue());
@@ -375,6 +376,47 @@ public class LanguageManager {
       }
    }
 
+   private String resolveStringValue(Language language, String key) {
+      if (language == null) {
+         return null;
+      }
+
+      String directValue = language.get(key);
+      if (directValue != null) {
+         return directValue;
+      }
+
+      String aliasKey = LanguageKeyAliases.resolveStringKey(key);
+      if (aliasKey != null) {
+         String aliasValue = language.get(aliasKey);
+         if (aliasValue != null) {
+            return aliasValue;
+         }
+      }
+
+      LanguageKeyAliases.IndexedListAlias indexedAlias = LanguageKeyAliases.resolveIndexedListKey(key);
+      if (indexedAlias == null) {
+         return null;
+      }
+
+      List<String> lines = language.getList(indexedAlias.getListKey());
+      return lines != null && indexedAlias.getIndex() >= 0 && indexedAlias.getIndex() < lines.size() ? lines.get(indexedAlias.getIndex()) : null;
+   }
+
+   private List<String> resolveListValue(Language language, String key) {
+      if (language == null) {
+         return null;
+      }
+
+      List<String> directValue = language.getList(key);
+      if (directValue != null) {
+         return directValue;
+      }
+
+      String aliasKey = LanguageKeyAliases.resolveListKey(key);
+      return aliasKey == null ? null : language.getList(aliasKey);
+   }
+
    private void warnDuplicateKeys(File file) {
       Set<String> seen = new LinkedHashSet<>();
       Set<String> warned = new LinkedHashSet<>();
@@ -429,7 +471,8 @@ public class LanguageManager {
       lists.put("HELP.FOOTER", java.util.Arrays.asList("&a--------------------"));
       lists.put("HELP.PLAYER", java.util.Arrays.asList("/shop :: Open shop menu", "/shop help :: Show player help", "/shop favorite :: Open favorites", "/shop recent :: Open recent transactions", "/shop search <item> :: Search shop items", "/shop sell :: Open the sell GUI"));
       lists.put("HELP.ADMIN", java.util.Arrays.asList("/zaminshop help :: Show admin help", "/zaminshop reload :: Reload plugin", "/zaminshop validate :: Validate shops", "/zaminshop risk list :: List economy risks", "/zaminshop language :: Manage languages"));
-      lists.put("SHOP.ITEM.NOACCESS.LORE", java.util.Arrays.asList("&cYou do not have permission to use this item."));
+      lists.put("GUI.ACCESS.ITEM_NOACCESS.LORE", java.util.Arrays.asList("&cYou do not have permission to use this item."));
+      lists.put("GUI.BUTTONS.GO_BACK.LORE", java.util.Arrays.asList("&7Click here to return", "&7to the shop directory"));
       return lists;
    }
 

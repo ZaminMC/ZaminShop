@@ -169,14 +169,42 @@ MSG.ITEM.SOLDALLFREE: "Removed all matching &a%item%&f (&a%amount% total&f)."
 MSG.SELL.LIMIT.REACHED: "You reached the %period% sell limit for this item. Remaining money: &c%remaining_money%&f, remaining items: &c%remaining_items%&f."
 MSG.SUSPICIOUS.SELL.BLOCKED: "Selling is temporarily blocked due to suspicious activity checks. Please wait and try again."
 MSG.ITEM.NOACCESS: "You are not allowed to use this item."
-SHOP.ITEM.NOACCESS.LORE:
-  - "&cYou do not have permission to use this item."
 WARN.COMMAND.PACK.DUPLICATE: "Warning: command '%command%' is already mapped to shop pack '%existing%'. Shop pack '%target%' will not claim it."
 WARN.COMMAND.SHOP.DUPLICATE: "Warning: command '%command%' is already mapped to shop '%existing%'. Shop '%target%' will not claim it."
 WARN.COMMAND.SHOP.SUB.DUPLICATE: "Warning: command '%command%' is already mapped to shop '%existing%'. Shop '%target%' will not claim it."
 WARN.COMMAND.ROOT.DUPLICATE: "Warning: command '%command%' is already registered by %existing%. Skipping duplicate registration from %target%."
 WARN.COMMAND.ROOT.CONFLICT: "Warning: open command '%command%' is already registered by another command source. Skipping dynamic registration for %target%."
 WARN.COMMAND.ROOT.FALLBACK: "Warning: open command '%command%' is already registered by another command source. Registered fallback alias '/zaminshop:%command%' for %target%."
+
+# -----------------------------------------------------------------------------
+# GUI access / navigation / lore
+# -----------------------------------------------------------------------------
+GUI:
+  ACCESS:
+    ITEM_NOACCESS:
+      LORE:
+        - "&cYou do not have permission to use this item."
+  NAVIGATION:
+    PREVIOUS: "&ePrevious Page"
+    NEXT: "&eNext Page"
+    BACK: "&aBack"
+  BUTTONS:
+    PREVIOUS_PAGE: "&e&lPrevious page"
+    NEXT_PAGE: "&e&lNext page"
+    GO_BACK:
+      NAME: "&c&lGo back to categories"
+      LORE:
+        - "&7Click here to return"
+        - "&7to the shop directory"
+  LORE:
+    ITEM:
+      BUY_PRICE: "&7Buy price: &c%buy%"
+      SELL_PRICE: "&7Sell price: &a%sell%"
+    BUY_MENU:
+      PRICE: "&7Buy price: &c%buy%"
+    SELL_MENU:
+      PRICE: "&7Sell price: &a%sell%"
+      SELL_ALL_PRICE: "&7Sell all for: &a%sell%"
 
 # -----------------------------------------------------------------------------
 # Enchantments
@@ -334,18 +362,6 @@ zaminshop_recent_empty_lore_1: "&7Items you recently interact with"
 zaminshop_recent_empty_lore_2: "&7will appear here."
 
 # -----------------------------------------------------------------------------
-# Navigation buttons
-# -----------------------------------------------------------------------------
-zaminshop_previous_page: "&ePrevious Page"
-zaminshop_next_page: "&eNext Page"
-zaminshop_back: "&aBack"
-zaminshop_button_go_back: "&c&lGo back to categories"
-zaminshop_button_go_back_lore_1: "&7Click here to return"
-zaminshop_button_go_back_lore_2: "&7to the shop directory"
-zaminshop_button_previous_page: "&e&lPrevious page"
-zaminshop_button_next_page: "&e&lNext page"
-
-# -----------------------------------------------------------------------------
 # Sort controls
 # -----------------------------------------------------------------------------
 zaminshop_sort_recent: "&eSort: Recently Favorited"
@@ -372,12 +388,7 @@ zaminshop_sort_useful_lore_1: "&7Prioritizes useful/common items."
 # -----------------------------------------------------------------------------
 # Shop item lore
 # -----------------------------------------------------------------------------
-zaminshop_lore_item_buy_price: "&7Buy price: &c%buy%"
-zaminshop_lore_item_sell_price: "&7Sell price: &a%sell%"
 zaminshop_lore_item_mmb_sell_all: "&9Click with MMB to sell all"
-zaminshop_lore_buy_gui_price: "&7Buy price: &c%buy%"
-zaminshop_lore_sell_gui_price: "&7Sell price: &a%sell%"
-zaminshop_lore_sell_all_gui_price: "&7Sell all for: &a%sell%"
 zaminshop_lore_permission_buy_price: "&7Buy price: &c%buy%"
 zaminshop_lore_enchantment_buy_price: "&7Buy price: &c%buy%"
 zaminshop_lore_command_buy_price: "&7Buy price: &c%buy%"
