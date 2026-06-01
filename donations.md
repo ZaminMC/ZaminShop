@@ -25,11 +25,18 @@ Thank you to everyone who has supported my work.
 ## Bank Details
 
 **Account Name:** ABDULLAH
+
 **Bank:** HBL
+
 **Branch:** Kotri City
+
 **Account Number:** 16697902669003
+
 **IBAN:** PK90HABB0016697902669003
+
 **SWIFT/BIC:** HABBPKKA
 
+
 Thank you for your support ❤️
+
 *If it requires a phone number, please message me on Discord: "Abasing"*.
