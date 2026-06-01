@@ -97,42 +97,15 @@ public class AmountSelectorMenu extends MenuSession {
       }
 
       Inventory inventory = (new AmountSelectorMenuInventoryHolder(settings.getRows() * 9, inventoryTitle)).getInventory();
-      this.renderConfiguredStaticItems(settings, inventory);
-      this.renderButtonIfAllowed(settings.getButton("confirm"), inventory);
-      this.renderButtonIfAllowed(settings.getButton("cancel"), inventory);
-      if (this.actionType == ShopManager.ShopAction.BUY && (this.shopItem.getType() == ShopItemType.ITEM || this.shopItem.getType() == ShopItemType.COMMAND)) {
-         if (Settings.enableBuyMoreGUI && this.shopItem.isEnableBuyMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.buymore")) {
-            this.renderButtonIfAllowed(settings.getButton("buyMore"), inventory);
-         }
-      } else if (this.actionType == ShopManager.ShopAction.SELL && this.shopItem.getType() != ShopItemType.COMMAND) {
-         if (Settings.enableSellMoreGUI && this.shopItem.isEnableSellMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.sellmore")) {
-            this.renderButtonIfAllowed(settings.getButton("sellMore"), inventory);
-         }
-
-         if (Settings.enableSellGUISellAll && this.shop.isEnableSellGUISellAll()) {
-            this.renderButtonIfAllowed(settings.getButton("sellAll"), inventory);
-         }
-      }
-
-      inventory.setItem(settings.getItemSlot(), this.itemStack.clone());
-
-      for(int slot = 0; slot < inventory.getSize(); ++slot) {
-         if (inventory.getItem(slot) == null || inventory.getItem(slot).getType() == Material.AIR) {
-            inventory.setItem(slot, settings.getFillItem().clone());
-         }
-      }
-
       this.setInventory(inventory);
-      this.handleAmountChange(this.getItemAmount());
+      this.rebuildInventoryLayout();
    }
 
    public void setItemAmount(PlayerData playerData, int amount) {
       playerData.setLastGuiClick(System.currentTimeMillis());
       this.itemStack = this.itemStack.clone();
       this.itemStack.setAmount(amount);
-      ItemStack displayedItem = this.itemStack.clone();
-      this.inventory.setItem(Settings.amountSelectionGUISettings.getItemSlot(), displayedItem);
-      this.handleAmountChange(amount);
+      this.rebuildInventoryLayout();
       this.player.updateInventory();
    }
 
@@ -149,59 +122,62 @@ public class AmountSelectorMenu extends MenuSession {
       return this.itemStack.getAmount();
    }
 
+   private void rebuildInventoryLayout() {
+      if (this.inventory == null) {
+         return;
+      }
+
+      this.inventory.clear();
+      MenuWithItemSettings settings = Settings.amountSelectionGUISettings;
+      this.renderConfiguredStaticItems(settings, this.inventory);
+      this.renderPersistentButtons(settings, this.inventory);
+      this.inventory.setItem(settings.getItemSlot(), this.itemStack.clone());
+
+      for(int slot = 0; slot < this.inventory.getSize(); ++slot) {
+         if (this.inventory.getItem(slot) == null || this.inventory.getItem(slot).getType() == Material.AIR) {
+            this.inventory.setItem(slot, settings.getFillItem().clone());
+         }
+      }
+
+      this.renderDynamicAmountButtons(this.getItemAmount(), this.getMaxStackSize());
+      this.handleAmountChange(this.getItemAmount());
+   }
+
+   private void renderPersistentButtons(MenuWithItemSettings settings, Inventory inventory) {
+      this.renderButtonIfAllowed(settings.getButton("confirm"), inventory);
+      this.renderButtonIfAllowed(settings.getButton("cancel"), inventory);
+      if (this.actionType == ShopManager.ShopAction.BUY && (this.shopItem.getType() == ShopItemType.ITEM || this.shopItem.getType() == ShopItemType.COMMAND)) {
+         if (Settings.enableBuyMoreGUI && this.shopItem.isEnableBuyMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.buymore")) {
+            this.renderButtonIfAllowed(settings.getButton("buyMore"), inventory);
+         }
+      } else if (this.actionType == ShopManager.ShopAction.SELL && this.shopItem.getType() != ShopItemType.COMMAND) {
+         if (Settings.enableSellMoreGUI && this.shopItem.isEnableSellMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.sellmore")) {
+            this.renderButtonIfAllowed(settings.getButton("sellMore"), inventory);
+         }
+
+         if (Settings.enableSellGUISellAll && this.shop.isEnableSellGUISellAll()) {
+            this.renderButtonIfAllowed(settings.getButton("sellAll"), inventory);
+         }
+      }
+   }
+
+   private void renderDynamicAmountButtons(int amount, int maxStackSize) {
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("set1"), amount > 1);
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("remove1"), amount > 1);
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("remove10"), amount > 10);
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("add1"), amount < maxStackSize);
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("add10"), amount <= maxStackSize - 10);
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("set16"), maxStackSize == 16 && amount < 16);
+      this.renderControlButton(Settings.amountSelectionGUISettings.getButton("set64"), maxStackSize == 64 && amount < 64);
+   }
+
+   private void renderControlButton(GuiButton button, boolean active) {
+      if (active && this.canRenderButton(button)) {
+         button.setInInventory(this.inventory);
+      }
+   }
+
    private void handleAmountChange(int amount) {
-      int maxStackSize = this.getMaxStackSize();
-      GuiButton set1Button = Settings.amountSelectionGUISettings.getButton("set1");
-      if (amount > 1 && this.canRenderButton(set1Button) && this.isSlotEmpty(set1Button.getSlot())) {
-         set1Button.setInInventory(this.inventory);
-      } else if (amount == 1 && !this.isSlotEmpty(set1Button.getSlot())) {
-         this.clearControlButton(set1Button);
-      }
-
-      GuiButton remove1Button = Settings.amountSelectionGUISettings.getButton("remove1");
-      if (amount > 1 && this.canRenderButton(remove1Button) && this.isSlotEmpty(remove1Button.getSlot())) {
-         remove1Button.setInInventory(this.inventory);
-      } else if (amount <= 1 && !this.isSlotEmpty(remove1Button.getSlot())) {
-         this.clearControlButton(remove1Button);
-      }
-
-      GuiButton remove10Button = Settings.amountSelectionGUISettings.getButton("remove10");
-      if (amount > 10 && this.canRenderButton(remove10Button) && this.isSlotEmpty(remove10Button.getSlot())) {
-         remove10Button.setInInventory(this.inventory);
-      } else if (amount <= 10 && !this.isSlotEmpty(remove10Button.getSlot())) {
-         this.clearControlButton(remove10Button);
-      }
-
-      GuiButton add1Button = Settings.amountSelectionGUISettings.getButton("add1");
-      if (amount < maxStackSize && this.canRenderButton(add1Button) && this.isSlotEmpty(add1Button.getSlot())) {
-         add1Button.setInInventory(this.inventory);
-      } else if (amount >= maxStackSize && !this.isSlotEmpty(add1Button.getSlot())) {
-         this.clearControlButton(add1Button);
-      }
-
-      GuiButton add10Button = Settings.amountSelectionGUISettings.getButton("add10");
-      if (amount <= maxStackSize - 10 && this.canRenderButton(add10Button) && this.isSlotEmpty(add10Button.getSlot())) {
-         add10Button.setInInventory(this.inventory);
-      } else if (amount > maxStackSize - 10 && !this.isSlotEmpty(add10Button.getSlot())) {
-         this.clearControlButton(add10Button);
-      }
-
-      GuiButton set16Button = Settings.amountSelectionGUISettings.getButton("set16");
-      GuiButton set64Button = Settings.amountSelectionGUISettings.getButton("set64");
-      if (maxStackSize == 16) {
-         if (amount < 16 && this.canRenderButton(set16Button) && this.isSlotEmpty(set16Button.getSlot())) {
-            set16Button.setInInventory(this.inventory);
-         } else if (amount == 16 && !this.isSlotEmpty(set16Button.getSlot())) {
-            this.clearControlButton(set16Button);
-         }
-      } else if (maxStackSize == 64) {
-         if (amount < 64 && this.canRenderButton(set64Button) && this.isSlotEmpty(set64Button.getSlot())) {
-            set64Button.setInInventory(this.inventory);
-         } else if (amount == 64 && !this.isSlotEmpty(set64Button.getSlot())) {
-            this.clearControlButton(set64Button);
-         }
-      }
-
       if (this.actionType == ShopManager.ShopAction.BUY || this.actionType == ShopManager.ShopAction.SELL) {
          boolean buyAction = this.actionType == ShopManager.ShopAction.BUY;
          ItemStack selectedItem = this.inventory.getItem(Settings.amountSelectionGUISettings.getItemSlot());
@@ -268,20 +244,6 @@ public class AmountSelectorMenu extends MenuSession {
       this.refreshSlotActions();
    }
 
-   private boolean isSlotEmpty(int slot) {
-      if (slot < 0) {
-         return false;
-      }
-
-      ItemStack item = this.inventory.getItem(slot);
-      if (item == null || item.getType() == Material.AIR || ItemUtils.compareItemStacks(item, Settings.amountSelectionGUISettings.getFillItem(), true, true, true, false, true)) {
-         return true;
-      }
-
-      ItemStack configuredBlank = Settings.amountSelectionGUISettings.getCustomItemsBySlot().get(slot);
-      return configuredBlank != null && ItemUtils.compareItemStacks(item, configuredBlank, true, true, true, false, true);
-   }
-
    private boolean canRenderButton(GuiButton button) {
       if (button == null) {
          return false;
@@ -301,31 +263,6 @@ public class AmountSelectorMenu extends MenuSession {
       if (this.canRenderButton(button)) {
          button.setInInventory(inventory);
       }
-   }
-
-   private void clearControlButton(GuiButton button) {
-      if (button == null) {
-         return;
-      }
-
-      for(int slot : button.getSlots()) {
-         ItemStack customItem = Settings.amountSelectionGUISettings.getCustomItemsBySlot().get(slot);
-         if (customItem != null) {
-            this.inventory.setItem(slot, this.markGuiItem(customItem.clone()));
-         } else {
-            ItemStack blank = button.getFillItem() != null ? button.getFillItem().clone() : new ItemStack(Material.AIR, 1);
-            this.inventory.setItem(slot, this.markGuiItem(blank));
-         }
-      }
-   }
-
-   private ItemStack markGuiItem(ItemStack item) {
-      if (item == null || item.getType() == Material.AIR) {
-         return item;
-      }
-
-      com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
-      return plugin != null && plugin.getGuiOwnedItemService() != null ? plugin.getGuiOwnedItemService().mark(item) : item;
    }
 
    /** @deprecated */
