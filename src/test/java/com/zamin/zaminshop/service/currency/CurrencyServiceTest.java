@@ -43,6 +43,36 @@ class CurrencyServiceTest {
    }
 
    @Test
+   void normalizeTransactionPriceRoundsBuysHalfUpToTwoDecimals() {
+      CurrencyService.CurrencyValue result = CurrencyService.normalizeTransactionPrice(25.245D, false);
+      assertTrue(result.isValid());
+      assertEquals(25.25D, result.getValue());
+
+      result = CurrencyService.normalizeTransactionPrice(13.451D, false);
+      assertTrue(result.isValid());
+      assertEquals(13.45D, result.getValue());
+
+      result = CurrencyService.normalizeTransactionPrice(24.6125D, false);
+      assertTrue(result.isValid());
+      assertEquals(24.62D, result.getValue());
+   }
+
+   @Test
+   void normalizeTransactionPriceRoundsSellsDownToTwoDecimals() {
+      CurrencyService.CurrencyValue result = CurrencyService.normalizeTransactionPrice(25.249D, true);
+      assertTrue(result.isValid());
+      assertEquals(25.24D, result.getValue());
+
+      result = CurrencyService.normalizeTransactionPrice(13.451D, true);
+      assertTrue(result.isValid());
+      assertEquals(13.45D, result.getValue());
+
+      result = CurrencyService.normalizeTransactionPrice(24.6199D, true);
+      assertTrue(result.isValid());
+      assertEquals(24.61D, result.getValue());
+   }
+
+   @Test
    void normalizeBalanceDoesNotRoundIntoAffordability() {
       CurrencyService.CurrencyValue balance = CurrencyService.normalizeBalance(14.4300000000000001D);
       CurrencyService.CurrencyValue price = CurrencyService.normalizePrice(14.44D);

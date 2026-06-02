@@ -12,6 +12,18 @@ public final class CurrencyService {
       return normalize(value, true);
    }
 
+   public static CurrencyValue normalizeTransactionPrice(double value, boolean payout) {
+      BigDecimal decimal;
+
+      try {
+         decimal = BigDecimal.valueOf(value);
+      } catch (NumberFormatException exception) {
+         return CurrencyValue.invalid("value could not be converted safely");
+      }
+
+      return normalize(value, true, resolveTransactionRoundingMode(decimal, payout), false);
+   }
+
    public static CurrencyValue normalizeBalance(double value) {
       if (!Settings.currencySafetyEnabled) {
          return CurrencyValue.valid(value);
@@ -27,6 +39,10 @@ public final class CurrencyService {
    }
 
    private static CurrencyValue normalize(double value, boolean transactionValue) {
+      return normalize(value, transactionValue, RoundingMode.HALF_UP, Settings.currencySafetyRejectPricesWithTooManyDecimals);
+   }
+
+   private static CurrencyValue normalize(double value, boolean transactionValue, RoundingMode roundingMode, boolean rejectExcessPrecision) {
       if (!Settings.currencySafetyEnabled) {
          return CurrencyValue.valid(value);
       } else if (isNegativeZero(value)) {
@@ -48,11 +64,11 @@ public final class CurrencyService {
             decimal = BigDecimal.ZERO;
          }
 
-         if (Settings.currencySafetyRejectPricesWithTooManyDecimals && decimal.scale() > Settings.currencySafetyDecimalPlaces) {
+         if (rejectExcessPrecision && decimal.scale() > Settings.currencySafetyDecimalPlaces) {
             return CurrencyValue.invalid("value has more than " + Settings.currencySafetyDecimalPlaces + " decimal places");
          }
 
-         decimal = decimal.setScale(Settings.currencySafetyDecimalPlaces, RoundingMode.HALF_UP);
+         decimal = decimal.setScale(Settings.currencySafetyDecimalPlaces, roundingMode);
          BigDecimal maximum = BigDecimal.valueOf(Settings.currencySafetyMaxTransactionValue);
          if (transactionValue && decimal.signum() > 0 && decimal.compareTo(BigDecimal.valueOf(Settings.currencySafetyMinimumTransactionValue)) < 0) {
             return CurrencyValue.invalid("value is below the minimum transaction value");
@@ -66,6 +82,15 @@ public final class CurrencyService {
 
    private static boolean isNegativeZero(double value) {
       return Double.doubleToRawLongBits(value) == Double.doubleToRawLongBits(-0.0D);
+   }
+
+   private static RoundingMode resolveTransactionRoundingMode(BigDecimal decimal, boolean payout) {
+      if (payout) {
+         return RoundingMode.DOWN;
+      }
+
+      int extraPrecision = Math.max(0, decimal.scale() - Settings.currencySafetyDecimalPlaces);
+      return extraPrecision > 1 ? RoundingMode.UP : RoundingMode.HALF_UP;
    }
 
    public static final class CurrencyValue {

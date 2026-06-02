@@ -836,7 +836,8 @@ public class ShopTransactionService {
    }
 
    private CurrencyValue normalizePrice(double price, TransactionContext context, ShopManager.ShopAction action) {
-      CurrencyValue normalized = CurrencyService.normalizePrice(Settings.parsePrice(price));
+      boolean payout = action == ShopManager.ShopAction.SELL || action == ShopManager.ShopAction.SELL_ALL;
+      CurrencyValue normalized = CurrencyService.normalizeTransactionPrice(Settings.parsePrice(price), payout);
       if (!normalized.isValid()) {
          ShopItem shopItem = context.getShopItem();
          Player player = context.getPlayer();
