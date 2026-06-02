@@ -4,13 +4,24 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
+import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
 import java.io.File;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.logging.Level;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public class MenuSettingsValidator {
@@ -45,10 +56,13 @@ public class MenuSettingsValidator {
    public MenuValidationReport buildReport() {
       MenuValidationReport report = new MenuValidationReport();
       Map<String, BConfig> builtInMenuConfigs = this.getBuiltInMenuConfigs();
+      List<ValidationSource> sources = new ArrayList<>();
       for(Map.Entry<String, BConfig> entry : builtInMenuConfigs.entrySet()) {
+         sources.add(new ValidationSource(entry.getKey(), entry.getValue().getConfig(), null));
          this.merge(report, this.schemaValidator.validate(entry.getKey(), entry.getValue().getConfig()));
       }
       for(com.zamin.zaminshop.feature.shop.ShopFileManager.ShopMenuSource source : this.main.getShopFileManager().getShopMenuSources(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport())) {
+         sources.add(new ValidationSource(source.getFileLabel(), source.getConfiguration(), source.getPack().getId()));
          this.merge(report, this.schemaValidator.validate(source.getFileLabel(), source.getConfiguration()));
       }
 
@@ -68,6 +82,7 @@ public class MenuSettingsValidator {
 
             try {
                FileConfiguration configuration = ZMenuRegistry.loadConfiguration(file);
+               sources.add(new ValidationSource("guis/" + relativePath, configuration, null));
                this.merge(report, this.schemaValidator.validate("guis/" + relativePath, configuration));
             } catch (Exception exception) {
                String message = ZMenuRegistry.describeYamlError(exception);
@@ -81,6 +96,8 @@ public class MenuSettingsValidator {
          report.addError("guis", "", "failed to scan GUI directory: " + exception.getMessage());
       }
 
+      this.validateConfiguredMenuCommands(report, sources);
+      this.validateCategoryTargets(report, sources);
       this.lastReport = report;
       return report;
    }
@@ -114,6 +131,127 @@ public class MenuSettingsValidator {
          } else {
             target.addWarning(diagnostic.getFile(), diagnostic.getLocation(), diagnostic.getMessage());
          }
+      }
+   }
+
+   private void validateConfiguredMenuCommands(MenuValidationReport report, List<ValidationSource> sources) {
+      Map<String, String> ownerByCommand = new LinkedHashMap<>();
+      for(ValidationSource source : sources) {
+         List<String> commands = this.readStringList(source.configuration, "open_command");
+         if (source.configuration.getBoolean("register_command", false) && commands.isEmpty()) {
+            report.addWarning(source.filePath, "register_command", "register_command has no effect without at least one open_command.");
+         }
+
+         for(String command : commands) {
+            String normalized = normalizeCommand(command);
+            if (normalized.isEmpty()) {
+               continue;
+            }
+
+            String existingOwner = ownerByCommand.putIfAbsent(normalized, source.filePath);
+            if (existingOwner != null && !existingOwner.equalsIgnoreCase(source.filePath)) {
+               report.addWarning(source.filePath, "open_command", "open command '" + normalized + "' is already defined by " + existingOwner + ".");
+            }
+         }
+      }
+   }
+
+   private void validateCategoryTargets(MenuValidationReport report, List<ValidationSource> sources) {
+      Map<String, Set<String>> shopsByPack = new HashMap<>();
+      Set<String> scopedShopIds = new HashSet<>();
+      for(ShopConfigSource source : this.main.getShopFileManager().getShopSources(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport())) {
+         String packId = source.getShopPackId();
+         String localId = source.getLocalShopId();
+         if (packId != null && localId != null) {
+            shopsByPack.computeIfAbsent(packId.toLowerCase(Locale.ROOT), ignored -> new LinkedHashSet<>()).add(localId.toLowerCase(Locale.ROOT));
+         }
+
+         scopedShopIds.add(source.getShopId().toLowerCase(Locale.ROOT));
+      }
+
+      for(ValidationSource source : sources) {
+         if (source.shopPackId == null) {
+            continue;
+         }
+
+         ConfigurationSection items = source.configuration.getConfigurationSection("items");
+         if (items == null) {
+            continue;
+         }
+
+         for(String itemId : items.getKeys(false)) {
+            ConfigurationSection itemSection = items.getConfigurationSection(itemId);
+            if (itemSection == null) {
+               continue;
+            }
+
+            String type = itemSection.getString("type", "");
+            if (!"SHOP_CATEGORY".equalsIgnoreCase(type)) {
+               continue;
+            }
+
+            String target = firstNonBlank(itemSection.getString("shop"), itemSection.getString("category"));
+            if (target == null) {
+               report.addWarning(source.filePath, "items." + itemId, "SHOP_CATEGORY items must define a shop or category target.");
+               continue;
+            }
+
+            if (!this.hasCategoryTarget(source.shopPackId, target, shopsByPack, scopedShopIds)) {
+               report.addWarning(source.filePath, "items." + itemId, "SHOP_CATEGORY target '" + target + "' does not match any loaded category in pack '" + source.shopPackId + "'.");
+            }
+         }
+      }
+   }
+
+   private boolean hasCategoryTarget(String shopPackId, String target, Map<String, Set<String>> shopsByPack, Set<String> scopedShopIds) {
+      String normalizedTarget = target.trim().toLowerCase(Locale.ROOT);
+      if (normalizedTarget.contains(":")) {
+         return scopedShopIds.contains(normalizedTarget);
+      }
+
+      Set<String> localIds = shopsByPack.getOrDefault(shopPackId.toLowerCase(Locale.ROOT), Collections.emptySet());
+      return localIds.contains(normalizedTarget);
+   }
+
+   private List<String> readStringList(ConfigurationSection section, String key) {
+      if (section == null || key == null) {
+         return Collections.emptyList();
+      }
+
+      if (section.isList(key)) {
+         return new ArrayList<>(section.getStringList(key));
+      }
+
+      if (section.isString(key)) {
+         return Collections.singletonList(section.getString(key));
+      }
+
+      return Collections.emptyList();
+   }
+
+   private static String normalizeCommand(String value) {
+      return value == null ? "" : value.trim().replaceFirst("^/", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+   }
+
+   private static String firstNonBlank(String... values) {
+      for(String value : values) {
+         if (value != null && !value.trim().isEmpty()) {
+            return value;
+         }
+      }
+
+      return null;
+   }
+
+   private static final class ValidationSource {
+      private final String filePath;
+      private final ConfigurationSection configuration;
+      private final String shopPackId;
+
+      private ValidationSource(String filePath, ConfigurationSection configuration, String shopPackId) {
+         this.filePath = filePath;
+         this.configuration = configuration;
+         this.shopPackId = shopPackId;
       }
    }
 }

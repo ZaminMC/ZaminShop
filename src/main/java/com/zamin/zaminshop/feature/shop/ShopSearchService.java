@@ -11,6 +11,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
@@ -18,6 +20,7 @@ import org.bukkit.entity.Player;
 public class ShopSearchService {
 
     private final ShopPermissionService permissionService;
+    private final Map<ShopItem, List<String>> searchCandidateCache = Collections.synchronizedMap(new WeakHashMap<ShopItem, List<String>>());
 
     public ShopSearchService(ShopPermissionService permissionService) {
         this.permissionService = permissionService;
@@ -71,15 +74,7 @@ public class ShopSearchService {
             return 0;
         }
 
-        List<String> candidates = new ArrayList<>();
-        Shop shop = item.getShop();
-        candidates.add(shop.getId());
-        candidates.add(shop.getName(item.getPage()));
-        candidates.add(item.getId());
-        if (item.getItem() != null && item.getItem().getType() != null) {
-            candidates.add(item.getItem().getType().name());
-        }
-
+        List<String> candidates = new ArrayList<>(this.baseCandidates(item));
         if (item.getPlaceholder() != null) {
             candidates.add(ItemUtils.formatItemName(item.getPlaceholder(), player));
         } else if (item.getItem() != null) {
@@ -156,6 +151,31 @@ public class ShopSearchService {
                 .replaceAll("[^a-z0-9 ]", " ")
                 .replaceAll("\\s+", " ")
                 .trim();
+    }
+
+    private List<String> baseCandidates(ShopItem item) {
+        return this.searchCandidateCache.computeIfAbsent(item, this::buildBaseCandidates);
+    }
+
+    private List<String> buildBaseCandidates(ShopItem item) {
+        if (item == null) {
+            return Collections.emptyList();
+        }
+
+        List<String> candidates = new ArrayList<>();
+        Shop shop = item.getShop();
+        if (shop != null) {
+            candidates.add(shop.getId());
+            candidates.add(shop.getName(item.getPage()));
+        }
+
+        candidates.add(item.getId());
+        if (item.getItem() != null && item.getItem().getType() != null) {
+            candidates.add(item.getItem().getType().name());
+            candidates.add(ItemUtils.formatItemName(item.getItem(), null));
+        }
+
+        return candidates;
     }
 
     private static final class SearchMatch {

@@ -57,7 +57,7 @@ public class LanguageManager {
       Language fallback = this.loadLanguageFile(new File(this.languageDirectory, DEFAULT_LANGUAGE + ".yml"), DEFAULT_LANGUAGE, false);
       if (fallback == null) {
          fallback = this.createEnumFallbackLanguage();
-         this.main.warning("Warning: en_US.yml could not be loaded. Built-in message defaults are active.");
+         this.main.warning(Lang.WARN_LANGUAGE_DEFAULT_LOAD_FAILED.toString());
       }
 
       Map<String, Language> loaded = new LinkedHashMap<>();
@@ -80,7 +80,7 @@ public class LanguageManager {
       String normalizedSelected = normalizeCode(selectedCode == null || selectedCode.trim().isEmpty() ? DEFAULT_LANGUAGE : selectedCode);
       Language selected = loaded.get(normalizedSelected.toLowerCase(Locale.ROOT));
       if (selected == null) {
-         this.main.warning("Warning: language '" + selectedCode + "' was not found. Falling back to " + DEFAULT_LANGUAGE + ".");
+         this.main.warning(Lang.WARN_LANGUAGE_SELECTED_MISSING.format("%language%", selectedCode));
          selected = fallback;
       }
 
@@ -224,7 +224,7 @@ public class LanguageManager {
             Files.copy(legacyFile.toPath(), targetFile.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
             this.main.info("Migrated lang.yml to lang/" + DEFAULT_LANGUAGE + ".yml.");
          } catch (IOException exception) {
-            this.main.warning("Warning: could not migrate lang.yml to lang/" + DEFAULT_LANGUAGE + ".yml. The bundled default language will be used.");
+            this.main.warning(Lang.WARN_LANGUAGE_MIGRATION_FAILED.toString());
          }
       }
    }

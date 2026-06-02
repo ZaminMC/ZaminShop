@@ -16,6 +16,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -111,7 +112,7 @@ public class RecentTransactionStorage {
                this.entriesByPlayer.put(playerId, entries);
             }
          } catch (IllegalArgumentException exception) {
-            this.main.warning("Warning: ignored invalid recent transaction entry for player key '" + uuidText + "'.");
+            this.main.warning(Lang.WARN_RECENT_INVALID_PLAYER_KEY.format("%playerKey%", uuidText));
          }
       }
    }

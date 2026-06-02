@@ -449,7 +449,7 @@ public class ZaminShopPlugin extends JavaPlugin {
                if (previousSnapshot != null && !startupPhase) {
                   this.restorePreviousSnapshot(previousSnapshot);
                   this.menuRegistry = previousMenuRegistry;
-                  this.warning("Warning: reload validation failed and the previous runtime snapshot was kept active.");
+                  this.warning(Lang.WARN_RELOAD_VALIDATION_RESTORED.toString());
                }
 
                this.startupFailed = true;
@@ -488,7 +488,7 @@ public class ZaminShopPlugin extends JavaPlugin {
                this.menuRegistry = previousMenuRegistry;
                this.startupFailed = hadStartupFailed;
                restoredPreviousSnapshot = true;
-               this.warning("Warning: reload failed and the previous runtime snapshot was restored.");
+               this.warning(Lang.WARN_RELOAD_RUNTIME_RESTORED.toString());
             } catch (Throwable restoreFailure) {
                this.getLogger().log(java.util.logging.Level.SEVERE, "Failed to restore previous runtime snapshot", restoreFailure);
             }
@@ -563,7 +563,7 @@ public class ZaminShopPlugin extends JavaPlugin {
    }
 
    private void gracefullyDisablePlugin() {
-      this.warning("Disabling ZaminShop due to startup validation failure.");
+      this.warning(Lang.WARN_STARTUP_VALIDATION_DISABLE.toString());
       Bukkit.getPluginManager().disablePlugin(this);
    }
 
@@ -586,7 +586,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       }
 
       if (normalized.contains("..")) {
-         this.warning("Invalid GUI menu path for '" + menuId + "': " + configuredPath + ". Using " + defaultPath + " instead.");
+         this.warning(Lang.WARN_GUI_INVALID_MENU_PATH.format("%menu%", menuId, "%path%", configuredPath, "%fallback%", defaultPath));
          return defaultPath;
       }
 
@@ -777,7 +777,7 @@ public class ZaminShopPlugin extends JavaPlugin {
          try {
             this.languageProvider = new LanguageLanguageUtilsProvider();
          } catch (RuntimeException | LinkageError exception) {
-            this.warning("Skipping LangUtils language provider because its API is not available: " + exception.getClass().getSimpleName());
+            this.warning(Lang.WARN_LANGUAGE_PROVIDER_UNAVAILABLE.format("%reason%", exception.getClass().getSimpleName()));
             this.languageProvider = null;
          }
       }
@@ -801,7 +801,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       if (this.enablePermissions()) {
          this.debug("Permission integration is active.");
       } else {
-         this.warning("No permissions plugin was detected; permission checks will use Bukkit defaults only.");
+         this.warning(Lang.WARN_PERMISSIONS_PROVIDER_MISSING.toString());
       }
 
    }
@@ -822,7 +822,7 @@ public class ZaminShopPlugin extends JavaPlugin {
             this.debug("PlaceholderAPI expansion registered.");
          } catch (Throwable exception) {
             this.placeholderExpansion = null;
-            this.warning("Warning: PlaceholderAPI expansion could not be registered.");
+            this.warning(Lang.WARN_PLACEHOLDER_REGISTRATION_FAILED.toString());
             this.getLogger().log(java.util.logging.Level.SEVERE, "Failed to register PlaceholderAPI expansion", exception);
          }
       }

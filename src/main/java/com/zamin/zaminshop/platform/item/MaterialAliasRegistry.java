@@ -160,8 +160,12 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("PODZOL", "DIRT:2");
       this.registerLegacyAlias("PRISMARINE_BRICKS", "PRISMARINE:1");
       this.registerLegacyAlias("DARK_PRISMARINE", "PRISMARINE:2");
+      this.registerLegacyAlias("SKELETON_SKULL", "SKULL_ITEM:0");
+      this.registerLegacyAlias("WITHER_SKELETON_SKULL", "SKULL_ITEM:1");
+      this.registerLegacyAlias("ZOMBIE_HEAD", "SKULL_ITEM:2");
       this.registerLegacyAlias("PLAYER_HEAD", "SKULL_ITEM:3");
       this.registerLegacyAlias("PLAYER_WALL_HEAD", "SKULL_ITEM:3");
+      this.registerLegacyAlias("CREEPER_HEAD", "SKULL_ITEM:4");
       this.registerLegacyAlias("GOLDEN_HELMET", "GOLD_HELMET");
       this.registerLegacyAlias("GOLDEN_CHESTPLATE", "GOLD_CHESTPLATE");
       this.registerLegacyAlias("GOLDEN_LEGGINGS", "GOLD_LEGGINGS");
@@ -252,6 +256,33 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("COOKED_COD", "COOKED_FISH:0");
       this.registerLegacyAlias("COOKED_SALMON", "COOKED_FISH:1");
       this.registerLegacyAlias("COOKED_PORKCHOP", "GRILLED_PORK");
+      this.registerSpawnEggAlias("BAT_SPAWN_EGG", 65);
+      this.registerSpawnEggAlias("BLAZE_SPAWN_EGG", 61);
+      this.registerSpawnEggAlias("CAVE_SPIDER_SPAWN_EGG", 59);
+      this.registerSpawnEggAlias("CHICKEN_SPAWN_EGG", 93);
+      this.registerSpawnEggAlias("COW_SPAWN_EGG", 92);
+      this.registerSpawnEggAlias("CREEPER_SPAWN_EGG", 50);
+      this.registerSpawnEggAlias("ENDERMAN_SPAWN_EGG", 58);
+      this.registerSpawnEggAlias("ENDERMITE_SPAWN_EGG", 67);
+      this.registerSpawnEggAlias("GHAST_SPAWN_EGG", 56);
+      this.registerSpawnEggAlias("GUARDIAN_SPAWN_EGG", 68);
+      this.registerSpawnEggAlias("HORSE_SPAWN_EGG", 100);
+      this.registerSpawnEggAlias("MAGMA_CUBE_SPAWN_EGG", 62);
+      this.registerSpawnEggAlias("MUSHROOM_COW_SPAWN_EGG", 96);
+      this.registerSpawnEggAlias("OCELOT_SPAWN_EGG", 98);
+      this.registerSpawnEggAlias("PIG_SPAWN_EGG", 90);
+      this.registerSpawnEggAlias("PIG_ZOMBIE_SPAWN_EGG", 57);
+      this.registerSpawnEggAlias("RABBIT_SPAWN_EGG", 101);
+      this.registerSpawnEggAlias("SHEEP_SPAWN_EGG", 91);
+      this.registerSpawnEggAlias("SILVERFISH_SPAWN_EGG", 60);
+      this.registerSpawnEggAlias("SKELETON_SPAWN_EGG", 51);
+      this.registerSpawnEggAlias("SLIME_SPAWN_EGG", 55);
+      this.registerSpawnEggAlias("SPIDER_SPAWN_EGG", 52);
+      this.registerSpawnEggAlias("SQUID_SPAWN_EGG", 94);
+      this.registerSpawnEggAlias("VILLAGER_SPAWN_EGG", 120);
+      this.registerSpawnEggAlias("WITCH_SPAWN_EGG", 66);
+      this.registerSpawnEggAlias("WOLF_SPAWN_EGG", 95);
+      this.registerSpawnEggAlias("ZOMBIE_SPAWN_EGG", 54);
 
       this.registerModernAlias("SMOOTH_BRICK", 0, "STONE_BRICKS");
       this.registerModernAlias("SMOOTH_BRICK", 1, "MOSSY_STONE_BRICKS");
@@ -278,7 +309,11 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("DIRT", 2, "PODZOL");
       this.registerModernAlias("PRISMARINE", 1, "PRISMARINE_BRICKS");
       this.registerModernAlias("PRISMARINE", 2, "DARK_PRISMARINE");
+      this.registerModernAlias("SKULL_ITEM", 0, "SKELETON_SKULL");
+      this.registerModernAlias("SKULL_ITEM", 1, "WITHER_SKELETON_SKULL");
+      this.registerModernAlias("SKULL_ITEM", 2, "ZOMBIE_HEAD");
       this.registerModernAlias("SKULL_ITEM", 3, "PLAYER_HEAD");
+      this.registerModernAlias("SKULL_ITEM", 4, "CREEPER_HEAD");
       this.registerModernAlias("SAPLING", 0, "OAK_SAPLING");
       this.registerModernAlias("SAPLING", 1, "SPRUCE_SAPLING");
       this.registerModernAlias("SAPLING", 2, "BIRCH_SAPLING");
@@ -389,6 +424,13 @@ final class MaterialAliasRegistry {
 
    private void registerModernAlias(String legacyMaterial, int damage, String modernMaterial) {
       this.legacyToModernAliases.put(buildLegacyLookupKey(legacyMaterial, (short)damage), new LegacyMaterialReference(modernMaterial, (short)0, true));
+   }
+
+   private void registerSpawnEggAlias(String modernMaterial, int entityId) {
+      // Spawn eggs are one of the most error-prone legacy families because modern
+      // material names collapsed what used to be data values on MONSTER_EGG.
+      this.registerLegacyAlias(modernMaterial, "MONSTER_EGG:" + entityId);
+      this.registerModernAlias("MONSTER_EGG", entityId, modernMaterial);
    }
 
    private void registerColorFamily(String legacyMaterial, String modernSuffix) {

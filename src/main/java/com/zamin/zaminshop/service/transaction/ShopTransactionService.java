@@ -89,7 +89,7 @@ public class ShopTransactionService {
          return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
       } else if (!this.lockService.tryLock(player, transactionId)) {
          if (Settings.transactionSafetyDebugFailures) {
-            this.main.warning("Warning: blocked overlapping transaction for " + player.getName() + " while " + action + " was requested.");
+            this.main.warning(Lang.WARN_TRANSACTION_LOCK_BLOCKED.format("%player%", player.getName(), "%action%", String.valueOf(action)));
          }
 
          player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ERROR.toString());
@@ -145,7 +145,11 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled buy");
       }
 
-      amount = event.getAmount();
+      amount = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction buy amount");
+      if (amount <= 0) {
+         return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      }
+
       priceValue = this.normalizePrice(event.getPrice(), context, ShopManager.ShopAction.BUY);
       if (!priceValue.isValid()) {
          context.setAmount(amount);
@@ -236,7 +240,11 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled sell");
       }
 
-      amount = event.getAmount();
+      amount = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell amount");
+      if (amount <= 0) {
+         return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      }
+
       priceValue = this.normalizePrice(event.getPrice(), context, ShopManager.ShopAction.SELL);
       if (!priceValue.isValid()) {
          context.setAmount(amount);
@@ -320,7 +328,11 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled hand sell");
       }
 
-      amount = event.getAmount();
+      amount = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell-hand amount");
+      if (amount <= 0) {
+         return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      }
+
       priceValue = this.normalizePrice(event.getPrice(), context, ShopManager.ShopAction.SELL);
       if (!priceValue.isValid()) {
          context.setAmount(amount);
@@ -430,7 +442,11 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled sell all");
       }
 
-      amount = event.getAmount();
+      amount = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell-all amount");
+      if (amount <= 0) {
+         return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      }
+
       priceValue = this.normalizePrice(event.getPrice(), context, ShopManager.ShopAction.SELL_ALL);
       if (!priceValue.isValid()) {
          context.setAmount(amount);
@@ -507,7 +523,11 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled command buy");
       }
 
-      amount = event.getAmount();
+      amount = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction command buy amount");
+      if (amount <= 0) {
+         return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      }
+
       priceValue = this.normalizePrice(event.getPrice(), context, ShopManager.ShopAction.BUY);
       if (!priceValue.isValid()) {
          context.setAmount(amount);
@@ -845,7 +865,16 @@ public class ShopTransactionService {
          String itemId = shopItem != null ? shopItem.getId() : "unknown";
          String playerName = player != null ? player.getName() : "unknown";
          context.setFailureReason(normalized.getReason());
-         this.main.warning("Warning: transaction " + context.getTransactionId() + " rejected invalid price for " + action + " on " + shopId + "/" + itemId + " (" + playerName + "): " + normalized.getReason());
+         this.main.warning(
+            Lang.WARN_TRANSACTION_INVALID_PRICE.format(
+               "%transactionId%", context.getTransactionId(),
+               "%action%", String.valueOf(action),
+               "%shop%", shopId,
+               "%item%", itemId,
+               "%player%", playerName,
+               "%reason%", normalized.getReason()
+            )
+         );
       }
 
       return normalized;
@@ -853,6 +882,18 @@ public class ShopTransactionService {
 
    private CurrencyValue normalizeBalance(double balance) {
       return CurrencyService.normalizeBalance(balance);
+   }
+
+   private int requirePositiveAmount(TransactionContext context, int requestedAmount, String reason) {
+      if (requestedAmount > 0) {
+         return requestedAmount;
+      }
+
+      // Plugins can adjust transaction amounts in the pre-event hook. We stop here
+      // instead of letting a zero or negative amount leak into inventory/economy logic.
+      context.setAmount(0);
+      this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, reason + " was " + requestedAmount);
+      return 0;
    }
 
    private void logEconomyFailure(TransactionContext context, EconomyTransactionResult result, String reason) {

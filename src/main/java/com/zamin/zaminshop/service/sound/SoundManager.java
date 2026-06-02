@@ -4,6 +4,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
@@ -33,7 +34,7 @@ public class SoundManager {
       this.capabilities = (new ServerCapabilityDetector()).detect();
       ConfigurationSection soundSection = Settings.getGuiSettingsConfig().isConfigurationSection("sounds") ? Settings.getGuiSettingsConfig().getConfigurationSection("sounds") : this.main.getConfigMain().getConfig().getConfigurationSection("sounds");
       if (soundSection == null) {
-         ZaminShopPlugin.getInstance().warning("Error occurred when loading sounds (guis/gui-settings.yml), no sounds loaded");
+         ZaminShopPlugin.getInstance().warning(Lang.WARN_SOUND_CONFIG_MISSING.toString());
       } else {
          Arrays.asList(SoundAction.values()).forEach((action) -> this.loadSound(soundSection, action));
          this.main.debug("Loaded " + (this.sounds.size() + this.legacySounds.size()) + " sounds.");
@@ -44,7 +45,13 @@ public class SoundManager {
       SoundResolver resolver = new SoundResolver(this.capabilities);
       ResolvedSound resolvedSound = resolver.resolve(new CanonicalSoundSpec(soundSection.getString(action.name())));
       if (resolvedSound == null) {
-         this.main.warning("Config compatibility warning: sound '" + soundSection.getString(action.name()) + "' for " + action.name() + " could not be resolved on " + this.capabilities.getServerVersion() + ".");
+         this.main.warning(
+            Lang.WARN_SOUND_COMPATIBILITY.format(
+               "%sound%", String.valueOf(soundSection.getString(action.name())),
+               "%action%", action.name(),
+               "%version%", this.capabilities.getServerVersion()
+            )
+         );
          return;
       }
 

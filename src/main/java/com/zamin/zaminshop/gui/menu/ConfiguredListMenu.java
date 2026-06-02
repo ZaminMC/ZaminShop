@@ -280,9 +280,9 @@ public class ConfiguredListMenu {
 
    private ItemStack createDynamicItem(Player player, MenuSession session, ConfigurationSection section, Entry entry) {
       ItemStack display = entry.getItem().getPlaceholder() == null ? entry.getItem().getItem().clone() : entry.getItem().getPlaceholder().clone();
+      Map<String, String> placeholders = this.createEntryPlaceholders(player, entry);
       ItemMeta meta = display.getItemMeta();
       if (meta != null) {
-        Map<String, String> placeholders = this.createEntryPlaceholders(player, entry);
          String displayName = firstNonBlank(section.getString("display-name"), section.getString("display_name"));
          if (displayName != null && !displayName.isEmpty()) {
             meta.setDisplayName(ChatUtils.fixColors(PlaceholderUtils.apply(player, displayName, placeholders)));
@@ -300,7 +300,7 @@ public class ConfiguredListMenu {
          display.setItemMeta(meta);
       }
 
-      return ItemUtils.applyViewerPlaceholders(player, display, this.createEntryPlaceholders(player, entry));
+      return ItemUtils.applyViewerPlaceholders(player, display, placeholders);
    }
 
    private ItemStack createConfiguredItem(Player player, ConfigurationSection section, Map<String, String> placeholders) {

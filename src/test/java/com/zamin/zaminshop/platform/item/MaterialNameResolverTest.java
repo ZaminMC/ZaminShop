@@ -71,6 +71,10 @@ class MaterialNameResolverTest {
       assertEquals("LIGHT_GRAY_DYE", MaterialNameResolver.describeModernMaterial("INK_SACK", (short)7));
       assertEquals("WHITE_TERRACOTTA", MaterialNameResolver.describeModernMaterial("STAINED_CLAY", (short)0));
       assertEquals("CAULDRON", MaterialNameResolver.describeModernMaterial("CAULDRON_ITEM", (short)0));
+      assertEquals("SKELETON_SKULL", MaterialNameResolver.describeModernMaterial("SKULL_ITEM", (short)0));
+      assertEquals("CREEPER_HEAD", MaterialNameResolver.describeModernMaterial("SKULL_ITEM", (short)4));
+      assertEquals("BLAZE_SPAWN_EGG", MaterialNameResolver.describeModernMaterial("MONSTER_EGG", (short)61));
+      assertEquals("VILLAGER_SPAWN_EGG", MaterialNameResolver.describeModernMaterial("MONSTER_EGG", (short)120));
    }
 
    @Test
@@ -85,5 +89,13 @@ class MaterialNameResolverTest {
       assertTrue(brewingStand.isAliasApplied());
       assertTrue(cauldron.isAliasApplied());
       assertTrue(flowerPot.isAliasApplied());
+   }
+
+   @Test
+   void describesLegacyAliasesForSpawnEggsAndHeads() {
+      assertEquals("MONSTER_EGG:61", MaterialNameResolver.describeLegacyAlias("BLAZE_SPAWN_EGG"));
+      assertEquals("MONSTER_EGG:120", MaterialNameResolver.describeLegacyAlias("VILLAGER_SPAWN_EGG"));
+      assertEquals("SKULL_ITEM:0", MaterialNameResolver.describeLegacyAlias("SKELETON_SKULL"));
+      assertEquals("SKULL_ITEM:4", MaterialNameResolver.describeLegacyAlias("CREEPER_HEAD"));
    }
 }

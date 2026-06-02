@@ -28,6 +28,10 @@ public final class PlaceholderUtils {
       if (input == null) {
          return null;
       } else {
+         if (input.indexOf(37) == -1 && input.indexOf('{') == -1) {
+            return input;
+         }
+
          String output = replaceBuiltInPlayerPlaceholders(player, input);
          boolean hasMappedPlaceholders = placeholders != null && !placeholders.isEmpty();
 

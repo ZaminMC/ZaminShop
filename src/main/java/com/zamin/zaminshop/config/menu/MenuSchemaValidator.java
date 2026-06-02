@@ -1,10 +1,13 @@
 package com.zamin.zaminshop.config.menu;
 
 import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
+import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
+import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
+import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,11 +24,13 @@ import org.bukkit.configuration.ConfigurationSection;
 
 public class MenuSchemaValidator {
    private static final Set<String> DYNAMIC_LIST_PROVIDER_TYPES = setOf("FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM");
+   private static final Set<String> PAGINATION_FAMILY_KEYS = setOf("shop-item-slots", "favorite-item-slots", "recent-item-slots", "search-item-slots");
    private static final Set<String> ROOT_KEYS = setOf("menu_title", "open_command", "register_command", "size", "rows", "update_interval", "refresh", "open_requirement", "open_actions", "close_actions", "pagination", "items");
    private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "dynamic_amount", "dynamic-amount", "slot", "slots", "display_name", "display-name", "display_page", "display-page", "only-show-on-page", "only_show_on_page", "lore", "priority", "update", "view_requirement", "view-requirement", "click_requirement", "click-requirement", "left_click_requirement", "left-click-requirement", "right_click_requirement", "right-click-requirement", "shift_left_click_requirement", "shift-left-click-requirement", "shift_right_click_requirement", "shift-right-click-requirement", "middle_click_requirement", "middle-click-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "shift-click-jump", "shift_click_jump", "damage", "data", "default", "modes", "current", "shop", "category", "permission", "permissions", "required-permissions", "required_permissions", "permission-deny-lore", "permission_deny_lore", "no-access-lore", "no_access_lore", "permission-lore", "permission_lore", "custom-model-data", "custom_model_data", "model", "model_data", "model_data_component", "item_model", "tooltip_style", "name", "owner", "skin", "skullOwner", "skullowner", "headOwner", "head-owner", "enchantments", "enchants", "color", "rgb", "patterns", "banner_meta", "base_color", "potion", "potion_effects", "fireworkEffects", "fireworkPower", "trim_material", "trim_pattern", "instrument", "mob", "mobType", "hide_tooltip", "enchantment_glint_override", "nbt", "nbt_strings", "nbt_integers", "nbt_doubles", "nbt_booleans", "nbt_lists", "nbt_compounds", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private static final Set<String> ITEM_TYPES = setOf("CUSTOM", "SHOP_ITEM", "SHOP_CATEGORY", "FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM", "SELL_SLOT", "SELL_ITEM", "SELL_SUMMARY", "PREVIOUS_PAGE", "NEXT_PAGE", "BACK", "SORT_CYCLE");
    private static final Set<String> CLICK_KEYS = setOf("left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private final SoundResolver soundResolver = createSoundResolver();
+   private final VersionedItemFeatureSupport itemFeatureSupport = new VersionedItemFeatureSupport((new ServerCapabilityDetector()).detect());
 
    public MenuValidationReport validate(String filePath, ConfigurationSection root) {
       MenuValidationReport report = new MenuValidationReport();
@@ -36,6 +41,7 @@ public class MenuSchemaValidator {
 
       this.validateRootKeys(filePath, root, report);
       int size = this.resolveMenuSize(root, filePath, report);
+      this.validateOpenCommands(filePath, root, report);
       this.validatePlaceholderSyntax(filePath, "menu_title", root.getString("menu_title"), report, false);
       this.validatePlaceholderSyntax(filePath, "open_actions", root.getStringList("open_actions"), report, false);
       this.validatePlaceholderSyntax(filePath, "close_actions", root.getStringList("close_actions"), report, false);
@@ -108,6 +114,10 @@ public class MenuSchemaValidator {
          this.validateSortCycleMaterials(filePath, prefix, item, report);
       }
 
+      for(CompatibilityWarning warning : this.itemFeatureSupport.inspect(item, prefix)) {
+         report.addWarning(filePath, warning.getPath(), warning.getMessage());
+      }
+
       this.validateSlots(filePath, prefix, item, menuSize, report, type, paginationFamilies);
       this.validateDisplayPage(filePath, prefix, item, report);
       this.validatePageVisibility(filePath, prefix, item, report);
@@ -126,6 +136,10 @@ public class MenuSchemaValidator {
       for(String key : pagination.getKeys(false)) {
          String normalized = key.toLowerCase(Locale.ROOT);
          families.add(normalized);
+         if (!PAGINATION_FAMILY_KEYS.contains(normalized)) {
+            report.addWarning(filePath, "pagination." + key, "unknown pagination family '" + key + "'. Supported families are " + String.join(", ", PAGINATION_FAMILY_KEYS) + ".");
+         }
+
          if (pagination.isList(key)) {
             this.validatePaginationSlots(filePath, "pagination." + key, pagination.getList(key, Collections.emptyList()), menuSize, report);
             continue;
@@ -137,14 +151,50 @@ public class MenuSchemaValidator {
             continue;
          }
 
+         boolean foundPageState = false;
          for(String pageKey : Arrays.asList("single-page", "first-page", "middle-page", "last-page")) {
             if (familySection.isList(pageKey)) {
+               foundPageState = true;
                this.validatePaginationSlots(filePath, "pagination." + key + "." + pageKey, familySection.getList(pageKey, Collections.emptyList()), menuSize, report);
+            }
+         }
+
+         if (!foundPageState) {
+            report.addWarning(filePath, "pagination." + key, "pagination section must define at least one of single-page, first-page, middle-page, or last-page.");
+         }
+
+         for(String childKey : familySection.getKeys(false)) {
+            if (!Arrays.asList("single-page", "first-page", "middle-page", "last-page").contains(childKey)) {
+               report.addWarning(filePath, "pagination." + key + "." + childKey, unknownKeyMessage(childKey, setOf("single-page", "first-page", "middle-page", "last-page")));
             }
          }
       }
 
       return families;
+   }
+
+   private void validateOpenCommands(String filePath, ConfigurationSection root, MenuValidationReport report) {
+      List<String> commands = this.readStringList(root, "open_command");
+      if (root.getBoolean("register_command", false) && commands.isEmpty()) {
+         report.addWarning(filePath, "register_command", "register_command has no effect without at least one open_command value.");
+      }
+
+      Set<String> seenCommands = new LinkedHashSet<>();
+      for(String command : commands) {
+         String normalized = normalizeCommand(command);
+         if (normalized.isEmpty()) {
+            report.addWarning(filePath, "open_command", "open_command entries must not be empty.");
+            continue;
+         }
+
+         if (!seenCommands.add(normalized)) {
+            report.addWarning(filePath, "open_command", "duplicate open_command '" + normalized + "' will be ignored.");
+         }
+
+         if (root.getBoolean("register_command", false) && normalized.contains(" ")) {
+            report.addWarning(filePath, "open_command", "register_command menus should use single root command labels. '" + normalized + "' contains spaces and cannot be registered directly.");
+         }
+      }
    }
 
    private boolean requiresMaterial(String type, String itemId, ConfigurationSection item) {
@@ -348,6 +398,26 @@ public class MenuSchemaValidator {
       }
 
       return Integer.parseInt(trimmed) >= 1;
+   }
+
+   private List<String> readStringList(ConfigurationSection section, String key) {
+      if (section == null || key == null) {
+         return Collections.emptyList();
+      }
+
+      if (section.isList(key)) {
+         return new ArrayList<>(section.getStringList(key));
+      }
+
+      if (section.isString(key)) {
+         return Collections.singletonList(section.getString(key));
+      }
+
+      return Collections.emptyList();
+   }
+
+   private static String normalizeCommand(String value) {
+      return value == null ? "" : value.trim().replaceFirst("^/", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
    }
 
    private boolean isDynamicListType(String type) {

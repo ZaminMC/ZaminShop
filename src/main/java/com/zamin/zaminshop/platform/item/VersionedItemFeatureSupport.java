@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 
 public final class VersionedItemFeatureSupport {
@@ -35,20 +36,25 @@ public final class VersionedItemFeatureSupport {
       this.warnIfSet(warnings, safePath, section, "custom-model-data", !this.capabilities.supportsCustomModelData(), "custom model data will be ignored on this server version");
       this.warnIfSet(warnings, safePath, section, "custom_model_data", !this.capabilities.supportsCustomModelData(), "custom model data will be ignored on this server version");
       this.warnIfSet(warnings, safePath, section, "model", !this.capabilities.supportsCustomModelData(), "model value will be ignored on this server version");
-      this.warnIfSet(warnings, safePath, section, "musicInstrument", !this.runtimeSupport.supportsGoatHorns(), "music instruments are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "trim_material", !this.runtimeSupport.supportsArmorTrim(), "armor trims are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "trim_pattern", !this.runtimeSupport.supportsArmorTrim(), "armor trims are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "armorTrim", !this.runtimeSupport.supportsArmorTrim(), "armor trims are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "model_data_component", !this.runtimeSupport.supportsItemComponents(), "item components are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "item_model", !this.runtimeSupport.supportsItemComponents(), "item model components are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "tooltip_style", !this.runtimeSupport.supportsItemComponents(), "tooltip styles are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "hide_tooltip", !this.runtimeSupport.supportsItemComponents(), "hide_tooltip is unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "enchantment_glint_override", !this.runtimeSupport.supportsItemComponents(), "enchantment glint overrides are unsupported on this server version");
-      if (!this.runtimeSupport.supportsPotionMeta() && (section.isConfigurationSection("potion") || section.isList("potion_effects"))) {
+      boolean supportsGoatHorns = this.supportsGoatHorns();
+      boolean supportsArmorTrim = this.supportsArmorTrim();
+      boolean supportsItemComponents = this.supportsItemComponents();
+      boolean supportsPotionMeta = this.supportsPotionMeta();
+      boolean supportsShieldMeta = this.supportsShieldMeta();
+      this.warnIfSet(warnings, safePath, section, "musicInstrument", !supportsGoatHorns, "music instruments are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "trim_material", !supportsArmorTrim, "armor trims are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "trim_pattern", !supportsArmorTrim, "armor trims are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "armorTrim", !supportsArmorTrim, "armor trims are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "model_data_component", !supportsItemComponents, "item components are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "item_model", !supportsItemComponents, "item model components are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "tooltip_style", !supportsItemComponents, "tooltip styles are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "hide_tooltip", !supportsItemComponents, "hide_tooltip is unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "enchantment_glint_override", !supportsItemComponents, "enchantment glint overrides are unsupported on this server version");
+      if (!supportsPotionMeta && (section.isConfigurationSection("potion") || section.isList("potion_effects"))) {
          warnings.add(new CompatibilityWarning(safePath + ".potion", "potion metadata is unsupported on this server version"));
       }
 
-      if (!this.runtimeSupport.supportsShieldMeta() && this.referencesMaterial(section, "SHIELD")) {
+      if (!supportsShieldMeta && this.referencesMaterial(section, "SHIELD")) {
          warnings.add(new CompatibilityWarning(safePath + ".material", "shield items are unsupported on this server version"));
       }
 
@@ -90,5 +96,25 @@ public final class VersionedItemFeatureSupport {
       } catch (RuntimeException ignored) {
          return false;
       }
+   }
+
+   private boolean supportsPotionMeta() {
+      return Bukkit.getServer() == null ? this.capabilities.supportsOffhand() : this.runtimeSupport.supportsPotionMeta();
+   }
+
+   private boolean supportsShieldMeta() {
+      return Bukkit.getServer() == null ? this.capabilities.supportsOffhand() : this.runtimeSupport.supportsShieldMeta();
+   }
+
+   private boolean supportsGoatHorns() {
+      return Bukkit.getServer() != null && this.runtimeSupport.supportsGoatHorns();
+   }
+
+   private boolean supportsArmorTrim() {
+      return Bukkit.getServer() != null && this.runtimeSupport.supportsArmorTrim();
+   }
+
+   private boolean supportsItemComponents() {
+      return Bukkit.getServer() != null && this.runtimeSupport.supportsItemComponents();
    }
 }

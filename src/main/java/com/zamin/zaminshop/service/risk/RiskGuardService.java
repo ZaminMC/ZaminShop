@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.ShopManager;
@@ -63,7 +64,18 @@ public class RiskGuardService {
 
       if (!this.findingsById.isEmpty()) {
          for(RiskFinding finding : this.findingsById.values()) {
-            this.main.warning("Risk " + finding.getRiskId() + " [" + finding.getLevel() + "] shop=" + finding.getShopId() + " item=" + finding.getItemId() + " material=" + finding.getMaterial() + " buy=" + finding.getBuyPrice() + " sell=" + finding.getSellPrice() + " reason=" + finding.getReason());
+            this.main.warning(
+               Lang.WARN_RISK_FINDING.format(
+                  "%riskId%", finding.getRiskId(),
+                  "%level%", String.valueOf(finding.getLevel()),
+                  "%shop%", finding.getShopId(),
+                  "%item%", finding.getItemId(),
+                  "%material%", finding.getMaterial(),
+                  "%buy%", String.valueOf(finding.getBuyPrice()),
+                  "%sell%", String.valueOf(finding.getSellPrice()),
+                  "%reason%", finding.getReason()
+               )
+            );
          }
 
          if (Settings.riskGuardNotifyAdmins) {
@@ -217,7 +229,7 @@ public class RiskGuardService {
       try {
          config.save(this.storageFile);
       } catch (IOException exception) {
-         this.main.getLogger().log(java.util.logging.Level.SEVERE, "Failed to save risk confirmations", exception);
+         this.main.getLogger().log(java.util.logging.Level.SEVERE, "Failed to save risk confirmations.", exception);
       }
    }
 }

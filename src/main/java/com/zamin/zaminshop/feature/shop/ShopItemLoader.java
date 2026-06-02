@@ -10,11 +10,14 @@ import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.feature.shop.item.ShopLink;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
+import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElement;
 import com.zamin.zaminshop.gui.element.special.GuiSpecialElementType;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.gui.pagination.PaginationLayout;
 import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
+import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
@@ -37,9 +40,11 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 final class ShopItemLoader {
    private final ZaminShopPlugin plugin;
+   private final VersionedItemFeatureSupport itemFeatureSupport;
 
    ShopItemLoader(ZaminShopPlugin plugin) {
       this.plugin = plugin;
+      this.itemFeatureSupport = new VersionedItemFeatureSupport((new ServerCapabilityDetector()).detect());
    }
 
    ShopLoadStats loadShopItems(Shop shop, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
@@ -134,6 +139,7 @@ final class ShopItemLoader {
    }
 
    private List<ShopItem> loadShopItem(Shop shop, String itemId, ConfigurationSection itemSection, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
+      this.collectCompatibilityWarnings(itemSection, source.describe("items." + itemId), report);
       ShopItemType itemType = this.readShopItemType(itemId, itemSection, source, report);
       if (itemType == null) {
          return java.util.Collections.emptyList();
@@ -652,5 +658,11 @@ final class ShopItemLoader {
 
       String normalized = rawType.trim().toUpperCase(Locale.ROOT).replace('-', '_');
       return "CUSTOM".equals(normalized) || "SHOP_CATEGORY".equals(normalized) || "PREVIOUS_PAGE".equals(normalized) || "NEXT_PAGE".equals(normalized) || "BACK".equals(normalized) || "SORT_CYCLE".equals(normalized) || "FAVORITE_ITEM".equals(normalized) || "RECENT_ITEM".equals(normalized) || "SEARCH_ITEM".equals(normalized) || "SELL_SLOT".equals(normalized) || "SELL_ITEM".equals(normalized) || "SELL_SUMMARY".equals(normalized);
+   }
+
+   private void collectCompatibilityWarnings(ConfigurationSection itemSection, String path, ShopLoadReport report) {
+      for(CompatibilityWarning warning : this.itemFeatureSupport.inspect(itemSection, path)) {
+         report.warn(warning.getPath(), warning.getMessage());
+      }
    }
 }
