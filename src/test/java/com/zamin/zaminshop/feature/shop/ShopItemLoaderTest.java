@@ -193,6 +193,49 @@ class ShopItemLoaderTest {
    }
 
    @Test
+   void paginatedShopItemsKeepDefinitionOrderAcrossSlots() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Blocks'\n" +
+            "size: 54\n" +
+            "pagination:\n" +
+            "  shop-item-slots:\n" +
+            "    - '10-12'\n" +
+            "items:\n" +
+            "  emerald:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: EMERALD\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  stone:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: STONE\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n" +
+            "  clay:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: CLAY\n" +
+            "    buy-price: 10\n" +
+            "    sell-price: 2\n"));
+      Shop shop = newShop("blocks");
+      shop.setMenuDefinition(new ZMenuDefinition("blocks", "&8Blocks", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.from(yaml)));
+
+      ShopLoadStats stats;
+      try (MockedStatic<ShopConfigItemStackReader> itemReader = org.mockito.Mockito.mockStatic(ShopConfigItemStackReader.class)) {
+         itemReader.when(() -> ShopConfigItemStackReader.load(any())).thenAnswer(invocation -> {
+            ConfigurationSection itemConfig = invocation.getArgument(0);
+            Material material = Material.matchMaterial(itemConfig.getString("material", "STONE"));
+            return new ItemStack(material == null ? Material.STONE : material, 1);
+         });
+         stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      }
+
+      assertEquals(3, stats.getLoadedItems());
+      assertEquals("emerald", shop.getShopItem(1, 10).getId());
+      assertEquals("stone", shop.getShopItem(1, 11).getId());
+      assertEquals("clay", shop.getShopItem(1, 12).getId());
+   }
+
+   @Test
    void shopItemsAutoEnableMetaDamageAndPermissionLoreFromConfig() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
          "items:\n" +

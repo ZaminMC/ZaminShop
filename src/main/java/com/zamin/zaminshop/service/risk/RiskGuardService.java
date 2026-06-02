@@ -27,13 +27,19 @@ import org.bukkit.entity.Player;
 public class RiskGuardService {
    private final ZaminShopPlugin main;
    private final File storageFile;
+   private final CraftingArbitrageAnalyzer craftingArbitrageAnalyzer;
    private final Set<String> confirmedFingerprints = new LinkedHashSet<>();
    private final Map<String, RiskFinding> findingsById = new LinkedHashMap<>();
    private final Map<String, RiskFinding> activeCriticalByItem = new LinkedHashMap<>();
 
    public RiskGuardService(ZaminShopPlugin main) {
+      this(main, new CraftingArbitrageAnalyzer());
+   }
+
+   RiskGuardService(ZaminShopPlugin main, CraftingArbitrageAnalyzer craftingArbitrageAnalyzer) {
       this.main = main;
       this.storageFile = new File(main.getDataFolder(), "risk-confirmations.yml");
+      this.craftingArbitrageAnalyzer = craftingArbitrageAnalyzer;
       this.loadConfirmations();
    }
 
@@ -49,6 +55,8 @@ public class RiskGuardService {
             this.inspectItem(item);
          }
       }
+
+      this.inspectCrossShopConversions(shopManager.shops);
 
       if (!this.findingsById.isEmpty()) {
          for(RiskFinding finding : this.findingsById.values()) {
@@ -126,6 +134,23 @@ public class RiskGuardService {
          if (ratio > Settings.riskGuardMaxSellBuyRatio) {
             this.registerFinding(item, material, buyPrice, sellPrice, "high-sell-ratio", RiskLevel.WARNING, "sell price is " + String.format(Locale.ROOT, "%.2f", ratio * 100.0D) + "% of buy price");
          }
+      }
+   }
+
+   private void inspectCrossShopConversions(Collection<Shop> shops) {
+      for(CraftingArbitrageAnalyzer.CraftingArbitrageOpportunity opportunity : this.craftingArbitrageAnalyzer.analyze(shops)) {
+         ShopItem sourceItem = opportunity.getSourceItem();
+         ShopItem sellTarget = opportunity.getSellTarget();
+         String sourceMaterial = sourceItem.getItem() == null ? "unknown" : sourceItem.getItem().getType().name();
+         this.registerFinding(
+            sourceItem,
+            sourceMaterial,
+            sourceItem.getBuyPrice(),
+            sellTarget.getSellPrice(),
+            "crafting-arbitrage",
+            RiskLevel.CRITICAL,
+            opportunity.describeReason()
+         );
       }
    }
 

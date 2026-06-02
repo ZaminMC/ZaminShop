@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -51,7 +52,7 @@ final class ShopItemLoader {
       List<ShopItem> loadedShopItems = new ArrayList<ShopItem>();
       List<ShopItem> paginatedShopItems = new ArrayList<ShopItem>();
       List<String> deferredItemIds = new ArrayList<String>();
-      for(String itemId : itemsSection.getKeys(false)) {
+      for(String itemId : this.orderedItemIds(itemsSection)) {
          if ("filler".equalsIgnoreCase(itemId)) {
             continue;
          }
@@ -88,6 +89,21 @@ final class ShopItemLoader {
       } else {
          stats.markSkipped();
       }
+   }
+
+   private List<String> orderedItemIds(ConfigurationSection itemsSection) {
+      if (itemsSection == null) {
+         return Collections.emptyList();
+      }
+
+      // Paginated shops should respect the author's YAML order instead of relying on
+      // whatever traversal a later map/set conversion might happen to produce.
+      Map<String, Object> definedItems = new LinkedHashMap<String, Object>(itemsSection.getValues(false));
+      if (!definedItems.isEmpty()) {
+         return new ArrayList<String>(definedItems.keySet());
+      }
+
+      return new ArrayList<String>(itemsSection.getKeys(false));
    }
 
    private void warnDuplicateItemSlots(Shop shop, List<ShopItem> loadedShopItems) {
