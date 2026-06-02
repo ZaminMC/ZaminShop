@@ -167,6 +167,24 @@ class ZMenuLoaderTest {
    }
 
    @Test
+   void preservesShiftClickJumpMetadataForPaginationButtons() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Paged'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  next-page:\n" +
+            "    type: NEXT_PAGE\n" +
+            "    material: ARROW\n" +
+            "    slot: 50\n" +
+            "    shift-click-jump: true\n"));
+
+      ZMenuDefinition definition = this.loader.load("paged-menu", yaml);
+      ZMenuItemDefinition item = definition.getItems().get("next-page");
+
+      assertEquals("true", item.getStringMetadata("shift-click-jump"));
+   }
+
+   @Test
    void preservesModernItemOptionMetadataKeys() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
          "menu_title: '&8Modern'\n" +

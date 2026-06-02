@@ -28,7 +28,7 @@ class MenuSlotBindingServiceTest {
       Map<String, List<String>> actions = Collections.singletonMap("left", Collections.singletonList("[message] test"));
       Map<String, ZRequirement> requirements = Collections.singletonMap("click", new ZRequirement(null, 0, false, null, null));
 
-      service.bindConfigured(session, 5, "configured:5", actions, requirements);
+      service.bindConfigured(session, 5, "configured:5", actions, requirements, Collections.emptyMap());
 
       org.mockito.Mockito.verify(session).registerAction(5, "configured:5");
       org.mockito.Mockito.verify(session).registerConfiguredClickActions(org.mockito.Mockito.eq(5), anyMap());

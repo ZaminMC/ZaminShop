@@ -203,7 +203,7 @@ public class ConfiguredListMenu {
 
       for(int slot : definition.getSlots()) {
          if (slotBinder.place(inventory, slot, priority, rendered)) {
-            slotBinder.bindConfigured(session, slot, "sort-cycle:" + slot, actions, Collections.emptyMap());
+            slotBinder.bindConfigured(session, slot, "sort-cycle:" + slot, actions, Collections.emptyMap(), definition.getMetadata());
          }
       }
    }
@@ -222,7 +222,7 @@ public class ConfiguredListMenu {
       int priority = definition.getPriority();
       for(int slot : definition.getSlots()) {
          if (slotBinder.place(inventory, slot, priority, item)) {
-            slotBinder.bindConfigured(session, slot, "custom:" + slot, definition.getClickActions(), definition.getClickRequirements());
+            slotBinder.bindConfigured(session, slot, "custom:" + slot, definition.getClickActions(), definition.getClickRequirements(), definition.getMetadata());
          }
       }
    }
@@ -274,7 +274,7 @@ public class ConfiguredListMenu {
             ((SearchResultsSession)session).registerResult(slot, entry.getItem());
          }
 
-         (new MenuSlotBindingService()).bindDynamic(session, slot, this.dynamicActionKey(entry), entry.getItem(), this.kind.name(), entry.getRecentEntry() == null ? null : entry.getRecentEntry().getAction(), dynamicDefinition.getClickActions(), dynamicDefinition.getClickRequirements());
+         (new MenuSlotBindingService()).bindDynamic(session, slot, this.dynamicActionKey(entry), entry.getItem(), this.kind.name(), entry.getRecentEntry() == null ? null : entry.getRecentEntry().getAction(), dynamicDefinition.getClickActions(), dynamicDefinition.getClickRequirements(), dynamicDefinition.getMetadata());
       }
    }
 

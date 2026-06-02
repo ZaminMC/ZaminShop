@@ -100,7 +100,7 @@ public class ConfiguredShopMenuRenderer {
 
          for(int slot : item.getSlots()) {
             if (slotBinder.place(inventory, slot, item.getPriority(), rendered)) {
-               slotBinder.bindConfigured(session, slot, this.resolveStaticActionId(type, slot), item.getClickActions(), item.getClickRequirements());
+               slotBinder.bindConfigured(session, slot, this.resolveStaticActionId(type, slot), item.getClickActions(), item.getClickRequirements(), item.getMetadata());
             }
          }
       }
@@ -129,7 +129,7 @@ public class ConfiguredShopMenuRenderer {
          }
 
          ZMenuItemDefinition definitionItem = configuredItems.get(shopItem.getId());
-         (new MenuSlotBindingService()).bindDynamic(session, shopItem.getSlot(), "shop-item:" + shopItem.getId(), shopItem, "SHOP", null, definitionItem == null ? Collections.emptyMap() : definitionItem.getClickActions(), definitionItem == null ? Collections.emptyMap() : definitionItem.getClickRequirements());
+         (new MenuSlotBindingService()).bindDynamic(session, shopItem.getSlot(), "shop-item:" + shopItem.getId(), shopItem, "SHOP", null, definitionItem == null ? Collections.emptyMap() : definitionItem.getClickActions(), definitionItem == null ? Collections.emptyMap() : definitionItem.getClickRequirements(), definitionItem == null ? Collections.emptyMap() : definitionItem.getMetadata());
       }
    }
 

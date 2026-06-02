@@ -70,7 +70,7 @@ public class ConfiguredStaticMenu {
          rendered = this.applyCategoryAccessLore(player, rendered, item, session, placeholders, actions);
          for(int slot : item.getSlots()) {
             if (slotBinder.place(inventory, slot, item.getPriority(), rendered)) {
-               slotBinder.bindConfigured(session, slot, "configured:" + slot, actions, item.getClickRequirements());
+               slotBinder.bindConfigured(session, slot, "configured:" + slot, actions, item.getClickRequirements(), item.getMetadata());
             }
          }
       }

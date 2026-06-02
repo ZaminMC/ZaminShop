@@ -27,6 +27,7 @@ public class MenuSession {
    protected final Map<Integer, String> slotActions;
    protected final Map<Integer, Map<String, List<String>>> configuredClickActions;
    protected final Map<Integer, Map<String, ZRequirement>> configuredClickRequirements;
+   protected final Map<Integer, Map<String, Object>> configuredSlotMetadata;
    protected final Map<Integer, ShopItem> contextualShopItems;
    protected final Map<Integer, RecentTransactionAction> contextualRecentActions;
    protected final Map<Integer, String> contextualDynamicTypes;
@@ -47,6 +48,7 @@ public class MenuSession {
       this.slotActions = new HashMap<>();
       this.configuredClickActions = new HashMap<>();
       this.configuredClickRequirements = new HashMap<>();
+      this.configuredSlotMetadata = new HashMap<>();
       this.contextualShopItems = new HashMap<>();
       this.contextualRecentActions = new HashMap<>();
       this.contextualDynamicTypes = new HashMap<>();
@@ -128,6 +130,7 @@ public class MenuSession {
       this.slotActions.clear();
       this.configuredClickActions.clear();
       this.configuredClickRequirements.clear();
+      this.configuredSlotMetadata.clear();
       this.contextualShopItems.clear();
       this.contextualRecentActions.clear();
       this.contextualDynamicTypes.clear();
@@ -180,6 +183,22 @@ public class MenuSession {
    public void registerConfiguredClickRequirements(int slot, Map<String, ZRequirement> requirements) {
       if (slot >= 0 && requirements != null && !requirements.isEmpty()) {
          this.configuredClickRequirements.put(slot, requirements);
+      }
+   }
+
+   public void registerConfiguredSlotMetadata(int slot, Map<String, Object> metadata) {
+      if (slot >= 0 && metadata != null && !metadata.isEmpty()) {
+         Map<String, Object> normalizedMetadata = new HashMap<>();
+
+         for(Map.Entry<String, Object> entry : metadata.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+               normalizedMetadata.put(normalizeMetadataKey(entry.getKey()), entry.getValue());
+            }
+         }
+
+         if (!normalizedMetadata.isEmpty()) {
+            this.configuredSlotMetadata.put(slot, normalizedMetadata);
+         }
       }
    }
 
@@ -241,6 +260,29 @@ public class MenuSession {
       return requirements.get("click");
    }
 
+   public boolean getConfiguredSlotFlag(int slot, String key) {
+      if (key == null || key.trim().isEmpty()) {
+         return false;
+      }
+
+      Map<String, Object> metadata = this.configuredSlotMetadata.get(slot);
+      if (metadata == null || metadata.isEmpty()) {
+         return false;
+      }
+
+      Object rawValue = metadata.get(normalizeMetadataKey(key));
+      if (rawValue instanceof Boolean) {
+         return (Boolean)rawValue;
+      } else if (rawValue instanceof Number) {
+         return ((Number)rawValue).intValue() != 0;
+      } else if (rawValue instanceof String) {
+         String normalized = ((String)rawValue).trim().toLowerCase(java.util.Locale.ROOT);
+         return "true".equals(normalized) || "yes".equals(normalized) || "on".equals(normalized) || "1".equals(normalized);
+      } else {
+         return false;
+      }
+   }
+
    public boolean matchesTopInventory(Inventory inventory) {
       return this.openInventory != null && inventory != null && this.openInventory.equals(inventory);
    }
@@ -263,6 +305,10 @@ public class MenuSession {
          this.refreshTask.cancel();
          this.refreshTask = null;
       }
+   }
+
+   private static String normalizeMetadataKey(String key) {
+      return key == null ? "" : key.trim().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
    }
 
    public static enum MenuType {

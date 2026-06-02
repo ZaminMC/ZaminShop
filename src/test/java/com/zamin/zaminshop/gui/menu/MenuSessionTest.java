@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MenuSessionTest {
    @Test
@@ -51,5 +52,16 @@ class MenuSessionTest {
 
       assertSame(generic, session.getConfiguredClickRequirement(18, "left"));
       assertSame(generic, session.getConfiguredClickRequirement(18, "shift_right"));
+   }
+
+   @Test
+   void normalizesConfiguredSlotMetadataKeysForFlagLookups() {
+      MenuSession session = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
+      Map<String, Object> metadata = new HashMap<>();
+      metadata.put("shift_click_jump", true);
+
+      session.registerConfiguredSlotMetadata(18, metadata);
+
+      assertTrue(session.getConfiguredSlotFlag(18, "shift-click-jump"));
    }
 }

@@ -59,14 +59,14 @@ final class ConfiguredMenuActionHandler {
       ZRequirement requirement = session.getConfiguredClickRequirement(slot, this.toConfiguredClickKey(clickType));
       if (requirement != null && !requirement.isEmpty()) {
          ZRequirementResult result = this.requirementEvaluator.evaluate(player, requirement, this.createRequirementContext(player, session, shopItem));
-         this.executeActions(player, playerData, result.getTriggeredActions(), session, shopItem);
+         this.executeActions(player, playerData, result.getTriggeredActions(), slot, clickType, session, shopItem);
          if (!result.passed()) {
             return true;
          }
       }
 
       for(String action : actions) {
-         this.execute(player, playerData, action, session, shopItem);
+         this.execute(player, playerData, action, slot, clickType, session, shopItem);
       }
 
       return true;
@@ -78,7 +78,7 @@ final class ConfiguredMenuActionHandler {
       }
 
       for(String action : session.getCloseActions()) {
-         this.execute(player, null, action, session, null);
+         this.execute(player, null, action, -1, null, session, null);
       }
    }
 
@@ -86,7 +86,7 @@ final class ConfiguredMenuActionHandler {
       this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.getConfiguredPage(session));
    }
 
-   private void execute(Player player, PlayerData playerData, String action, MenuSession session, ShopItem shopItem) {
+   private void execute(Player player, PlayerData playerData, String action, int slot, ClickType clickType, MenuSession session, ShopItem shopItem) {
       ZAction parsed = ZMenuActionParser.parse(action);
       if (parsed.getType() == ZActionType.UNKNOWN) {
          return;
@@ -114,21 +114,23 @@ final class ConfiguredMenuActionHandler {
             if (session instanceof ShopMenuSession) {
                ShopMenuSession shopSession = (ShopMenuSession)session;
                if (shopSession.getCurrentPage() > 1) {
-                  this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), shopSession.getCurrentPage() - 1, false, shopSession);
+                  int targetPage = this.shouldJumpToPageEdge(session, slot, clickType) ? 1 : shopSession.getCurrentPage() - 1;
+                  this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), targetPage, false, shopSession);
                }
                return;
             }
-            this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.getConfiguredPage(session) - 1);
+            this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.shouldJumpToPageEdge(session, slot, clickType) ? 0 : this.getConfiguredPage(session) - 1);
             return;
          case NEXT_PAGE:
             if (session instanceof ShopMenuSession) {
                ShopMenuSession shopSession = (ShopMenuSession)session;
                if (shopSession.getShop() != null && shopSession.getCurrentPage() < shopSession.getShop().getPages()) {
-                  this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), shopSession.getCurrentPage() + 1, false, shopSession);
+                  int targetPage = this.shouldJumpToPageEdge(session, slot, clickType) ? shopSession.getShop().getPages() : shopSession.getCurrentPage() + 1;
+                  this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), targetPage, false, shopSession);
                }
                return;
             }
-            this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.getConfiguredPage(session) + 1);
+            this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.shouldJumpToPageEdge(session, slot, clickType) ? Integer.MAX_VALUE : this.getConfiguredPage(session) + 1);
             return;
          case CLEAR_RECENT:
             this.plugin.getRecentTransactionService().clear(player.getUniqueId());
@@ -235,13 +237,13 @@ final class ConfiguredMenuActionHandler {
       }, 1L);
    }
 
-   private void executeActions(Player player, PlayerData playerData, List<String> actions, MenuSession session, ShopItem shopItem) {
+   private void executeActions(Player player, PlayerData playerData, List<String> actions, int slot, ClickType clickType, MenuSession session, ShopItem shopItem) {
       if (actions == null || actions.isEmpty()) {
          return;
       }
 
       for(String action : actions) {
-         this.execute(player, playerData, action, session, shopItem);
+         this.execute(player, playerData, action, slot, clickType, session, shopItem);
       }
    }
 
@@ -366,6 +368,11 @@ final class ConfiguredMenuActionHandler {
 
    private String toConfiguredClickKey(ClickType clickType) {
       return clickType == null ? "" : clickType.name().toLowerCase(Locale.ROOT);
+   }
+
+   private boolean shouldJumpToPageEdge(MenuSession session, int slot, ClickType clickType) {
+      // The jump behavior is slot-driven on purpose so page buttons can opt in per menu.
+      return session != null && slot >= 0 && clickType != null && clickType.isShiftClick() && session.getConfiguredSlotFlag(slot, "shift-click-jump");
    }
 
    private void playConfiguredSound(Player player, String soundName) {

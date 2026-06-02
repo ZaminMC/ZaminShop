@@ -36,7 +36,7 @@ public final class MenuSlotBindingService {
       }
    }
 
-   public void bindConfigured(MenuSession session, int slot, String actionId, Map<String, List<String>> actions, Map<String, ZRequirement> requirements) {
+   public void bindConfigured(MenuSession session, int slot, String actionId, Map<String, List<String>> actions, Map<String, ZRequirement> requirements, Map<String, Object> metadata) {
       session.registerAction(slot, actionId);
       if (actions != null && !actions.isEmpty()) {
          session.registerConfiguredClickActions(slot, deepCopyActions(actions));
@@ -45,9 +45,13 @@ public final class MenuSlotBindingService {
       if (requirements != null && !requirements.isEmpty()) {
          session.registerConfiguredClickRequirements(slot, new LinkedHashMap<>(requirements));
       }
+
+      if (metadata != null && !metadata.isEmpty()) {
+         session.registerConfiguredSlotMetadata(slot, new LinkedHashMap<>(metadata));
+      }
    }
 
-   public void bindDynamic(MenuSession session, int slot, String actionId, ShopItem shopItem, String dynamicType, RecentTransactionAction recentAction, Map<String, List<String>> actions, Map<String, ZRequirement> requirements) {
+   public void bindDynamic(MenuSession session, int slot, String actionId, ShopItem shopItem, String dynamicType, RecentTransactionAction recentAction, Map<String, List<String>> actions, Map<String, ZRequirement> requirements, Map<String, Object> metadata) {
       if (shopItem != null) {
          session.registerContextShopItem(slot, shopItem);
       }
@@ -60,7 +64,7 @@ public final class MenuSlotBindingService {
          session.registerContextRecentAction(slot, recentAction);
       }
 
-      this.bindConfigured(session, slot, actionId, actions, requirements);
+      this.bindConfigured(session, slot, actionId, actions, requirements, metadata);
    }
 
    private static Map<String, List<String>> deepCopyActions(Map<String, List<String>> input) {

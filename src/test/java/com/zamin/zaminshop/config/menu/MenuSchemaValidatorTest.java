@@ -38,6 +38,7 @@ class MenuSchemaValidatorTest {
             "    material: PAPER\n" +
             "    slot: 45\n" +
             "    show-when-unavailable: false\n" +
+            "    shift-click-jump: true\n" +
             "    left_click_actions:\n" +
             "      - '[previous_page]'\n"));
 

@@ -188,7 +188,7 @@ public class ShopDirectoryMenu {
       if (!this.configuredDefinitions.isEmpty()) {
          MenuSlotBindingService slotBinder = new MenuSlotBindingService();
          for(Map.Entry<Integer, ResolvedConfiguredItem> entry : this.resolveConfiguredItems(session.getPlayer(), this.size).entrySet()) {
-            slotBinder.bindConfigured(session, entry.getKey(), "directory-slot:" + entry.getKey(), entry.getValue().actions, Collections.emptyMap());
+            slotBinder.bindConfigured(session, entry.getKey(), "directory-slot:" + entry.getKey(), entry.getValue().actions, Collections.emptyMap(), Collections.emptyMap());
          }
          return;
       }
