@@ -71,6 +71,17 @@ class LanguageManagerTest {
       assertEquals("&cYou do not have permission to use this item.", manager.getStringList("SHOP.ITEM.NOACCESS.LORE").get(0));
    }
 
+   @Test
+   void returnsSingletonLineWhenMessageKeyIsConfiguredAsString() {
+      ZaminShopPlugin plugin = this.mockPlugin();
+      LanguageManager manager = new LanguageManager(plugin);
+
+      manager.reload("en_US");
+
+      assertEquals(1, manager.getStringList("MSG.NOACCESS").size());
+      assertEquals("No access.", manager.getStringList("MSG.NOACCESS").get(0));
+   }
+
    private ZaminShopPlugin mockPlugin() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());

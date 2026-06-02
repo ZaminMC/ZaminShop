@@ -7,6 +7,11 @@ import java.util.List;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.security.permission.PermissionManager;
+import com.zamin.zaminshop.util.ChatUtils;
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.ComponentBuilder;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
@@ -50,6 +55,59 @@ public abstract class BSubCommand {
 
    public void msgOther(CommandSender sender, String message) {
       sender.sendMessage(message);
+   }
+
+   public void msgConfigLines(String key, Object... replacements) {
+      this.msgLines(this.main.getLanguageManager().getFlexibleLines(key, replacements));
+   }
+
+   public void msgConfig(String key, Object... replacements) {
+      this.msg(ChatUtils.fixColors(this.main.getLanguageManager().get(key, replacements)));
+   }
+
+   public void msgLines(List<String> lines) {
+      if (lines == null) {
+         return;
+      }
+
+      for(String line : lines) {
+         this.msg(ChatUtils.fixColors(line));
+      }
+   }
+
+   public void sendCommandButtonLine(String text, String buttonText, String buttonHover, String command) {
+      String resolvedText = ChatUtils.fixColors(text == null ? "" : text);
+      String resolvedButton = ChatUtils.fixColors(buttonText == null ? "" : buttonText);
+      String resolvedHover = ChatUtils.fixColors(buttonHover == null ? "" : buttonHover);
+      if (!(this.sender instanceof Player)) {
+         String consoleLine = resolvedText;
+         if (!resolvedButton.isEmpty()) {
+            consoleLine = consoleLine + " " + resolvedButton;
+         }
+
+         if (command != null && !command.trim().isEmpty()) {
+            consoleLine = consoleLine + ChatUtils.fixColors(" &8-> &f" + command);
+         }
+
+         this.msg(consoleLine);
+         return;
+      }
+
+      TextComponent component = new TextComponent(resolvedText);
+      if (!resolvedButton.isEmpty()) {
+         TextComponent button = new TextComponent(" " + resolvedButton);
+         if (command != null && !command.trim().isEmpty()) {
+            button.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command));
+         }
+
+         if (!resolvedHover.isEmpty()) {
+            button.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new ComponentBuilder(resolvedHover).create()));
+         }
+
+         component.addExtra(button);
+      }
+
+      ((Player)this.sender).spigot().sendMessage(component);
    }
 
    public void sendCorrectUsage() {

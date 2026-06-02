@@ -5,7 +5,7 @@
 
     <groupId>com.zamin</groupId>
     <artifactId>ZaminShop</artifactId>
-    <version>1.8.0</version>
+    <version>1.9.0</version>
     <name>ZaminShop</name>
     <description>Modernized multi-version shop plugin rebuilt from a recovered legacy codebase.</description>
     <url>https://github.com/Abasing/ZaminShop</url>

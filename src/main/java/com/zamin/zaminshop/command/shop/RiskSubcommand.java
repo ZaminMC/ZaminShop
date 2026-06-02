@@ -3,7 +3,6 @@ package com.zamin.zaminshop.command.shop;
 import com.zamin.zaminshop.common.support.BSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.service.risk.RiskFinding;
-import com.zamin.zaminshop.util.ChatUtils;
 
 public class RiskSubcommand extends BSubCommand {
    public RiskSubcommand() {
@@ -20,9 +19,25 @@ public class RiskSubcommand extends BSubCommand {
             return;
          }
 
+         this.msgConfigLines("MSG.RISK.LIST.HEADER", "%count%", String.valueOf(this.main.getRiskGuardService().getFindings().size()));
          for(RiskFinding finding : this.main.getRiskGuardService().getFindings()) {
-            this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + Lang.MSG_RISK_LIST_ENTRY.toString().replace("%level%", finding.getLevel().name()).replace("%riskId%", finding.getRiskId()).replace("%shop%", finding.getShopId()).replace("%item%", finding.getItemId()).replace("%material%", finding.getMaterial()).replace("%buy%", String.valueOf(finding.getBuyPrice())).replace("%sell%", String.valueOf(finding.getSellPrice())).replace("%reason%", finding.getReason())));
+            this.sendCommandButtonLine(
+               this.main.getLanguageManager().get("MSG.RISK.LIST.ENTRY",
+                  "%level%", finding.getLevel().name(),
+                  "%riskId%", finding.getRiskId(),
+                  "%shop%", finding.getShopId(),
+                  "%item%", finding.getItemId(),
+                  "%material%", finding.getMaterial(),
+                  "%buy%", String.valueOf(finding.getBuyPrice()),
+                  "%sell%", String.valueOf(finding.getSellPrice()),
+                  "%reason%", finding.getReason()
+               ),
+               this.main.getLanguageManager().get("MSG.RISK.LIST.CONFIRM.BUTTON", "%riskId%", finding.getRiskId()),
+               this.main.getLanguageManager().get("MSG.RISK.LIST.CONFIRM.HOVER", "%riskId%", finding.getRiskId(), "%shop%", finding.getShopId(), "%item%", finding.getItemId()),
+               "/zaminshop risk confirm " + finding.getRiskId()
+            );
          }
+         this.msgConfigLines("MSG.RISK.LIST.FOOTER");
 
          return;
       }

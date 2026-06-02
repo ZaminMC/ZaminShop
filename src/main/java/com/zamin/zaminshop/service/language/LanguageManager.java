@@ -151,13 +151,13 @@ public class LanguageManager {
       }
 
       Language selected = this.selectedLanguage;
-      List<String> value = this.resolveListValue(selected, normalizedKey);
+      List<String> value = this.resolveFlexibleLines(selected, normalizedKey);
       if (value != null) {
          return value;
       }
 
       Language fallback = this.fallbackLanguage;
-      value = this.resolveListValue(fallback, normalizedKey);
+      value = this.resolveFlexibleLines(fallback, normalizedKey);
       if (value != null) {
          this.warnMissingKeyOnce(normalizedKey, selected);
          return value;
@@ -165,6 +165,27 @@ public class LanguageManager {
 
       this.warnMissingKeyOnce(normalizedKey, selected);
       return Collections.emptyList();
+   }
+
+   public List<String> getFlexibleLines(String key, Object... replacements) {
+      List<String> rawLines = this.getStringList(key);
+      if (rawLines.isEmpty()) {
+         return rawLines;
+      }
+
+      List<String> formattedLines = new ArrayList<String>(rawLines.size());
+      for(String line : rawLines) {
+         String formatted = line;
+         if (replacements != null) {
+            for(int index = 0; index + 1 < replacements.length; index += 2) {
+               formatted = formatted.replace(String.valueOf(replacements[index]), String.valueOf(replacements[index + 1]));
+            }
+         }
+
+         formattedLines.add(formatted);
+      }
+
+      return formattedLines;
    }
 
    public void send(CommandSender sender, String key, Object... replacements) {
@@ -257,6 +278,22 @@ public class LanguageManager {
       values.put("GUI.LORE.BUY_MENU.PRICE", "&7Buy price: &c%buy%");
       values.put("GUI.LORE.SELL_MENU.PRICE", "&7Sell price: &a%sell%");
       values.put("GUI.LORE.SELL_MENU.SELL_ALL_PRICE", "&7Sell all for: &a%sell%");
+      values.put("MSG.RISK.NOTIFY.ADMINS", "&cZaminShop detected %count% active economy risk issue(s). Use /zaminshop risk list.");
+      values.put("MSG.RISK.LIST.ENTRY", "&8• &f%riskId% &7[%level%] &8| &f%shop%/%item% &8| &7%material% &8| &7buy=&f%buy% &7sell=&f%sell% &8| &7%reason%");
+      values.put("MSG.RISK.LIST.CONFIRM.BUTTON", "&a[Confirm]");
+      values.put("MSG.RISK.LIST.CONFIRM.HOVER", "&7Click to confirm risk &f%riskId%&7 for &f%shop%/%item%");
+      values.put("MSG.VALIDATE.CAPABILITIES", "&8• &7Capabilities: flattening=&f%flattening%&7, customModelData=&f%customModelData%&7, hexColors=&f%hexColors%&7, modernSounds=&f%modernSounds%");
+      values.put("MSG.VALIDATE.COMPATIBILITY.ERROR", "&cCompatibility error: &f%detail%");
+      values.put("MSG.VALIDATE.COMPATIBILITY.WARNING", "&eCompatibility warning: &f%detail%");
+      values.put("MSG.VALIDATE.MENU.SUMMARY", "&8• &7Menus: &f%errors%&c error(s)&7, &f%warnings%&e warning(s)");
+      values.put("MSG.VALIDATE.MENU.FILE", "&8• &7Menu file: &f%file%");
+      values.put("MSG.VALIDATE.MENU.DIAGNOSTIC", "&8  %severity% &7%detail%");
+      values.put("MSG.VALIDATE.MORE", "&8• &7... and &f%count% &7more diagnostics in the console report.");
+      values.put("MSG.VALIDATE.MENU.MORE", "&8• &7... and &f%count% &7more menu diagnostics.");
+      values.put("MSG.LANGUAGE.LIST.ENTRY", "&a%name% &8(%code%) &7by %author%%current%");
+      values.put("MSG.LANGUAGE.LIST.CURRENT", " &a(Current)");
+      values.put("MSG.LANGUAGE.LIST.BUTTON", "&e[Use]");
+      values.put("MSG.LANGUAGE.LIST.HOVER", "&7Switch language to &f%name% &8(%code%)");
       Map<String, List<String>> lists = this.createDefaultLists();
       for(Lang entry : Lang.values()) {
          values.put(entry.getPath(), entry.getDefaultValue());
@@ -417,6 +454,16 @@ public class LanguageManager {
       return aliasKey == null ? null : language.getList(aliasKey);
    }
 
+   private List<String> resolveFlexibleLines(Language language, String key) {
+      List<String> listValue = this.resolveListValue(language, key);
+      if (listValue != null) {
+         return listValue;
+      }
+
+      String directValue = this.resolveStringValue(language, key);
+      return directValue == null ? null : Collections.singletonList(directValue);
+   }
+
    private void warnDuplicateKeys(File file) {
       Set<String> seen = new LinkedHashSet<>();
       Set<String> warned = new LinkedHashSet<>();
@@ -473,6 +520,11 @@ public class LanguageManager {
       lists.put("HELP.ADMIN", java.util.Arrays.asList("/zaminshop help :: Show admin help", "/zaminshop reload :: Reload plugin", "/zaminshop validate :: Validate shops", "/zaminshop risk list :: List economy risks", "/zaminshop language :: Manage languages"));
       lists.put("GUI.ACCESS.ITEM_NOACCESS.LORE", java.util.Arrays.asList("&cYou do not have permission to use this item."));
       lists.put("GUI.BUTTONS.GO_BACK.LORE", java.util.Arrays.asList("&7Click here to return", "&7to the shop directory"));
+      lists.put("MSG.RISK.LIST.HEADER", java.util.Arrays.asList("&8&m--------------------------------------------------", "&a&lRisk Guard &7(%count% active)", "&7Review each critical finding before confirming it.", "&8&m--------------------------------------------------"));
+      lists.put("MSG.RISK.LIST.FOOTER", java.util.Arrays.asList("&8&m--------------------------------------------------"));
+      lists.put("MSG.VALIDATE.HEADER", java.util.Arrays.asList("&8&m--------------------------------------------------", "&a&lValidation Report", "&8• &7Config version: &f%configVersion%", "&8• &7Server version: &f%serverVersion%", "&8&m--------------------------------------------------"));
+      lists.put("MSG.LANGUAGE.LIST.HEADER", java.util.Arrays.asList("&8&m--------------------", "&a&lZaminShop &fLanguages", "&8&m--------------------"));
+      lists.put("MSG.LANGUAGE.LIST.FOOTER", java.util.Arrays.asList("&8&m--------------------"));
       return lists;
    }
 

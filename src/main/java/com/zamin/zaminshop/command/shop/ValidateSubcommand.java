@@ -11,9 +11,7 @@ import com.zamin.zaminshop.feature.shop.loading.ShopLoadDiagnostic;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
-import com.zamin.zaminshop.util.ChatUtils;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 public class ValidateSubcommand extends BSubCommand {
@@ -29,15 +27,20 @@ public class ValidateSubcommand extends BSubCommand {
    public void execute() {
       ServerCapabilities capabilities = (new ServerCapabilityDetector()).detect();
       ConfigCompatibilityReport compatibilityReport = (new ConfigCompatibilityValidator(this.main, capabilities)).validate();
-      this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&7Config version: &f" + compatibilityReport.getConfigVersion() + "&7, server: &f" + capabilities.getServerVersion()));
-      this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&7Capabilities: flattening=&f" + capabilities.supportsFlattening() + "&7, customModelData=&f" + capabilities.supportsCustomModelData() + "&7, hexColors=&f" + capabilities.supportsHexColors() + "&7, modernSounds=&f" + capabilities.supportsModernSounds()));
+      this.msgConfigLines("MSG.VALIDATE.HEADER", "%configVersion%", String.valueOf(compatibilityReport.getConfigVersion()), "%serverVersion%", capabilities.getServerVersion());
+      this.msgConfig("MSG.VALIDATE.CAPABILITIES",
+         "%flattening%", String.valueOf(capabilities.supportsFlattening()),
+         "%customModelData%", String.valueOf(capabilities.supportsCustomModelData()),
+         "%hexColors%", String.valueOf(capabilities.supportsHexColors()),
+         "%modernSounds%", String.valueOf(capabilities.supportsModernSounds())
+      );
       int compatibilityShown = 0;
       for(CompatibilityWarning warning : compatibilityReport.getErrors()) {
          if (compatibilityShown >= MAX_DETAILS) {
             break;
          }
 
-         this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&cCompatibility error: &f" + warning.format()));
+         this.msgConfig("MSG.VALIDATE.COMPATIBILITY.ERROR", "%detail%", warning.format());
          ++compatibilityShown;
       }
 
@@ -46,12 +49,12 @@ public class ValidateSubcommand extends BSubCommand {
             break;
          }
 
-         this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&eCompatibility warning: &f" + warning.format()));
+         this.msgConfig("MSG.VALIDATE.COMPATIBILITY.WARNING", "%detail%", warning.format());
          ++compatibilityShown;
       }
 
       MenuValidationReport menuReport = this.main.getMenuSettingsValidator().buildReport();
-      this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&7Menus: &f" + menuReport.getErrorCount() + "&c error(s)&7, &f" + menuReport.getWarningCount() + "&e warning(s)"));
+      this.msgConfig("MSG.VALIDATE.MENU.SUMMARY", "%errors%", String.valueOf(menuReport.getErrorCount()), "%warnings%", String.valueOf(menuReport.getWarningCount()));
       this.sendMenuDiagnostics(menuReport);
 
       ShopLoadReport report = this.main.validateShopConfiguration();
@@ -79,13 +82,12 @@ public class ValidateSubcommand extends BSubCommand {
             this.main.getPlaceholderContextService().setValidationDiagnostic(diagnostic.getSeverity().name(), diagnostic.format());
          }
 
-         String detail = Lang.MSG_VALIDATE_DETAIL.toString().replace("%severity%", diagnostic.getSeverity().name()).replace("%detail%", diagnostic.format());
-         this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + detail));
+         this.msgConfig("MSG.VALIDATE.DETAIL", "%severity%", diagnostic.getSeverity().name(), "%detail%", diagnostic.format());
          ++shown;
       }
 
       if (report.getDiagnostics().size() > shown) {
-         this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&7... and " + (report.getDiagnostics().size() - shown) + " more diagnostics in the console report."));
+         this.msgConfig("MSG.VALIDATE.MORE", "%count%", String.valueOf(report.getDiagnostics().size() - shown));
       }
 
       if (report.hasErrors() || report.hasWarnings()) {
@@ -107,21 +109,20 @@ public class ValidateSubcommand extends BSubCommand {
 
          int fileCount = shownByFile.getOrDefault(diagnostic.getFile(), 0);
          if (fileCount == 0) {
-            this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&7Menu file: &f" + diagnostic.getFile()));
+            this.msgConfig("MSG.VALIDATE.MENU.FILE", "%file%", diagnostic.getFile());
          }
 
          if (fileCount >= 3) {
             continue;
          }
 
-         String color = diagnostic.getSeverity() == MenuValidationDiagnostic.Severity.ERROR ? "&c" : "&e";
-         this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + color + diagnostic.getSeverity().name() + "&7 " + formatMenuDiagnostic(diagnostic)));
+         this.msgConfig("MSG.VALIDATE.MENU.DIAGNOSTIC", "%severity%", diagnostic.getSeverity().name(), "%detail%", formatMenuDiagnostic(diagnostic));
          shownByFile.put(diagnostic.getFile(), fileCount + 1);
          ++shown;
       }
 
       if (report.getDiagnostics().size() > shown) {
-         this.msg(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&7... and " + (report.getDiagnostics().size() - shown) + " more menu diagnostics."));
+         this.msgConfig("MSG.VALIDATE.MENU.MORE", "%count%", String.valueOf(report.getDiagnostics().size() - shown));
       }
    }
 

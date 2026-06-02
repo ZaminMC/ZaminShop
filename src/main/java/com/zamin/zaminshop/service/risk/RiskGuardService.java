@@ -64,7 +64,9 @@ public class RiskGuardService {
          }
 
          if (Settings.riskGuardNotifyAdmins) {
-            String summary = ChatUtils.fixColors("&cZaminShop detected " + this.findingsById.size() + " active economy risk issue(s). Use /zaminshop risk list.");
+            String summary = this.main.getLanguageManager() == null
+               ? "ZaminShop detected " + this.findingsById.size() + " active economy risk issue(s). Use /zaminshop risk list."
+               : ChatUtils.fixColors(this.main.getLanguageManager().get("MSG.RISK.NOTIFY.ADMINS", "%count%", String.valueOf(this.findingsById.size())));
             for(Player player : Bukkit.getOnlinePlayers()) {
                if (player.hasPermission("zaminshop.admin")) {
                   player.sendMessage(summary);

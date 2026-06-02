@@ -4,11 +4,7 @@ import com.zamin.zaminshop.common.support.BSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.language.Language;
-import com.zamin.zaminshop.util.ChatUtils;
 import java.util.Locale;
-import net.md_5.bungee.api.chat.ClickEvent;
-import net.md_5.bungee.api.chat.TextComponent;
-import org.bukkit.entity.Player;
 
 public class LanguageSubcommand extends BSubCommand {
    public LanguageSubcommand() {
@@ -46,25 +42,20 @@ public class LanguageSubcommand extends BSubCommand {
    }
 
    private void listLanguages() {
-      this.msg(ChatUtils.fixColors("&a--------------------"));
-      this.msg(ChatUtils.fixColors("&a&lZaminShop &fLanguages"));
-      this.msg(ChatUtils.fixColors("&a--------------------"));
+      this.msgConfigLines("MSG.LANGUAGE.LIST.HEADER");
       for(Language language : this.main.getLanguageManager().getLanguages()) {
          this.sendLanguageLine(language);
       }
-      this.msg(ChatUtils.fixColors("&a--------------------"));
+      this.msgConfigLines("MSG.LANGUAGE.LIST.FOOTER");
    }
 
    private void sendLanguageLine(Language language) {
-      String current = Settings.language != null && Settings.language.equalsIgnoreCase(language.getCode()) ? " &a(Current)" : "";
-      String line = ChatUtils.fixColors("&a" + language.getName() + " &8(" + language.getCode() + ")" + current);
-      if (!(this.sender instanceof Player)) {
-         this.msg(line + " - /zaminshop language " + language.getCode());
-         return;
-      }
-
-      TextComponent component = new TextComponent(line);
-      component.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/zaminshop language " + language.getCode().toLowerCase(Locale.ROOT)));
-      ((Player)this.sender).spigot().sendMessage(component);
+      String current = Settings.language != null && Settings.language.equalsIgnoreCase(language.getCode()) ? this.main.getLanguageManager().get("MSG.LANGUAGE.LIST.CURRENT") : "";
+      this.sendCommandButtonLine(
+         this.main.getLanguageManager().get("MSG.LANGUAGE.LIST.ENTRY", "%name%", language.getName(), "%code%", language.getCode(), "%author%", language.getAuthor(), "%current%", current),
+         this.main.getLanguageManager().get("MSG.LANGUAGE.LIST.BUTTON", "%code%", language.getCode().toLowerCase(Locale.ROOT)),
+         this.main.getLanguageManager().get("MSG.LANGUAGE.LIST.HOVER", "%code%", language.getCode().toLowerCase(Locale.ROOT), "%name%", language.getName()),
+         "/zaminshop language " + language.getCode().toLowerCase(Locale.ROOT)
+      );
    }
 }
