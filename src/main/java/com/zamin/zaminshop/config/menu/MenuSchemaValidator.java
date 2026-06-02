@@ -22,7 +22,7 @@ import org.bukkit.configuration.ConfigurationSection;
 public class MenuSchemaValidator {
    private static final Set<String> DYNAMIC_LIST_PROVIDER_TYPES = setOf("FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM");
    private static final Set<String> ROOT_KEYS = setOf("menu_title", "open_command", "register_command", "size", "rows", "update_interval", "refresh", "open_requirement", "open_actions", "close_actions", "pagination", "items");
-   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "dynamic_amount", "dynamic-amount", "slot", "slots", "display_name", "display-name", "display_page", "display-page", "lore", "priority", "update", "view_requirement", "view-requirement", "click_requirement", "click-requirement", "left_click_requirement", "left-click-requirement", "right_click_requirement", "right-click-requirement", "shift_left_click_requirement", "shift-left-click-requirement", "shift_right_click_requirement", "shift-right-click-requirement", "middle_click_requirement", "middle-click-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "shift-click-jump", "shift_click_jump", "damage", "data", "default", "modes", "current", "shop", "category", "permission", "permissions", "required-permissions", "required_permissions", "permission-deny-lore", "permission_deny_lore", "no-access-lore", "no_access_lore", "permission-lore", "permission_lore", "custom-model-data", "custom_model_data", "model", "model_data", "model_data_component", "item_model", "tooltip_style", "name", "owner", "skin", "skullOwner", "skullowner", "headOwner", "head-owner", "enchantments", "enchants", "color", "rgb", "patterns", "banner_meta", "base_color", "potion", "potion_effects", "fireworkEffects", "fireworkPower", "trim_material", "trim_pattern", "instrument", "mob", "mobType", "hide_tooltip", "enchantment_glint_override", "nbt", "nbt_strings", "nbt_integers", "nbt_doubles", "nbt_booleans", "nbt_lists", "nbt_compounds", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
+   private static final Set<String> ITEM_KEYS = setOf("type", "material", "amount", "quantity", "value", "dynamic_amount", "dynamic-amount", "slot", "slots", "display_name", "display-name", "display_page", "display-page", "only-show-on-page", "only_show_on_page", "lore", "priority", "update", "view_requirement", "view-requirement", "click_requirement", "click-requirement", "left_click_requirement", "left-click-requirement", "right_click_requirement", "right-click-requirement", "shift_left_click_requirement", "shift-left-click-requirement", "shift_right_click_requirement", "shift-right-click-requirement", "middle_click_requirement", "middle-click-requirement", "glow", "item_flags", "item-flags", "flags", "show-when-empty", "show-when-unavailable", "shift-click-jump", "shift_click_jump", "damage", "data", "default", "modes", "current", "shop", "category", "permission", "permissions", "required-permissions", "required_permissions", "permission-deny-lore", "permission_deny_lore", "no-access-lore", "no_access_lore", "permission-lore", "permission_lore", "custom-model-data", "custom_model_data", "model", "model_data", "model_data_component", "item_model", "tooltip_style", "name", "owner", "skin", "skullOwner", "skullowner", "headOwner", "head-owner", "enchantments", "enchants", "color", "rgb", "patterns", "banner_meta", "base_color", "potion", "potion_effects", "fireworkEffects", "fireworkPower", "trim_material", "trim_pattern", "instrument", "mob", "mobType", "hide_tooltip", "enchantment_glint_override", "nbt", "nbt_strings", "nbt_integers", "nbt_doubles", "nbt_booleans", "nbt_lists", "nbt_compounds", "left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private static final Set<String> ITEM_TYPES = setOf("CUSTOM", "SHOP_ITEM", "SHOP_CATEGORY", "FAVORITE_ITEM", "RECENT_ITEM", "SEARCH_ITEM", "SELL_SLOT", "SELL_ITEM", "SELL_SUMMARY", "PREVIOUS_PAGE", "NEXT_PAGE", "BACK", "SORT_CYCLE");
    private static final Set<String> CLICK_KEYS = setOf("left_click_actions", "right_click_actions", "shift_left_click_actions", "shift_right_click_actions", "middle_click_actions", "click_actions", "left_click_commands", "right_click_commands", "shift_left_click_commands", "shift_right_click_commands", "middle_click_commands", "click_commands");
    private final SoundResolver soundResolver = createSoundResolver();
@@ -110,6 +110,7 @@ public class MenuSchemaValidator {
 
       this.validateSlots(filePath, prefix, item, menuSize, report, type, paginationFamilies);
       this.validateDisplayPage(filePath, prefix, item, report);
+      this.validatePageVisibility(filePath, prefix, item, report);
       this.validateClickActions(filePath, prefix, item, report);
       this.validatePlaceholderSyntax(filePath, prefix + ".display-name", item.isString("display-name") ? item.getString("display-name") : item.getString("display_name"), report, false);
       this.validatePlaceholderSyntax(filePath, prefix + ".lore", item.getStringList("lore"), report, false);
@@ -278,6 +279,75 @@ public class MenuSchemaValidator {
       if (((Number)value).intValue() < 1) {
          report.addWarning(filePath, prefix + "." + key, key + " must be at least 1. This option will be ignored.");
       }
+   }
+
+   private void validatePageVisibility(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      String key = item.contains("only-show-on-page") ? "only-show-on-page" : item.contains("only_show_on_page") ? "only_show_on_page" : null;
+      if (key == null) {
+         return;
+      }
+
+      Object rawValue = item.get(key);
+      if (rawValue instanceof Number) {
+         if (((Number)rawValue).intValue() < 1) {
+            report.addWarning(filePath, prefix + "." + key, key + " must be a positive page number or range. This option will be ignored.");
+         }
+         return;
+      }
+
+      if (rawValue instanceof java.util.List<?>) {
+         for(Object entry : (java.util.List<?>)rawValue) {
+            if (!this.isValidPageVisibilityToken(entry)) {
+               report.addWarning(filePath, prefix + "." + key, key + " contains invalid page token '" + entry + "'. Use values like 1, 1-3, or a list of them.");
+            }
+         }
+         return;
+      }
+
+      if (!this.isValidPageVisibilityToken(rawValue)) {
+         report.addWarning(filePath, prefix + "." + key, key + " must be a positive page number, a range like 1-3, or a list of them.");
+      }
+   }
+
+   private boolean isValidPageVisibilityToken(Object token) {
+      if (token instanceof Number) {
+         return ((Number)token).intValue() >= 1;
+      }
+
+      if (token == null) {
+         return false;
+      }
+
+      String value = String.valueOf(token).trim();
+      if (value.isEmpty()) {
+         return false;
+      }
+
+      if (value.contains("-")) {
+         String[] parts = value.split("-", 2);
+         return parts.length == 2 && isPositiveInteger(parts[0]) && isPositiveInteger(parts[1]);
+      }
+
+      return isPositiveInteger(value);
+   }
+
+   private static boolean isPositiveInteger(String value) {
+      if (value == null) {
+         return false;
+      }
+
+      String trimmed = value.trim();
+      if (trimmed.isEmpty()) {
+         return false;
+      }
+
+      for(int index = 0; index < trimmed.length(); ++index) {
+         if (!Character.isDigit(trimmed.charAt(index))) {
+            return false;
+         }
+      }
+
+      return Integer.parseInt(trimmed) >= 1;
    }
 
    private boolean isDynamicListType(String type) {

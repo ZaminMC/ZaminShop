@@ -28,18 +28,20 @@ public class RiskGuardService {
    private final ZaminShopPlugin main;
    private final File storageFile;
    private final CraftingArbitrageAnalyzer craftingArbitrageAnalyzer;
+   private final DirectSellArbitrageAnalyzer directSellArbitrageAnalyzer;
    private final Set<String> confirmedFingerprints = new LinkedHashSet<>();
    private final Map<String, RiskFinding> findingsById = new LinkedHashMap<>();
    private final Map<String, RiskFinding> activeCriticalByItem = new LinkedHashMap<>();
 
    public RiskGuardService(ZaminShopPlugin main) {
-      this(main, new CraftingArbitrageAnalyzer());
+      this(main, new CraftingArbitrageAnalyzer(), new DirectSellArbitrageAnalyzer());
    }
 
-   RiskGuardService(ZaminShopPlugin main, CraftingArbitrageAnalyzer craftingArbitrageAnalyzer) {
+   RiskGuardService(ZaminShopPlugin main, CraftingArbitrageAnalyzer craftingArbitrageAnalyzer, DirectSellArbitrageAnalyzer directSellArbitrageAnalyzer) {
       this.main = main;
       this.storageFile = new File(main.getDataFolder(), "risk-confirmations.yml");
       this.craftingArbitrageAnalyzer = craftingArbitrageAnalyzer;
+      this.directSellArbitrageAnalyzer = directSellArbitrageAnalyzer;
       this.loadConfirmations();
    }
 
@@ -57,6 +59,7 @@ public class RiskGuardService {
       }
 
       this.inspectCrossShopConversions(shopManager.shops);
+      this.inspectDirectSellArbitrage(shopManager.shops);
 
       if (!this.findingsById.isEmpty()) {
          for(RiskFinding finding : this.findingsById.values()) {
@@ -150,6 +153,23 @@ public class RiskGuardService {
             sourceItem.getBuyPrice(),
             sellTarget.getSellPrice(),
             "crafting-arbitrage",
+            RiskLevel.CRITICAL,
+            opportunity.describeReason()
+         );
+      }
+   }
+
+   private void inspectDirectSellArbitrage(Collection<Shop> shops) {
+      for(DirectSellArbitrageAnalyzer.DirectSellArbitrageOpportunity opportunity : this.directSellArbitrageAnalyzer.analyze(shops)) {
+         ShopItem sourceItem = opportunity.getSourceItem();
+         ShopItem sellTarget = opportunity.getSellTarget();
+         String material = sourceItem.getItem() == null ? "unknown" : sourceItem.getItem().getType().name();
+         this.registerFinding(
+            sourceItem,
+            material,
+            opportunity.getSourceCost(),
+            opportunity.getSellRevenue(),
+            "cross-shop-sell-arbitrage",
             RiskLevel.CRITICAL,
             opportunity.describeReason()
          );

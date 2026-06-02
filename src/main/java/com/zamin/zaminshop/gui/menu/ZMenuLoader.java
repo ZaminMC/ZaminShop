@@ -3,6 +3,7 @@ package com.zamin.zaminshop.gui.menu;
 import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
+import com.zamin.zaminshop.gui.menu.model.PageVisibility;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import com.zamin.zaminshop.gui.menu.model.ZRequirementRule;
@@ -60,7 +61,7 @@ public class ZMenuLoader {
             }
 
             CanonicalItemSpec spec = hasRenderableItem(section) ? CanonicalItemSpec.fromConfig(remapItemSection(section)) : null;
-            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), readDisplayPage(section), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), parseClickRequirements(section), metadata, section));
+            items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), readPageVisibility(section), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), parseClickRequirements(section), metadata, section));
          }
       }
 
@@ -253,7 +254,7 @@ public class ZMenuLoader {
 
    private static boolean isKnownItemKey(String key) {
       String normalized = key.toLowerCase(Locale.ROOT);
-      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("dynamic_amount") || normalized.equals("dynamic-amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("display_page") || normalized.equals("display-page") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("click_requirement") || normalized.equals("click-requirement") || normalized.equals("left_click_requirement") || normalized.equals("left-click-requirement") || normalized.equals("right_click_requirement") || normalized.equals("right-click-requirement") || normalized.equals("shift_left_click_requirement") || normalized.equals("shift-left-click-requirement") || normalized.equals("shift_right_click_requirement") || normalized.equals("shift-right-click-requirement") || normalized.equals("middle_click_requirement") || normalized.equals("middle-click-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("shift-click-jump") || normalized.equals("shift_click_jump") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.equals("model_data") || normalized.equals("model_data_component") || normalized.equals("item_model") || normalized.equals("tooltip_style") || normalized.equals("banner_meta") || normalized.equals("base_color") || normalized.equals("rgb") || normalized.equals("trim_material") || normalized.equals("trim_pattern") || normalized.equals("potion_effects") || normalized.equals("hide_tooltip") || normalized.equals("enchantment_glint_override") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
+      return normalized.equals("type") || normalized.equals("material") || normalized.equals("damage") || normalized.equals("data") || normalized.equals("quantity") || normalized.equals("amount") || normalized.equals("dynamic_amount") || normalized.equals("dynamic-amount") || normalized.equals("value") || normalized.equals("display_name") || normalized.equals("display-name") || normalized.equals("display_page") || normalized.equals("display-page") || normalized.equals("only-show-on-page") || normalized.equals("only_show_on_page") || normalized.equals("lore") || normalized.equals("slot") || normalized.equals("slots") || normalized.equals("priority") || normalized.equals("update") || normalized.equals("view_requirement") || normalized.equals("view-requirement") || normalized.equals("click_requirement") || normalized.equals("click-requirement") || normalized.equals("left_click_requirement") || normalized.equals("left-click-requirement") || normalized.equals("right_click_requirement") || normalized.equals("right-click-requirement") || normalized.equals("shift_left_click_requirement") || normalized.equals("shift-left-click-requirement") || normalized.equals("shift_right_click_requirement") || normalized.equals("shift-right-click-requirement") || normalized.equals("middle_click_requirement") || normalized.equals("middle-click-requirement") || normalized.equals("glow") || normalized.equals("item_flags") || normalized.equals("item-flags") || normalized.equals("show-when-empty") || normalized.equals("show-when-unavailable") || normalized.equals("shift-click-jump") || normalized.equals("shift_click_jump") || normalized.equals("default") || normalized.equals("modes") || normalized.equals("current") || normalized.equals("shop") || normalized.equals("category") || normalized.equals("custom-model-data") || normalized.equals("custom_model_data") || normalized.equals("model") || normalized.equals("model_data") || normalized.equals("model_data_component") || normalized.equals("item_model") || normalized.equals("tooltip_style") || normalized.equals("banner_meta") || normalized.equals("base_color") || normalized.equals("rgb") || normalized.equals("trim_material") || normalized.equals("trim_pattern") || normalized.equals("potion_effects") || normalized.equals("hide_tooltip") || normalized.equals("enchantment_glint_override") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands");
    }
 
    private static boolean isMetadataItemKey(String key) {
@@ -284,20 +285,99 @@ public class ZMenuLoader {
       return "";
    }
 
+   private static PageVisibility readPageVisibility(ConfigurationSection section) {
+      if (section == null) {
+         return PageVisibility.allPages();
+      }
+
+      List<PageVisibility.PageRange> ranges = parsePageRanges(section.get("only-show-on-page"));
+      if (ranges.isEmpty()) {
+         ranges = parsePageRanges(section.get("only_show_on_page"));
+      }
+
+      if (!ranges.isEmpty()) {
+         return PageVisibility.fromRanges(ranges);
+      }
+
+      int displayPage = readDisplayPage(section);
+      return displayPage > 0 ? PageVisibility.exactPage(displayPage) : PageVisibility.allPages();
+   }
+
    private static int readDisplayPage(ConfigurationSection section) {
       if (section == null) {
          return 0;
       }
 
       if (section.isInt("display-page")) {
-         return section.getInt("display-page");
+         return Math.max(0, section.getInt("display-page"));
       }
 
       if (section.isInt("display_page")) {
-         return section.getInt("display_page");
+         return Math.max(0, section.getInt("display_page"));
       }
 
       return 0;
+   }
+
+   private static List<PageVisibility.PageRange> parsePageRanges(Object rawValue) {
+      List<PageVisibility.PageRange> ranges = new ArrayList<>();
+      if (rawValue == null) {
+         return ranges;
+      }
+
+      if (rawValue instanceof Number) {
+         int page = ((Number)rawValue).intValue();
+         if (page >= 1) {
+            ranges.add(new PageVisibility.PageRange(page, page));
+         }
+         return ranges;
+      }
+
+      if (rawValue instanceof Iterable<?>) {
+         for(Object entry : (Iterable<?>)rawValue) {
+            ranges.addAll(parsePageRanges(entry));
+         }
+         return ranges;
+      }
+
+      String value = String.valueOf(rawValue).trim();
+      if (value.isEmpty()) {
+         return ranges;
+      }
+
+      if (value.contains("-")) {
+         String[] parts = value.split("-", 2);
+         if (parts.length == 2 && isPositiveInteger(parts[0]) && isPositiveInteger(parts[1])) {
+            ranges.add(new PageVisibility.PageRange(Integer.parseInt(parts[0].trim()), Integer.parseInt(parts[1].trim())));
+         }
+         return ranges;
+      }
+
+      if (isPositiveInteger(value)) {
+         int page = Integer.parseInt(value);
+         ranges.add(new PageVisibility.PageRange(page, page));
+      }
+
+      return ranges;
+   }
+
+   private static boolean isPositiveInteger(String value) {
+      if (value == null) {
+         return false;
+      }
+
+      String trimmed = value.trim();
+      if (trimmed.isEmpty()) {
+         return false;
+      }
+
+      for(int index = 0; index < trimmed.length(); ++index) {
+         if (!Character.isDigit(trimmed.charAt(index))) {
+            return false;
+         }
+      }
+
+      return Integer.parseInt(trimmed) >= 1;
    }
 
    private static void copyRequirement(ConfigurationSection section, Map<String, ZRequirement> target, String primaryKey, String aliasKey, String clickKey) {

@@ -14,6 +14,7 @@ public class ZMenuItemDefinition {
    private final List<Integer> slots;
    private final int priority;
    private final int displayPage;
+   private final PageVisibility pageVisibility;
    private final boolean update;
    private final boolean showWhenEmpty;
    private final ZRequirement viewRequirement;
@@ -22,13 +23,14 @@ public class ZMenuItemDefinition {
    private final Map<String, Object> metadata;
    private final ConfigurationSection sourceSection;
 
-   public ZMenuItemDefinition(String id, String type, CanonicalItemSpec itemSpec, List<Integer> slots, int priority, int displayPage, boolean update, boolean showWhenEmpty, ZRequirement viewRequirement, Map<String, List<String>> clickActions, Map<String, ZRequirement> clickRequirements, Map<String, Object> metadata, ConfigurationSection sourceSection) {
+   public ZMenuItemDefinition(String id, String type, CanonicalItemSpec itemSpec, List<Integer> slots, int priority, PageVisibility pageVisibility, boolean update, boolean showWhenEmpty, ZRequirement viewRequirement, Map<String, List<String>> clickActions, Map<String, ZRequirement> clickRequirements, Map<String, Object> metadata, ConfigurationSection sourceSection) {
       this.id = id == null ? "" : id;
       this.type = type == null ? "CUSTOM" : type;
       this.itemSpec = itemSpec;
       this.slots = slots == null ? Collections.emptyList() : Collections.unmodifiableList(slots);
       this.priority = priority;
-      this.displayPage = Math.max(0, displayPage);
+      this.pageVisibility = pageVisibility == null ? PageVisibility.allPages() : pageVisibility;
+      this.displayPage = this.pageVisibility.getSingleExactPage();
       this.update = update;
       this.showWhenEmpty = showWhenEmpty;
       this.viewRequirement = viewRequirement == null ? new ZRequirement(null, 0, false, null, null) : viewRequirement;
@@ -63,7 +65,7 @@ public class ZMenuItemDefinition {
    }
 
    public boolean isVisibleOnPage(int page) {
-      return this.displayPage <= 0 || this.displayPage == page;
+      return this.pageVisibility.isVisibleOnPage(page);
    }
 
    public boolean isUpdate() {

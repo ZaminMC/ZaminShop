@@ -66,6 +66,14 @@ class MaterialNameResolverTest {
    }
 
    @Test
+   void describesModernNamesFromLegacyRuntimeStacks() {
+      assertEquals("LAPIS_LAZULI", MaterialNameResolver.describeModernMaterial("INK_SACK", (short)4));
+      assertEquals("LIGHT_GRAY_DYE", MaterialNameResolver.describeModernMaterial("INK_SACK", (short)7));
+      assertEquals("WHITE_TERRACOTTA", MaterialNameResolver.describeModernMaterial("STAINED_CLAY", (short)0));
+      assertEquals("CAULDRON", MaterialNameResolver.describeModernMaterial("CAULDRON_ITEM", (short)0));
+   }
+
+   @Test
    void resolvesLegacyBlockItemSplitsToItemForms() {
       ResolvedMaterial brewingStand = MaterialNameResolver.resolveLegacyRuntime("BREWING_STAND", (short)0);
       ResolvedMaterial cauldron = MaterialNameResolver.resolveLegacyRuntime("CAULDRON", (short)0);

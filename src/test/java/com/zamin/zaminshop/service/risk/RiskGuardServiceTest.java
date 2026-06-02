@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -65,6 +66,19 @@ class RiskGuardServiceTest {
       assertEquals(false, service.isItemBlocked(diamond));
    }
 
+   @Test
+   void flagsSameItemArbitrageAcrossDifferentPacks() throws Exception {
+      RiskGuardService service = new RiskGuardService(this.plugin());
+      ShopItem cheapLapis = this.item("survival:ores", "lapis_buy", Material.LAPIS_LAZULI, 50.0D, 0.0D, 1, (short)0);
+      ShopItem expensiveLapis = this.item("skyblock:minerals", "lapis_sell", Material.LAPIS_LAZULI, 0.0D, 100.0D, 1, (short)0);
+
+      this.inspectDirectSellArbitrage(service, Arrays.asList(cheapLapis.getShop(), expensiveLapis.getShop()));
+
+      assertEquals(1, service.getFindings().size());
+      assertTrue(service.isItemBlocked(cheapLapis));
+      assertEquals(false, service.isItemBlocked(expensiveLapis));
+   }
+
    private void inspect(RiskGuardService service, ShopItem item) throws Exception {
       Method method = RiskGuardService.class.getDeclaredMethod("inspectItem", ShopItem.class);
       method.setAccessible(true);
@@ -73,6 +87,16 @@ class RiskGuardServiceTest {
 
    private void inspectCrossShopConversions(RiskGuardService service, Iterable<Shop> shops) throws Exception {
       Method method = RiskGuardService.class.getDeclaredMethod("inspectCrossShopConversions", java.util.Collection.class);
+      method.setAccessible(true);
+      java.util.List<Shop> shopList = new java.util.ArrayList<Shop>();
+      for(Shop shop : shops) {
+         shopList.add(shop);
+      }
+      method.invoke(service, shopList);
+   }
+
+   private void inspectDirectSellArbitrage(RiskGuardService service, Iterable<Shop> shops) throws Exception {
+      Method method = RiskGuardService.class.getDeclaredMethod("inspectDirectSellArbitrage", java.util.Collection.class);
       method.setAccessible(true);
       java.util.List<Shop> shopList = new java.util.ArrayList<Shop>();
       for(Shop shop : shops) {
@@ -92,6 +116,10 @@ class RiskGuardServiceTest {
    }
 
    private ShopItem item(String shopId, String itemId, Material material, double buyPrice, double sellPrice, int quantity) {
+      return this.item(shopId, itemId, material, buyPrice, sellPrice, quantity, (short)0);
+   }
+
+   private ShopItem item(String shopId, String itemId, Material material, double buyPrice, double sellPrice, int quantity, short durability) {
       Shop shop = mock(Shop.class);
       when(shop.getId()).thenReturn(shopId);
 
@@ -101,10 +129,23 @@ class RiskGuardServiceTest {
       when(item.getType()).thenReturn(ShopItemType.ITEM);
       when(item.getBuyPrice()).thenReturn(buyPrice);
       when(item.getSellPrice()).thenReturn(sellPrice);
-      when(item.getItem()).thenReturn(new ItemStack(material, 1));
+      ItemStack configuredStack = mock(ItemStack.class);
+      when(configuredStack.getType()).thenReturn(material);
+      when(configuredStack.getDurability()).thenReturn(durability);
+      when(item.getItem()).thenReturn(configuredStack);
+      when(item.getOriginalStackSize()).thenReturn(quantity);
       when(item.getBuyPriceForAmount(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(invocation -> buyPrice * invocation.getArgument(0, Integer.class));
       when(item.getSellPriceForAmount(org.mockito.ArgumentMatchers.anyInt())).thenAnswer(invocation -> sellPrice * invocation.getArgument(0, Integer.class));
       when(shop.getShopItems()).thenReturn(java.util.Collections.singletonList(item));
+      when(shop.findShopItem(org.mockito.ArgumentMatchers.any(ItemStack.class), org.mockito.ArgumentMatchers.eq(true))).thenAnswer(invocation -> {
+         ItemStack candidate = invocation.getArgument(0, ItemStack.class);
+         ItemStack configured = item.getItem();
+         if (candidate == null || configured == null) {
+            return null;
+         }
+
+         return candidate.getType() == configured.getType() && candidate.getDurability() == configured.getDurability() && sellPrice > 0.0D ? item : null;
+      });
       return item;
    }
 }

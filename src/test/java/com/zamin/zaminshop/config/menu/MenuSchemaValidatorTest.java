@@ -175,6 +175,27 @@ class MenuSchemaValidatorTest {
    }
 
    @Test
+   void invalidPageVisibilityTokensAreRecoverableWarnings() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Paged'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  range:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 10\n" +
+            "    only-show-on-page:\n" +
+            "      - 0\n" +
+            "      - 'a-b'\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertTrue(report.hasWarnings());
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getLocation() != null && diagnostic.getLocation().endsWith(".only-show-on-page")));
+   }
+
+   @Test
    void acceptsConfiguredClickRequirementKeys() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
          "menu_title: '&8Req'\n" +

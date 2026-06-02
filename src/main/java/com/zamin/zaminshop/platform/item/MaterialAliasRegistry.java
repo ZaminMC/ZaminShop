@@ -14,6 +14,7 @@ final class MaterialAliasRegistry {
    private final Map<String, LegacyMaterialReference> legacyToModernAliases = new LinkedHashMap<>();
    private final Map<String, LegacyColorFamily> legacyColorFamilies = new LinkedHashMap<>();
    private final Map<String, Integer> legacyDyeDamage = new LinkedHashMap<>();
+   private final Map<String, String> legacyDisplayNameOverrides = new LinkedHashMap<>();
 
    private MaterialAliasRegistry() {
    }
@@ -88,6 +89,34 @@ final class MaterialAliasRegistry {
       }
 
       return DYE_COLOR_ORDER[damage] + "_DYE";
+   }
+
+   String toModernMaterialName(String legacyMaterialName, short damage) {
+      if (legacyMaterialName == null || legacyMaterialName.trim().isEmpty()) {
+         return null;
+      }
+
+      String normalizedName = legacyMaterialName.trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+      LegacyMaterialReference mappedAlias = this.legacyToModernAliases.get(buildLegacyLookupKey(normalizedName, damage));
+      if (mappedAlias != null) {
+         return mappedAlias.getMaterialName();
+      }
+
+      LegacyColorFamily colorFamily = this.legacyColorFamilies.get(normalizedName);
+      if (colorFamily != null) {
+         return colorFamily.toModernMaterialName(damage);
+      }
+
+      if ("INK_SACK".equals(normalizedName)) {
+         return this.toModernDyeName(damage);
+      }
+
+      return null;
+   }
+
+   String toModernDisplayName(String legacyMaterialName, short damage) {
+      String displayOverride = this.legacyDisplayNameOverrides.get(buildLegacyLookupKey(legacyMaterialName, damage));
+      return displayOverride != null ? displayOverride : this.toModernMaterialName(legacyMaterialName, damage);
    }
 
    private void registerDefaults() {
@@ -351,6 +380,7 @@ final class MaterialAliasRegistry {
       this.registerStainedClayAliases();
       this.registerColoredTerracottaAliases();
       this.registerDyeAliases();
+      this.registerLegacyDisplayOverride("INK_SACK", 4, "LAPIS_LAZULI");
    }
 
    private void registerLegacyAlias(String modernName, String legacyAlias) {
@@ -378,6 +408,10 @@ final class MaterialAliasRegistry {
       this.legacyDyeDamage.put("LAPIS_LAZULI", 4);
       this.legacyDyeDamage.put("DANDELION_YELLOW", 11);
       this.legacyDyeDamage.put("LIGHT_GRAY_DYE", 7);
+   }
+
+   private void registerLegacyDisplayOverride(String legacyMaterial, int damage, String modernName) {
+      this.legacyDisplayNameOverrides.put(buildLegacyLookupKey(legacyMaterial, (short)damage), modernName);
    }
 
     private void registerStainedClayAliases() {
@@ -435,6 +469,14 @@ final class MaterialAliasRegistry {
          }
 
          return Material.getMaterial(COLOR_ORDER[damage] + "_" + this.modernSuffix);
+      }
+
+      String toModernMaterialName(short damage) {
+         if (damage < 0 || damage >= COLOR_ORDER.length) {
+            return null;
+         }
+
+         return COLOR_ORDER[damage] + "_" + this.modernSuffix;
       }
 
       LegacyMaterialReference toLegacyMaterial(String token) {

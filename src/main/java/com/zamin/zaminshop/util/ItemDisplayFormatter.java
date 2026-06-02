@@ -3,6 +3,7 @@ package com.zamin.zaminshop.util;
 import com.google.gson.JsonSyntaxException;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import java.util.Collections;
 import java.util.Map;
 import java.util.function.Function;
@@ -62,6 +63,12 @@ public final class ItemDisplayFormatter {
       String componentName = readComponentItemName(itemStack);
       if (componentName != null) {
          return componentName;
+      }
+
+      String normalizedMaterialName = MaterialNameResolver.describeModernMaterial(itemStack.getType(), itemStack.getDurability());
+      if (normalizedMaterialName != null) {
+         String friendlyName = normalizedMaterialName.toLowerCase().replace("_", " ");
+         return Settings.capitalizeItemNames ? WordUtils.capitalize(friendlyName) : friendlyName;
       }
 
       String itemName = ZaminShopPlugin.getInstance().enableLanguage()

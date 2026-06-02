@@ -152,6 +152,39 @@ class ZMenuLoaderTest {
    }
 
    @Test
+   void parsesPageVisibilityRangesAndLists() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Paged'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  ranged:\n" +
+            "    material: LIME_STAINED_GLASS_PANE\n" +
+            "    slot: 10\n" +
+            "    only-show-on-page: 1-3\n" +
+            "  sparse:\n" +
+            "    material: RED_STAINED_GLASS_PANE\n" +
+            "    slot: 11\n" +
+            "    only-show-on-page:\n" +
+            "      - 1\n" +
+            "      - 3\n" +
+            "      - 5-5\n"));
+
+      ZMenuDefinition definition = this.loader.load("paged-menu", yaml);
+      ZMenuItemDefinition ranged = definition.getItems().get("ranged");
+      ZMenuItemDefinition sparse = definition.getItems().get("sparse");
+
+      assertTrue(ranged.isVisibleOnPage(1));
+      assertTrue(ranged.isVisibleOnPage(2));
+      assertTrue(ranged.isVisibleOnPage(3));
+      assertFalse(ranged.isVisibleOnPage(4));
+      assertTrue(sparse.isVisibleOnPage(1));
+      assertFalse(sparse.isVisibleOnPage(2));
+      assertTrue(sparse.isVisibleOnPage(3));
+      assertFalse(sparse.isVisibleOnPage(4));
+      assertTrue(sparse.isVisibleOnPage(5));
+   }
+
+   @Test
    void parsesOptionalRegisterCommandFlag() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
          "menu_title: '&8Root'\n" +

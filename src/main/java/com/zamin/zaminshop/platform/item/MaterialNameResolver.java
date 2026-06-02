@@ -58,6 +58,19 @@ public final class MaterialNameResolver {
       return ALIAS_REGISTRY.describeLegacyAlias(parsedInput.token);
    }
 
+   public static String describeModernMaterial(String materialName, short damage) {
+      if (StringUtils.isBlank(materialName)) {
+         return null;
+      }
+
+      ParsedMaterialInput parsedInput = parseMaterialInput(materialName, damage);
+      return ALIAS_REGISTRY.toModernDisplayName(parsedInput.token, parsedInput.damage);
+   }
+
+   public static String describeModernMaterial(Material material, short damage) {
+      return material == null ? null : describeModernMaterial(material.name(), damage);
+   }
+
    static short parseDamageValue(String value) {
       if (StringUtils.isBlank(value)) {
          return 0;
