@@ -3,6 +3,7 @@ package com.zamin.zaminshop.service.risk;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -20,6 +21,7 @@ final class DirectSellArbitrageAnalyzer {
 
       List<DirectSellArbitrageOpportunity> opportunities = new ArrayList<>();
       Set<String> seen = new LinkedHashSet<>();
+      List<ShopItem> sellTargets = this.collectSellTargets(shops);
       for(Shop sourceShop : shops) {
          if (sourceShop == null) {
             continue;
@@ -35,20 +37,15 @@ final class DirectSellArbitrageAnalyzer {
                continue;
             }
 
-            double sourceCost = sourceItem.getBuyPrice();
             int purchasedAmount = Math.max(1, sourceItem.getOriginalStackSize());
-            for(Shop targetShop : shops) {
-               if (targetShop == null) {
-                  continue;
-               }
-
-               ShopItem sellTarget = targetShop.findShopItem(sourceStack, true);
-               if (!this.isValidSellTarget(sourceItem, sellTarget)) {
+            double sourceCost = sourceItem.getBuyPriceForAmount(purchasedAmount);
+            for(ShopItem sellTarget : sellTargets) {
+               if (!this.isValidSellTarget(sourceItem, sellTarget) || !this.isSameMarketItem(sourceItem, sellTarget)) {
                   continue;
                }
 
                double sellRevenue = sellTarget.getSellPriceForAmount(purchasedAmount);
-               if (sellRevenue <= sourceCost) {
+               if (sellRevenue <= sourceCost + 1.0E-6D) {
                   continue;
                }
 
@@ -73,6 +70,41 @@ final class DirectSellArbitrageAnalyzer {
       }
 
       return !sameListing(sourceItem, sellTarget);
+   }
+
+   private boolean isSameMarketItem(ShopItem sourceItem, ShopItem sellTarget) {
+      if (sourceItem == null || sellTarget == null || sourceItem.getItem() == null || sellTarget.getItem() == null) {
+         return false;
+      }
+
+      // Risk checks should compare the actual sellable item identity, not the listing id.
+      return ItemUtils.compareItemStacks(
+         sourceItem.getItem(),
+         sellTarget.getItem(),
+         sourceItem.isCompareMeta() || sellTarget.isCompareMeta(),
+         sourceItem.isCompareModel() || sellTarget.isCompareModel(),
+         sourceItem.isCompareDamage() || sellTarget.isCompareDamage(),
+         sourceItem.isCompareNbt() || sellTarget.isCompareNbt(),
+         sourceItem.isCompareRepairCost() || sellTarget.isCompareRepairCost(),
+         true
+      );
+   }
+
+   private List<ShopItem> collectSellTargets(Collection<Shop> shops) {
+      List<ShopItem> targets = new ArrayList<>();
+      for(Shop shop : shops) {
+         if (shop == null) {
+            continue;
+         }
+
+         for(ShopItem item : shop.getShopItems()) {
+            if (item != null && item.getType() == ShopItemType.ITEM && item.getSellPrice() > 0.0D) {
+               targets.add(item);
+            }
+         }
+      }
+
+      return targets;
    }
 
    private static boolean sameListing(ShopItem left, ShopItem right) {

@@ -8,11 +8,11 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.util.BackgroundExecutors;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -27,7 +27,7 @@ public class SellLimitStorage {
    public SellLimitStorage(ZaminShopPlugin main) {
       this.main = main;
       this.file = new File(main.getDataFolder(), "sell-limits.yml");
-      this.executor = Executors.newSingleThreadScheduledExecutor();
+      this.executor = BackgroundExecutors.newSingleThreadScheduler("ZaminShop-SellLimits");
       this.load();
    }
 

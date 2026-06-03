@@ -3,9 +3,9 @@ package com.zamin.zaminshop.util;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.hook.item.ItemProvider;
 import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
+import com.zamin.zaminshop.platform.item.RuntimeMaterialMatcher;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.Repairable;
@@ -65,8 +65,14 @@ public final class ItemComparisonService {
       if (!ItemMetadataService.isSpawner(firstItem) || !ItemMetadataService.isSpawner(secondItem)) {
          return true;
       }
-      return ZaminShopPlugin.getInstance().getSpawnerManager().getEntityType(firstItem)
-            == ZaminShopPlugin.getInstance().getSpawnerManager().getEntityType(secondItem);
+
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin == null) {
+         return true;
+      }
+
+      return plugin.getSpawnerManager().getEntityType(firstItem)
+            == plugin.getSpawnerManager().getEntityType(secondItem);
    }
 
    private static boolean comparePlayerHead(ItemStack firstItem, ItemStack secondItem) {
@@ -90,13 +96,14 @@ public final class ItemComparisonService {
    }
 
    private static boolean compareCustomModelData(ItemStack firstItem, ItemStack secondItem) {
-      boolean firstHasModel = firstItem.hasItemMeta() && firstItem.getItemMeta().hasCustomModelData();
-      boolean secondHasModel = secondItem.hasItemMeta() && secondItem.getItemMeta().hasCustomModelData();
+      Integer firstModelData = getCustomModelData(firstItem);
+      Integer secondModelData = getCustomModelData(secondItem);
+      boolean firstHasModel = firstModelData != null;
+      boolean secondHasModel = secondModelData != null;
       if (!firstHasModel && !secondHasModel) {
          return true;
       }
-      return firstHasModel && secondHasModel
-            && firstItem.getItemMeta().getCustomModelData() == secondItem.getItemMeta().getCustomModelData();
+      return firstHasModel && secondHasModel && firstModelData.equals(secondModelData);
    }
 
    private static boolean compareItemMeta(ItemMeta firstMeta, ItemMeta secondMeta, boolean compareRepairCost) {
@@ -115,12 +122,6 @@ public final class ItemComparisonService {
    }
 
    private static boolean compareUnbreakable(ItemStack firstItem, ItemStack secondItem) {
-      if (ITEM_RUNTIME.supportsUnbreakableApi()) {
-         boolean firstUnbreakable = firstItem.hasItemMeta() && firstItem.getItemMeta().isUnbreakable();
-         boolean secondUnbreakable = secondItem.hasItemMeta() && secondItem.getItemMeta().isUnbreakable();
-         return firstUnbreakable == secondUnbreakable;
-      }
-
       try {
          return isLegacyUnbreakable(firstItem) == isLegacyUnbreakable(secondItem);
       } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException ignored) {
@@ -133,6 +134,12 @@ public final class ItemComparisonService {
          return false;
       }
 
+      try {
+         Method directMethod = ItemMeta.class.getMethod("isUnbreakable");
+         return (Boolean)directMethod.invoke(itemStack.getItemMeta());
+      } catch (NoSuchMethodException ignored) {
+      }
+
       Method spigotMethod = ItemMeta.class.getDeclaredMethod("spigot");
       spigotMethod.setAccessible(true);
       Object spigotMeta = spigotMethod.invoke(itemStack.getItemMeta());
@@ -143,14 +150,36 @@ public final class ItemComparisonService {
 
    private static boolean isPotion(ItemStack itemStack) {
       return ITEM_RUNTIME.supportsPotionMeta()
-            && (itemStack.getType() == Material.POTION
-            || itemStack.getType() == Material.LINGERING_POTION
-            || itemStack.getType() == Material.SPLASH_POTION);
+            && RuntimeMaterialMatcher.isType(itemStack, "POTION", "LINGERING_POTION", "SPLASH_POTION");
+   }
+
+   private static Integer getCustomModelData(ItemStack itemStack) {
+      if (itemStack == null || !itemStack.hasItemMeta()) {
+         return null;
+      }
+
+      try {
+         Method hasMethod = ItemMeta.class.getMethod("hasCustomModelData");
+         if (!(Boolean)hasMethod.invoke(itemStack.getItemMeta())) {
+            return null;
+         }
+
+         Method getMethod = ItemMeta.class.getMethod("getCustomModelData");
+         Object modelData = getMethod.invoke(itemStack.getItemMeta());
+         return modelData instanceof Integer ? (Integer)modelData : null;
+      } catch (ReflectiveOperationException ignored) {
+         return null;
+      }
    }
 
    private static boolean compareCustomItemProvider(ItemStack firstItem, ItemStack secondItem) {
-      ItemProvider firstProvider = ZaminShopPlugin.getInstance().getItemManager().getCustomItemProvider(firstItem);
-      ItemProvider secondProvider = ZaminShopPlugin.getInstance().getItemManager().getCustomItemProvider(secondItem);
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin == null) {
+         return true;
+      }
+
+      ItemProvider firstProvider = plugin.getItemManager().getCustomItemProvider(firstItem);
+      ItemProvider secondProvider = plugin.getItemManager().getCustomItemProvider(secondItem);
       if (firstProvider == null || secondProvider == null) {
          return true;
       }

@@ -473,8 +473,10 @@ public class LanguageManager {
       Set<String> seen = new LinkedHashSet<>();
       Set<String> warned = new LinkedHashSet<>();
       try {
+         List<String> pathByDepth = new ArrayList<>();
          for(String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-            String trimmed = line.trim();
+            String rawLine = line.replace("\t", "  ");
+            String trimmed = rawLine.trim();
             if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("-")) {
                continue;
             }
@@ -489,8 +491,28 @@ public class LanguageManager {
                continue;
             }
 
-            if (!seen.add(key) && warned.add(key)) {
-               this.main.warning("Warning: duplicate language key '" + key + "' found in " + file.getName() + ".");
+            int indentation = rawLine.indexOf(trimmed);
+            int depth = Math.max(0, indentation / 2);
+            while(pathByDepth.size() > depth) {
+               pathByDepth.remove(pathByDepth.size() - 1);
+            }
+            while(pathByDepth.size() < depth) {
+               pathByDepth.add("");
+            }
+
+            String fullKey = pathByDepth.isEmpty() ? key : String.join(".", pathByDepth) + "." + key;
+            if (!seen.add(fullKey) && warned.add(fullKey)) {
+               this.main.warning("Warning: duplicate language key '" + fullKey + "' found in " + file.getName() + ".");
+            }
+
+            if (trimmed.endsWith(":")) {
+               if (pathByDepth.size() == depth) {
+                  pathByDepth.add(key);
+               } else {
+                  pathByDepth.set(depth, key);
+               }
+            } else if (pathByDepth.size() == depth + 1) {
+               pathByDepth.remove(pathByDepth.size() - 1);
             }
          }
       } catch (IOException exception) {

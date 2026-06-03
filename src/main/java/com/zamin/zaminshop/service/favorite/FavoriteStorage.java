@@ -11,11 +11,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.util.BackgroundExecutors;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -30,7 +30,7 @@ public class FavoriteStorage {
    public FavoriteStorage(ZaminShopPlugin main) {
       this.main = main;
       this.file = new File(main.getDataFolder(), "favorites.yml");
-      this.executor = Executors.newSingleThreadScheduledExecutor();
+      this.executor = BackgroundExecutors.newSingleThreadScheduler("ZaminShop-Favorites");
       this.load();
    }
 

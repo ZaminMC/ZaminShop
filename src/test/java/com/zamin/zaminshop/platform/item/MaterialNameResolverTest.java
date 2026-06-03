@@ -53,6 +53,18 @@ class MaterialNameResolverTest {
       assertEquals("BREWING_STAND_ITEM", MaterialNameResolver.describeLegacyAlias("BREWING_STAND"));
       assertEquals("CAULDRON_ITEM", MaterialNameResolver.describeLegacyAlias("CAULDRON"));
       assertEquals("FLOWER_POT_ITEM", MaterialNameResolver.describeLegacyAlias("FLOWER_POT"));
+      assertEquals("MOB_SPAWNER", MaterialNameResolver.describeLegacyAlias("SPAWNER"));
+      assertEquals("PISTON_STICKY_BASE", MaterialNameResolver.describeLegacyAlias("STICKY_PISTON"));
+      assertEquals("PISTON_BASE", MaterialNameResolver.describeLegacyAlias("PISTON"));
+      assertEquals("DIODE", MaterialNameResolver.describeLegacyAlias("REPEATER"));
+      assertEquals("REDSTONE_COMPARATOR", MaterialNameResolver.describeLegacyAlias("COMPARATOR"));
+      assertEquals("IRON_BARDING", MaterialNameResolver.describeLegacyAlias("IRON_HORSE_ARMOR"));
+      assertEquals("THIN_GLASS", MaterialNameResolver.describeLegacyAlias("GLASS_PANE"));
+      assertEquals("NETHER_FENCE", MaterialNameResolver.describeLegacyAlias("NETHER_BRICK_FENCE"));
+      assertEquals("BRICK_BLOCK", MaterialNameResolver.describeLegacyAlias("BRICKS"));
+      assertEquals("LONG_GRASS:1", MaterialNameResolver.describeLegacyAlias("TALL_GRASS"));
+      assertEquals("GOLD_RECORD", MaterialNameResolver.describeLegacyAlias("MUSIC_DISC_13"));
+      assertEquals("RECORD_12", MaterialNameResolver.describeLegacyAlias("MUSIC_DISC_WAIT"));
       assertEquals("REDSTONE_TORCH_ON", MaterialNameResolver.describeLegacyAlias("REDSTONE_TORCH"));
       assertEquals("HARD_CLAY", MaterialNameResolver.describeLegacyAlias("HARDENED_CLAY"));
       assertEquals("WEB", MaterialNameResolver.describeLegacyAlias("COBWEB"));

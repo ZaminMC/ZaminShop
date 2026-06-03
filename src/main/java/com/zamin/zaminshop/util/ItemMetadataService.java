@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.util;
 
 import com.zamin.zaminshop.platform.legacy.LegacyItemStackHandler;
+import com.zamin.zaminshop.platform.item.RuntimeMaterialMatcher;
 import java.util.ArrayList;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
@@ -68,11 +69,11 @@ public final class ItemMetadataService {
    }
 
    public static boolean isShield(ItemStack itemStack) {
-      return itemStack != null && itemStack.getType() == Material.SHIELD;
+      return RuntimeMaterialMatcher.isType(itemStack, "SHIELD");
    }
 
    public static boolean isGoatHorn(ItemStack itemStack) {
-      return itemStack != null && itemStack.getType() == Material.GOAT_HORN;
+      return RuntimeMaterialMatcher.isType(itemStack, "GOAT_HORN");
    }
 
    public static boolean isArmorPiece(ItemStack itemStack) {

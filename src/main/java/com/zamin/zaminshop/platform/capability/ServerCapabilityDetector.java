@@ -24,7 +24,7 @@ public class ServerCapabilityDetector {
       boolean flattening = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13);
       boolean customModelData = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14);
       boolean hexColors = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16);
-      boolean modernSounds = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_17);
+      boolean modernSounds = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13);
       boolean offhand = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9);
       boolean adventureComponents = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16);
       boolean longInventoryTitles = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9);
@@ -36,7 +36,7 @@ public class ServerCapabilityDetector {
       boolean customModelData = hasMethod(ItemMeta.class, "hasCustomModelData");
       boolean offhand = hasMethod(PlayerInventory.class, "getItemInOffHand");
       boolean hexColors = classExists("net.md_5.bungee.api.ChatColor");
-      boolean modernSounds = classExists("org.bukkit.SoundCategory");
+      boolean modernSounds = flattening;
       boolean adventureComponents = classExists("net.kyori.adventure.text.Component");
       boolean longInventoryTitles = offhand;
       return new ServerCapabilities(version, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);

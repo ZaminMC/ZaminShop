@@ -2,8 +2,6 @@ package com.zamin.zaminshop.platform.item;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.exception.item.InvalidMaterialException;
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
@@ -146,9 +144,9 @@ public final class MaterialNameResolver {
 
    private static boolean isLegacyRuntime() {
       try {
-         return NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_13);
+         return !ItemRuntimeSupport.current().supportsFlattening();
       } catch (RuntimeException exception) {
-         return false;
+         return true;
       }
    }
 

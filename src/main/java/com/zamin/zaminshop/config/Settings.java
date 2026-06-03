@@ -22,6 +22,7 @@ import com.zamin.zaminshop.service.modifier.PriceModifierType;
 import com.zamin.zaminshop.config.menu.MenuSettings;
 import com.zamin.zaminshop.config.menu.MenuWithItemSettings;
 import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
+import com.zamin.zaminshop.platform.item.RuntimeMaterialMatcher;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ConfigLog;
 import com.zamin.zaminshop.util.ItemUtils;
@@ -742,8 +743,7 @@ public class Settings {
       }
 
       // Potion meta comparisons are only meaningful for items that can actually carry potion data.
-      Material type = itemStack.getType();
-      return type == Material.POTION || type == Material.LINGERING_POTION || type == Material.SPLASH_POTION;
+      return RuntimeMaterialMatcher.isType(itemStack, "POTION", "LINGERING_POTION", "SPLASH_POTION");
    }
 
    public static enum RoundType {

@@ -79,6 +79,17 @@ class RiskGuardServiceTest {
       assertEquals(false, service.isItemBlocked(expensiveLapis));
    }
 
+   @Test
+   void ignoresDuplicateListingsThatDoNotCreateProfit() throws Exception {
+      RiskGuardService service = new RiskGuardService(this.plugin());
+      ShopItem source = this.item("survival:ores", "lapis_buy", Material.LAPIS_LAZULI, 50.0D, 0.0D, 1, (short)0);
+      ShopItem target = this.item("survival:decor", "lapis_sell", Material.LAPIS_LAZULI, 0.0D, 50.0D, 1, (short)0);
+
+      this.inspectDirectSellArbitrage(service, Arrays.asList(source.getShop(), target.getShop()));
+
+      assertEquals(0, service.getFindings().size());
+   }
+
    private void inspect(RiskGuardService service, ShopItem item) throws Exception {
       Method method = RiskGuardService.class.getDeclaredMethod("inspectItem", ShopItem.class);
       method.setAccessible(true);

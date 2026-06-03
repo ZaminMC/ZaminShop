@@ -335,9 +335,6 @@ public class SellGuiManager {
       if (soldAmount > 0) {
          player.sendMessage(this.formatMessage(player, config, "sold", "&aSold &f%amount%x &aitems for &6%money%&a.", placeholders));
          this.playSound(player, config, "sold");
-      } else if (failedAmount == 0) {
-         player.sendMessage(this.formatMessage(player, config, "noItemsSold", "&cNo sellable items were found.", placeholders));
-         this.playSound(player, config, "noItemsSold");
       }
    }
 

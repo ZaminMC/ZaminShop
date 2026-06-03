@@ -30,9 +30,9 @@ public class FavoriteService {
       List<FavoriteEntry> entries = new ArrayList<>();
 
       for(String key : this.storage.get(playerId)) {
-         String[] split = key.split(":", 2);
-         if (split.length == 2) {
-            entries.add(new FavoriteEntry(split[0], split[1]));
+         int separator = key.lastIndexOf(':');
+         if (separator > 0 && separator < key.length() - 1) {
+            entries.add(new FavoriteEntry(key.substring(0, separator), key.substring(separator + 1)));
          }
       }
 
