@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.Map;
@@ -20,7 +21,7 @@ public final class ConfiguredItemCompiler {
          YamlConfiguration yaml = new YamlConfiguration();
          ConfigurationSection item = yaml.createSection("item");
          ConfiguredItemNormalizer.normalizeInto(item, sourceSection, player, placeholders);
-         ConfiguredStaticMenu.configureMaterial(item, PlaceholderUtils.apply(player, itemSpec.getMaterial(), placeholders));
+         MaterialDirectiveParser.apply(item, PlaceholderUtils.apply(player, itemSpec.getMaterial(), placeholders));
          item.set("damage", PlaceholderUtils.apply(player, itemSpec.getDamage(), placeholders));
          item.set("quantity", ConfiguredItemNormalizer.resolveAmount(sourceSection, player, placeholders, itemSpec.getQuantity()));
          item.set("name", itemSpec.getName());
@@ -32,7 +33,7 @@ public final class ConfiguredItemCompiler {
       YamlConfiguration yaml = new YamlConfiguration();
       ConfigurationSection item = yaml.createSection("item");
       ConfiguredItemNormalizer.normalizeInto(item, sourceSection, player, placeholders);
-      ConfiguredStaticMenu.configureMaterial(item, resolvedMaterial);
+      MaterialDirectiveParser.apply(item, resolvedMaterial);
       return ItemUtils.loadItemStackFromSection(item, sourceSection == null ? "item" : sourceSection.getCurrentPath());
    }
 }

@@ -265,4 +265,54 @@ class MenuSchemaValidatorTest {
       assertFalse(report.hasErrors());
       assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key")));
    }
+
+   @Test
+   void acceptsStructuredMaterialDirectives() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Directives'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  oraxen:\n" +
+            "    type: CUSTOM\n" +
+            "    material: oraxen-my_sword\n" +
+            "    slot: 0\n" +
+            "  spawner:\n" +
+            "    type: CUSTOM\n" +
+            "    material: SPAWNER-ZOMBIE\n" +
+            "    slot: 1\n" +
+            "  head:\n" +
+            "    type: CUSTOM\n" +
+            "    material: basehead-abc123\n" +
+            "    slot: 2\n" +
+            "  itemsa:\n" +
+            "    type: CUSTOM\n" +
+            "    material: itemsadder-zamin:gem\n" +
+            "    slot: 3\n" +
+            "  mmo:\n" +
+            "    type: CUSTOM\n" +
+            "    material: mmoitems-SWORD:starter\n" +
+            "    slot: 4\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getLocation() != null && diagnostic.getLocation().endsWith(".material")));
+   }
+
+   @Test
+   void warnsOnBrokenStructuredMaterialSyntax() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Broken'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  mmo:\n" +
+            "    type: CUSTOM\n" +
+            "    material: mmoitems-broken\n" +
+            "    slot: 0\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/test.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("mmoitems-type:id")));
+   }
 }

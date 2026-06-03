@@ -22,6 +22,7 @@ import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.CompiledItemStack;
 import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import com.zamin.zaminshop.platform.item.ItemStackCompiler;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.item.ResolvedMaterial;
@@ -99,12 +100,13 @@ public final class ItemStackFactory {
          throw new MissingItemDefinitionException();
       }
 
+      ConfigurationSection normalizedItemConfig = normalizeMaterialSection(itemConfig);
       ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
-      new VersionedItemFeatureSupport(capabilities).warnRuntimeUnsupportedFeatures(ZaminShopPlugin.getInstance(), itemConfig, path);
-      int quantity = Math.max(1, itemConfig.getInt("quantity", 1));
-      ItemStack itemStack = ZaminShopPlugin.getInstance().getItemManager().loadItem(itemConfig);
+      new VersionedItemFeatureSupport(capabilities).warnRuntimeUnsupportedFeatures(ZaminShopPlugin.getInstance(), normalizedItemConfig, path);
+      int quantity = Math.max(1, normalizedItemConfig.getInt("quantity", 1));
+      ItemStack itemStack = ZaminShopPlugin.getInstance().getItemManager().loadItem(normalizedItemConfig);
       if (itemStack == null) {
-         itemStack = compileCanonicalItem(itemConfig, quantity, capabilities);
+         itemStack = compileCanonicalItem(normalizedItemConfig, quantity, capabilities);
       } else {
          itemStack.setAmount(quantity);
       }
@@ -113,21 +115,21 @@ public final class ItemStackFactory {
          return itemStack;
       }
 
-      itemStack = applySpawnerMeta(itemConfig, itemStack);
-      itemStack = applySpawnEggMeta(itemConfig, itemStack);
-      itemStack = applyEnchantments(itemConfig, itemStack);
-      itemStack = applyPlayerHeadMeta(itemConfig, itemStack);
-      itemStack = applyLeatherColor(itemConfig, itemStack);
-      itemStack = applyFireworkMeta(itemConfig, itemStack);
-      itemStack = applyFireworkStarMeta(itemConfig, itemStack);
-      itemStack = applyBannerMeta(itemConfig, itemStack);
-      itemStack = applyShieldMeta(itemConfig, itemStack);
-      itemStack = applyPotionMeta(itemConfig, itemStack);
-      itemStack = applyDisplayMeta(itemConfig, itemStack);
-      itemStack = ItemNbtService.applyConfiguredNbt(itemConfig, itemStack);
-      itemStack = applyGlow(itemConfig, itemStack);
-      itemStack = applyGoatHornMeta(itemConfig, itemStack);
-      return applyArmorTrim(itemConfig, itemStack);
+      itemStack = applySpawnerMeta(normalizedItemConfig, itemStack);
+      itemStack = applySpawnEggMeta(normalizedItemConfig, itemStack);
+      itemStack = applyEnchantments(normalizedItemConfig, itemStack);
+      itemStack = applyPlayerHeadMeta(normalizedItemConfig, itemStack);
+      itemStack = applyLeatherColor(normalizedItemConfig, itemStack);
+      itemStack = applyFireworkMeta(normalizedItemConfig, itemStack);
+      itemStack = applyFireworkStarMeta(normalizedItemConfig, itemStack);
+      itemStack = applyBannerMeta(normalizedItemConfig, itemStack);
+      itemStack = applyShieldMeta(normalizedItemConfig, itemStack);
+      itemStack = applyPotionMeta(normalizedItemConfig, itemStack);
+      itemStack = applyDisplayMeta(normalizedItemConfig, itemStack);
+      itemStack = ItemNbtService.applyConfiguredNbt(normalizedItemConfig, itemStack);
+      itemStack = applyGlow(normalizedItemConfig, itemStack);
+      itemStack = applyGoatHornMeta(normalizedItemConfig, itemStack);
+      return applyArmorTrim(normalizedItemConfig, itemStack);
    }
 
    private static ItemStack compileCanonicalItem(ConfigurationSection itemConfig, int quantity, ServerCapabilities capabilities) {
@@ -284,7 +286,27 @@ public final class ItemStackFactory {
          }
       }
 
-      return ITEM_RUNTIME.supportsLegacyHeadProfile() ? NmsUtils.setHeadSkin(itemStack, skin) : itemStack;
+      return ITEM_RUNTIME.supportsLegacyHeadProfile() ? NmsUtils.setHeadSkin(itemStack, StringUtils.toLegacyHeadTextureValue(skin)) : itemStack;
+   }
+
+   private static ConfigurationSection normalizeMaterialSection(ConfigurationSection itemConfig) {
+      org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
+      ConfigurationSection normalized = yaml.createSection("item");
+      copySection(itemConfig, normalized);
+      MaterialDirectiveParser.apply(normalized, normalized.getString("material"));
+      return normalized;
+   }
+
+   private static void copySection(ConfigurationSection source, ConfigurationSection target) {
+      for(String key : source.getKeys(false)) {
+         Object value = source.get(key);
+         if (value instanceof ConfigurationSection) {
+            ConfigurationSection child = target.createSection(key);
+            copySection((ConfigurationSection)value, child);
+         } else {
+            target.set(key, value);
+         }
+      }
    }
 
    private static ItemStack applyBannerMeta(ConfigurationSection itemConfig, ItemStack itemStack) {

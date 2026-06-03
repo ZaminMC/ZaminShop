@@ -7,6 +7,7 @@ import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import com.zamin.zaminshop.inventory.ConfiguredMenuInventoryHolder;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
@@ -91,20 +92,7 @@ public class ConfiguredStaticMenu {
    }
 
    static void configureMaterial(org.bukkit.configuration.ConfigurationSection item, String material) {
-      if (material == null) {
-         item.set("material", "STONE");
-      } else if (material.regionMatches(true, 0, "head-", 0, 5)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("owner", material.substring(5));
-      } else if (material.regionMatches(true, 0, "texture-", 0, 8)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("skin", material.substring(8));
-      } else if (material.regionMatches(true, 0, "base64-", 0, 7)) {
-         item.set("material", "PLAYER_HEAD");
-         item.set("skin", material.substring(7));
-      } else {
-         item.set("material", material);
-      }
+      MaterialDirectiveParser.apply(item, material);
    }
 
    public static void copyConfiguredSection(org.bukkit.configuration.ConfigurationSection source, org.bukkit.configuration.ConfigurationSection target) {

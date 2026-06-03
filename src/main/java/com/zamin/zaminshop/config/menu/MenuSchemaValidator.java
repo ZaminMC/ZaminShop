@@ -6,6 +6,7 @@ import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
@@ -209,6 +210,10 @@ public class MenuSchemaValidator {
       String material = item.getString("material");
       try {
          if (this.isDynamicMaterial(material)) {
+            String validationMessage = MaterialDirectiveParser.validationMessage(material);
+            if (validationMessage != null) {
+               report.addWarning(filePath, prefix + ".material", validationMessage + " This item will be skipped.");
+            }
             return;
          }
 
@@ -588,11 +593,6 @@ public class MenuSchemaValidator {
    }
 
    private boolean isDynamicMaterial(String material) {
-      if (material == null) {
-         return false;
-      }
-
-      String trimmed = material.trim();
-      return trimmed.regionMatches(true, 0, "head-", 0, 5) || trimmed.regionMatches(true, 0, "texture-", 0, 8) || trimmed.regionMatches(true, 0, "base64-", 0, 7);
+      return MaterialDirectiveParser.isStructuredMaterial(material);
    }
 }
