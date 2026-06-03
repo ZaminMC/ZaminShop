@@ -203,7 +203,17 @@ public class ShopFileManager {
 
       for(File categoryFile : categoryFiles) {
          try {
-            YamlConfiguration configuration = YamlConfiguration.loadConfiguration(categoryFile);
+            String fileLabel = categoryFile.getPath().replace('\\', '/');
+            YamlLoadAssistant.Result result = YamlLoadAssistant.load(categoryFile);
+            for(String warning : result.getWarnings()) {
+               this.main.warning("Warning: category file '" + fileLabel + "' " + warning);
+            }
+            if (!result.hasConfiguration()) {
+               this.main.warning("Warning: category file '" + fileLabel + "' could not be sanitized. " + result.getError());
+               continue;
+            }
+
+            YamlConfiguration configuration = result.getConfiguration();
             ConfigurationSection balanceSection = configuration.getConfigurationSection("items.balance");
             if (!this.isBundledCategoryBalanceItem(balanceSection)) {
                continue;

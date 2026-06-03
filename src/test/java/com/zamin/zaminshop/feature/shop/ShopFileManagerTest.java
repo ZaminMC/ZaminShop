@@ -16,6 +16,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -161,5 +162,28 @@ class ShopFileManagerTest {
 
       YamlConfiguration sanitizedConfiguration = YamlConfiguration.loadConfiguration(new File(categoriesDirectory, "blocks.yml"));
       assertTrue(!sanitizedConfiguration.isConfigurationSection("items.balance"));
+   }
+
+   @Test
+   void invalidCategoryYamlDoesNotCrashBundledItemSanitizer() throws Exception {
+      File categoriesDirectory = new File(this.dataFolder, "shops/broken_pack/categories");
+      Files.createDirectories(categoriesDirectory.toPath());
+      this.writePackMain(new File(this.dataFolder, "shops/broken_pack"),
+         "enabled: true\n" +
+            "shop_name: 'Broken Pack'\n" +
+            "menu_title: '&8Broken'\n" +
+            "items: {}\n");
+      Files.writeString(new File(categoriesDirectory, "broken.yml").toPath(),
+         "menu_title: '&8Broken'\n" +
+            "items:\n" +
+            "  filler:\n" +
+            "    type: CUSTOM\n" +
+            "    material: STONE\n" +
+            "    slot: 10\n" +
+            "  :\n",
+         StandardCharsets.UTF_8);
+
+      ShopFileManager fileManager = new ShopFileManager(this.plugin);
+      assertDoesNotThrow(fileManager::loadDefaultShopConfigs);
    }
 }

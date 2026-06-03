@@ -20,6 +20,7 @@ import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.ConfigSnapshot;
 import com.zamin.zaminshop.config.canonical.ConfigMigrationService;
 import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.data.DataManager;
 import com.zamin.zaminshop.data.MySqlDataManager;
 import com.zamin.zaminshop.data.SqliteDataManager;
@@ -908,7 +909,16 @@ public class ZaminShopPlugin extends JavaPlugin {
          return;
       }
 
-      YamlConfiguration commandsConfig = YamlConfiguration.loadConfiguration(commandsFile);
+      YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(commandsFile);
+      for(String warning : loadResult.getWarnings()) {
+         this.warning("Warning: commands.yml " + warning);
+      }
+      if (!loadResult.hasConfiguration()) {
+         this.warning("Warning: commands.yml could not be checked for command alias problems. " + loadResult.getError());
+         return;
+      }
+
+      YamlConfiguration commandsConfig = loadResult.getConfiguration();
       ConfigurationSection aliasesSection = commandsConfig.getConfigurationSection("aliases");
       if (aliasesSection == null) {
          return;
