@@ -23,12 +23,10 @@ import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.Set;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -37,7 +35,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public class ConfiguredListMenu {
-   private static final Set<String> WARNED_INVALID_GUI_ITEMS = Collections.synchronizedSet(new HashSet<>());
    public enum Kind {
       RECENT,
       FAVORITES,
@@ -68,6 +65,7 @@ public class ConfiguredListMenu {
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
    private final MenuPaginationService paginationService;
+   private final MenuDiagnostics diagnostics;
 
    public ConfiguredListMenu(ZaminShopPlugin main, Kind kind, ZMenuDefinition definition) {
       this.main = main;
@@ -76,6 +74,7 @@ public class ConfiguredListMenu {
       this.requirementEvaluator = new ZMenuRequirementEvaluator(main);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(main);
       this.paginationService = new MenuPaginationService();
+      this.diagnostics = new MenuDiagnostics(main);
    }
 
    public static Kind detectKind(ZMenuDefinition definition) {
@@ -309,9 +308,7 @@ public class ConfiguredListMenu {
          return ConfiguredItemRenderer.render(player, section, material, placeholders);
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + section.getCurrentPath() + ":" + material;
-         if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
-            this.main.warning(Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", itemKey(section), "%material%", material, "%reason%", exception.getMessage()));
-         }
+         this.diagnostics.warningOnce(warningKey, Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", itemKey(section), "%material%", material, "%reason%", exception.getMessage()));
          return null;
       }
    }

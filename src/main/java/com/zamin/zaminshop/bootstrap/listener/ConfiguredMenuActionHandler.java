@@ -10,6 +10,7 @@ import com.zamin.zaminshop.gui.menu.CustomMenuSession;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
 import com.zamin.zaminshop.gui.menu.MenuPlaceholderContextBuilder;
 import com.zamin.zaminshop.gui.menu.MenuSession;
+import com.zamin.zaminshop.gui.menu.PagedMenuSession;
 import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
 import com.zamin.zaminshop.gui.menu.SearchResultsSession;
 import com.zamin.zaminshop.gui.menu.ShopDirectorySession;
@@ -205,12 +206,9 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void toggleCompactMode(MenuSession session) {
-      if (session instanceof RecentTransactionsSession) {
-         ((RecentTransactionsSession)session).toggleCompactMode();
-      } else if (session instanceof FavoritesSession) {
-         ((FavoritesSession)session).toggleCompactMode();
-      } else if (session instanceof CustomMenuSession) {
-         ((CustomMenuSession)session).toggleCompactMode();
+      PagedMenuSession pagedSession = this.getPagedSession(session);
+      if (pagedSession != null) {
+         pagedSession.toggleCompactMode();
       }
    }
 
@@ -263,10 +261,8 @@ final class ConfiguredMenuActionHandler {
    private void openBackTarget(Player player, MenuSession session) {
       if (session instanceof ShopMenuSession) {
          this.openShopBackTarget(player, (ShopMenuSession)session);
-      } else if (session instanceof CustomMenuSession && ((CustomMenuSession)session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(((CustomMenuSession)session).getPreviousMenuId()) != null) {
-         this.plugin.getShopManager().openConfiguredMenu(player, ((CustomMenuSession)session).getPreviousMenuId(), null);
-      } else if (session instanceof SearchResultsSession && ((SearchResultsSession)session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(((SearchResultsSession)session).getPreviousMenuId()) != null) {
-         this.plugin.getShopManager().openConfiguredMenu(player, ((SearchResultsSession)session).getPreviousMenuId(), null, session);
+      } else if (this.getPagedSession(session) != null && this.getPagedSession(session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(this.getPagedSession(session).getPreviousMenuId()) != null) {
+         this.plugin.getShopManager().openConfiguredMenu(player, this.getPagedSession(session).getPreviousMenuId(), null, session);
       } else if (session instanceof RecentTransactionsSession || session instanceof FavoritesSession || session instanceof SearchResultsSession || session instanceof ShopDirectorySession) {
          String shopPackId = this.resolveShopPackId(session);
          if (shopPackId == null) {
@@ -327,10 +323,10 @@ final class ConfiguredMenuActionHandler {
          } else if (session instanceof FavoritesSession) {
             this.plugin.getShopManager().openFavorites(player, sortMode, safePage);
          } else if (session instanceof CustomMenuSession) {
-            CustomMenuSession custom = (CustomMenuSession)session;
+            PagedMenuSession custom = this.getPagedSession(session);
             custom.setSortMode(sortMode);
             custom.setPage(safePage);
-            this.plugin.getShopManager().openConfiguredMenu(player, custom.getMenuId(), custom.getPreviousMenuId(), custom);
+            this.plugin.getShopManager().openConfiguredMenu(player, session.getMenuId(), custom.getPreviousMenuId(), custom);
          }
       }, 1L);
    }
@@ -359,11 +355,17 @@ final class ConfiguredMenuActionHandler {
    }
 
    private String getConfiguredSortMode(MenuSession session) {
-      return session instanceof RecentTransactionsSession ? ((RecentTransactionsSession)session).getSortMode() : session instanceof SearchResultsSession ? ((SearchResultsSession)session).getSortMode() : session instanceof FavoritesSession ? ((FavoritesSession)session).getSortMode() : session instanceof CustomMenuSession ? ((CustomMenuSession)session).getSortMode() : null;
+      PagedMenuSession pagedSession = this.getPagedSession(session);
+      return pagedSession == null ? null : pagedSession.getSortMode();
    }
 
    private int getConfiguredPage(MenuSession session) {
-      return session instanceof RecentTransactionsSession ? ((RecentTransactionsSession)session).getPage() : session instanceof SearchResultsSession ? ((SearchResultsSession)session).getPage() : session instanceof FavoritesSession ? ((FavoritesSession)session).getPage() : session instanceof CustomMenuSession ? ((CustomMenuSession)session).getPage() : 0;
+      PagedMenuSession pagedSession = this.getPagedSession(session);
+      return pagedSession == null ? 0 : pagedSession.getPage();
+   }
+
+   private PagedMenuSession getPagedSession(MenuSession session) {
+      return session instanceof PagedMenuSession ? (PagedMenuSession)session : null;
    }
 
    private String toConfiguredClickKey(ClickType clickType) {

@@ -22,6 +22,7 @@ import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.CompiledItemStack;
 import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import com.zamin.zaminshop.platform.item.ItemStackCompiler;
+import com.zamin.zaminshop.platform.item.LegacyItemDirectiveSupport;
 import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
@@ -293,6 +294,7 @@ public final class ItemStackFactory {
       org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
       ConfigurationSection normalized = yaml.createSection("item");
       copySection(itemConfig, normalized);
+      LegacyItemDirectiveSupport.applyCompatibilityMaterial(normalized);
       MaterialDirectiveParser.apply(normalized, normalized.getString("material"));
       return normalized;
    }

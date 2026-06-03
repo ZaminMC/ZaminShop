@@ -3,12 +3,8 @@ package com.zamin.zaminshop.gui.menu;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 
 public final class ZMenuActionParser {
-   private static final Set<String> warnedActions = ConcurrentHashMap.newKeySet();
-
    private ZMenuActionParser() {
    }
 
@@ -38,13 +34,9 @@ public final class ZMenuActionParser {
    }
 
    private static void warnOnce(String token) {
-      if (!warnedActions.add(token)) {
-         return;
-      }
-
       ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
       if (plugin != null) {
-         plugin.warning("Warning: unsupported GUI action " + token + " was skipped.");
+         new MenuDiagnostics(plugin).warningOnce("unsupported-action:" + token, "Warning: unsupported GUI action " + token + " was skipped.");
       }
    }
 }

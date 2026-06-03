@@ -16,10 +16,12 @@ public final class VersionedItemFeatureSupport {
    private static final Set<String> WARNED_FEATURES = ConcurrentHashMap.newKeySet();
    private final ServerCapabilities capabilities;
    private final ItemRuntimeSupport runtimeSupport;
+   private final VersionCapabilityMatrix capabilityMatrix;
 
    public VersionedItemFeatureSupport(ServerCapabilities capabilities) {
       this.capabilities = capabilities;
       this.runtimeSupport = new ItemRuntimeSupport(capabilities);
+      this.capabilityMatrix = new VersionCapabilityMatrix(capabilities);
    }
 
    public List<CompatibilityWarning> inspect(ConfigurationSection section, String path) {
@@ -33,6 +35,7 @@ public final class VersionedItemFeatureSupport {
       }
 
       List<CompatibilityWarning> warnings = new ArrayList<>();
+      warnings.addAll(LegacyItemDirectiveSupport.inspect(section, safePath));
       this.warnIfSet(warnings, safePath, section, "custom-model-data", !this.capabilities.supportsCustomModelData(), "custom model data will be ignored on this server version");
       this.warnIfSet(warnings, safePath, section, "custom_model_data", !this.capabilities.supportsCustomModelData(), "custom model data will be ignored on this server version");
       this.warnIfSet(warnings, safePath, section, "model", !this.capabilities.supportsCustomModelData(), "model value will be ignored on this server version");
@@ -99,22 +102,22 @@ public final class VersionedItemFeatureSupport {
    }
 
    private boolean supportsPotionMeta() {
-      return Bukkit.getServer() == null ? this.capabilities.supportsOffhand() : this.runtimeSupport.supportsPotionMeta();
+      return Bukkit.getServer() == null ? this.capabilityMatrix.supportsPotionMeta() : this.runtimeSupport.supportsPotionMeta();
    }
 
    private boolean supportsShieldMeta() {
-      return Bukkit.getServer() == null ? this.capabilities.supportsOffhand() : this.runtimeSupport.supportsShieldMeta();
+      return Bukkit.getServer() == null ? this.capabilityMatrix.supportsShieldMeta() : this.runtimeSupport.supportsShieldMeta();
    }
 
    private boolean supportsGoatHorns() {
-      return Bukkit.getServer() != null && this.runtimeSupport.supportsGoatHorns();
+      return Bukkit.getServer() == null ? this.capabilityMatrix.supportsGoatHorns() : this.runtimeSupport.supportsGoatHorns();
    }
 
    private boolean supportsArmorTrim() {
-      return Bukkit.getServer() != null && this.runtimeSupport.supportsArmorTrim();
+      return Bukkit.getServer() == null ? this.capabilityMatrix.supportsArmorTrim() : this.runtimeSupport.supportsArmorTrim();
    }
 
    private boolean supportsItemComponents() {
-      return Bukkit.getServer() != null && this.runtimeSupport.supportsItemComponents();
+      return Bukkit.getServer() == null ? this.capabilityMatrix.supportsItemComponents() : this.runtimeSupport.supportsItemComponents();
    }
 }

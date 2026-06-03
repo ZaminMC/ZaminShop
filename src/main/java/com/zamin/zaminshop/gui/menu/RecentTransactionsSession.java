@@ -10,12 +10,9 @@ import com.zamin.zaminshop.service.recent.RecentTransactionAction;
 import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
 import org.bukkit.entity.Player;
 
-public class RecentTransactionsSession extends MenuSession {
+public class RecentTransactionsSession extends PagedMenuSession {
    private final Map<Integer, RecentTransactionEntry> entryBySlot = new HashMap<>();
    private final Map<Integer, ShopItem> itemBySlot = new HashMap<>();
-   private String sortMode;
-   private int page;
-   private boolean compactMode;
 
    public RecentTransactionsSession(Player player, PlayerData playerData) {
       super(player, playerData, MenuSession.MenuType.RECENT_TRANSACTIONS, (Shop)null);
@@ -65,27 +62,4 @@ public class RecentTransactionsSession extends MenuSession {
       }
    }
 
-   public String getSortMode() {
-      return this.sortMode;
-   }
-
-   public void setSortMode(String sortMode) {
-      this.sortMode = sortMode;
-   }
-
-   public int getPage() {
-      return this.page;
-   }
-
-   public void setPage(int page) {
-      this.page = Math.max(0, page);
-   }
-
-   public boolean isCompactMode() {
-      return this.compactMode;
-   }
-
-   public void toggleCompactMode() {
-      this.compactMode = !this.compactMode;
-   }
 }

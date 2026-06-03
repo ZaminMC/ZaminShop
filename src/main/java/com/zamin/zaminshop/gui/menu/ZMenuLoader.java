@@ -8,6 +8,7 @@ import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import com.zamin.zaminshop.gui.menu.model.ZRequirementRule;
 import com.zamin.zaminshop.gui.pagination.PaginationLayout;
+import com.zamin.zaminshop.platform.item.LegacyItemDirectiveSupport;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -60,7 +61,7 @@ public class ZMenuLoader {
                }
             }
 
-            CanonicalItemSpec spec = hasRenderableItem(section) ? CanonicalItemSpec.fromConfig(remapItemSection(section)) : null;
+            CanonicalItemSpec spec = hasRenderableItem(section) ? CanonicalItemSpec.fromConfig(normalizeItemSection(section)) : null;
             items.put(itemId, new ZMenuItemDefinition(itemId, firstNonBlank(section.getString("type"), inferModernType(itemId)), spec, parseSlots(section), section.getInt("priority", Integer.MAX_VALUE), readPageVisibility(section), section.getBoolean("update", false), section.getBoolean("show-when-empty", false), parseRequirement(section.getConfigurationSection("view_requirement")), parseClickActions(section), parseClickRequirements(section), metadata, section));
          }
       }
@@ -202,17 +203,28 @@ public class ZMenuLoader {
    }
 
    private static boolean hasRenderableItem(ConfigurationSection section) {
-      return section.isString("material") || section.isConfigurationSection("item");
-   }
-
-   private static ConfigurationSection remapItemSection(ConfigurationSection section) {
-      if (!section.isConfigurationSection("item")) {
-         return section;
+      if (section == null) {
+         return false;
       }
 
-      ConfigurationSection item = section.getConfigurationSection("item");
-      if (item == null) {
-         return section;
+      if (section.isString("material") || section.isConfigurationSection("item")) {
+         return true;
+      }
+
+      return section.isSet("oraxen") || section.isSet("nexo") || section.isSet("itemsAdder") || section.isSet("headDatabase") || section.isConfigurationSection("mmoItems");
+   }
+
+   private static ConfigurationSection normalizeItemSection(ConfigurationSection section) {
+      org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
+      ConfigurationSection item = yaml.createSection("item");
+      if (section.isConfigurationSection("item")) {
+         ConfigurationSection nested = section.getConfigurationSection("item");
+         if (nested == null) {
+            return section;
+         }
+         ConfiguredStaticMenu.copyConfiguredSection(nested, item);
+      } else {
+         ConfiguredStaticMenu.copyConfiguredSection(section, item);
       }
 
       if ((section.isString("display-name") || section.isString("display_name")) && !item.isString("name")) {
@@ -227,6 +239,7 @@ public class ZMenuLoader {
       if ((section.isList("item-flags") || section.isList("item_flags")) && !item.isList("item_flags")) {
          item.set("item_flags", section.isList("item-flags") ? section.getStringList("item-flags") : section.getStringList("item_flags"));
       }
+      LegacyItemDirectiveSupport.applyCompatibilityMaterial(item);
       return item;
    }
 

@@ -35,6 +35,7 @@ import com.zamin.zaminshop.gui.menu.ConfiguredShopMenuRenderer;
 import com.zamin.zaminshop.gui.menu.ConfiguredStaticMenu;
 import com.zamin.zaminshop.gui.menu.CustomMenuSession;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
+import com.zamin.zaminshop.gui.menu.PagedMenuSession;
 import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
 import com.zamin.zaminshop.gui.menu.ShopMenuSession;
 import com.zamin.zaminshop.gui.menu.SearchResultsSession;
@@ -452,8 +453,7 @@ public class ShopManager {
                   player.sendMessage(Lang.MSG_SEARCH_NO_RESULTS.toMsg().replace("%query%", query));
                } else {
                   SearchResultsSession session = new SearchResultsSession(player, playerData, query);
-                  session.setSortMode(requestedSortMode);
-                  session.setPage(requestedPage);
+                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, false, query);
                   session.setMenuId("search");
                   session.setShopPackId(shopPackId);
                   session.setPreviousMenuId(previousMenuId);
@@ -516,8 +516,7 @@ public class ShopManager {
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
             public void onSuccess(PlayerData playerData) {
                RecentTransactionsSession session = new RecentTransactionsSession(player, playerData);
-               session.setSortMode(requestedSortMode);
-               session.setPage(requestedPage);
+               ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, false, null);
                session.setMenuId("recent");
                if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("recent") != null) {
                   session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("recent").getCloseActions());
@@ -548,8 +547,7 @@ public class ShopManager {
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
             public void onSuccess(PlayerData playerData) {
                FavoritesSession session = new FavoritesSession(player, playerData);
-               session.setSortMode(requestedSortMode);
-               session.setPage(requestedPage);
+               ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, false, null);
                session.setMenuId("favorites");
                if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("favorites") != null) {
                   session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("favorites").getCloseActions());
@@ -585,47 +583,25 @@ public class ShopManager {
    }
 
    private void copyCustomMenuState(CustomMenuSession target, MenuSession source) {
-      if (target == null || source == null) {
+      if (target == null || !(source instanceof PagedMenuSession)) {
          return;
       }
 
-      if (source instanceof SearchResultsSession) {
-         target.setQuery(((SearchResultsSession)source).getQuery());
-         target.setSortMode(((SearchResultsSession)source).getSortMode());
-         target.setPage(((SearchResultsSession)source).getPage());
-         target.setShopPackId(source.getShopPackId());
+      PagedMenuSession pagedSource = (PagedMenuSession)source;
+      this.applyPagedMenuState(target, pagedSource.getSortMode(), pagedSource.getPage(), pagedSource.isCompactMode(), pagedSource.getQuery());
+      target.setShopPackId(source.getShopPackId());
+   }
+
+   private void applyPagedMenuState(PagedMenuSession session, String sortMode, int page, boolean compactMode, String query) {
+      if (session == null) {
          return;
       }
 
-      if (source instanceof FavoritesSession) {
-         target.setSortMode(((FavoritesSession)source).getSortMode());
-         target.setPage(((FavoritesSession)source).getPage());
-         target.setShopPackId(source.getShopPackId());
-         if (((FavoritesSession)source).isCompactMode()) {
-            target.toggleCompactMode();
-         }
-         return;
-      }
-
-      if (source instanceof RecentTransactionsSession) {
-         target.setSortMode(((RecentTransactionsSession)source).getSortMode());
-         target.setPage(((RecentTransactionsSession)source).getPage());
-         target.setShopPackId(source.getShopPackId());
-         if (((RecentTransactionsSession)source).isCompactMode()) {
-            target.toggleCompactMode();
-         }
-         return;
-      }
-
-      if (source instanceof CustomMenuSession) {
-         CustomMenuSession custom = (CustomMenuSession)source;
-         target.setQuery(custom.getQuery());
-         target.setSortMode(custom.getSortMode());
-         target.setPage(custom.getPage());
-         target.setShopPackId(custom.getShopPackId());
-         if (custom.isCompactMode()) {
-            target.toggleCompactMode();
-         }
+      session.setSortMode(sortMode);
+      session.setPage(page);
+      session.setQuery(query);
+      if (session.isCompactMode() != compactMode) {
+         session.toggleCompactMode();
       }
    }
 

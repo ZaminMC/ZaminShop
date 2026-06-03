@@ -10,27 +10,23 @@ import com.zamin.zaminshop.inventory.ConfiguredMenuInventoryHolder;
 import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public class ConfiguredStaticMenu {
-   private static final Set<String> WARNED_INVALID_GUI_ITEMS = Collections.synchronizedSet(new HashSet<>());
-   private static final Set<String> WARNED_INVALID_CATEGORY_TARGETS = Collections.synchronizedSet(new HashSet<>());
    private final ZaminShopPlugin plugin;
    private final ZMenuDefinition definition;
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
    private final MenuAccessPresentationService accessPresentationService;
+   private final MenuDiagnostics diagnostics;
 
    public ConfiguredStaticMenu(ZaminShopPlugin plugin, ZMenuDefinition definition) {
       this.plugin = plugin;
@@ -38,6 +34,7 @@ public class ConfiguredStaticMenu {
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
       this.accessPresentationService = new MenuAccessPresentationService(plugin);
+      this.diagnostics = new MenuDiagnostics(plugin);
    }
 
    public Inventory render(Player player, MenuSession session) {
@@ -84,9 +81,7 @@ public class ConfiguredStaticMenu {
          return ConfiguredItemRenderer.render(player, item.getSourceSection(), item.getItemSpec(), placeholders);
       } catch (RuntimeException exception) {
          String warningKey = this.definition.getId() + ":" + item.getId() + ":" + item.getItemSpec().getMaterial();
-         if (WARNED_INVALID_GUI_ITEMS.add(warningKey)) {
-            this.plugin.warning(Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%material%", item.getItemSpec().getMaterial(), "%reason%", exception.getMessage()));
-         }
+         this.diagnostics.warningOnce(warningKey, Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%material%", item.getItemSpec().getMaterial(), "%reason%", exception.getMessage()));
          return null;
       }
    }
@@ -122,9 +117,7 @@ public class ConfiguredStaticMenu {
                Shop targetShop = this.plugin.getShopManager().resolveShop(shopId, shopPackId);
                if (targetShop == null) {
                   String warningKey = this.definition.getId() + ":" + item.getId() + ":" + shopId + ":" + (shopPackId == null ? "" : shopPackId);
-                  if (WARNED_INVALID_CATEGORY_TARGETS.add(warningKey)) {
-                     this.plugin.warning(Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%shop%", shopId));
-                  }
+                  this.diagnostics.warningOnce(warningKey, Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%shop%", shopId));
                } else if (player != null && !targetShop.hasAccess(player)) {
                   return Collections.emptyMap();
                } else {

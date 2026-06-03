@@ -1,6 +1,8 @@
 package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
+import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
+import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.util.Map;
 import java.util.Objects;
@@ -26,6 +28,26 @@ public final class ConfiguredItemRenderer {
 
    public static void clearStaticCache() {
       STATIC_RENDER_CACHE.clear();
+   }
+
+    public static void prime(ZMenuDefinition definition) {
+      if (definition == null) {
+         return;
+      }
+
+      for(ZMenuItemDefinition item : definition.getItems().values()) {
+         if (item.getSourceSection() == null || item.getItemSpec() == null) {
+            continue;
+         }
+
+         ConfiguredItemRenderProfile renderProfile = ConfiguredItemRenderProfile.inspect(item.getSourceSection());
+         if (!renderProfile.isCacheable()) {
+            continue;
+         }
+
+         StaticRenderKey cacheKey = StaticRenderKey.forItemSpec(item.getSourceSection(), item.getItemSpec());
+         STATIC_RENDER_CACHE.computeIfAbsent(cacheKey, ignored -> ConfiguredItemCompiler.compile(null, item.getSourceSection(), item.getItemSpec(), java.util.Collections.emptyMap()));
+      }
    }
 
    private static ItemStack render(Player player, ConfigurationSection sourceSection, Map<String, String> placeholders, StaticRenderKey cacheKey, java.util.function.Supplier<ItemStack> staticCompiler, java.util.function.Supplier<ItemStack> dynamicCompiler) {

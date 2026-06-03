@@ -3,6 +3,7 @@ package com.zamin.zaminshop.gui.pagination;
 import com.zamin.zaminshop.gui.menu.CustomMenuSession;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
 import com.zamin.zaminshop.gui.menu.MenuSession;
+import com.zamin.zaminshop.gui.menu.PagedMenuSession;
 import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
 import com.zamin.zaminshop.gui.menu.SearchResultsSession;
 import java.util.Collections;
@@ -34,26 +35,12 @@ public final class MenuPaginationService {
    }
 
    public int getPage(MenuSession session) {
-      if (session instanceof RecentTransactionsSession) {
-         return ((RecentTransactionsSession)session).getPage();
-      } else if (session instanceof SearchResultsSession) {
-         return ((SearchResultsSession)session).getPage();
-      } else if (session instanceof FavoritesSession) {
-         return ((FavoritesSession)session).getPage();
-      } else {
-         return session instanceof CustomMenuSession ? ((CustomMenuSession)session).getPage() : 0;
-      }
+      return session instanceof PagedMenuSession ? ((PagedMenuSession)session).getPage() : 0;
    }
 
    public void setPage(MenuSession session, int page) {
-      if (session instanceof RecentTransactionsSession) {
-         ((RecentTransactionsSession)session).setPage(page);
-      } else if (session instanceof SearchResultsSession) {
-         ((SearchResultsSession)session).setPage(page);
-      } else if (session instanceof FavoritesSession) {
-         ((FavoritesSession)session).setPage(page);
-      } else if (session instanceof CustomMenuSession) {
-         ((CustomMenuSession)session).setPage(page);
+      if (session instanceof PagedMenuSession) {
+         ((PagedMenuSession)session).setPage(page);
       }
    }
 }

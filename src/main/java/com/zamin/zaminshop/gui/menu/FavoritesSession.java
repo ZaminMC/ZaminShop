@@ -8,11 +8,8 @@ import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import org.bukkit.entity.Player;
 
-public class FavoritesSession extends MenuSession {
+public class FavoritesSession extends PagedMenuSession {
    private final Map<Integer, ShopItem> itemBySlot = new HashMap<>();
-   private String sortMode;
-   private int page;
-   private boolean compactMode;
 
    public FavoritesSession(Player player, PlayerData playerData) {
       super(player, playerData, MenuSession.MenuType.FAVORITES, (Shop)null);
@@ -45,27 +42,4 @@ public class FavoritesSession extends MenuSession {
       }
    }
 
-   public String getSortMode() {
-      return this.sortMode;
-   }
-
-   public void setSortMode(String sortMode) {
-      this.sortMode = sortMode;
-   }
-
-   public int getPage() {
-      return this.page;
-   }
-
-   public void setPage(int page) {
-      this.page = Math.max(0, page);
-   }
-
-   public boolean isCompactMode() {
-      return this.compactMode;
-   }
-
-   public void toggleCompactMode() {
-      this.compactMode = !this.compactMode;
-   }
 }

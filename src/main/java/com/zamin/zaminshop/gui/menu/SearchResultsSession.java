@@ -8,28 +8,18 @@ import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import org.bukkit.entity.Player;
 
-public class SearchResultsSession extends MenuSession {
+public class SearchResultsSession extends PagedMenuSession {
    private final String query;
    private final Map<Integer, ShopItem> resultsBySlot = new HashMap<>();
-   private String previousMenuId;
-   private String sortMode;
-   private int page;
 
    public SearchResultsSession(Player player, PlayerData playerData, String query) {
       super(player, playerData, MenuSession.MenuType.SEARCH_RESULTS, (Shop)null);
       this.query = query;
+      this.setQuery(query);
    }
 
    public String getQuery() {
       return this.query;
-   }
-
-   public String getPreviousMenuId() {
-      return this.previousMenuId;
-   }
-
-   public void setPreviousMenuId(String previousMenuId) {
-      this.previousMenuId = previousMenuId;
    }
 
    public void setResults(List<ShopItem> results) {
@@ -59,19 +49,4 @@ public class SearchResultsSession extends MenuSession {
       return (ShopItem)this.resultsBySlot.get(slot);
    }
 
-   public String getSortMode() {
-      return this.sortMode;
-   }
-
-   public void setSortMode(String sortMode) {
-      this.sortMode = sortMode;
-   }
-
-   public int getPage() {
-      return this.page;
-   }
-
-   public void setPage(int page) {
-      this.page = Math.max(0, page);
-   }
 }

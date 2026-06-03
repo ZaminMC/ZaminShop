@@ -2,15 +2,15 @@ package com.zamin.zaminshop.platform.item;
 
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
 
 public final class ItemRuntimeSupport {
    private static volatile ItemRuntimeSupport current;
    private final ServerCapabilities capabilities;
+   private final VersionCapabilityMatrix capabilityMatrix;
 
    public ItemRuntimeSupport(ServerCapabilities capabilities) {
       this.capabilities = capabilities;
+      this.capabilityMatrix = new VersionCapabilityMatrix(capabilities);
    }
 
    public static ItemRuntimeSupport current() {
@@ -32,66 +32,66 @@ public final class ItemRuntimeSupport {
    }
 
    public boolean supportsFlattening() {
-      return this.capabilities.supportsFlattening();
+      return this.capabilityMatrix.supportsFlattening();
    }
 
    public boolean supportsPotionMeta() {
-      return this.capabilities.supportsOffhand();
+      return this.capabilityMatrix.supportsPotionMeta();
    }
 
    public boolean supportsLegacySpawnEggEntityTag() {
-      return this.supportsPotionMeta() && !this.supportsFlattening();
+      return this.capabilityMatrix.supportsLegacySpawnEggEntityTag();
    }
 
    public boolean supportsModernPotionBaseType() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) || NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(2);
+      return this.capabilityMatrix.supportsModernPotionBaseType();
    }
 
    public boolean supportsOminousBottleMeta() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21);
+      return this.capabilityMatrix.supportsOminousBottleMeta();
    }
 
    public boolean supportsPlayerProfileHeads() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20);
+      return this.capabilityMatrix.supportsPlayerProfileHeads();
    }
 
    public boolean supportsLegacyHeadProfile() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_8);
+      return this.capabilityMatrix.supportsLegacyHeadProfile();
    }
 
    public boolean supportsBannerMeta() {
-      return this.supportsLegacyHeadProfile();
+      return this.capabilityMatrix.supportsBannerMeta();
    }
 
    public boolean requiresLegacyBannerBaseColor() {
-      return !this.supportsFlattening();
+      return this.capabilityMatrix.requiresLegacyBannerBaseColor();
    }
 
    public boolean supportsShieldMeta() {
-      return this.capabilities.supportsOffhand();
+      return this.capabilityMatrix.supportsShieldMeta();
    }
 
    public boolean supportsGoatHorns() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_19);
+      return this.capabilityMatrix.supportsGoatHorns();
    }
 
    public boolean supportsArmorTrim() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20);
+      return this.capabilityMatrix.supportsArmorTrim();
    }
 
    public boolean supportsItemComponents() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21);
+      return this.capabilityMatrix.supportsItemComponents();
    }
 
    public boolean supportsAttributeModifierReset() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_21) || NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_20) && NmsUtils.isNmsReleaseVersionAtLeast(4);
+      return this.capabilityMatrix.supportsAttributeModifierReset();
    }
 
    public boolean supportsCustomModelData() {
-      return this.capabilities.supportsCustomModelData();
+      return this.capabilityMatrix.supportsCustomModelData();
    }
 
    public boolean supportsUnbreakableApi() {
-      return this.capabilities.supportsOffhand();
+      return this.capabilityMatrix.supportsUnbreakableApi();
    }
 }

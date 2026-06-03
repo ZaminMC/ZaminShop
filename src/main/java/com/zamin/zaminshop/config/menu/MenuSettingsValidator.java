@@ -6,6 +6,7 @@ import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
+import com.zamin.zaminshop.gui.menu.MenuDiagnostics;
 import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
 import java.io.File;
 import java.nio.file.Files;
@@ -28,10 +29,12 @@ public class MenuSettingsValidator {
    private static final String[] AMOUNT_SELECTION_GUI_REQUIRED_BUTTON_IDS = new String[]{"set1", "set16", "set64", "remove1", "remove10", "add1", "add10", "sellAll", "buyMore", "sellMore", "confirm", "cancel"};
    private final ZaminShopPlugin main;
    private final MenuSchemaValidator schemaValidator = new MenuSchemaValidator();
+   private final MenuDiagnostics diagnostics;
    private MenuValidationReport lastReport = new MenuValidationReport();
 
    public MenuSettingsValidator(ZaminShopPlugin main) {
       this.main = main;
+      this.diagnostics = new MenuDiagnostics(main);
    }
 
    public boolean validateMenus() {
@@ -39,13 +42,13 @@ public class MenuSettingsValidator {
       this.lastReport = report;
       for(MenuValidationDiagnostic diagnostic : report.getDiagnostics()) {
          String prefix = diagnostic.getSeverity() == MenuValidationDiagnostic.Severity.ERROR ? "Menu error: " : "Menu warning: ";
-         this.main.warning(prefix + diagnostic.format());
+         this.diagnostics.warning(prefix + diagnostic.format());
       }
 
       boolean missingRequiredButtons = false;
       for(String buttonId : AMOUNT_SELECTION_GUI_REQUIRED_BUTTON_IDS) {
          if (Settings.amountSelectionGUISettings.getButton(buttonId) == null) {
-            this.main.getLogger().warning(Lang.WARN_GUI_REQUIRED_ITEM_MISSING.format("%menu%", "guis/amount-selector.yml", "%item%", "items." + buttonId, "%reason%", "required amount selector actions must exist; set slot to -1 to hide an item safely"));
+            this.diagnostics.warning(Lang.WARN_GUI_REQUIRED_ITEM_MISSING.format("%menu%", "guis/amount-selector.yml", "%item%", "items." + buttonId, "%reason%", "required amount selector actions must exist; set slot to -1 to hide an item safely"));
             missingRequiredButtons = true;
          }
       }

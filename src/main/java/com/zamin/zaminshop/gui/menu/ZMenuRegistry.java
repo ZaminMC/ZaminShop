@@ -58,6 +58,7 @@ public class ZMenuRegistry {
             }
 
             ZMenuDefinition definition = loader.load(menuId, source.getConfiguration());
+            ConfiguredItemRenderer.prime(definition);
             definitions.put(menuId, definition);
             source.getPack().replaceCommandLabels(new java.util.LinkedHashSet<>(definition.getOpenCommands()));
          } catch (Exception exception) {
@@ -86,7 +87,9 @@ public class ZMenuRegistry {
                      return;
                   }
 
-                  definitions.put(id, loader.load(id, configuration));
+                  ZMenuDefinition definition = loader.load(id, configuration);
+                  ConfiguredItemRenderer.prime(definition);
+                  definitions.put(id, definition);
                } catch (InvalidConfigurationException exception) {
                   plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + describeYamlError(exception));
                   preservePreviousDefinition(previousRegistry, definitions, id);
@@ -123,7 +126,9 @@ public class ZMenuRegistry {
             return;
          }
 
-         definitions.put(id, loader.load(id, config));
+         ZMenuDefinition definition = loader.load(id, config);
+         ConfiguredItemRenderer.prime(definition);
+         definitions.put(id, definition);
       } catch (Exception exception) {
          plugin.warning("Warning: built-in GUI '" + id + "' was skipped. " + exception.getMessage());
          preservePreviousDefinition(previousRegistry, definitions, id);
