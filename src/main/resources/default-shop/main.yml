@@ -36,11 +36,11 @@ items:
       - "&fall in one convenient shop"
       - "&r"
       - "&bFeatures:"
-      - "&b▪ &fBuilding Blocks"
-      - "&b▪ &fMob Drops"
-      - "&b▪ &fMinerals"
-      - "&b▪ &fCombat items"
-      - "&b▪ &fFood and farming"
+      - "&b- &fBuilding Blocks"
+      - "&b- &fMob Drops"
+      - "&b- &fMinerals"
+      - "&b- &fCombat items"
+      - "&b- &fFood and farming"
 
   sell_menu:
     type: CUSTOM
@@ -53,7 +53,7 @@ items:
       - "&fthe sell menu with just a"
       - "&ffew clicks"
       - "&r"
-      - "&e► Click here to open"
+      - "&e> Click here to open"
     left_click_actions:
       - "[open] sell"
 
@@ -68,7 +68,7 @@ items:
       - "&fadd new ones by &bmiddle-clicking"
       - "&rin the shop"
       - "&r"
-      - "&e► Click here to open"
+      - "&e> Click here to open"
     left_click_actions:
       - "[open] favorites"
 
@@ -82,7 +82,7 @@ items:
       - "&fView items you recently purchased"
       - "&ffrom the shop all in one place"
       - "&r"
-      - "&e► Click here to open"
+      - "&e> Click here to open"
     left_click_actions:
       - "[open] recent"
 

@@ -1,12 +1,12 @@
 ﻿#
-# See our Wiki for ZaminShop at the link below:
-# https://github.com/Abasing/ZaminShop
+# See the ZaminShop wiki:
+# https://github.com/ZaminMC/ZaminShop/wiki
 #
 # ZaminShop configuration reference:
-# https://github.com/Abasing/ZaminShop
+# https://github.com/ZaminMC/ZaminShop
 #
 # Project support and updates:
-# https://github.com/Abasing/ZaminShop
+# https://github.com/ZaminMC/ZaminShop
 config-version: 2
 
 #
@@ -146,9 +146,6 @@ gui_menus:
 # Shop packs are loaded directly from:
 #   plugins/ZaminShop/shops/<folder>/main.yml
 #   plugins/ZaminShop/shops/<folder>/categories/*.yml
-#
-# Pack-level options such as enabled state or display name now belong in the
-# pack's own main.yml file instead of being registered here.
 
 # GUI behavior lives in plugins/ZaminShop/guis/gui-settings.yml
 
