@@ -79,6 +79,17 @@ public class ShopTransactionService {
       return this.executeLocked(player, ShopManager.ShopAction.BUY, shopItem, requestedAmount, (context) -> this.doHandlePermissionBuy(context, player, session, shopItem));
    }
 
+   private String formatShopItemName(ShopItem shopItem, ItemStack fallback, Player player) {
+      if (shopItem != null) {
+         ItemStack referenceItem = shopItem.getPlaceholder() == null ? shopItem.getItem() : shopItem.getPlaceholder();
+         if (referenceItem != null) {
+            return ItemUtils.formatItemName(referenceItem, player);
+         }
+      }
+
+      return ItemUtils.formatItemName(fallback, player);
+   }
+
    private ShopTransactionResult executeLocked(Player player, ShopManager.ShopAction action, ShopItem shopItem, int amount, TransactionExecutor executor) {
       String transactionId = this.nextTransactionId();
       TransactionContext context = new TransactionContext(transactionId, player, action, shopItem, amount);
@@ -165,7 +176,7 @@ public class ShopTransactionService {
       if (!CurrencyService.hasEnough(balanceValue.getValue(), price)) {
          this.main.getSoundManager().playSound(player, SoundAction.INSUFFICIENT_FUNDS);
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_ITEM_CANNOTAFFORD.toMsg();
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for buy");
       }
 
@@ -207,12 +218,12 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_FULL_INVENTORY, "inventory add left overflow during buy");
       }
 
-      this.main.logTransaction(Settings.logFormatBuy.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(purchaseItem, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
+      this.main.logTransaction(Settings.logFormatBuy.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, purchaseItem, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
       player.updateInventory();
       this.main.getSoundManager().playSound(player, SoundAction.BUY_ITEM);
       if (notifyPlayer) {
          String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_ITEM_BOUGHTFREE.toMsg() : Lang.MSG_ITEM_BOUGHT.toMsg());
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(purchaseItem, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, purchaseItem, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
       }
 
       this.runCommandsOnSuccess(player, shopItem.getCommandsOnBuyConsole(), shopItem.getCommandsOnBuy(), amount);
@@ -264,7 +275,7 @@ public class ShopTransactionService {
       }
 
       if (InventoryUtils.getPlayersItemAmount(player, itemStack, shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost(), Settings.sellAllExcludeArmorSlots, Settings.sellAllExcludeOffHand && NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)) < amount) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)));
+         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_ITEMS, "player does not have enough items to sell");
       }
 
@@ -277,7 +288,7 @@ public class ShopTransactionService {
          context.advanceTo(TransactionState.ROLLING_BACK);
          InventoryUtils.restoreInventoryContents(player, snapshot);
          context.advanceTo(TransactionState.ROLLED_BACK);
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)));
+         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_ITEMS, "inventory changed before sell removal completed");
       }
 
@@ -294,13 +305,13 @@ public class ShopTransactionService {
       this.main.getSellLimitService().recordSell(player, shopItem, amount, price);
       this.main.getSuspiciousTransactionService().recordSell(player, shopItem, amount, price, false);
       if (logTransaction) {
-         this.main.logTransaction(Settings.logFormatSell.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
+         this.main.logTransaction(Settings.logFormatSell.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
       }
 
       this.main.getSoundManager().playSound(player, SoundAction.SELL_ITEM);
       if (notifyPlayer) {
          String message = shopItem.getMessageSell() != null ? ChatUtils.fixColors(shopItem.getMessageSell()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_ITEM_SOLDFREE.toMsg() : Lang.MSG_ITEM_SOLD.toMsg());
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
       }
 
       this.runCommandsOnSuccess(player, shopItem.getCommandsOnSellConsole(), shopItem.getCommandsOnSell(), amount);
@@ -352,7 +363,7 @@ public class ShopTransactionService {
       }
 
       if (InventoryUtils.getPlayersItemAmountInHand(player, itemStack, shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost()) < amount) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)));
+         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_ITEMS, "player does not have enough items in hand to sell");
       }
 
@@ -365,7 +376,7 @@ public class ShopTransactionService {
          context.advanceTo(TransactionState.ROLLING_BACK);
          InventoryUtils.restoreInventoryContents(player, snapshot);
          context.advanceTo(TransactionState.ROLLED_BACK);
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)));
+         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_ITEMS, "inventory changed before hand sell removal completed");
       }
 
@@ -382,13 +393,13 @@ public class ShopTransactionService {
       this.main.getSellLimitService().recordSell(player, shopItem, amount, price);
       this.main.getSuspiciousTransactionService().recordSell(player, shopItem, amount, price, false);
       if (logTransaction) {
-         this.main.logTransaction(Settings.logFormatSell.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
+         this.main.logTransaction(Settings.logFormatSell.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
       }
 
       this.main.getSoundManager().playSound(player, SoundAction.SELL_ITEM);
       if (notifyPlayer) {
          String message = shopItem.getMessageSell() != null ? ChatUtils.fixColors(shopItem.getMessageSell()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_ITEM_SOLDFREE.toMsg() : Lang.MSG_ITEM_SOLD.toMsg());
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
       }
 
       this.runCommandsOnSuccess(player, shopItem.getCommandsOnSellConsole(), shopItem.getCommandsOnSell(), amount);
@@ -415,7 +426,7 @@ public class ShopTransactionService {
          int stackCount = InventoryUtils.getPlayersItemAmount(player, itemStack, shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost(), Settings.sellAllExcludeArmorSlots, Settings.sellAllExcludeOffHand && NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)) / itemStack.getAmount();
          if (stackCount < 1) {
             if (notifyPlayer) {
-               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(itemStack.getAmount())).replace("%item%", ItemUtils.formatItemName(itemStack, player)));
+               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOTENOUGH.toString().replace("%amount%", String.valueOf(itemStack.getAmount())).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)));
             }
 
             context.setAmount(0);
@@ -489,11 +500,11 @@ public class ShopTransactionService {
 
       this.main.getSellLimitService().recordSell(player, shopItem, amount, price);
       this.main.getSuspiciousTransactionService().recordSell(player, shopItem, amount, price, true);
-      this.main.logTransaction(Settings.logFormatSellAll.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
+      this.main.logTransaction(Settings.logFormatSellAll.replace("%player%", player.getName()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()));
       this.main.getSoundManager().playSound(player, SoundAction.SELL_ALL_ITEM);
       if (notifyPlayer) {
          String message = shopItem.getMessageSellAll() != null ? ChatUtils.fixColors(shopItem.getMessageSellAll()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_ITEM_SOLDALLFREE.toMsg() : Lang.MSG_ITEM_SOLDALL.toMsg());
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", ItemUtils.formatItemName(itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
       }
 
       if (Settings.closeGuiAfterSellAll) {
@@ -540,13 +551,13 @@ public class ShopTransactionService {
       context.setPrice(price);
       if (!CurrencyService.hasEnough(this.normalizeBalance(shop.getEconomyProvider().getBalance(player)).getValue(), price)) {
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_COMMAND_CANNOTAFFORD.toMsg();
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", ItemUtils.formatItemName(shopItem.getItem().clone(), player)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", this.formatShopItemName(shopItem, shopItem.getItem().clone(), player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for command buy");
       }
 
       if (shopItem.isRequireInventorySpace() && player.getInventory().firstEmpty() == -1) {
          this.main.getSoundManager().playSound(player, SoundAction.FULL_INVENTORY);
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_FULLINVENTORY.toString().replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", ItemUtils.formatItemName(shopItem.getItem().clone(), player)));
+         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_FULLINVENTORY.toString().replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", this.formatShopItemName(shopItem, shopItem.getItem().clone(), player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_FULL_INVENTORY, "inventory is full for command buy");
       }
 
@@ -578,11 +589,11 @@ public class ShopTransactionService {
 
       if (notifyPlayer) {
          String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_COMMAND_BOUGHTFREE.toMsg() : Lang.MSG_COMMAND_BOUGHT.toMsg());
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", ItemUtils.formatItemName(shopItem.getItem(), player)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
       }
 
       this.runCommandsOnSuccess(player, shopItem.getCommandsOnBuyConsole(), shopItem.getCommandsOnBuy(), amount);
-      this.main.logTransaction(Settings.logFormatBuyCommand.replace("%amount%", String.valueOf(amount)).replace("%player%", player.getName()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()).replace("%command%", ItemUtils.formatItemName(shopItem.getItem(), player)));
+      this.main.logTransaction(Settings.logFormatBuyCommand.replace("%amount%", String.valueOf(amount)).replace("%player%", player.getName()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()).replace("%command%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
       this.main.getRecentTransactionService().record(player, shopItem, RecentTransactionAction.BUY, amount, price);
       return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.SUCCESS);
    }
@@ -699,7 +710,7 @@ public class ShopTransactionService {
       if (!shopItem.isForce()) {
          for(ShopItemPermission permission : shopItem.getPermissions()) {
             if (permission.has(player)) {
-               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_PERMISSION_ALREADYHAVE.toString().replace("%permission%", ItemUtils.formatItemName(shopItem.getItem(), player)));
+               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_PERMISSION_ALREADYHAVE.toString().replace("%permission%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
                return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_PERMISSION_ALREADY_HAVE, "player already has requested permission");
             }
          }
@@ -714,14 +725,14 @@ public class ShopTransactionService {
          }
 
          if (hasAll) {
-            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_PERMISSION_ALREADYHAVE.toString().replace("%permission%", ItemUtils.formatItemName(shopItem.getItem(), player)));
+            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_PERMISSION_ALREADYHAVE.toString().replace("%permission%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
             return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_PERMISSION_ALREADY_HAVE, "player already has all requested permissions");
          }
       }
 
       if (!CurrencyService.hasEnough(this.normalizeBalance(shop.getEconomyProvider().getBalance(player)).getValue(), price)) {
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_PERMISSION_CANNOTAFFORD.toMsg();
-         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%permission%", ItemUtils.formatItemName(shopItem.getItem(), player)));
+         player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%permission%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for permission buy");
       }
 
@@ -747,8 +758,8 @@ public class ShopTransactionService {
       }
 
       String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_PERMISSION_BOUGHTFREE.toMsg() : Lang.MSG_PERMISSION_BOUGHT.toMsg());
-      player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%permission%", ItemUtils.formatItemName(shopItem.getItem(), player)));
-      this.main.logTransaction(Settings.logFormatBuyPermission.replace("%player%", player.getName()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()).replace("%permission%", ItemUtils.formatItemName(shopItem.getItem(), player)));
+      player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%permission%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
+      this.main.logTransaction(Settings.logFormatBuyPermission.replace("%player%", player.getName()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%shop%", shop.getId()).replace("%permission%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
       this.runCommandsOnSuccess(player, shopItem.getCommandsOnBuyConsole(), shopItem.getCommandsOnBuy(), amount);
       this.main.getRecentTransactionService().record(player, shopItem, RecentTransactionAction.BUY, amount, price);
       return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.SUCCESS);

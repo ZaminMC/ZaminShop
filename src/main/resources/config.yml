@@ -143,15 +143,12 @@ gui_menus:
   sell:
     file: guis/sell.yml
 
-# Registered shop packs.
-# Each pack uses:
+# Shop packs are loaded directly from:
 #   plugins/ZaminShop/shops/<folder>/main.yml
 #   plugins/ZaminShop/shops/<folder>/categories/*.yml
-shops:
-  default:
-    folder: default
-    enabled: true
-    file: main.yml
+#
+# Pack-level options such as enabled state or display name now belong in the
+# pack's own main.yml file instead of being registered here.
 
 # GUI behavior lives in plugins/ZaminShop/guis/gui-settings.yml
 

@@ -292,18 +292,20 @@ public class PlaceholderContextService {
       }
 
       String normalizedPackKey = shopPackKey == null || shopPackKey.trim().isEmpty() ? "" : shopPackKey.trim();
-      String shopPackFolder = "";
+      String shopPackId = "";
+      String shopPackName = normalizedPackKey;
       if (!normalizedPackKey.isEmpty() && this.main.getShopManager() != null) {
          com.zamin.zaminshop.feature.shop.ShopPackDefinition shopPack = this.main.getShopManager().getShopPack(normalizedPackKey);
          if (shopPack != null) {
             normalizedPackKey = shopPack.getId();
-            shopPackFolder = shopPack.getFolderName() == null ? "" : shopPack.getFolderName();
+            shopPackId = shopPack.getFolderName() == null ? "" : shopPack.getFolderName();
+            shopPackName = shopPack.getDisplayName() == null ? normalizedPackKey : shopPack.getDisplayName();
          }
       }
 
-      this.setPlayerValue(player, "current_shop_pack", normalizedPackKey);
-      this.setPlayerValue(player, "current_shop_pack_name", normalizedPackKey);
-      this.setPlayerValue(player, "current_shop_pack_id", shopPackFolder);
+      this.setPlayerValue(player, "current_shop_pack", shopPackName);
+      this.setPlayerValue(player, "current_shop_pack_name", shopPackName);
+      this.setPlayerValue(player, "current_shop_pack_id", shopPackId);
    }
 
    private String formatCategoryName(String rawCategoryId) {

@@ -2,14 +2,13 @@ package com.zamin.zaminshop.gui.menu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import org.bukkit.configuration.InvalidConfigurationException;
-import org.bukkit.configuration.file.FileConfiguration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -30,28 +29,32 @@ class ZMenuRegistryTest {
       Path file = this.tempDir.resolve("bom.yml");
       Files.write(file, ("\uFEFFmenu_title: '&8Menu'\nsize: 54\n").getBytes(StandardCharsets.UTF_8));
 
-      FileConfiguration configuration = ZMenuRegistry.loadConfiguration(file.toFile());
+      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file.toFile());
 
-      assertEquals("&8Menu", configuration.getString("menu_title"));
+      assertTrue(result.hasConfiguration());
+      assertEquals("&8Menu", result.getConfiguration().getString("menu_title"));
    }
 
    @Test
-   void invalidYamlThrowsForCallerIsolation() throws Exception {
+   void invalidYamlReturnsFriendlyError() throws Exception {
       Path file = this.tempDir.resolve("broken.yml");
       Files.write(file, "menu_title: '&8Broken'\nitems:\n  broken:\n    slot: [\n".getBytes(StandardCharsets.UTF_8));
 
-      assertThrows(InvalidConfigurationException.class, () -> ZMenuRegistry.loadConfiguration(file.toFile()));
+      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file.toFile());
+
+      assertFalse(result.hasConfiguration());
+      assertTrue(result.getError().contains("invalid YAML syntax at line"));
    }
 
    @Test
-   void yamlErrorDescriptionIncludesLineAndColumnWhenAvailable() throws Exception {
+   void yamlErrorDescriptionIncludesLineAndSuggestions() throws Exception {
       Path file = this.tempDir.resolve("line-col.yml");
       Files.write(file, "menu_title: '&8Broken'\nitems:\n  broken:\n    slot: [\n".getBytes(StandardCharsets.UTF_8));
 
-      InvalidConfigurationException exception = assertThrows(InvalidConfigurationException.class, () -> ZMenuRegistry.loadConfiguration(file.toFile()));
-      String description = ZMenuRegistry.describeYamlError(exception);
+      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file.toFile());
+      String description = result.getError();
 
-      assertTrue(description.contains("Line "));
-      assertTrue(description.contains("column "));
+      assertTrue(description.contains("line "));
+      assertTrue(description.contains("Suggestions:"));
    }
 }

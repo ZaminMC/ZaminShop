@@ -7,6 +7,7 @@ import java.util.Set;
 
 public class ShopPackDefinition {
    private final String id;
+   private final String displayName;
    private final String folderName;
    private final String mainFileName;
    private final File folder;
@@ -14,8 +15,9 @@ public class ShopPackDefinition {
    private final File categoriesDirectory;
    private final Set<String> commandLabels = new LinkedHashSet<>();
 
-   public ShopPackDefinition(String id, String folderName, String mainFileName, File folder) {
+   public ShopPackDefinition(String id, String displayName, String folderName, String mainFileName, File folder) {
       this.id = id == null ? "" : id;
+      this.displayName = displayName == null ? this.id : displayName;
       this.folderName = folderName == null ? "" : folderName;
       this.mainFileName = mainFileName == null ? "main.yml" : mainFileName;
       this.folder = folder;
@@ -25,6 +27,10 @@ public class ShopPackDefinition {
 
    public String getId() {
       return this.id;
+   }
+
+   public String getDisplayName() {
+      return this.displayName;
    }
 
    public String getFolderName() {
@@ -45,6 +51,10 @@ public class ShopPackDefinition {
 
    public File getCategoriesDirectory() {
       return this.categoriesDirectory;
+   }
+
+   public String getFileLabel() {
+      return "shops/" + this.folderName + "/" + this.mainFileName;
    }
 
    public String getMenuId() {

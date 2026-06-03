@@ -4,10 +4,9 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
-import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.gui.menu.MenuDiagnostics;
-import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -84,12 +83,21 @@ public class MenuSettingsValidator {
             }
 
             try {
-               FileConfiguration configuration = ZMenuRegistry.loadConfiguration(file);
+               YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(file);
+               if (!loadResult.hasConfiguration()) {
+                  report.addError("guis/" + relativePath, "", loadResult.getError());
+                  return;
+               }
+
+               for(String warning : loadResult.getWarnings()) {
+                  report.addWarning("guis/" + relativePath, "", warning);
+               }
+
+               FileConfiguration configuration = loadResult.getConfiguration();
                sources.add(new ValidationSource("guis/" + relativePath, configuration, null));
                this.merge(report, this.schemaValidator.validate("guis/" + relativePath, configuration));
             } catch (Exception exception) {
-               String message = ZMenuRegistry.describeYamlError(exception);
-               report.addError("guis/" + relativePath, "", message);
+               report.addError("guis/" + relativePath, "", exception.getMessage());
                if (Settings.startupLogDebug) {
                   this.main.getLogger().log(Level.SEVERE, "Failed to validate menu " + relativePath, exception);
                }

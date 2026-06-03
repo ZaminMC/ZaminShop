@@ -75,7 +75,7 @@ class PlaceholderContextServiceTest {
 
       ShopManager shopManager = mock(ShopManager.class);
       when(plugin.getShopManager()).thenReturn(shopManager);
-      when(shopManager.getShopPack("survival")).thenReturn(new ShopPackDefinition("survival", "survival_shop", "main.yml", new java.io.File("survival_shop")));
+      when(shopManager.getShopPack("survival")).thenReturn(new ShopPackDefinition("survival", "survival", "survival_shop", "main.yml", new java.io.File("survival_shop")));
 
       service.updateMenuContext(player, "SHOP", shop, 2, null);
 

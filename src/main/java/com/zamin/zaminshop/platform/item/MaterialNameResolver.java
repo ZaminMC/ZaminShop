@@ -34,6 +34,11 @@ public final class MaterialNameResolver {
          return resolved;
       }
 
+      String minimumVersionHint = ALIAS_REGISTRY.getMinimumVersionHint(parsedInput.token);
+      if (minimumVersionHint != null && isLegacyRuntime()) {
+         throw new InvalidMaterialException("Material '" + materialName + "' is unavailable on this server version. It requires Minecraft " + minimumVersionHint + ".");
+      }
+
       String suggestion = suggestMaterial(parsedInput.token);
       String message = "Unknown material '" + materialName + "'";
       if (suggestion != null) {

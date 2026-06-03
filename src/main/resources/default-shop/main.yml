@@ -1,3 +1,5 @@
+enabled: true
+shop_name: "Default Shop"
 menu_title: "&rZaminShop"
 open_command:
   - shop

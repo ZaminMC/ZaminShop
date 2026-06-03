@@ -15,6 +15,7 @@ final class MaterialAliasRegistry {
    private final Map<String, LegacyColorFamily> legacyColorFamilies = new LinkedHashMap<>();
    private final Map<String, Integer> legacyDyeDamage = new LinkedHashMap<>();
    private final Map<String, String> legacyDisplayNameOverrides = new LinkedHashMap<>();
+   private final Map<String, String> minimumVersionHints = new LinkedHashMap<>();
 
    private MaterialAliasRegistry() {
    }
@@ -39,6 +40,10 @@ final class MaterialAliasRegistry {
 
    Map<String, Integer> getLegacyDyeDamage() {
       return Collections.unmodifiableMap(this.legacyDyeDamage);
+   }
+
+   String getMinimumVersionHint(String materialName) {
+      return this.minimumVersionHints.get(materialName);
    }
 
    String describeLegacyAlias(String materialName) {
@@ -415,7 +420,12 @@ final class MaterialAliasRegistry {
       this.registerStainedClayAliases();
       this.registerColoredTerracottaAliases();
       this.registerDyeAliases();
+      this.registerMinimumVersionHint("NAUTILUS_SHELL", "1.13+");
       this.registerLegacyDisplayOverride("INK_SACK", 4, "LAPIS_LAZULI");
+      this.registerLegacyDisplayOverride("INK_SACK", 15, "BONE_MEAL");
+      this.registerLegacyDisplayOverride("INK_SACK", 1, "ROSE_RED");
+      this.registerLegacyDisplayOverride("INK_SACK", 2, "CACTUS_GREEN");
+      this.registerLegacyDisplayOverride("INK_SACK", 3, "COCOA_BEANS");
    }
 
    private void registerLegacyAlias(String modernName, String legacyAlias) {
@@ -454,6 +464,10 @@ final class MaterialAliasRegistry {
 
    private void registerLegacyDisplayOverride(String legacyMaterial, int damage, String modernName) {
       this.legacyDisplayNameOverrides.put(buildLegacyLookupKey(legacyMaterial, (short)damage), modernName);
+   }
+
+   private void registerMinimumVersionHint(String modernMaterial, String versionHint) {
+      this.minimumVersionHints.put(modernMaterial, versionHint);
    }
 
     private void registerStainedClayAliases() {

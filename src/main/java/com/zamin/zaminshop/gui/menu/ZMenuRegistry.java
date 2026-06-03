@@ -5,9 +5,9 @@ import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.config.menu.MenuSchemaValidator;
 import com.zamin.zaminshop.config.menu.MenuValidationDiagnostic;
 import com.zamin.zaminshop.config.menu.MenuValidationReport;
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import java.io.File;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -15,10 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
-import org.yaml.snakeyaml.error.MarkedYAMLException;
 
 public class ZMenuRegistry {
    private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell"));
@@ -79,7 +76,18 @@ public class ZMenuRegistry {
                }
 
                try {
-                  FileConfiguration configuration = loadConfiguration(file);
+                  YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(file);
+                  if (!loadResult.hasConfiguration()) {
+                     plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + loadResult.getError());
+                     preservePreviousDefinition(previousRegistry, definitions, id);
+                     return;
+                  }
+
+                  for(String warning : loadResult.getWarnings()) {
+                     plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' " + warning);
+                  }
+
+                  FileConfiguration configuration = loadResult.getConfiguration();
                   MenuValidationReport report = validator.validate("guis/" + id + ".yml", configuration);
                   if (report.hasErrors()) {
                      plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + firstError(report));
@@ -90,9 +98,6 @@ public class ZMenuRegistry {
                   ZMenuDefinition definition = loader.load(id, configuration);
                   ConfiguredItemRenderer.prime(definition);
                   definitions.put(id, definition);
-               } catch (InvalidConfigurationException exception) {
-                  plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + describeYamlError(exception));
-                  preservePreviousDefinition(previousRegistry, definitions, id);
                } catch (Exception exception) {
                   plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + exception.getMessage());
                   preservePreviousDefinition(previousRegistry, definitions, id);
@@ -172,45 +177,6 @@ public class ZMenuRegistry {
       if (previous != null) {
          definitions.put(id, previous);
       }
-   }
-
-   public static FileConfiguration loadConfiguration(File file) throws Exception {
-      YamlConfiguration configuration = new YamlConfiguration();
-      String raw = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
-      if (!raw.isEmpty() && raw.charAt(0) == '\uFEFF') {
-         raw = raw.substring(1);
-      }
-
-      configuration.loadFromString(raw);
-      return configuration;
-   }
-
-   public static String describeYamlError(Throwable throwable) {
-      if (throwable == null) {
-         return "invalid YAML syntax.";
-      }
-
-      Throwable current = throwable;
-      while(current != null) {
-         if (current instanceof MarkedYAMLException) {
-            MarkedYAMLException marked = (MarkedYAMLException)current;
-            String problem = marked.getProblem();
-            if (problem == null || problem.trim().isEmpty()) {
-               problem = marked.getMessage();
-            }
-
-            if (marked.getProblemMark() != null) {
-               return "Line " + (marked.getProblemMark().getLine() + 1) + ", column " + (marked.getProblemMark().getColumn() + 1) + ": " + problem;
-            }
-
-            return problem == null || problem.trim().isEmpty() ? "invalid YAML syntax." : problem.trim();
-         }
-
-         current = current.getCause();
-      }
-
-      String message = throwable.getMessage();
-      return message == null || message.trim().isEmpty() ? "invalid YAML syntax." : message.trim();
    }
 
    static String toMenuId(File root, File file) {

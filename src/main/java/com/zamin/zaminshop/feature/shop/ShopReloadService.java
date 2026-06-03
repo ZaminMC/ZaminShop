@@ -96,13 +96,13 @@ public class ShopReloadService {
          for(String commandLabel : shopPack.getCommandLabels()) {
             String normalizedCommand = normalizeCommand(commandLabel);
             if (normalizedCommand.isEmpty()) {
-               report.warn("config.yml -> shops." + shopPack.getId() + ".open_command", "shop pack command labels must not be empty.");
+               report.warn(shopPack.getFileLabel(), "shop pack command labels must not be empty.");
                continue;
             }
 
             String existingOwner = rootOwnerByCommand.putIfAbsent(normalizedCommand, "shop pack '" + shopPack.getId() + "'");
             if (existingOwner != null && !existingOwner.equals("shop pack '" + shopPack.getId() + "'")) {
-               report.warn("config.yml -> shops." + shopPack.getId(), "command '" + normalizedCommand + "' is already claimed by " + existingOwner + ".");
+               report.warn(shopPack.getFileLabel(), "command '" + normalizedCommand + "' is already claimed by " + existingOwner + ".");
             }
          }
       }

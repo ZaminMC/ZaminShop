@@ -2,9 +2,9 @@ package com.zamin.zaminshop.common.support;
 
 import java.io.File;
 import java.io.IOException;
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.util.FileUtils;
 import org.bukkit.configuration.file.FileConfiguration;
-import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public class BConfig {
@@ -45,7 +45,16 @@ public class BConfig {
       }
 
       this.file = targetFile;
-      this.fileConfiguration = YamlConfiguration.loadConfiguration(targetFile);
+      YamlLoadAssistant.Result result = YamlLoadAssistant.load(targetFile);
+      if (!result.hasConfiguration()) {
+         throw new IllegalStateException("Failed to load configuration file '" + this.name + "'. " + result.getError());
+      }
+
+      for(String warning : result.getWarnings()) {
+         this.main.getLogger().warning("Configuration notice for '" + this.name + "': " + warning);
+      }
+
+      this.fileConfiguration = result.getConfiguration();
       this.fileConfiguration.options().copyDefaults(true);
    }
 

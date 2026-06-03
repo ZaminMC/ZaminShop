@@ -23,11 +23,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.FileUtils;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 
@@ -248,18 +248,23 @@ public class LanguageManager {
          return null;
       }
 
-      try {
-         this.warnDuplicateKeys(file);
-         YamlConfiguration config = new YamlConfiguration();
-         config.load(file);
-         return this.toLanguage(file, fallbackCode, config);
-      } catch (IOException | InvalidConfigurationException exception) {
+      this.warnDuplicateKeys(file);
+      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file);
+      if (!result.hasConfiguration()) {
          if (logFailures) {
-            this.main.warning("Warning: language file '" + file.getName() + "' could not be loaded. " + exception.getMessage());
+            this.main.warning("Warning: language file '" + file.getName() + "' could not be loaded. " + result.getError());
          }
 
          return null;
       }
+
+      if (logFailures) {
+         for(String warning : result.getWarnings()) {
+            this.main.warning("Warning: language file '" + file.getName() + "' " + warning);
+         }
+      }
+
+      return this.toLanguage(file, fallbackCode, result.getConfiguration());
    }
 
    private Language createEnumFallbackLanguage() {
