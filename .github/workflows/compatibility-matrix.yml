@@ -1,0 +1,127 @@
+name: Compatibility Matrix
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.prepare.outputs.matrix }}
+    steps:
+      - id: prepare
+        shell: bash
+        run: |
+          set -euo pipefail
+          json="$(curl -fsSL -H 'User-Agent: ZaminShop-CI/1.0 (https://github.com/ZaminMC/ZaminShop)' https://fill.papermc.io/v3/projects/paper)"
+          latest_version="$(python3 - "$json" <<'PY'
+import json
+import re
+import sys
+
+payload = json.loads(sys.argv[1])
+versions = []
+for group in payload.get("versions", {}).values():
+    for version in group:
+        if re.fullmatch(r"\d+(?:\.\d+)*", version):
+            versions.append(version)
+def sort_key(value):
+    return tuple(int(part) for part in value.split("."))
+print(sorted(versions, key=sort_key, reverse=True)[0])
+PY
+)"
+          latest_java="$(python3 - "$latest_version" <<'PY'
+import sys
+parts = [int(part) for part in sys.argv[1].split(".")]
+if parts[0] >= 26:
+    print("25")
+elif parts[0] == 1 and parts[1] <= 11:
+    print("8")
+elif parts[0] == 1 and parts[1] <= 16 and (len(parts) < 3 or parts[2] <= 4):
+    print("11")
+elif parts[0] == 1 and parts[1] == 16 and len(parts) >= 3 and parts[2] == 5:
+    print("16")
+elif parts[0] == 1 and 17 <= parts[1] <= 19:
+    print("17")
+elif parts[0] == 1 and 20 <= parts[1] <= 21:
+    print("21")
+else:
+    raise SystemExit("Unsupported Paper runtime mapping")
+PY
+)"
+          matrix_json="$(python3 - "$latest_version" "$latest_java" <<'PY'
+import json
+import sys
+
+latest_version = sys.argv[1]
+latest_java = sys.argv[2]
+matrix = {
+    "include": [
+        {"label": "paper-1.8.8", "server_version": "1.8.8", "java": "8"},
+        {"label": "paper-1.12.2", "server_version": "1.12.2", "java": "11"},
+        {"label": "paper-1.16.5", "server_version": "1.16.5", "java": "16"},
+        {"label": "paper-1.20.4", "server_version": "1.20.4", "java": "21"},
+        {"label": "paper-latest", "server_version": latest_version, "java": latest_java},
+    ]
+}
+print(json.dumps(matrix))
+PY
+)"
+          echo "matrix=${matrix_json}" >> "$GITHUB_OUTPUT"
+
+  build:
+    runs-on: ubuntu-latest
+    needs: prepare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Run unit tests
+        run: mvn -q test
+      - name: Build plugin jar
+        run: mvn -q -DskipTests package
+      - name: Upload plugin jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: zaminshop-plugin
+          path: target/ZaminShop-*.jar
+          if-no-files-found: error
+
+  compatibility:
+    runs-on: ubuntu-latest
+    needs:
+      - prepare
+      - build
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: zaminshop-plugin
+          path: ./artifacts/plugin
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Boot Paper server
+        shell: bash
+        env:
+          LOG_ROOT: ${{ runner.temp }}/zaminshop-ci-logs
+          WORK_ROOT: ${{ runner.temp }}/zaminshop-paper-ci
+        run: |
+          set -euo pipefail
+          plugin_jar="$(find ./artifacts/plugin -type f -name 'ZaminShop-*.jar' ! -name 'original-*' | head -n 1)"
+          bash scripts/ci/boot-paper-server.sh "${{ matrix.server_version }}" "${plugin_jar}"
+      - name: Upload server logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.label }}-logs
+          path: ${{ runner.temp }}/zaminshop-ci-logs
+          if-no-files-found: warn
