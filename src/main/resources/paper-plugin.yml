@@ -1,7 +1,7 @@
 name: ZaminShop
 version: ${project.version}
 main: com.zamin.zaminshop.bootstrap.ZaminShopPlugin
-api-version: '1.20'
+api-version: '26.1.2'
 description: Modern multi-version shop plugin for configurable server economies.
 website: https://github.com/ZaminMC/ZaminShop
 folia-supported: true

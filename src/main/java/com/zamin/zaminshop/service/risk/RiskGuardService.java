@@ -159,7 +159,7 @@ public class RiskGuardService {
          ShopItem sourceItem = opportunity.getSourceItem();
          ShopItem sellTarget = opportunity.getSellTarget();
          String sourceMaterial = sourceItem.getItem() == null ? "unknown" : sourceItem.getItem().getType().name();
-         this.registerFinding(
+         RiskFinding finding = this.registerFinding(
             sourceItem,
             sourceMaterial,
             sourceItem.getBuyPrice(),
@@ -168,6 +168,7 @@ public class RiskGuardService {
             RiskLevel.CRITICAL,
             opportunity.describeReason()
          );
+         this.blockRelatedCriticalItem(sellTarget, finding);
       }
    }
 
@@ -176,7 +177,7 @@ public class RiskGuardService {
          ShopItem sourceItem = opportunity.getSourceItem();
          ShopItem sellTarget = opportunity.getSellTarget();
          String material = sourceItem.getItem() == null ? "unknown" : sourceItem.getItem().getType().name();
-         this.registerFinding(
+         RiskFinding finding = this.registerFinding(
             sourceItem,
             material,
             opportunity.getSourceCost(),
@@ -185,19 +186,20 @@ public class RiskGuardService {
             RiskLevel.CRITICAL,
             opportunity.describeReason()
          );
+         this.blockRelatedCriticalItem(sellTarget, finding);
       }
    }
 
-   private void registerFinding(ShopItem item, String material, double buyPrice, double sellPrice, String rule, RiskLevel level, String reason) {
+   private RiskFinding registerFinding(ShopItem item, String material, double buyPrice, double sellPrice, String rule, RiskLevel level, String reason) {
       if (level == null) {
-         return;
+         return null;
       }
 
       String shopId = item.getShop().getId();
       String itemId = item.getId();
       String fingerprint = shopId + "|" + itemId + "|" + rule + "|" + buyPrice + "|" + sellPrice + "|" + material;
       if (this.confirmedFingerprints.contains(fingerprint)) {
-         return;
+         return null;
       }
 
       String riskId = UUID.nameUUIDFromBytes(fingerprint.getBytes(StandardCharsets.UTF_8)).toString().substring(0, 8).toUpperCase();
@@ -206,6 +208,18 @@ public class RiskGuardService {
       if (level == RiskLevel.CRITICAL) {
          this.activeCriticalByItem.putIfAbsent(this.toItemKey(shopId, itemId), finding);
       }
+
+      return finding;
+   }
+
+   private void blockRelatedCriticalItem(ShopItem item, RiskFinding finding) {
+      if (finding == null || item == null || item.getShop() == null || finding.getLevel() != RiskLevel.CRITICAL) {
+         return;
+      }
+
+      // Once a profitable conversion path is confirmed, blocking only the source
+      // listing still leaves a resale hole if the target sell listing remains open.
+      this.activeCriticalByItem.putIfAbsent(this.toItemKey(item.getShop().getId(), item.getId()), finding);
    }
 
    private String toItemKey(String shopId, String itemId) {

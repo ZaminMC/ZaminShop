@@ -69,7 +69,7 @@ class RiskGuardServiceTest {
 
       assertEquals(1, service.getFindings().size());
       assertEquals(true, service.isItemBlocked(diamondBlock));
-      assertEquals(false, service.isItemBlocked(diamond));
+      assertEquals(true, service.isItemBlocked(diamond));
    }
 
    @Test
@@ -82,7 +82,7 @@ class RiskGuardServiceTest {
 
       assertEquals(1, service.getFindings().size());
       assertTrue(service.isItemBlocked(cheapLapis));
-      assertEquals(false, service.isItemBlocked(expensiveLapis));
+      assertEquals(true, service.isItemBlocked(expensiveLapis));
    }
 
    @Test
