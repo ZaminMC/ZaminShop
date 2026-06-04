@@ -7,13 +7,16 @@ API_BASE="${PAPER_API_BASE:-https://fill.papermc.io/v3/projects/paper}"
 
 project_json="$(curl -fsSL -H "User-Agent: ${USER_AGENT}" "${API_BASE}")"
 
-resolve_latest_version() {
-  python3 - "$1" <<'PY'
+resolve_latest_stable_version() {
+  python3 - "$1" "$2" "$3" <<'PY'
 import json
 import re
+import subprocess
 import sys
 
 payload = json.loads(sys.argv[1])
+api_base = sys.argv[2]
+user_agent = sys.argv[3]
 versions = []
 for group in payload.get("versions", {}).values():
     for version in group:
@@ -23,7 +26,25 @@ for group in payload.get("versions", {}).values():
 def sort_key(value: str):
     return tuple(int(part) for part in value.split("."))
 
-print(sorted(versions, key=sort_key, reverse=True)[0])
+for version in sorted(versions, key=sort_key, reverse=True):
+    result = subprocess.run(
+        [
+            "curl",
+            "-fsSL",
+            "-H",
+            "User-Agent: {}".format(user_agent),
+            "{}/versions/{}/builds".format(api_base, version),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    builds = json.loads(result.stdout)
+    if any(build.get("channel") == "STABLE" for build in builds):
+        print(version)
+        break
+else:
+    raise SystemExit("No Paper version with a stable build was found")
 PY
 }
 
@@ -51,7 +72,7 @@ PY
 }
 
 if [[ "${REQUESTED_VERSION}" == "latest" ]]; then
-  PAPER_VERSION="$(resolve_latest_version "${project_json}")"
+  PAPER_VERSION="$(resolve_latest_stable_version "${project_json}" "${API_BASE}" "${USER_AGENT}")"
 else
   PAPER_VERSION="${REQUESTED_VERSION}"
 fi
