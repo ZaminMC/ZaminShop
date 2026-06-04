@@ -63,10 +63,22 @@ public class ShopSearchService {
     }
 
     public boolean isSearchableItemType(ShopItem item) {
-        return item.getType() == ShopItemType.ITEM
-                || item.getType() == ShopItemType.COMMAND
-                || item.getType() == ShopItemType.ENCHANTMENT
-                || item.getType() == ShopItemType.PERMISSION;
+        if (item == null || item.getType() == null) {
+            return false;
+        }
+
+        switch (item.getType()) {
+            case ITEM:
+                return item.getItem() != null && (item.getBuyPrice() > 0.0D || item.getSellPrice() > 0.0D);
+            case COMMAND:
+                return item.getItem() != null && item.getCommands() != null && !item.getCommands().isEmpty();
+            case ENCHANTMENT:
+                return item.getItem() != null && item.getEnchantment() != null && item.getBuyPrice() > 0.0D;
+            case PERMISSION:
+                return item.getItem() != null && item.getPermissions() != null && !item.getPermissions().isEmpty() && item.getBuyPrice() > 0.0D;
+            default:
+                return false;
+        }
     }
 
     private int score(Player player, String normalizedQuery, ShopItem item) {
