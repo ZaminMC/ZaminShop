@@ -335,6 +335,8 @@ public class ZaminShopPlugin extends JavaPlugin {
 
       this.dataManager.open();
       this.dataManager.setup();
+      this.favoriteService.initialize();
+      this.recentTransactionService.initialize();
       this.itemManager.registerDefaultItemProviders();
       Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
       this.shopCommand = new ZaminShopCommand(this);

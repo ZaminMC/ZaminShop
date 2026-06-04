@@ -17,6 +17,10 @@ public class RecentTransactionService {
       this.storage = new RecentTransactionStorage(main);
    }
 
+   public void initialize() {
+      this.storage.initialize();
+   }
+
    public void record(Player player, ShopItem item, RecentTransactionAction action, int amount, double price) {
       if (Settings.recentMenuEnabled && player != null && item != null && item.getShop() != null) {
          this.storage.add(player.getUniqueId(), new RecentTransactionEntry(item.getShop().getId(), item.getId(), action, amount, price, System.currentTimeMillis()), Settings.recentMenuMaxRecordsPerPlayer);

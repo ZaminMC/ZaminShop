@@ -20,6 +20,18 @@ public class SqliteDataManager extends DataManager {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite schema", exception);
       }
 
+      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.favoritesTableName + " (`player_uuid` TEXT NOT NULL, `favorite_key` TEXT NOT NULL, `created_at` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (`player_uuid`, `favorite_key`));")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite favorites schema", exception);
+      }
+
+      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.recentTransactionsTableName + " (`player_uuid` TEXT NOT NULL, `entry_index` INTEGER NOT NULL, `shop_id` TEXT NOT NULL, `item_id` TEXT NOT NULL, `action` TEXT NOT NULL, `amount` INTEGER NOT NULL, `price` REAL NOT NULL, `timestamp` INTEGER NOT NULL, PRIMARY KEY (`player_uuid`, `entry_index`));")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite recent transaction schema", exception);
+      }
+
    }
 
    public void open() {

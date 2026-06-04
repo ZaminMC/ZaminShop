@@ -14,6 +14,10 @@ public class FavoriteService {
       this.storage = new FavoriteStorage(main);
    }
 
+   public void initialize() {
+      this.storage.initialize();
+   }
+
    public boolean toggle(Player player, ShopItem item) {
       return player != null && item != null && item.getShop() != null ? this.storage.toggle(player.getUniqueId(), this.toKey(item)) : false;
    }

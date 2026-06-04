@@ -9,18 +9,20 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.modifier.command.CommandPriceModifiers;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.util.BackgroundExecutors;
 import org.bukkit.entity.Player;
 
 public abstract class DataManager {
    protected ZaminShopPlugin main;
    protected String playersTableName;
+   protected String favoritesTableName = "favorite_entries";
+   protected String recentTransactionsTableName = "recent_transactions";
    protected String fileBackendName = "database";
    protected Connection connection = null;
    protected ExecutorService executorService;
@@ -29,7 +31,7 @@ public abstract class DataManager {
    public DataManager(ZaminShopPlugin plugin) {
       this.main = plugin;
       this.playersTableName = Settings.databaseTableNamePlayers;
-      this.executorService = Executors.newFixedThreadPool(1);
+      this.executorService = BackgroundExecutors.newSingleThreadExecutor("ZaminShop-Database");
       this.lastValidation = System.currentTimeMillis();
    }
 
@@ -87,7 +89,7 @@ public abstract class DataManager {
    }
 
    protected void executeUpdateAsync(String sql, StatementBinder binder, String failureContext) {
-      this.executorService.submit(() -> {
+      this.executeAsync(() -> {
          try (PreparedStatement statement = this.getConnection().prepareStatement(sql)) {
             if (binder != null) {
                binder.bind(statement);
@@ -98,6 +100,18 @@ public abstract class DataManager {
             this.main.getLogger().log(Level.SEVERE, "Failed to execute database update: " + failureContext, exception);
          }
       });
+   }
+
+   public void executeAsync(Runnable task) {
+      this.executorService.submit(task);
+   }
+
+   public String getFavoritesTableName() {
+      return this.favoritesTableName;
+   }
+
+   public String getRecentTransactionsTableName() {
+      return this.recentTransactionsTableName;
    }
 
    protected PlayerData getPlayerDataFromResult(ResultSet resultSet) throws SQLException {
