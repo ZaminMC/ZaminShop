@@ -1,7 +1,5 @@
 package com.zamin.zaminshop.platform.capability;
 
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.inventory.PlayerInventory;
@@ -10,36 +8,29 @@ import org.bukkit.inventory.meta.ItemMeta;
 public class ServerCapabilityDetector {
    public ServerCapabilities detect() {
       String version = "unknown";
-      boolean hasLiveServer = false;
       try {
          version = Bukkit.getBukkitVersion();
+      } catch (RuntimeException ignored) {
+      }
+
+      boolean hasLiveServer = false;
+      try {
          hasLiveServer = Bukkit.getServer() != null;
       } catch (RuntimeException ignored) {
       }
 
-      if (!hasLiveServer) {
-         return this.detectFromApi(version);
-      }
-
-      boolean flattening = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13);
-      boolean customModelData = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_14);
-      boolean hexColors = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16);
-      boolean modernSounds = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_13);
-      boolean offhand = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9);
-      boolean adventureComponents = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16);
-      boolean longInventoryTitles = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9);
-      return new ServerCapabilities(version, true, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
+      return this.detectFromApi(version, hasLiveServer);
    }
 
-   private ServerCapabilities detectFromApi(String version) {
+   private ServerCapabilities detectFromApi(String version, boolean liveServer) {
       boolean flattening = Material.getMaterial("RED_WOOL") != null;
       boolean customModelData = hasMethod(ItemMeta.class, "hasCustomModelData");
       boolean offhand = hasMethod(PlayerInventory.class, "getItemInOffHand");
-      boolean hexColors = classExists("net.md_5.bungee.api.ChatColor");
+      boolean hexColors = hasStaticMethod("net.md_5.bungee.api.ChatColor", "of", String.class);
       boolean modernSounds = flattening;
       boolean adventureComponents = classExists("net.kyori.adventure.text.Component");
       boolean longInventoryTitles = offhand;
-      return new ServerCapabilities(version, false, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
+      return new ServerCapabilities(version, liveServer, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
    }
 
    private static boolean hasMethod(Class<?> type, String methodName, Class<?>... parameterTypes) {
@@ -56,6 +47,16 @@ public class ServerCapabilityDetector {
          Class.forName(className);
          return true;
       } catch (ClassNotFoundException ignored) {
+         return false;
+      }
+   }
+
+   private static boolean hasStaticMethod(String className, String methodName, Class<?>... parameterTypes) {
+      try {
+         Class<?> type = Class.forName(className);
+         type.getMethod(methodName, parameterTypes);
+         return true;
+      } catch (ClassNotFoundException | NoSuchMethodException ignored) {
          return false;
       }
    }

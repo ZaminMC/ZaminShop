@@ -18,6 +18,8 @@ public final class NmsUtils {
    private static final Pattern MINECRAFT_FULL_VERSION_PATTERN = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
    private static final Pattern MINECRAFT_SHORT_VERSION_PATTERN = Pattern.compile("(v\\d_\\d+)");
    private static final Pattern NMS_RELEASE_NUMBER_PATTERN = Pattern.compile("R(\\d+)");
+   private static final NmsVersion LATEST_SUPPORTED_VERSION = NmsVersion.v1_21;
+   private static final int LATEST_SUPPORTED_RELEASE = 4;
 
    private NmsUtils() {
    }
@@ -52,7 +54,11 @@ public final class NmsUtils {
       } catch (RuntimeException ignored) {
       }
 
-      return parseShortNmsVersion(extractNmsVersion(MINECRAFT_SHORT_VERSION_PATTERN));
+      try {
+         return parseShortNmsVersion(extractNmsVersion(MINECRAFT_SHORT_VERSION_PATTERN));
+      } catch (UnsupportedMinecraftVersionException ignored) {
+         return latestSupportedVersion();
+      }
    }
 
    private static int readNmsReleaseVersion() {
@@ -72,7 +78,11 @@ public final class NmsUtils {
       } catch (RuntimeException ignored) {
       }
 
-      return parseLegacyReleaseNumber();
+      try {
+         return parseLegacyReleaseNumber();
+      } catch (UnsupportedMinecraftVersionException ignored) {
+         return latestSupportedRelease();
+      }
    }
 
    private static String getPaperMinecraftVersion() throws ReflectiveOperationException {
@@ -87,8 +97,12 @@ public final class NmsUtils {
 
    private static NmsVersion mapMinecraftVersion(String minecraftVersion) {
       int[] versionParts = parseMinecraftVersionParts(minecraftVersion);
-      if (versionParts == null || versionParts[0] != 1) {
+      if (versionParts == null) {
          return null;
+      }
+
+      if (versionParts[0] != 1) {
+         return latestSupportedVersion();
       }
 
       return mapMinorVersion(versionParts[1]);
@@ -96,8 +110,12 @@ public final class NmsUtils {
 
    private static Integer mapMinecraftRelease(String minecraftVersion) {
       int[] versionParts = parseMinecraftVersionParts(minecraftVersion);
-      if (versionParts == null || versionParts[0] != 1) {
+      if (versionParts == null) {
          return null;
+      }
+
+      if (versionParts[0] != 1) {
+         return latestSupportedRelease();
       }
 
       int minor = versionParts[1];
@@ -160,7 +178,7 @@ public final class NmsUtils {
       try {
          return Integer.parseInt(extractNmsReleaseVersion());
       } catch (NumberFormatException exception) {
-         throw new UnsupportedMinecraftVersionException();
+         return latestSupportedRelease();
       }
    }
 
@@ -168,8 +186,24 @@ public final class NmsUtils {
       try {
          return NmsVersion.valueOf(versionName);
       } catch (IllegalArgumentException exception) {
-         throw new UnsupportedMinecraftVersionException();
+         return latestSupportedVersion();
       }
+   }
+
+   static NmsVersion mapMinecraftVersionForTest(String minecraftVersion) {
+      return mapMinecraftVersion(minecraftVersion);
+   }
+
+   static Integer mapMinecraftReleaseForTest(String minecraftVersion) {
+      return mapMinecraftRelease(minecraftVersion);
+   }
+
+   private static NmsVersion latestSupportedVersion() {
+      return LATEST_SUPPORTED_VERSION;
+   }
+
+   private static int latestSupportedRelease() {
+      return LATEST_SUPPORTED_RELEASE;
    }
 
    private static String getGameProfileClassPath() {
