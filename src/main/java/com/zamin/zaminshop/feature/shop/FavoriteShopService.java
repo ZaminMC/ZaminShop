@@ -21,7 +21,7 @@ public class FavoriteShopService {
     }
 
     public Inventory renderFavorites(Player player, FavoritesSession session) {
-        List<FavoriteEntry> entries = plugin.getFavoriteService().getEntries(player.getUniqueId());
+        List<FavoriteEntry> entries = plugin.getFavoriteService().getEntries(player);
         List<ConfiguredListMenu.Entry> results = new ArrayList<>();
 
         for (FavoriteEntry entry : entries) {

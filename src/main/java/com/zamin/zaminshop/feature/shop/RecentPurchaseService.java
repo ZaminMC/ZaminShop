@@ -22,7 +22,7 @@ public class RecentPurchaseService {
     }
 
     public Inventory renderRecentTransactions(Player player, RecentTransactionsSession session) {
-        List<RecentTransactionEntry> entries = plugin.getRecentTransactionService().getEntries(player.getUniqueId());
+        List<RecentTransactionEntry> entries = plugin.getRecentTransactionService().getEntries(player);
         List<ConfiguredListMenu.Entry> resolvedEntries = new ArrayList<>();
 
         for (RecentTransactionEntry entry : entries) {

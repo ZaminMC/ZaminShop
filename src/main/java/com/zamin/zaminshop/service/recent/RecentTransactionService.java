@@ -1,20 +1,27 @@
 package com.zamin.zaminshop.service.recent;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.service.player.PlayerIdentityService;
 import org.bukkit.entity.Player;
 
 public class RecentTransactionService {
    private final ZaminShopPlugin main;
    private final RecentTransactionStorage storage;
+   private final PlayerIdentityService identityService;
 
    public RecentTransactionService(ZaminShopPlugin main) {
       this.main = main;
       this.storage = new RecentTransactionStorage(main);
+      this.identityService = new PlayerIdentityService(main);
    }
 
    public void initialize() {
@@ -23,20 +30,52 @@ public class RecentTransactionService {
 
    public void record(Player player, ShopItem item, RecentTransactionAction action, int amount, double price) {
       if (Settings.recentMenuEnabled && player != null && item != null && item.getShop() != null) {
-         this.storage.add(player.getUniqueId(), new RecentTransactionEntry(item.getShop().getId(), item.getId(), action, amount, price, System.currentTimeMillis()), Settings.recentMenuMaxRecordsPerPlayer);
+         UUID primaryId = this.identityService.resolvePrimaryId(player);
+         if (primaryId != null) {
+            this.storage.add(primaryId, new RecentTransactionEntry(item.getShop().getId(), item.getId(), action, amount, price, System.currentTimeMillis()), Settings.recentMenuMaxRecordsPerPlayer);
+         }
       }
+   }
+
+   public List<RecentTransactionEntry> getEntries(Player player) {
+      if (player == null) {
+         return new ArrayList<>();
+      }
+
+      Map<String, RecentTransactionEntry> mergedEntries = new LinkedHashMap<>();
+      for(UUID lookupId : this.identityService.resolveLookupIds(player)) {
+         for(RecentTransactionEntry entry : this.storage.get(lookupId)) {
+            String entryKey = entry.getTimestamp() + "|" + entry.getShopId() + "|" + entry.getItemId() + "|" + entry.getAction().name() + "|" + entry.getAmount() + "|" + entry.getPrice();
+            mergedEntries.putIfAbsent(entryKey, entry);
+         }
+      }
+
+      return mergedEntries.values().stream().sorted(Comparator.comparingLong(RecentTransactionEntry::getTimestamp).reversed()).filter((entry) -> entry.getAction() != RecentTransactionAction.BUY || Settings.recentMenuShowBought).filter((entry) -> entry.getAction() != RecentTransactionAction.SELL || Settings.recentMenuShowSold).limit((long)Settings.recentMenuMaxRecordsPerPlayer).collect(Collectors.toList());
    }
 
    public List<RecentTransactionEntry> getEntries(UUID playerId) {
       return this.storage.get(playerId).stream().filter((entry) -> entry.getAction() != RecentTransactionAction.BUY || Settings.recentMenuShowBought).filter((entry) -> entry.getAction() != RecentTransactionAction.SELL || Settings.recentMenuShowSold).limit((long)Settings.recentMenuMaxRecordsPerPlayer).collect(Collectors.toList());
    }
 
+   public int getBoughtCount(Player player) {
+      return (int)this.getEntries(player).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.BUY).count();
+   }
+
    public int getBoughtCount(UUID playerId) {
       return (int)this.storage.get(playerId).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.BUY).count();
    }
 
+   public int getSoldCount(Player player) {
+      return (int)this.getEntries(player).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.SELL).count();
+   }
+
    public int getSoldCount(UUID playerId) {
       return (int)this.storage.get(playerId).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.SELL).count();
+   }
+
+   public RecentTransactionEntry getLatest(Player player) {
+      List<RecentTransactionEntry> entries = this.getEntries(player);
+      return entries.isEmpty() ? null : (RecentTransactionEntry)entries.get(0);
    }
 
    public RecentTransactionEntry getLatest(UUID playerId) {
@@ -46,6 +85,16 @@ public class RecentTransactionService {
 
    public void clear(UUID playerId) {
       this.storage.clear(playerId);
+   }
+
+   public void clear(Player player) {
+      if (player == null) {
+         return;
+      }
+
+      for(UUID lookupId : this.identityService.resolveLookupIds(player)) {
+         this.storage.clear(lookupId);
+      }
    }
 
    public void shutdown() {

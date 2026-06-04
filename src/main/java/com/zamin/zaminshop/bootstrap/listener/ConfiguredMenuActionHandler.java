@@ -134,11 +134,11 @@ final class ConfiguredMenuActionHandler {
             this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), this.shouldJumpToPageEdge(session, slot, clickType) ? Integer.MAX_VALUE : this.getConfiguredPage(session) + 1);
             return;
          case CLEAR_RECENT:
-            this.plugin.getRecentTransactionService().clear(player.getUniqueId());
+            this.plugin.getRecentTransactionService().clear(player);
             this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), 0);
             return;
          case CLEAR_FAVORITES:
-            this.plugin.getFavoriteService().clear(player.getUniqueId());
+            this.plugin.getFavoriteService().clear(player);
             this.reopenConfiguredListMenu(player, session, this.getConfiguredSortMode(session), 0);
             return;
          case TOGGLE_COMPACT_MODE:
@@ -314,14 +314,15 @@ final class ConfiguredMenuActionHandler {
 
    private void reopenConfiguredListMenu(Player player, MenuSession session, String sortMode, int page) {
       int safePage = Math.max(0, page);
+      final boolean compactMode = this.getPagedSession(session) != null && this.getPagedSession(session).isCompactMode();
       this.scheduler.runAtEntityLater(player, () -> {
          if (session instanceof RecentTransactionsSession) {
-            this.plugin.getShopManager().openRecentTransactions(player, sortMode, safePage);
+            this.plugin.getShopManager().openRecentTransactions(player, sortMode, safePage, compactMode);
          } else if (session instanceof SearchResultsSession) {
             SearchResultsSession searchResultsSession = (SearchResultsSession)session;
-            this.plugin.getShopManager().openSearchResults(player, searchResultsSession.getQuery(), sortMode, safePage, searchResultsSession.getShopPackId(), searchResultsSession.getPreviousMenuId());
+            this.plugin.getShopManager().openSearchResults(player, searchResultsSession.getQuery(), sortMode, safePage, compactMode, searchResultsSession.getShopPackId(), searchResultsSession.getPreviousMenuId());
          } else if (session instanceof FavoritesSession) {
-            this.plugin.getShopManager().openFavorites(player, sortMode, safePage);
+            this.plugin.getShopManager().openFavorites(player, sortMode, safePage, compactMode);
          } else if (session instanceof CustomMenuSession) {
             PagedMenuSession custom = this.getPagedSession(session);
             custom.setSortMode(sortMode);

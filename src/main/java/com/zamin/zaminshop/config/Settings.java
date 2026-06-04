@@ -33,12 +33,12 @@ import org.bukkit.configuration.file.FileConfiguration;
 import org.bukkit.inventory.ItemStack;
 
 public class Settings {
-   private static final ItemRuntimeSupport ITEM_RUNTIME = ItemRuntimeSupport.current();
    public static String databaseMySQLHost;
    public static String databaseMySQLDatabase;
    public static String databaseMySQLUser;
    public static String databaseMySQLPassword;
    public static String databaseTableNamePlayers;
+   public static String playerIdentityMode;
    public static String shopMenuName;
    public static String buyPriceForUnsellablePlaceholder;
    public static String sellPriceForUnsellablePlaceholder;
@@ -349,6 +349,7 @@ public class Settings {
       databaseMySQLUser = config.getString("database.mySQLUser", "root");
       databaseMySQLPassword = config.getString("database.mySQLPassword", "");
       databaseTableNamePlayers = config.getString("database.tableNames.players", "players");
+      playerIdentityMode = config.getString("player-identity.mode", "AUTO");
       shopMenuName = getShopDirectoryConfig().getString("menu_title", config.getString("shopMenuName", ""));
       buyPriceForUnsellablePlaceholder = getGuiSettingsConfig().getString("buyPriceForUnsellablePlaceholder", config.getString("buyPriceForUnsellablePlaceholder", "-"));
       sellPriceForUnsellablePlaceholder = getGuiSettingsConfig().getString("sellPriceForUnsellablePlaceholder", config.getString("sellPriceForUnsellablePlaceholder", "-"));
@@ -742,7 +743,7 @@ public class Settings {
    }
 
    private static boolean usesPotionMetaComparison(ItemStack itemStack) {
-      if (itemStack == null || !ITEM_RUNTIME.supportsPotionMeta() || !itemStack.hasItemMeta()) {
+      if (itemStack == null || !ItemRuntimeSupport.current().supportsPotionMeta() || !itemStack.hasItemMeta()) {
          return false;
       }
 

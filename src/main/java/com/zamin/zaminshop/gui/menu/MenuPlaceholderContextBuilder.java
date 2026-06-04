@@ -66,10 +66,10 @@ public final class MenuPlaceholderContextBuilder {
          placeholders.put("%zaminshop_shop_name%", shop == null ? "" : ChatColor.stripColor(ChatUtils.fixColors(shop.getName(item.getPage()))));
          placeholders.put("%zaminshop_buyprice%", shop == null ? String.valueOf(item.getBuyPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getBuyPrice(player)));
          placeholders.put("%zaminshop_sellprice%", shop == null ? String.valueOf(item.getSellPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getSellPrice(player)));
-         placeholders.put("%zaminshop_favorites%", String.valueOf(this.plugin.getFavoriteService().getCount(player.getUniqueId())));
+         placeholders.put("%zaminshop_favorites%", String.valueOf(this.plugin.getFavoriteService().getCount(player)));
          placeholders.put("%zaminshop_favorite_limit%", "-");
-         placeholders.put("%zaminshop_recent_count%", String.valueOf(this.plugin.getRecentTransactionService().getEntries(player.getUniqueId()).size()));
-         placeholders.put("%zaminshop_buy_count%", String.valueOf(this.plugin.getRecentTransactionService().getBoughtCount(player.getUniqueId())));
+         placeholders.put("%zaminshop_recent_count%", String.valueOf(this.plugin.getRecentTransactionService().getEntries(player).size()));
+         placeholders.put("%zaminshop_buy_count%", String.valueOf(this.plugin.getRecentTransactionService().getBoughtCount(player)));
          placeholders.put("%zaminshop_favorited_since%", "-");
          RecentTransactionEntry recentEntry = entry.getRecentEntry();
          placeholders.put("%zaminshop_last_used%", recentEntry == null ? "-" : (new SimpleDateFormat("yyyy-MM-dd HH:mm")).format(new java.util.Date(recentEntry.getTimestamp())));

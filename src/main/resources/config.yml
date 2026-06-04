@@ -29,6 +29,12 @@ database:
   tableNames:
     players: "players"
 
+player-identity:
+  # AUTO uses the live UUID on online-mode servers and an offline-name-based UUID
+  # on offline-mode servers so favorites and recent history stay stable there.
+  # Valid values: AUTO, UUID, OFFLINE_NAME_UUID
+  mode: AUTO
+
 # Types of economies which will be enabled and possible to use within shops.
 # Supported economies:
 #  - EXP (default Minecraft experience points)

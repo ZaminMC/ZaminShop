@@ -13,8 +13,6 @@ import org.bukkit.inventory.meta.SkullMeta;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 
 public final class ItemComparisonService {
-   private static final ItemRuntimeSupport ITEM_RUNTIME = ItemRuntimeSupport.current();
-
    private ItemComparisonService() {
    }
 
@@ -51,7 +49,7 @@ public final class ItemComparisonService {
       if (comparePotion && isPotion(firstItem) && !firstItem.getItemMeta().equals(secondItem.getItemMeta())) {
          return false;
       }
-      if (compareModel && ITEM_RUNTIME.supportsCustomModelData() && !compareCustomModelData(firstItem, secondItem)) {
+      if (compareModel && ItemRuntimeSupport.current().supportsCustomModelData() && !compareCustomModelData(firstItem, secondItem)) {
          return false;
       }
       if (compareNbt && !(new NBTItem(firstItem)).equals(new NBTItem(secondItem))) {
@@ -149,7 +147,7 @@ public final class ItemComparisonService {
    }
 
    private static boolean isPotion(ItemStack itemStack) {
-      return ITEM_RUNTIME.supportsPotionMeta()
+      return ItemRuntimeSupport.current().supportsPotionMeta()
             && RuntimeMaterialMatcher.isType(itemStack, "POTION", "LINGERING_POTION", "SPLASH_POTION");
    }
 

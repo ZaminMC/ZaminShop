@@ -429,14 +429,18 @@ public class ShopManager {
    }
 
    public void openSearchResults(final Player player, final String query) {
-      this.openSearchResults(player, query, null, 0, null, null);
+      this.openSearchResults(player, query, null, 0, false, null, null);
    }
 
    public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage) {
-      this.openSearchResults(player, query, requestedSortMode, requestedPage, null, null);
+      this.openSearchResults(player, query, requestedSortMode, requestedPage, false, null, null);
    }
 
    public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage, final String shopPackId, final String previousMenuId) {
+      this.openSearchResults(player, query, requestedSortMode, requestedPage, false, shopPackId, previousMenuId);
+   }
+
+   public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage, final boolean compactMode, final String shopPackId, final String previousMenuId) {
       if (!this.shopsLoaded) {
          player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else if (!Settings.searchEnabled) {
@@ -453,7 +457,7 @@ public class ShopManager {
                   player.sendMessage(Lang.MSG_SEARCH_NO_RESULTS.toMsg().replace("%query%", query));
                } else {
                   SearchResultsSession session = new SearchResultsSession(player, playerData, query);
-                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, false, query);
+                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, query);
                   session.setMenuId("search");
                   session.setShopPackId(shopPackId);
                   session.setPreviousMenuId(previousMenuId);
@@ -500,10 +504,14 @@ public class ShopManager {
    }
 
    public void openRecentTransactions(final Player player) {
-      this.openRecentTransactions(player, null, 0);
+      this.openRecentTransactions(player, null, 0, false);
    }
 
    public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage) {
+      this.openRecentTransactions(player, requestedSortMode, requestedPage, false);
+   }
+
+   public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
       if (!this.shopsLoaded) {
          player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else if (!Settings.recentMenuEnabled) {
@@ -516,7 +524,7 @@ public class ShopManager {
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
             public void onSuccess(PlayerData playerData) {
                RecentTransactionsSession session = new RecentTransactionsSession(player, playerData);
-               ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, false, null);
+               ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, null);
                session.setMenuId("recent");
                if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("recent") != null) {
                   session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("recent").getCloseActions());
@@ -533,10 +541,14 @@ public class ShopManager {
    }
 
    public void openFavorites(final Player player) {
-      this.openFavorites(player, null, 0);
+      this.openFavorites(player, null, 0, false);
    }
 
    public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage) {
+      this.openFavorites(player, requestedSortMode, requestedPage, false);
+   }
+
+   public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
       if (!this.shopsLoaded) {
          player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else {
@@ -547,7 +559,7 @@ public class ShopManager {
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
             public void onSuccess(PlayerData playerData) {
                FavoritesSession session = new FavoritesSession(player, playerData);
-               ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, false, null);
+               ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, null);
                session.setMenuId("favorites");
                if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("favorites") != null) {
                   session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("favorites").getCloseActions());

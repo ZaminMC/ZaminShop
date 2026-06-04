@@ -33,15 +33,13 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.apache.commons.lang.ArrayUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.DyeColor;
 import org.bukkit.FireworkEffect;
 import org.bukkit.Material;
-import org.bukkit.MusicInstrument;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.FireworkEffect.Type;
 import org.bukkit.block.Banner;
 import org.bukkit.block.banner.Pattern;
@@ -51,7 +49,6 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.BannerMeta;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
@@ -59,18 +56,12 @@ import org.bukkit.inventory.meta.FireworkEffectMeta;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
-import org.bukkit.inventory.meta.MusicInstrumentMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.inventory.meta.SkullMeta;
-import org.bukkit.inventory.meta.trim.ArmorTrim;
-import org.bukkit.inventory.meta.trim.TrimMaterial;
-import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.potion.PotionData;
 import org.bukkit.potion.PotionType;
-import org.bukkit.profile.PlayerProfile;
-import org.bukkit.profile.PlayerTextures;
 import de.tr7zw.changeme.nbtapi.NBTCompound;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 
@@ -81,8 +72,6 @@ public final class ItemStackFactory {
    private static final String[] LEATHER_ARMOR_MATERIALS = {
          "LEATHER_HELMET", "LEATHER_CHESTPLATE", "LEATHER_LEGGINGS", "LEATHER_BOOTS", "LEATHER_HORSE_ARMOR"
    };
-   private static final ItemRuntimeSupport ITEM_RUNTIME = ItemRuntimeSupport.current();
-
    private ItemStackFactory() {
    }
 
@@ -161,7 +150,7 @@ public final class ItemStackFactory {
       if (!ItemMetadataService.isSpawnEgg(itemStack)) {
          return itemStack;
       }
-      if (!ITEM_RUNTIME.supportsLegacySpawnEggEntityTag()) {
+      if (!ItemRuntimeSupport.current().supportsLegacySpawnEggEntityTag()) {
          return itemStack;
       }
 
@@ -184,20 +173,20 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyPotionMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!ITEM_RUNTIME.supportsPotionMeta()
+      if (!ItemRuntimeSupport.current().supportsPotionMeta()
             || !ArrayUtils.contains(MATERIALS_WITH_POTION_META, itemStack.getType().name())
             || !itemConfig.contains("potion") && !itemConfig.isList("potion_effects")) {
          return itemStack;
       }
 
-      if (itemConfig.contains("potion") && ITEM_RUNTIME.supportsOminousBottleMeta() && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
+      if (itemConfig.contains("potion") && ItemRuntimeSupport.current().supportsOminousBottleMeta() && itemStack.getType().name().equalsIgnoreCase("OMINOUS_BOTTLE")) {
          return applyOminousBottleMeta(itemConfig, itemStack);
       }
 
       PotionMeta potionMeta = (PotionMeta) itemStack.getItemMeta();
       if (itemConfig.contains("potion")) {
          PotionType potionType = parsePotionType(itemConfig.getString("potion.type", "INSTANT_HEAL"));
-         if (ITEM_RUNTIME.supportsModernPotionBaseType()) {
+         if (ItemRuntimeSupport.current().supportsModernPotionBaseType()) {
             potionMeta.setBasePotionType(potionType);
          } else {
             boolean extended = itemConfig.getBoolean("potion.extended", false);
@@ -272,22 +261,25 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyHeadSkin(ItemStack itemStack, String skin) {
-      if (ITEM_RUNTIME.supportsPlayerProfileHeads()) {
+      if (ItemRuntimeSupport.current().supportsPlayerProfileHeads()) {
          try {
-            PlayerProfile profile = Bukkit.createPlayerProfile(Constants.BASE64_HEADS_PROFILE_UUID, Constants.BASE64_HEADS_PROFILE_NAME);
-            PlayerTextures textures = profile.getTextures();
-            textures.setSkin(new URL(StringUtils.extractPlayerSkinUrl(skin)));
-            profile.setTextures(textures);
+            Class<?> playerProfileClass = Class.forName("org.bukkit.profile.PlayerProfile");
+            Class<?> playerTexturesClass = Class.forName("org.bukkit.profile.PlayerTextures");
+            Object profile = createPlayerProfile();
+            Object textures = profile.getClass().getMethod("getTextures").invoke(profile);
+            textures.getClass().getMethod("setSkin", URL.class).invoke(textures, new URL(StringUtils.extractPlayerSkinUrl(skin)));
+            profile.getClass().getMethod("setTextures", playerTexturesClass).invoke(profile, textures);
             SkullMeta skullMeta = (SkullMeta) itemStack.getItemMeta();
-            skullMeta.setOwnerProfile(profile);
+            Method setOwnerProfile = SkullMeta.class.getMethod("setOwnerProfile", playerProfileClass);
+            setOwnerProfile.invoke(skullMeta, profile);
             itemStack.setItemMeta(skullMeta);
             return itemStack;
-         } catch (NullPointerException | MalformedURLException exception) {
+         } catch (ReflectiveOperationException | IllegalArgumentException | NullPointerException | MalformedURLException exception) {
             throw new InvalidBase64SkinException();
          }
       }
 
-      return ITEM_RUNTIME.supportsLegacyHeadProfile() ? NmsUtils.setHeadSkin(itemStack, StringUtils.toLegacyHeadTextureValue(skin)) : itemStack;
+      return ItemRuntimeSupport.current().supportsLegacyHeadProfile() ? NmsUtils.setHeadSkin(itemStack, StringUtils.toLegacyHeadTextureValue(skin)) : itemStack;
    }
 
    private static ConfigurationSection normalizeMaterialSection(ConfigurationSection itemConfig) {
@@ -312,12 +304,12 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyBannerMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!ITEM_RUNTIME.supportsBannerMeta() || !ItemMetadataService.isBanner(itemStack)) {
+      if (!ItemRuntimeSupport.current().supportsBannerMeta() || !ItemMetadataService.isBanner(itemStack)) {
          return itemStack;
       }
 
       BannerMeta bannerMeta = (BannerMeta) itemStack.getItemMeta();
-      if (ITEM_RUNTIME.requiresLegacyBannerBaseColor()) {
+      if (ItemRuntimeSupport.current().requiresLegacyBannerBaseColor()) {
          bannerMeta.setBaseColor(getDyeColor(firstNonBlank(itemConfig.getString("base_color"), itemConfig.getString("color"), "BLACK")));
       }
 
@@ -329,7 +321,7 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyShieldMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!ITEM_RUNTIME.supportsShieldMeta() || !ItemMetadataService.isShield(itemStack)) {
+      if (!ItemRuntimeSupport.current().supportsShieldMeta() || !ItemMetadataService.isShield(itemStack)) {
          return itemStack;
       }
 
@@ -429,7 +421,7 @@ public final class ItemStackFactory {
    }
 
    private static ItemStack applyGoatHornMeta(ConfigurationSection itemConfig, ItemStack itemStack) {
-      if (!ITEM_RUNTIME.supportsGoatHorns() || !ItemMetadataService.isGoatHorn(itemStack)) {
+      if (!ItemRuntimeSupport.current().supportsGoatHorns() || !ItemMetadataService.isGoatHorn(itemStack)) {
          return itemStack;
       }
 
@@ -438,29 +430,41 @@ public final class ItemStackFactory {
          return itemStack;
       }
 
-      MusicInstrument instrument = findMusicInstrument(instrumentKey);
+      Object instrument = findMusicInstrument(instrumentKey);
       if (instrument == null) {
          throw new InvalidMusicInstrumentException();
       }
 
-      MusicInstrumentMeta instrumentMeta = (MusicInstrumentMeta) itemStack.getItemMeta();
-      instrumentMeta.setInstrument(instrument);
-      itemStack.setItemMeta(instrumentMeta);
-      return itemStack;
+      try {
+         ItemMeta instrumentMeta = itemStack.getItemMeta();
+         Method setInstrument = instrumentMeta.getClass().getMethod("setInstrument", instrument.getClass());
+         setInstrument.invoke(instrumentMeta, instrument);
+         itemStack.setItemMeta(instrumentMeta);
+         return itemStack;
+      } catch (ReflectiveOperationException exception) {
+         throw new InvalidMusicInstrumentException();
+      }
    }
 
-   private static MusicInstrument findMusicInstrument(String instrumentKey) {
-      for (MusicInstrument instrument : MusicInstrument.values()) {
-         if (instrument.getKey().getKey().equalsIgnoreCase(instrumentKey)) {
-            return instrument;
+   private static Object findMusicInstrument(String instrumentKey) {
+      try {
+         Class<?> instrumentClass = Class.forName("org.bukkit.MusicInstrument");
+         Object[] instruments = (Object[])instrumentClass.getMethod("values").invoke(null);
+         for (Object instrument : instruments) {
+            Object key = instrumentClass.getMethod("getKey").invoke(instrument);
+            String namespaced = String.valueOf(key.getClass().getMethod("getKey").invoke(key));
+            if (namespaced.equalsIgnoreCase(instrumentKey) || instrument.toString().equalsIgnoreCase(instrumentKey)) {
+               return instrument;
+            }
          }
+      } catch (ReflectiveOperationException ignored) {
       }
       return null;
    }
 
    private static ItemStack applyArmorTrim(ConfigurationSection itemConfig, ItemStack itemStack) {
       if (!itemConfig.isConfigurationSection("armorTrim") && !itemConfig.isSet("trim_material") && !itemConfig.isSet("trim_pattern")
-            || !ITEM_RUNTIME.supportsArmorTrim()
+            || !ItemRuntimeSupport.current().supportsArmorTrim()
             || !ItemMetadataService.isArmorPiece(itemStack)) {
          return itemStack;
       }
@@ -468,19 +472,36 @@ public final class ItemStackFactory {
       try {
          String trimMaterialName = firstNonBlank(itemConfig.getString("armorTrim.material"), itemConfig.getString("trim_material"), "");
          String trimPatternName = firstNonBlank(itemConfig.getString("armorTrim.pattern"), itemConfig.getString("trim_pattern"), "");
-         TrimMaterial trimMaterial = Registry.TRIM_MATERIAL.get(NamespacedKey.minecraft(trimMaterialName.toLowerCase()));
-         TrimPattern trimPattern = Registry.TRIM_PATTERN.get(NamespacedKey.minecraft(trimPatternName.toLowerCase()));
+         Object trimMaterial = resolveTrimLookup("TRIM_MATERIAL", trimMaterialName);
+         Object trimPattern = resolveTrimLookup("TRIM_PATTERN", trimPatternName);
          if (trimMaterial == null || trimPattern == null) {
             throw new InvalidArmorTrimException();
          }
 
-         ArmorMeta armorMeta = (ArmorMeta) itemStack.getItemMeta();
-         armorMeta.setTrim(new ArmorTrim(trimMaterial, trimPattern));
+         ItemMeta armorMeta = itemStack.getItemMeta();
+         Class<?> trimMaterialClass = Class.forName("org.bukkit.inventory.meta.trim.TrimMaterial");
+         Class<?> trimPatternClass = Class.forName("org.bukkit.inventory.meta.trim.TrimPattern");
+         Class<?> armorTrimClass = Class.forName("org.bukkit.inventory.meta.trim.ArmorTrim");
+         Object armorTrim = armorTrimClass.getConstructor(trimMaterialClass, trimPatternClass).newInstance(trimMaterial, trimPattern);
+         armorMeta.getClass().getMethod("setTrim", armorTrimClass).invoke(armorMeta, armorTrim);
          itemStack.setItemMeta(armorMeta);
          return itemStack;
-      } catch (IllegalArgumentException exception) {
+      } catch (ReflectiveOperationException | IllegalArgumentException exception) {
          throw new InvalidArmorTrimException();
       }
+   }
+
+   private static Object createPlayerProfile() throws ReflectiveOperationException {
+      Class<?> playerProfileClass = Class.forName("org.bukkit.profile.PlayerProfile");
+      return Bukkit.class.getMethod("createPlayerProfile", java.util.UUID.class, String.class).invoke(null, Constants.BASE64_HEADS_PROFILE_UUID, Constants.BASE64_HEADS_PROFILE_NAME);
+   }
+
+   private static Object resolveTrimLookup(String registryFieldName, String keyName) throws ReflectiveOperationException {
+      Class<?> namespacedKeyClass = Class.forName("org.bukkit.NamespacedKey");
+      Object namespacedKey = namespacedKeyClass.getMethod("minecraft", String.class).invoke(null, keyName.toLowerCase(Locale.ROOT));
+      Class<?> registryClass = Class.forName("org.bukkit.Registry");
+      Object registry = registryClass.getField(registryFieldName).get(null);
+      return registry.getClass().getMethod("get", namespacedKeyClass).invoke(registry, namespacedKey);
    }
 
    private static ItemStack applyEnchantments(ConfigurationSection itemConfig, ItemStack itemStack) {
@@ -567,7 +588,7 @@ public final class ItemStackFactory {
          setUnbreakable(itemMeta);
       }
       String modelValue = firstNonBlank(itemConfig.getString("model"), itemConfig.getString("model_data"), itemConfig.getString("custom-model-data"), itemConfig.getString("custom_model_data"));
-      if (ITEM_RUNTIME.supportsCustomModelData() && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
+      if (ItemRuntimeSupport.current().supportsCustomModelData() && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
          itemMeta.setCustomModelData(parseModel(modelValue));
       }
 
@@ -591,7 +612,7 @@ public final class ItemStackFactory {
       }
 
       itemMeta.addItemFlags(flags.toArray(new ItemFlag[0]));
-      if (ITEM_RUNTIME.supportsAttributeModifierReset() && flags.contains(ItemFlag.HIDE_ATTRIBUTES)) {
+      if (ItemRuntimeSupport.current().supportsAttributeModifierReset() && flags.contains(ItemFlag.HIDE_ATTRIBUTES)) {
          itemMeta.setAttributeModifiers(ImmutableMultimap.of());
       }
    }
@@ -618,7 +639,7 @@ public final class ItemStackFactory {
    }
 
    private static void setUnbreakable(ItemMeta itemMeta) {
-      if (ITEM_RUNTIME.supportsUnbreakableApi()) {
+      if (ItemRuntimeSupport.current().supportsUnbreakableApi()) {
          itemMeta.setUnbreakable(true);
          return;
       }

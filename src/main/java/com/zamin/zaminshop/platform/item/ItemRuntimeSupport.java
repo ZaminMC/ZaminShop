@@ -2,6 +2,7 @@ package com.zamin.zaminshop.platform.item;
 
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import org.bukkit.Bukkit;
 
 public final class ItemRuntimeSupport {
    private static volatile ItemRuntimeSupport current;
@@ -15,7 +16,16 @@ public final class ItemRuntimeSupport {
 
    public static ItemRuntimeSupport current() {
       ItemRuntimeSupport cached = current;
-      if (cached == null) {
+      boolean liveServerAvailable = false;
+      try {
+         liveServerAvailable = Bukkit.getServer() != null;
+      } catch (RuntimeException ignored) {
+      }
+
+      // The first caller can arrive before the server finishes booting. If we kept
+      // that API-only snapshot forever, older runtimes would be treated like modern
+      // ones until the next full reload.
+      if (cached == null || liveServerAvailable && !cached.getCapabilities().hasLiveServer()) {
          cached = new ItemRuntimeSupport((new ServerCapabilityDetector()).detect());
          current = cached;
       }

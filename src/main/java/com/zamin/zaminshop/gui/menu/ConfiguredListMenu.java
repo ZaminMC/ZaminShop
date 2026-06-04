@@ -26,7 +26,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
 import org.bukkit.ChatColor;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -327,9 +326,9 @@ public class ConfiguredListMenu {
       } else if ("OLDEST".equalsIgnoreCase(sortMode)) {
          entries.sort(java.util.Comparator.comparingLong((entry) -> entry.getRecentEntry() == null ? 0L : entry.getRecentEntry().getTimestamp()));
       } else if ("MOST_BOUGHT".equalsIgnoreCase(sortMode)) {
-         entries.sort(java.util.Comparator.comparingInt((Entry entry) -> this.countRecentBuys(player.getUniqueId(), entry)).reversed().thenComparing((entry) -> this.displayName(player, entry), String.CASE_INSENSITIVE_ORDER));
+         entries.sort(java.util.Comparator.comparingInt((Entry entry) -> this.countRecentBuys(player, entry)).reversed().thenComparing((entry) -> this.displayName(player, entry), String.CASE_INSENSITIVE_ORDER));
       } else if ("USEFUL".equalsIgnoreCase(sortMode)) {
-         entries.sort(java.util.Comparator.comparing((Entry entry) -> !this.isAffordable(player, entry)).thenComparing(java.util.Comparator.comparingInt((Entry entry) -> this.countRecentBuys(player.getUniqueId(), entry)).reversed()).thenComparing((entry) -> this.displayName(player, entry), String.CASE_INSENSITIVE_ORDER));
+         entries.sort(java.util.Comparator.comparing((Entry entry) -> !this.isAffordable(player, entry)).thenComparing(java.util.Comparator.comparingInt((Entry entry) -> this.countRecentBuys(player, entry)).reversed()).thenComparing((entry) -> this.displayName(player, entry), String.CASE_INSENSITIVE_ORDER));
       } else if ("CHEAPEST".equalsIgnoreCase(sortMode)) {
          entries.sort(java.util.Comparator.comparingDouble((entry) -> entry.getItem().getBuyPrice(player)));
       } else if ("MOST_EXPENSIVE".equalsIgnoreCase(sortMode)) {
@@ -341,15 +340,15 @@ public class ConfiguredListMenu {
       }
    }
 
-   private int countRecentBuys(UUID playerId, Entry entry) {
-      if (this.main == null || this.main.getRecentTransactionService() == null || playerId == null || entry == null || entry.getItem() == null || entry.getItem().getShop() == null) {
+   private int countRecentBuys(Player player, Entry entry) {
+      if (this.main == null || this.main.getRecentTransactionService() == null || player == null || entry == null || entry.getItem() == null || entry.getItem().getShop() == null) {
          return 0;
       }
 
       String shopId = entry.getItem().getShop().getId();
       String itemId = entry.getItem().getId();
       int count = 0;
-      for(RecentTransactionEntry recentEntry : this.main.getRecentTransactionService().getEntries(playerId)) {
+      for(RecentTransactionEntry recentEntry : this.main.getRecentTransactionService().getEntries(player)) {
          if (recentEntry.getAction() == com.zamin.zaminshop.service.recent.RecentTransactionAction.BUY && shopId.equalsIgnoreCase(recentEntry.getShopId()) && itemId.equalsIgnoreCase(recentEntry.getItemId())) {
             ++count;
          }
@@ -539,7 +538,7 @@ public class ConfiguredListMenu {
 
    private static List<Entry> resolveRecentEntries(ZaminShopPlugin plugin, Player player) {
       List<Entry> entries = new ArrayList<>();
-      List<RecentTransactionEntry> recentEntries = plugin.getRecentTransactionService().getEntries(player.getUniqueId());
+      List<RecentTransactionEntry> recentEntries = plugin.getRecentTransactionService().getEntries(player);
 
       for(RecentTransactionEntry recentEntry : recentEntries) {
          Shop shop = plugin.getShopManager().getShopById(recentEntry.getShopId());
@@ -563,7 +562,7 @@ public class ConfiguredListMenu {
 
    private static List<Entry> resolveFavoriteEntries(ZaminShopPlugin plugin, Player player) {
       List<Entry> entries = new ArrayList<>();
-      for(FavoriteEntry favoriteEntry : plugin.getFavoriteService().getEntries(player.getUniqueId())) {
+      for(FavoriteEntry favoriteEntry : plugin.getFavoriteService().getEntries(player)) {
          Shop shop = plugin.getShopManager().getShopById(favoriteEntry.getShopId());
          if (shop == null || !shop.hasAccess(player) || plugin.getShopManager().isShopWorldBlocked(player, shop)) {
             continue;

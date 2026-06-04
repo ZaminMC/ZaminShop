@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public final class ItemMetadataService {
@@ -77,6 +76,15 @@ public final class ItemMetadataService {
    }
 
    public static boolean isArmorPiece(ItemStack itemStack) {
-      return itemStack != null && itemStack.getItemMeta() instanceof ArmorMeta;
+      if (itemStack == null || !itemStack.hasItemMeta()) {
+         return false;
+      }
+
+      try {
+         Class<?> armorMetaClass = Class.forName("org.bukkit.inventory.meta.ArmorMeta");
+         return armorMetaClass.isInstance(itemStack.getItemMeta());
+      } catch (ClassNotFoundException ignored) {
+         return false;
+      }
    }
 }

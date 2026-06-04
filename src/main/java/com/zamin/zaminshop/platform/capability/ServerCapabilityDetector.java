@@ -28,7 +28,7 @@ public class ServerCapabilityDetector {
       boolean offhand = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9);
       boolean adventureComponents = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16);
       boolean longInventoryTitles = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9);
-      return new ServerCapabilities(version, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
+      return new ServerCapabilities(version, true, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
    }
 
    private ServerCapabilities detectFromApi(String version) {
@@ -39,7 +39,7 @@ public class ServerCapabilityDetector {
       boolean modernSounds = flattening;
       boolean adventureComponents = classExists("net.kyori.adventure.text.Component");
       boolean longInventoryTitles = offhand;
-      return new ServerCapabilities(version, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
+      return new ServerCapabilities(version, false, flattening, !flattening, customModelData, hexColors, modernSounds, offhand, adventureComponents, longInventoryTitles);
    }
 
    private static boolean hasMethod(Class<?> type, String methodName, Class<?>... parameterTypes) {

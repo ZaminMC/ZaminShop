@@ -49,6 +49,7 @@ import com.zamin.zaminshop.config.menu.MenuSettingsValidator;
 import com.zamin.zaminshop.feature.shop.ShopFileManager;
 import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import com.zamin.zaminshop.service.sound.SoundManager;
 import com.zamin.zaminshop.hook.spawner.SpawnerManager;
 import com.zamin.zaminshop.bootstrap.task.LoadShopsTask;
@@ -389,6 +390,7 @@ public class ZaminShopPlugin extends JavaPlugin {
    }
 
    public void load() {
+      ItemRuntimeSupport.refresh();
       ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
       this.activateConfigSnapshot(snapshot);
       this.shopFileManager.loadDefaultShopConfigs();
@@ -421,6 +423,7 @@ public class ZaminShopPlugin extends JavaPlugin {
 
       this.beginStartupLogCycle();
       this.startupPhaseMode = startupPhase;
+      ItemRuntimeSupport.refresh();
       this.debug("Loading runtime state");
       ConfigSnapshot previousSnapshot = this.activeConfigSnapshot;
       ZMenuRegistry previousMenuRegistry = this.menuRegistry;

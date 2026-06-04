@@ -40,7 +40,7 @@ public class ZaminShopPlaceholderExpansion extends PlaceholderExpansion {
          String key = normalizeKey(params);
          SellLimitService sellLimitService = this.main.getSellLimitService();
          SellLimitService.PlayerSellLimitSnapshot snapshot = sellLimitService == null ? null : sellLimitService.getPlayerSnapshot(player.getUniqueId());
-         RecentTransactionEntry latestRecent = this.main.getRecentTransactionService() == null ? null : this.main.getRecentTransactionService().getLatest(player.getUniqueId());
+         RecentTransactionEntry latestRecent = this.main.getRecentTransactionService() == null ? null : this.main.getRecentTransactionService().getLatest(player);
          switch (key) {
             case "dailysellmoney":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyMoney());
@@ -68,15 +68,15 @@ public class ZaminShopPlaceholderExpansion extends PlaceholderExpansion {
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyItemsRemaining());
             case "favoritescount":
             case "favorites":
-               return this.main.getFavoriteService() == null ? "0" : String.valueOf(this.main.getFavoriteService().getCount(player.getUniqueId()));
+               return this.main.getFavoriteService() == null ? "0" : String.valueOf(this.main.getFavoriteService().getCount(player));
             case "favoritelimit":
                return "-";
             case "recentcount":
-               return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getEntries(player.getUniqueId()).size());
+               return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getEntries(player).size());
             case "recentboughtcount":
-               return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getBoughtCount(player.getUniqueId()));
+               return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getBoughtCount(player));
             case "recentsoldcount":
-               return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getSoldCount(player.getUniqueId()));
+               return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getSoldCount(player));
             case "lasttransactionamount":
                return latestRecent == null ? "0" : String.valueOf(latestRecent.getAmount());
             case "lasttransactionprice":

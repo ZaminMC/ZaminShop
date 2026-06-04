@@ -26,11 +26,16 @@ class ZaminShopPlaceholderExpansionTest {
 
       FavoriteService favoriteService = mock(FavoriteService.class);
       when(favoriteService.getCount(playerId)).thenReturn(3);
+      when(favoriteService.getCount(player)).thenReturn(3);
 
       RecentTransactionService recentTransactionService = mock(RecentTransactionService.class);
       when(recentTransactionService.getBoughtCount(playerId)).thenReturn(5);
+      when(recentTransactionService.getBoughtCount(player)).thenReturn(5);
       when(recentTransactionService.getSoldCount(playerId)).thenReturn(2);
+      when(recentTransactionService.getSoldCount(player)).thenReturn(2);
+      when(recentTransactionService.getEntries(player)).thenReturn(java.util.Collections.emptyList());
       when(recentTransactionService.getLatest(playerId)).thenReturn(new RecentTransactionEntry("blocks", "stone", RecentTransactionAction.SELL, 64, 3200.0D, 123L));
+      when(recentTransactionService.getLatest(player)).thenReturn(new RecentTransactionEntry("blocks", "stone", RecentTransactionAction.SELL, 64, 3200.0D, 123L));
 
       SellLimitService sellLimitService = mock(SellLimitService.class);
       when(sellLimitService.getPlayerSnapshot(playerId)).thenReturn(new SellLimitService.PlayerSellLimitSnapshot(100.0D, 20, 250.0D, 40, 500.0D, 100, 1000.0D, 200));

@@ -112,13 +112,13 @@ public final class PlaceholderUtils {
 
       String output = input;
       if (plugin.getFavoriteService() != null) {
-         output = output.replace("%zaminshop_favorites%", String.valueOf(plugin.getFavoriteService().getCount(player.getUniqueId())));
+         output = output.replace("%zaminshop_favorites%", String.valueOf(plugin.getFavoriteService().getCount(player)));
       }
 
       if (plugin.getRecentTransactionService() != null) {
-         output = output.replace("%zaminshop_recent_count%", String.valueOf(plugin.getRecentTransactionService().getEntries(player.getUniqueId()).size()));
-         output = output.replace("%zaminshop_recent_bought_count%", String.valueOf(plugin.getRecentTransactionService().getBoughtCount(player.getUniqueId())));
-         output = output.replace("%zaminshop_recent_sold_count%", String.valueOf(plugin.getRecentTransactionService().getSoldCount(player.getUniqueId())));
+         output = output.replace("%zaminshop_recent_count%", String.valueOf(plugin.getRecentTransactionService().getEntries(player).size()));
+         output = output.replace("%zaminshop_recent_bought_count%", String.valueOf(plugin.getRecentTransactionService().getBoughtCount(player)));
+         output = output.replace("%zaminshop_recent_sold_count%", String.valueOf(plugin.getRecentTransactionService().getSoldCount(player)));
       }
 
       if (plugin.getEconomyManager() != null) {
