@@ -30,6 +30,12 @@ class RiskGuardServiceTest {
       Settings.riskGuardBlockCriticalShops = true;
       Settings.riskGuardAllowSellHigherThanBuy = false;
       Settings.riskGuardMaxSellBuyRatio = 0.8D;
+      Settings.currencySafetyEnabled = true;
+      Settings.currencySafetyDecimalPlaces = 2;
+      Settings.currencySafetyMinimumTransactionValue = 0.01D;
+      Settings.currencySafetyMaxTransactionValue = 1_000_000_000.0D;
+      Settings.currencySafetyBlockNaNInfinity = true;
+      Settings.currencySafetyRejectPricesWithTooManyDecimals = false;
    }
 
    @Test

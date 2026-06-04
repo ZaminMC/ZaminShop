@@ -24,9 +24,7 @@ public class LegacyItemStackHandler {
    }
 
    public static boolean isBanner(Material material) {
-      return ItemRuntimeSupport.current().supportsFlattening()
-         ? material != null && RuntimeMaterialMatcher.resolve("WHITE_BANNER") != null && material.name().endsWith("BANNER")
-         : RuntimeMaterialMatcher.isType(material, "BANNER");
+      return material != null && (material.name().endsWith("BANNER") || RuntimeMaterialMatcher.isType(material, "BANNER"));
    }
 
    public static boolean isPlayerHead(ItemStack itemStack) {
@@ -39,15 +37,13 @@ public class LegacyItemStackHandler {
    }
 
    public static boolean isSpawnEgg(Material material) {
-      return ItemRuntimeSupport.current().supportsFlattening()
-         ? material != null && material.name().endsWith("SPAWN_EGG")
-         : RuntimeMaterialMatcher.isType(material, "MONSTER_EGG");
+      return material != null && (material.name().endsWith("SPAWN_EGG") || RuntimeMaterialMatcher.isType(material, "MONSTER_EGG"));
    }
 
    private static boolean matchesByVersion(Material material, String modernName, String legacyName) {
-      return ItemRuntimeSupport.current().supportsFlattening()
-         ? RuntimeMaterialMatcher.isType(material, modernName)
-         : RuntimeMaterialMatcher.isType(material, legacyName);
+      // Match both names so early boot detection or mixed legacy wrappers do not
+      // flip behavior just because the runtime snapshot was captured too soon.
+      return RuntimeMaterialMatcher.isType(material, modernName, legacyName);
    }
 }
 

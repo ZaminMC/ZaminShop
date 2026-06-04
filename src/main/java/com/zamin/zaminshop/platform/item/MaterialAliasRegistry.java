@@ -15,6 +15,7 @@ final class MaterialAliasRegistry {
    private final Map<String, LegacyColorFamily> legacyColorFamilies = new LinkedHashMap<>();
    private final Map<String, Integer> legacyDyeDamage = new LinkedHashMap<>();
    private final Map<String, String> legacyDisplayNameOverrides = new LinkedHashMap<>();
+   private final Map<String, String> legacyDirectModernAliases = new LinkedHashMap<>();
    private final Map<String, String> minimumVersionHints = new LinkedHashMap<>();
 
    private MaterialAliasRegistry() {
@@ -44,6 +45,10 @@ final class MaterialAliasRegistry {
 
    String getMinimumVersionHint(String materialName) {
       return this.minimumVersionHints.get(materialName);
+   }
+
+   String getLegacyDirectModernAlias(String legacyMaterialName, short damage) {
+      return this.legacyDirectModernAliases.get(buildLegacyLookupKey(legacyMaterialName, damage));
    }
 
    String describeLegacyAlias(String materialName) {
@@ -288,6 +293,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("COOKED_COD", "COOKED_FISH:0");
       this.registerLegacyAlias("COOKED_SALMON", "COOKED_FISH:1");
       this.registerLegacyAlias("COOKED_PORKCHOP", "GRILLED_PORK");
+      this.registerModernAlias("MOB_SPAWNER", 0, "SPAWNER");
       this.registerSpawnEggAlias("BAT_SPAWN_EGG", 65);
       this.registerSpawnEggAlias("BLAZE_SPAWN_EGG", 61);
       this.registerSpawnEggAlias("CAVE_SPIDER_SPAWN_EGG", 59);
@@ -301,14 +307,17 @@ final class MaterialAliasRegistry {
       this.registerSpawnEggAlias("HORSE_SPAWN_EGG", 100);
       this.registerSpawnEggAlias("MAGMA_CUBE_SPAWN_EGG", 62);
       this.registerSpawnEggAlias("MUSHROOM_COW_SPAWN_EGG", 96);
+      this.registerSpawnEggAlias("MOOSHROOM_SPAWN_EGG", 96);
       this.registerSpawnEggAlias("OCELOT_SPAWN_EGG", 98);
       this.registerSpawnEggAlias("PIG_SPAWN_EGG", 90);
       this.registerSpawnEggAlias("PIG_ZOMBIE_SPAWN_EGG", 57);
+      this.registerSpawnEggAlias("ZOMBIFIED_PIGLIN_SPAWN_EGG", 57);
       this.registerSpawnEggAlias("RABBIT_SPAWN_EGG", 101);
       this.registerSpawnEggAlias("SHEEP_SPAWN_EGG", 91);
       this.registerSpawnEggAlias("SILVERFISH_SPAWN_EGG", 60);
       this.registerSpawnEggAlias("SKELETON_SPAWN_EGG", 51);
       this.registerSpawnEggAlias("SLIME_SPAWN_EGG", 55);
+      this.registerSpawnEggAlias("SNOW_GOLEM_SPAWN_EGG", 97);
       this.registerSpawnEggAlias("SPIDER_SPAWN_EGG", 52);
       this.registerSpawnEggAlias("SQUID_SPAWN_EGG", 94);
       this.registerSpawnEggAlias("VILLAGER_SPAWN_EGG", 120);
@@ -448,6 +457,12 @@ final class MaterialAliasRegistry {
       this.registerColoredTerracottaAliases();
       this.registerDyeAliases();
       this.registerMinimumVersionHint("NAUTILUS_SHELL", "1.13+");
+      this.registerLegacyDirectModernAlias("INK_SACK", 0, "INK_SAC");
+      this.registerLegacyDirectModernAlias("INK_SACK", 1, "RED_DYE");
+      this.registerLegacyDirectModernAlias("INK_SACK", 2, "GREEN_DYE");
+      this.registerLegacyDirectModernAlias("INK_SACK", 3, "COCOA_BEANS");
+      this.registerLegacyDirectModernAlias("INK_SACK", 4, "LAPIS_LAZULI");
+      this.registerLegacyDirectModernAlias("INK_SACK", 15, "BONE_MEAL");
       this.registerLegacyDisplayOverride("INK_SACK", 0, "INK_SAC");
       this.registerLegacyDisplayOverride("INK_SACK", 4, "LAPIS_LAZULI");
       this.registerLegacyDisplayOverride("INK_SACK", 15, "BONE_MEAL");
@@ -492,6 +507,10 @@ final class MaterialAliasRegistry {
 
    private void registerLegacyDisplayOverride(String legacyMaterial, int damage, String modernName) {
       this.legacyDisplayNameOverrides.put(buildLegacyLookupKey(legacyMaterial, (short)damage), modernName);
+   }
+
+   private void registerLegacyDirectModernAlias(String legacyMaterial, int damage, String modernName) {
+      this.legacyDirectModernAliases.put(buildLegacyLookupKey(legacyMaterial, (short)damage), modernName);
    }
 
    private void registerMinimumVersionHint(String modernMaterial, String versionHint) {

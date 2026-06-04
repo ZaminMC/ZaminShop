@@ -5,7 +5,7 @@
 
     <groupId>com.zamin</groupId>
     <artifactId>ZaminShop</artifactId>
-    <version>1.14.5</version>
+    <version>1.14.6</version>
     <name>ZaminShop</name>
     <description>Modernized multi-version shop plugin rebuilt from a recovered legacy codebase.</description>
     <url>https://github.com/ZaminMC/ZaminShop</url>
@@ -72,6 +72,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.4</version>
                 <configuration>
+                    <argLine>-Dnet.bytebuddy.experimental=true</argLine>
                     <useSystemClassLoader>false</useSystemClassLoader>
                 </configuration>
             </plugin>

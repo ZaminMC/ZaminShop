@@ -2,6 +2,7 @@ package com.zamin.zaminshop.hook.spawner.internal.provider;
 
 import com.zamin.zaminshop.util.NmsUtils;
 import com.zamin.zaminshop.util.NmsVersion;
+import com.zamin.zaminshop.util.EntityTypeNameResolver;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
@@ -38,7 +39,8 @@ public class InternalSpawnerProviderPostV1_8 implements InternalSpawnerProvider 
          return EntityType.UNKNOWN;
       }
 
-      return EntityType.valueOf(entityId.toUpperCase());
+      EntityType entityType = EntityTypeNameResolver.resolve(entityId);
+      return entityType == null ? EntityType.UNKNOWN : entityType;
    }
 
    public Material getSpawnerMaterial() {

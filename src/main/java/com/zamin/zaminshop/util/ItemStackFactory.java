@@ -556,7 +556,10 @@ public final class ItemStackFactory {
       }
 
       try {
-         EntityType entityType = EntityType.valueOf(mob.toUpperCase());
+         EntityType entityType = EntityTypeNameResolver.resolve(mob);
+         if (entityType == null) {
+            throw new InvalidSpawnerEntityTypeException();
+         }
          return ZaminShopPlugin.getInstance().getSpawnerManager().getSpawnerItem(entityType);
       } catch (IllegalArgumentException exception) {
          throw new InvalidSpawnerEntityTypeException();

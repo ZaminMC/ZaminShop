@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.hook.spawner.internal.provider;
 
 import com.zamin.zaminshop.exception.item.spawner.InvalidSpawnerEntityTypeException;
+import com.zamin.zaminshop.util.EntityTypeNameResolver;
 import java.util.HashMap;
 import java.util.Map;
 import org.bukkit.Material;
@@ -51,9 +52,9 @@ public class InternalSpawnerProviderPreV1_8 implements InternalSpawnerProvider {
    }
 
    private static void register(String entityTypeName, int rawEntityId) {
-      try {
-         register(EntityType.valueOf(entityTypeName), rawEntityId);
-      } catch (IllegalArgumentException ignored) {
+      EntityType entityType = EntityTypeNameResolver.resolve(entityTypeName);
+      if (entityType != null) {
+         register(entityType, rawEntityId);
       }
    }
 

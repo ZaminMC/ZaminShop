@@ -277,6 +277,14 @@ public final class MaterialNameResolver {
 
       @Override
       public ResolvedMaterial resolveAlias(String token, short damage) {
+         String directModernAlias = ALIAS_REGISTRY.getLegacyDirectModernAlias(token, damage);
+         if (directModernAlias != null) {
+            Material material = Material.getMaterial(directModernAlias);
+            if (material != null) {
+               return new ResolvedMaterial(material, (short)0, material.name(), true);
+            }
+         }
+
          MaterialAliasRegistry.LegacyMaterialReference reference = new MaterialAliasRegistry.LegacyMaterialReference(token, damage, false);
          String lookupKey = legacyLookupKey(reference.getMaterialName(), reference.getDamage());
          MaterialAliasRegistry.LegacyMaterialReference remappedReference = ALIAS_REGISTRY.getLegacyToModernAliases().get(lookupKey);
@@ -314,6 +322,14 @@ public final class MaterialNameResolver {
       }
 
       private ResolvedMaterial translateLegacyDataToModern(Material material, short damage) {
+         String directModernAlias = ALIAS_REGISTRY.getLegacyDirectModernAlias(material.name(), damage);
+         if (directModernAlias != null) {
+            Material directModernMaterial = Material.getMaterial(directModernAlias);
+            if (directModernMaterial != null) {
+               return new ResolvedMaterial(directModernMaterial, (short)0, directModernMaterial.name(), true);
+            }
+         }
+
          MaterialAliasRegistry.LegacyMaterialReference remappedReference = ALIAS_REGISTRY.getLegacyToModernAliases().get(legacyLookupKey(material.name(), damage));
          if (remappedReference != null) {
             Material remappedMaterial = Material.getMaterial(remappedReference.getMaterialName());

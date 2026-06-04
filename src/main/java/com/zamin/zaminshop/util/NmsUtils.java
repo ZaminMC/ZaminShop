@@ -15,6 +15,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public final class NmsUtils {
+   private static final Pattern MINECRAFT_FULL_VERSION_PATTERN = Pattern.compile("(\\d+)\\.(\\d+)(?:\\.(\\d+))?");
    private static final Pattern MINECRAFT_SHORT_VERSION_PATTERN = Pattern.compile("(v\\d_\\d+)");
    private static final Pattern NMS_RELEASE_NUMBER_PATTERN = Pattern.compile("R(\\d+)");
 
@@ -35,35 +36,43 @@ public final class NmsUtils {
    }
 
    private static NmsVersion readNmsVersion() {
-      NmsVersion paperVersion = null;
+      try {
+         NmsVersion directVersion = mapMinecraftVersion(getPaperMinecraftVersion());
+         if (directVersion != null) {
+            return directVersion;
+         }
+      } catch (ReflectiveOperationException ignored) {
+      }
 
       try {
-         paperVersion = mapPaperMinecraftVersion(getPaperMinecraftVersion());
-      } catch (ReflectiveOperationException exception) {
-         paperVersion = parseShortNmsVersion(extractNmsVersion(MINECRAFT_SHORT_VERSION_PATTERN));
+         NmsVersion bukkitVersion = mapMinecraftVersion(Bukkit.getBukkitVersion());
+         if (bukkitVersion != null) {
+            return bukkitVersion;
+         }
+      } catch (RuntimeException ignored) {
       }
 
-      if (paperVersion == null) {
-         paperVersion = parseShortNmsVersion(extractNmsVersion(MINECRAFT_SHORT_VERSION_PATTERN));
-      }
-
-      return paperVersion;
+      return parseShortNmsVersion(extractNmsVersion(MINECRAFT_SHORT_VERSION_PATTERN));
    }
 
    private static int readNmsReleaseVersion() {
-      int paperRelease = 0;
+      try {
+         Integer directRelease = mapMinecraftRelease(getPaperMinecraftVersion());
+         if (directRelease != null) {
+            return directRelease;
+         }
+      } catch (ReflectiveOperationException ignored) {
+      }
 
       try {
-         paperRelease = mapPaperNmsRelease(getPaperMinecraftVersion());
-      } catch (ReflectiveOperationException exception) {
-         paperRelease = parseLegacyReleaseNumber();
+         Integer bukkitRelease = mapMinecraftRelease(Bukkit.getBukkitVersion());
+         if (bukkitRelease != null) {
+            return bukkitRelease;
+         }
+      } catch (RuntimeException ignored) {
       }
 
-      if (paperRelease < 1) {
-         paperRelease = parseLegacyReleaseNumber();
-      }
-
-      return paperRelease;
+      return parseLegacyReleaseNumber();
    }
 
    private static String getPaperMinecraftVersion() throws ReflectiveOperationException {
@@ -76,44 +85,55 @@ public final class NmsUtils {
       return (String)minecraftVersionMethod.invoke(server);
    }
 
-   private static NmsVersion mapPaperMinecraftVersion(String minecraftVersion) {
-      if ("1.20.6".equals(minecraftVersion)) {
-         return parseShortNmsVersion("v1_20");
+   private static NmsVersion mapMinecraftVersion(String minecraftVersion) {
+      int[] versionParts = parseMinecraftVersionParts(minecraftVersion);
+      if (versionParts == null || versionParts[0] != 1) {
+         return null;
       }
 
-      if (minecraftVersion.startsWith("1.21")) {
-         return parseShortNmsVersion("v1_21");
+      return mapMinorVersion(versionParts[1]);
+   }
+
+   private static Integer mapMinecraftRelease(String minecraftVersion) {
+      int[] versionParts = parseMinecraftVersionParts(minecraftVersion);
+      if (versionParts == null || versionParts[0] != 1) {
+         return null;
+      }
+
+      int minor = versionParts[1];
+      int patch = versionParts[2];
+      if (minor >= 21) {
+         return Math.max(1, patch);
+      }
+
+      if (minor == 20 && patch >= 4) {
+         return patch;
       }
 
       return null;
    }
 
-   private static int mapPaperNmsRelease(String minecraftVersion) {
-      switch (minecraftVersion) {
-         case "1.20.6":
-            return 4;
-         case "1.21":
-         case "1.21.1":
-            return 1;
-         case "1.21.2":
-         case "1.21.3":
-            return 2;
-         case "1.21.4":
-            return 3;
-         case "1.21.5":
-            return 4;
-         case "1.21.6":
-         case "1.21.7":
-         case "1.21.8":
-            return 5;
-         case "1.21.9":
-         case "1.21.10":
-            return 6;
-         case "1.21.11":
-            return 7;
-         default:
-            return 0;
+   private static int[] parseMinecraftVersionParts(String minecraftVersion) {
+      if (minecraftVersion == null || minecraftVersion.trim().isEmpty()) {
+         return null;
       }
+
+      Matcher matcher = MINECRAFT_FULL_VERSION_PATTERN.matcher(minecraftVersion);
+      if (!matcher.find()) {
+         return null;
+      }
+
+      return new int[]{
+         Integer.parseInt(matcher.group(1)),
+         Integer.parseInt(matcher.group(2)),
+         matcher.group(3) == null ? 0 : Integer.parseInt(matcher.group(3))
+      };
+   }
+
+   private static NmsVersion mapMinorVersion(int minorVersion) {
+      int highestKnownMinor = NmsVersion.v1_21.extractVersionNumber();
+      int boundedMinor = Math.max(NmsVersion.v1_7.extractVersionNumber(), Math.min(minorVersion, highestKnownMinor));
+      return parseShortNmsVersion("v1_" + boundedMinor);
    }
 
    private static String extractNmsVersion(Pattern versionPattern) {
