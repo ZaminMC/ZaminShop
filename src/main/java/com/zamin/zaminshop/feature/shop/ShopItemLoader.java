@@ -17,6 +17,7 @@ import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.gui.pagination.PaginationLayout;
 import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
@@ -261,11 +262,34 @@ final class ShopItemLoader {
       shopItem.setStripMeta(readBoolean(itemSection, "strip-item-meta", Settings.defaultItemSettingsStripItemMeta));
       shopItem.setCompareMeta(readBoolean(itemSection, "compare-meta", this.hasConfiguredItemMeta(itemSection) || Settings.defaultItemSettingsCompareMeta));
       shopItem.setCompareModel(readBoolean(itemSection, "compare-model", Settings.defaultItemSettingsCompareModel));
-      shopItem.setCompareDamage(readBoolean(itemSection, "compare-damage", this.hasConfiguredDamage(itemSection) || Settings.defaultItemSettingsCompareDamage));
+      shopItem.setCompareDamage(readBoolean(itemSection, "compare-damage", this.shouldCompareDamageByDefault(shopItem, itemSection) || Settings.defaultItemSettingsCompareDamage));
       shopItem.setCompareNbt(readBoolean(itemSection, "compare-nbt", this.hasConfiguredNbt(itemSection) || Settings.defaultItemSettingsCompareNbt));
       shopItem.setCompareRepairCost(readBoolean(itemSection, "compare-repair-cost", Settings.defaultItemSettingsCompareRepairCost));
       int maxStackSize = readInt(itemSection, "max-stack-size", -1);
       shopItem.setItemStackSizeCappedAt(maxStackSize > 0 ? maxStackSize : -1);
+   }
+
+   private boolean shouldCompareDamageByDefault(ShopItem shopItem, ConfigurationSection itemSection) {
+      if (this.hasConfiguredDamage(itemSection)) {
+         return true;
+      }
+
+      String materialName = readString(itemSection, "material", "item.material");
+      String legacyAlias = materialName == null ? null : MaterialNameResolver.describeLegacyAlias(materialName);
+      if (legacyAlias != null && legacyAlias.contains(":")) {
+         return true;
+      }
+
+      ItemStack itemStack = shopItem == null ? null : shopItem.getItem();
+      if (itemStack == null) {
+         return false;
+      }
+
+      try {
+         return itemStack.getType().getMaxDurability() <= 0 && itemStack.getDurability() > 0;
+      } catch (RuntimeException ignored) {
+         return false;
+      }
    }
 
    private boolean configurePermissionItem(Shop shop, ShopItem shopItem, ConfigurationSection itemSection, String itemId) {

@@ -269,6 +269,37 @@ class ShopItemLoaderTest {
       assertEquals(Collections.singletonList("&cLocked"), item.getPermissionDeniedLore());
    }
 
+   @Test
+   void legacyDataDrivenAliasesDefaultToDamageComparison() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "items:\n" +
+            "  lapis_lazuli:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: LAPIS_LAZULI\n" +
+            "    slot: 10\n" +
+            "    buy-price: 50\n" +
+            "    sell-price: 10\n"));
+      Shop shop = newShop("dyes");
+      ShopLoadStats stats;
+      try (MockedStatic<ShopConfigItemStackReader> itemReader = org.mockito.Mockito.mockStatic(ShopConfigItemStackReader.class)) {
+         ItemStack configuredStack = mock(ItemStack.class);
+         Material legacyInkSack = Material.matchMaterial("LEGACY_INK_SACK");
+         if (legacyInkSack == null) {
+            legacyInkSack = Material.matchMaterial("INK_SACK");
+         }
+         assertNotNull(legacyInkSack);
+         when(configuredStack.getType()).thenReturn(legacyInkSack);
+         when(configuredStack.getDurability()).thenReturn((short)4);
+         itemReader.when(() -> ShopConfigItemStackReader.load(any())).thenReturn(configuredStack);
+         stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      }
+
+      assertEquals(1, stats.getLoadedItems());
+      ShopItem item = shop.getShopItem("lapis_lazuli");
+      assertNotNull(item);
+      assertTrue(item.isCompareDamage());
+   }
+
    private static Shop newShop(String id) {
       return new Shop(id, id, new HashMap<>(), 54, null, new ItemStack(Material.AIR), new GuiClickActions(), Collections.emptyList(), Collections.emptyList());
    }
