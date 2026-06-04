@@ -89,7 +89,7 @@ public class PlayerData {
 
    public void resetOpenMenu() {
       if (this.openGui != null) {
-         this.openGui.cancelRefreshTask();
+         this.openGui.releaseRuntimeState();
       }
 
       this.openGui = null;

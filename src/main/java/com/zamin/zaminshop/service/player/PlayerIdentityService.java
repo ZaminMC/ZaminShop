@@ -38,13 +38,17 @@ public final class PlayerIdentityService {
          return ids;
       }
 
-      // We keep both online and offline-style identifiers in the lookup set so
-      // favorites/recent data survives auth-mode differences on established servers.
+      // Keep every stable identifier variant we can derive so data survives online/offline
+      // mode changes and older builds that generated offline UUIDs differently.
       ids.add(this.resolvePrimaryId(player));
       ids.add(player.getUniqueId());
       UUID offlineNameUuid = this.toOfflineNameUuid(player.getName());
       if (offlineNameUuid != null) {
          ids.add(offlineNameUuid);
+      }
+      UUID legacyOfflineNameUuid = this.toLegacyLowercaseOfflineNameUuid(player.getName());
+      if (legacyOfflineNameUuid != null) {
+         ids.add(legacyOfflineNameUuid);
       }
 
       return ids;
@@ -62,6 +66,10 @@ public final class PlayerIdentityService {
          UUID offlineNameUuid = this.toOfflineNameUuid(offlinePlayer.getName());
          if (offlineNameUuid != null) {
             ids.add(offlineNameUuid);
+         }
+         UUID legacyOfflineNameUuid = this.toLegacyLowercaseOfflineNameUuid(offlinePlayer.getName());
+         if (legacyOfflineNameUuid != null) {
+            ids.add(legacyOfflineNameUuid);
          }
       }
 
@@ -93,6 +101,15 @@ public final class PlayerIdentityService {
    }
 
    private UUID toOfflineNameUuid(String playerName) {
+      if (playerName == null || playerName.trim().isEmpty()) {
+         return null;
+      }
+
+      String normalized = playerName.trim();
+      return UUID.nameUUIDFromBytes(("OfflinePlayer:" + normalized).getBytes(StandardCharsets.UTF_8));
+   }
+
+   private UUID toLegacyLowercaseOfflineNameUuid(String playerName) {
       if (playerName == null || playerName.trim().isEmpty()) {
          return null;
       }

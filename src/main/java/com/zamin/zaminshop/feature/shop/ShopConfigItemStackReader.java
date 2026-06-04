@@ -2,6 +2,7 @@ package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.gui.menu.ConfiguredItemCompilerSupport;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
@@ -17,7 +18,8 @@ final class ShopConfigItemStackReader {
 
       YamlConfiguration yaml = new YamlConfiguration();
       ConfigurationSection item = ConfiguredItemCompilerSupport.prepareSectionForLoading(yaml.createSection("item"), section, null, java.util.Collections.emptyMap());
-      item.set("material", section.getString("material"));
+      String material = section.getString("material");
+      MaterialDirectiveParser.apply(item, material);
       if (section.isSet("damage")) {
          item.set("damage", section.get("damage"));
       } else if (section.isSet("data")) {

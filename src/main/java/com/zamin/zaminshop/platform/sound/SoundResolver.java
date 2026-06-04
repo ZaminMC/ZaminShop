@@ -2,13 +2,16 @@ package com.zamin.zaminshop.platform.sound;
 
 import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.bukkit.Sound;
 
 public class SoundResolver {
    private static final Map<String, String> LEGACY_ALIASES = new HashMap<>();
+   private static final Map<String, List<String>> LEGACY_FALLBACK_CANDIDATES = new HashMap<>();
 
    static {
       LEGACY_ALIASES.put("UI_BUTTON_CLICK", "CLICK");
@@ -16,6 +19,12 @@ public class SoundResolver {
       LEGACY_ALIASES.put("ENTITY_EXPERIENCE_ORB_PICKUP", "ORB_PICKUP");
       LEGACY_ALIASES.put("ENTITY_VILLAGER_NO", "VILLAGER_NO");
       LEGACY_ALIASES.put("ENTITY_PLAYER_LEVELUP", "LEVEL_UP");
+
+      registerLegacyFallback("UI_BUTTON_CLICK", "CLICK", "UI_BUTTON_CLICK");
+      registerLegacyFallback("BLOCK_NOTE_BLOCK_PLING", "NOTE_PLING", "BLOCK_NOTE_BLOCK_PLING");
+      registerLegacyFallback("ENTITY_EXPERIENCE_ORB_PICKUP", "ORB_PICKUP", "ENTITY_EXPERIENCE_ORB_PICKUP");
+      registerLegacyFallback("ENTITY_VILLAGER_NO", "VILLAGER_NO", "ENTITY_VILLAGER_NO");
+      registerLegacyFallback("ENTITY_PLAYER_LEVELUP", "LEVEL_UP", "ENTITY_PLAYER_LEVELUP");
    }
 
    private final ServerCapabilities capabilities;
@@ -44,11 +53,14 @@ public class SoundResolver {
       }
 
       String legacyToken = LEGACY_ALIASES.getOrDefault(token, token);
-      try {
-         return ResolvedSound.legacy(Sound.valueOf(legacyToken));
-      } catch (IllegalArgumentException exception) {
-         return null;
+      for(String candidate : LEGACY_FALLBACK_CANDIDATES.getOrDefault(token, Arrays.asList(legacyToken, token))) {
+         try {
+            return ResolvedSound.legacy(Sound.valueOf(candidate));
+         } catch (IllegalArgumentException ignored) {
+         }
       }
+
+      return null;
    }
 
    private static String normalize(String token) {
@@ -60,5 +72,9 @@ public class SoundResolver {
       }
 
       return normalized.toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+   }
+
+   private static void registerLegacyFallback(String token, String... candidates) {
+      LEGACY_FALLBACK_CANDIDATES.put(token, Arrays.asList(candidates));
    }
 }

@@ -11,6 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class MenuSessionTest {
    @Test
@@ -63,5 +64,25 @@ class MenuSessionTest {
       session.registerConfiguredSlotMetadata(18, metadata);
 
       assertTrue(session.getConfiguredSlotFlag(18, "shift-click-jump"));
+   }
+
+   @Test
+   void releaseRuntimeStateClearsHeavyRuntimeReferences() {
+      MenuSession session = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
+      session.setInventory(org.mockito.Mockito.mock(org.bukkit.inventory.Inventory.class));
+      session.setOpenInventory(org.mockito.Mockito.mock(org.bukkit.inventory.Inventory.class));
+      session.setPlayer(org.mockito.Mockito.mock(org.bukkit.entity.Player.class));
+      session.setPlayerData(org.mockito.Mockito.mock(com.zamin.zaminshop.service.player.PlayerData.class));
+      session.setShop(org.mockito.Mockito.mock(com.zamin.zaminshop.feature.shop.Shop.class));
+      session.registerAction(4, "custom:4");
+
+      session.releaseRuntimeState();
+
+      assertNull(session.getInventory());
+      assertNull(session.getOpenInventory());
+      assertNull(session.getPlayer());
+      assertNull(session.getPlayerData());
+      assertNull(session.getShop());
+      assertFalse(session.hasAction(4));
    }
 }

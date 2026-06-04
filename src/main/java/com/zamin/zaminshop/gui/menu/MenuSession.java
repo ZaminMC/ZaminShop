@@ -126,6 +126,16 @@ public class MenuSession {
       this.cancelRefreshTask();
    }
 
+   public void releaseRuntimeState() {
+      this.cancelRefreshTask();
+      this.resetActions();
+      this.inventory = null;
+      this.openInventory = null;
+      this.player = null;
+      this.playerData = null;
+      this.shop = null;
+   }
+
    public void resetActions() {
       this.slotActions.clear();
       this.configuredClickActions.clear();
