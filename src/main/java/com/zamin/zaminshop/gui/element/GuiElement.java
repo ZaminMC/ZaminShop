@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.gui.element;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import com.zamin.zaminshop.util.ChatUtils;
@@ -57,7 +58,7 @@ public abstract class GuiElement {
          } else {
             String displayName = itemMeta.getDisplayName();
             if (displayName != null) {
-               itemMeta.setDisplayName(ChatUtils.fixColors(PlaceholderUtils.apply(null, displayName, Map.of(placeholder, replacement))));
+               itemMeta.setDisplayName(ChatUtils.fixColors(PlaceholderUtils.apply(null, displayName, Collections.singletonMap(placeholder, replacement))));
                placeholderStack.setItemMeta(itemMeta);
             }
 
@@ -80,7 +81,7 @@ public abstract class GuiElement {
                List<String> renderedLore = new ArrayList<>();
 
                for(String line : lore) {
-                  renderedLore.add(ChatUtils.fixColors(PlaceholderUtils.apply(null, line, Map.of(placeholder, replacement))));
+                  renderedLore.add(ChatUtils.fixColors(PlaceholderUtils.apply(null, line, Collections.singletonMap(placeholder, replacement))));
                }
 
                itemMeta.setLore(renderedLore);

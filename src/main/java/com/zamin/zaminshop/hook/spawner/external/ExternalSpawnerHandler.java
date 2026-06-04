@@ -35,7 +35,7 @@ public class ExternalSpawnerHandler {
             this.plugin.warnWithDetails("multiple spawner providers were detected: " + this.buildRegisteredProvidersList() + ".", "no spawnerProvider value is set in config.yml.", "set spawnerProvider to one of the detected providers or keep using built-in spawner support.");
          } else {
             Optional<ExternalSpawnerProvider> configuredProvider = this.getSpawnerProvider(Settings.spawnerProvider);
-            if (configuredProvider.isEmpty()) {
+            if (!configuredProvider.isPresent()) {
                this.plugin.warnWithDetails("invalid spawnerProvider '" + Settings.spawnerProvider + "'.", "available providers are " + this.buildRegisteredProvidersList() + ".", "set spawnerProvider to one of the available provider names or remove it to use built-in spawner support.");
             } else {
                this.provider = configuredProvider.get();

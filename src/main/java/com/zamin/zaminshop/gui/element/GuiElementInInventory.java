@@ -24,7 +24,7 @@ public class GuiElementInInventory extends GuiElement {
    }
 
    public void setSlot(int slot) {
-      this.slots = List.of(slot);
+      this.slots = java.util.Collections.singletonList(slot);
    }
 
    public GuiElementInInventory setInInventory(Inventory inventory) {

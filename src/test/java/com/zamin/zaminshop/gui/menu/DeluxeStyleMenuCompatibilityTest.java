@@ -18,13 +18,13 @@ class DeluxeStyleMenuCompatibilityTest {
    @Test
    void bundledMenusUseDeluxeStyleKeys() {
       YamlConfiguration amountSelector = this.load("guis/amount-selector.yml");
-      YamlConfiguration shopDirectory = this.load("guis/shop-directory.yml");
+      YamlConfiguration favorites = this.load("guis/favorites.yml");
 
       assertNotNull(amountSelector.getConfigurationSection("items"));
       assertEquals("&8Amount Selector", amountSelector.getString("menu_title"));
       assertFalse(amountSelector.isConfigurationSection("amountSelectionGUI"));
-      assertEquals("SHOP_CATEGORY", shopDirectory.getString("items.category_blocks.type"));
-      assertFalse(shopDirectory.isConfigurationSection("shopMenuItems"));
+      assertEquals("FAVORITE_ITEM", favorites.getString("items.favorite-item.type"));
+      assertFalse(favorites.isConfigurationSection("shopMenuItems"));
    }
 
    @Test

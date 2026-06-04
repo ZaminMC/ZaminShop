@@ -1,7 +1,10 @@
 package com.zamin.zaminshop.hook.placeholder;
 
 import java.util.Locale;
+import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.Arrays;
+import java.util.Collections;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.service.limit.SellLimitService;
 import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
@@ -10,7 +13,7 @@ import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.entity.Player;
 
 public class ZaminShopPlaceholderExpansion extends PlaceholderExpansion {
-   private static final Set<String> CONTEXT_KEYS = Set.of("amount", "balance", "buy", "buypage", "buyprice", "buyshop", "buyshopid", "buyslot", "category", "categoryid", "categoryname", "command", "currentcategory", "currentcategoryid", "currentcategoryname", "currentitem", "currentitemid", "currentitemname", "currentshop", "currentshopid", "currentshopname", "currentshoppack", "currentshoppackid", "currentshoppackname", "damage", "detail", "enchantment", "errors", "gamemode", "global", "item", "itemid", "items", "level", "material", "max", "menutype", "modifier", "owned", "page", "period", "permission", "player", "playerdisplayname", "playername", "playeruuid", "playerworld", "playerworldname", "prefix", "price", "purchasable", "quantity", "query", "reason", "remainingitems", "remainingmoney", "riskid", "sell", "sellable", "sellall", "sellpage", "sellprice", "sellshop", "sellshopid", "sellslot", "severity", "shop", "shopid", "shopname", "shops", "skippeditems", "skippedshops", "transactionid", "type", "usage", "warnings", "world");
+   private static final Set<String> CONTEXT_KEYS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("amount", "balance", "buy", "buypage", "buyprice", "buyshop", "buyshopid", "buyslot", "category", "categoryid", "categoryname", "command", "currentcategory", "currentcategoryid", "currentcategoryname", "currentitem", "currentitemid", "currentitemname", "currentshop", "currentshopid", "currentshopname", "currentshoppack", "currentshoppackid", "currentshoppackname", "damage", "detail", "enchantment", "errors", "gamemode", "global", "item", "itemid", "items", "level", "material", "max", "menutype", "modifier", "owned", "page", "period", "permission", "player", "playerdisplayname", "playername", "playeruuid", "playerworld", "playerworldname", "prefix", "price", "purchasable", "quantity", "query", "reason", "remainingitems", "remainingmoney", "riskid", "sell", "sellable", "sellall", "sellpage", "sellprice", "sellshop", "sellshopid", "sellslot", "severity", "shop", "shopid", "shopname", "shops", "skippeditems", "skippedshops", "transactionid", "type", "usage", "warnings", "world")));
    private final ZaminShopPlugin main;
 
    public ZaminShopPlaceholderExpansion(ZaminShopPlugin main) {

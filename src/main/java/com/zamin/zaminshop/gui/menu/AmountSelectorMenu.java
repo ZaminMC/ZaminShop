@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.gui.menu;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -233,9 +234,9 @@ public class AmountSelectorMenu extends MenuSession {
 
          for(int index = 0; index < sellAllLore.size(); ++index) {
             if (!Settings.allowAllSellAllStackSizes && sellableStacks <= 0) {
-               sellAllLore.set(index, ChatUtils.fixColors(PlaceholderUtils.apply(this.player, sellAllLore.get(index), Map.of("%sell%", "-"))));
+               sellAllLore.set(index, ChatUtils.fixColors(PlaceholderUtils.apply(this.player, sellAllLore.get(index), Collections.singletonMap("%sell%", "-"))));
             } else {
-               sellAllLore.set(index, ChatUtils.fixColors(PlaceholderUtils.apply(this.player, sellAllLore.get(index), Map.of("%sell%", ChatUtils.formatCurrencyString(this.shop, sellAllPrice)))));
+               sellAllLore.set(index, ChatUtils.fixColors(PlaceholderUtils.apply(this.player, sellAllLore.get(index), Collections.singletonMap("%sell%", ChatUtils.formatCurrencyString(this.shop, sellAllPrice)))));
             }
          }
 

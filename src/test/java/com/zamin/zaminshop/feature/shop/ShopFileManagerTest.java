@@ -6,6 +6,7 @@ import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.io.File;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -44,14 +45,25 @@ class ShopFileManagerTest {
                return null;
             }
 
-            return new ByteArrayInputStream(inputStream.readAllBytes());
+            return new ByteArrayInputStream(readAllBytes(inputStream));
          }
       });
    }
 
    private void writePackMain(File packFolder, String content) throws Exception {
       Files.createDirectories(packFolder.toPath());
-      Files.writeString(new File(packFolder, "main.yml").toPath(), content, StandardCharsets.UTF_8);
+      Files.write(new File(packFolder, "main.yml").toPath(), content.getBytes(StandardCharsets.UTF_8));
+   }
+
+   private byte[] readAllBytes(InputStream inputStream) throws Exception {
+      ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+      byte[] buffer = new byte[4096];
+      int read;
+      while((read = inputStream.read(buffer)) != -1) {
+         outputStream.write(buffer, 0, read);
+      }
+
+      return outputStream.toByteArray();
    }
 
    @Test
@@ -63,8 +75,8 @@ class ShopFileManagerTest {
             "shop_name: 'Default'\n" +
             "menu_title: '&8Default'\n" +
             "items: {}\n");
-      Files.writeString(new File(categoriesDirectory, "minerals.yml").toPath(),
-         "menu_title: '&8Minerals'\n" +
+      Files.write(new File(categoriesDirectory, "minerals.yml").toPath(),
+         ("menu_title: '&8Minerals'\n" +
             "items:\n" +
             "  diamond:\n" +
             "    type: SHOP_ITEM\n" +
@@ -72,8 +84,7 @@ class ShopFileManagerTest {
             "    amount: 1\n" +
             "    buy-price: 100\n" +
             "    sell-price: 10\n" +
-            "    slot: 10\n",
-         StandardCharsets.UTF_8);
+            "    slot: 10\n").getBytes(StandardCharsets.UTF_8));
 
       List<ShopConfigSource> sources = new ShopFileManager(this.plugin).getShopSources(new ShopLoadReport());
 
@@ -145,8 +156,8 @@ class ShopFileManagerTest {
             "shop_name: 'Survival Shop'\n" +
             "menu_title: '&8Survival'\n" +
             "items: {}\n");
-      Files.writeString(new File(categoriesDirectory, "blocks.yml").toPath(),
-         "menu_title: '&8Blocks'\n" +
+      Files.write(new File(categoriesDirectory, "blocks.yml").toPath(),
+         ("menu_title: '&8Blocks'\n" +
             "items:\n" +
             "  balance:\n" +
             "    type: CUSTOM\n" +
@@ -154,8 +165,7 @@ class ShopFileManagerTest {
             "    slot: 53\n" +
             "    display-name: '&aBalance'\n" +
             "    lore:\n" +
-            "      - '&7Balance: &a%zaminshop_balance%'\n",
-         StandardCharsets.UTF_8);
+            "      - '&7Balance: &a%zaminshop_balance%'\n").getBytes(StandardCharsets.UTF_8));
 
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       fileManager.loadDefaultShopConfigs();
@@ -173,15 +183,14 @@ class ShopFileManagerTest {
             "shop_name: 'Broken Pack'\n" +
             "menu_title: '&8Broken'\n" +
             "items: {}\n");
-      Files.writeString(new File(categoriesDirectory, "broken.yml").toPath(),
-         "menu_title: '&8Broken'\n" +
+      Files.write(new File(categoriesDirectory, "broken.yml").toPath(),
+         ("menu_title: '&8Broken'\n" +
             "items:\n" +
             "  filler:\n" +
             "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 10\n" +
-            "  :\n",
-         StandardCharsets.UTF_8);
+            "  :\n").getBytes(StandardCharsets.UTF_8));
 
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       assertDoesNotThrow(fileManager::loadDefaultShopConfigs);

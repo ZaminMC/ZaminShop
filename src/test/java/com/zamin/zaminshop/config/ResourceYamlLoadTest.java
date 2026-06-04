@@ -27,7 +27,6 @@ class ResourceYamlLoadTest {
          "guis/recent.yml",
          "guis/search.yml",
          "guis/sell.yml",
-         "guis/shop-directory.yml",
          "lang/en_US.yml",
          "shops/armor.yml",
          "shops/blocks.yml",

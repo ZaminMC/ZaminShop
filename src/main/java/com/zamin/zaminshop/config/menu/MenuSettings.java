@@ -154,7 +154,7 @@ public class MenuSettings {
    }
 
    private boolean loadGuiButton(ZMenuItemDefinition definition) {
-      List<Integer> slots = definition.getSlots().isEmpty() ? List.of(-1) : new ArrayList<>(definition.getSlots());
+      List<Integer> slots = definition.getSlots().isEmpty() ? Collections.singletonList(-1) : new ArrayList<>(definition.getSlots());
       int value = 1;
       Object rawValue = definition.getMetadata().get("value");
       if (rawValue instanceof Number) {
@@ -260,7 +260,7 @@ public class MenuSettings {
    }
 
    public List<GuiButton> getButtons(String... prefixes) {
-      List<String> prefixList = List.of(prefixes);
+      List<String> prefixList = java.util.Arrays.asList(prefixes);
       List<GuiButton> matchingButtons = new ArrayList<>();
 
       for(GuiButton button : this.buttons) {

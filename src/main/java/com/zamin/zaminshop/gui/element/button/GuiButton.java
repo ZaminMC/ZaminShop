@@ -3,6 +3,7 @@ package com.zamin.zaminshop.gui.element.button;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
 import com.zamin.zaminshop.gui.element.GuiElementInInventory;
 import org.bukkit.inventory.ItemStack;
 
@@ -14,13 +15,13 @@ public class GuiButton extends GuiElementInInventory {
    public GuiButton(List<Integer> slots, String id, ItemStack itemStack, int value) {
       super(slots);
       this.id = id;
-      this.values = new HashMap<>(Map.of(GuiButtonValueType.VALUE, value));
+      this.values = new HashMap<>(Collections.singletonMap(GuiButtonValueType.VALUE, value));
       this.itemStack = itemStack;
       this.priority = Integer.MAX_VALUE;
    }
 
    public GuiButton(int slot, String id, ItemStack itemStack, int value) {
-      this(List.of(slot), id, itemStack, value);
+      this(Collections.singletonList(slot), id, itemStack, value);
    }
 
    public GuiButton(String id, ItemStack itemStack, List<Integer> slots) {
@@ -28,7 +29,7 @@ public class GuiButton extends GuiElementInInventory {
    }
 
    public GuiButton(String id, ItemStack itemStack, int slot) {
-      this(List.of(slot), id, itemStack, -1);
+      this(Collections.singletonList(slot), id, itemStack, -1);
    }
 
    public String getId() {
@@ -48,7 +49,7 @@ public class GuiButton extends GuiElementInInventory {
    }
 
    public void setSlot(int slot) {
-      this.slots = List.of(slot);
+      this.slots = Collections.singletonList(slot);
    }
 
    public void setSlots(List<Integer> slots) {
