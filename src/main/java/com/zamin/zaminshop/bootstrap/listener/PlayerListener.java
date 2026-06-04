@@ -506,7 +506,7 @@ public class PlayerListener implements Listener {
       } else if (shopItem.getBuyPrice(player) <= (double)0.0F) {
          player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTBUY.toString());
       } else if (Settings.enableBuyGUI && shopItem.isEnableBuyGUI()) {
-         if (Settings.openBulkGuiImmediately) {
+         if (Settings.openBulkGuiImmediately && Settings.enableBulkBuyGUI) {
             if (PermissionManager.hasPermission(player, "zaminshop.buymore")) {
                BulkAmountSelectorMenu bulkBuyMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_BUY, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, Settings.amountSelectionGUISettingsBulkBuy);
                InventoryUtils.openInventory(player, playerData, bulkBuyMenu.getInventory(), bulkBuyMenu);
@@ -530,7 +530,7 @@ public class PlayerListener implements Listener {
       } else if (shopItem.getSellPrice(player) <= (double)0.0F) {
          player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
       } else if (Settings.enableSellGUI && shopItem.isEnableSellGUI()) {
-         if (Settings.openBulkGuiImmediately) {
+         if (Settings.openBulkGuiImmediately && Settings.enableBulkSellGUI) {
             if (PermissionManager.hasPermission(player, "zaminshop.sellmore")) {
                BulkAmountSelectorMenu bulkSellMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_SELL, shop, ShopManager.ShopAction.SELL, shopItem, itemStack, Settings.amountSelectionGUISettingsBulkSell);
                InventoryUtils.openInventory(player, playerData, bulkSellMenu.getInventory(), bulkSellMenu);
@@ -582,7 +582,7 @@ public class PlayerListener implements Listener {
    private void clickBuyCommand(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack) {
       Shop shop = shopItem.getShop();
       if (Settings.enableBuyGUI && shopItem.isEnableBuyGUI()) {
-         if (Settings.openBulkGuiImmediately) {
+         if (Settings.openBulkGuiImmediately && Settings.enableBulkBuyGUI) {
             if (PermissionManager.hasPermission(player, "zaminshop.buymore")) {
                BulkAmountSelectorMenu bulkBuyMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_BUY, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, Settings.amountSelectionGUISettingsBulkBuy);
                InventoryUtils.openInventory(player, playerData, bulkBuyMenu.getInventory(), bulkBuyMenu);

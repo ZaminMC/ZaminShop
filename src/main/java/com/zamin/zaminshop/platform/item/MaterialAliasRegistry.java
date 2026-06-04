@@ -448,6 +448,7 @@ final class MaterialAliasRegistry {
       this.registerColoredTerracottaAliases();
       this.registerDyeAliases();
       this.registerMinimumVersionHint("NAUTILUS_SHELL", "1.13+");
+      this.registerLegacyDisplayOverride("INK_SACK", 0, "INK_SAC");
       this.registerLegacyDisplayOverride("INK_SACK", 4, "LAPIS_LAZULI");
       this.registerLegacyDisplayOverride("INK_SACK", 15, "BONE_MEAL");
       this.registerLegacyDisplayOverride("INK_SACK", 1, "ROSE_RED");

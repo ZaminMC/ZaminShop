@@ -4,7 +4,7 @@ import java.util.UUID;
 
 public final class Constants {
    public static final String LOGGER_FILE_NAME = "ZaminShopFileLogger";
-   public static final String PROJECT_URL = "https://github.com/Abasing/ZaminShop";
+   public static final String PROJECT_URL = "https://github.com/ZaminMC/ZaminShop";
    public static final String PLUGIN_BREWERY = "Brewery";
    public static final String PLUGIN_BREWERYX = "BreweryX";
    public static final String PLUGIN_CRACKSHOT = "CrackShot";

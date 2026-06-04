@@ -3,6 +3,8 @@ package com.zamin.zaminshop.service.risk;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.service.currency.CurrencyService;
+import com.zamin.zaminshop.service.currency.CurrencyService.CurrencyValue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -70,7 +72,7 @@ final class CraftingArbitrageAnalyzer {
                   }
 
                   double craftedRevenue = sellTarget.getSellPriceForAmount(rule.getResultAmount());
-                  if (craftedRevenue <= sourceCost) {
+                  if (!isProfitable(sourceCost, craftedRevenue)) {
                      continue;
                   }
 
@@ -145,6 +147,12 @@ final class CraftingArbitrageAnalyzer {
          new CraftingConversionRule(itemMaterial, 9, blockMaterial, 1),
          new CraftingConversionRule(blockMaterial, 1, itemMaterial, 9)
       ));
+   }
+
+   private static boolean isProfitable(double sourceCost, double craftedRevenue) {
+      CurrencyValue normalizedCost = CurrencyService.normalizeTransactionPrice(sourceCost, false);
+      CurrencyValue normalizedRevenue = CurrencyService.normalizeTransactionPrice(craftedRevenue, true);
+      return normalizedCost.isValid() && normalizedRevenue.isValid() && normalizedRevenue.getValue() > normalizedCost.getValue();
    }
 
    static final class CraftingArbitrageOpportunity {

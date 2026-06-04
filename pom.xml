@@ -5,10 +5,10 @@
 
     <groupId>com.zamin</groupId>
     <artifactId>ZaminShop</artifactId>
-    <version>1.14.3</version>
+    <version>1.14.4</version>
     <name>ZaminShop</name>
     <description>Modernized multi-version shop plugin rebuilt from a recovered legacy codebase.</description>
-    <url>https://github.com/Abasing/ZaminShop</url>
+    <url>https://github.com/ZaminMC/ZaminShop</url>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>

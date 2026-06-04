@@ -21,6 +21,8 @@ import com.zamin.zaminshop.util.NmsUtils;
 import com.zamin.zaminshop.util.NmsVersion;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
@@ -310,6 +312,7 @@ public class SellGuiManager {
       int soldAmount = 0;
       int failedAmount = 0;
       double soldMoney = 0.0D;
+      Map<String, SoldLineSummary> soldLines = new LinkedHashMap<>();
 
       for(int slot : session.getSellSlots()) {
          ItemStack item = session.getInventory().getItem(slot);
@@ -322,6 +325,11 @@ public class SellGuiManager {
          soldAmount += result.soldAmount;
          soldMoney += result.soldMoney;
          failedAmount += result.failedAmount;
+         if (result.soldAmount > 0 && result.itemName != null && !result.itemName.trim().isEmpty()) {
+            // Keep the close summary readable by grouping identical sold items together.
+            SoldLineSummary summary = soldLines.computeIfAbsent(result.itemName, ignored -> new SoldLineSummary(result.itemName));
+            summary.add(result.soldAmount, result.soldMoney);
+         }
       }
 
       Map<String, String> placeholders = new HashMap<>();
@@ -334,21 +342,28 @@ public class SellGuiManager {
 
       if (soldAmount > 0) {
          player.sendMessage(this.formatMessage(player, config, "sold", "&aSold &f%amount%x &aitems for &6%money%&a.", placeholders));
+         this.sendSoldLineSummary(player, config, soldLines);
          this.playSound(player, config, "sold");
+      }
+
+      if (failedAmount > 0) {
+         this.sendMessageLines(player, config, "inventoryFullReturned", java.util.Collections.singletonList("&eSome items were returned because they could not be sold."), placeholders);
       }
    }
 
    private SellAttemptResult sellStack(Player player, ItemStack stack, SellGuiConfig config) {
       if (!this.isSellable(player, stack)) {
          this.returnItem(player, stack);
-         return new SellAttemptResult(0, 0.0D, stack.getAmount());
+         return new SellAttemptResult(0, 0.0D, stack.getAmount(), null);
       }
 
       ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(player, stack, true);
       if (shopItem == null || shopItem.getSellPrice(player) <= 0.0D) {
          this.returnItem(player, stack);
-         return new SellAttemptResult(0, 0.0D, stack.getAmount());
+         return new SellAttemptResult(0, 0.0D, stack.getAmount(), null);
       }
+
+      String soldItemName = this.resolveItemName(player, shopItem, stack);
 
       int amount = stack.getAmount();
       ItemStack deposit = stack.clone();
@@ -357,10 +372,10 @@ public class SellGuiManager {
       int availableToSell = amount - leftover;
       if (availableToSell <= 0) {
          this.returnItem(player, stack);
-         return new SellAttemptResult(0, 0.0D, amount);
+         return new SellAttemptResult(0, 0.0D, amount, null);
       }
 
-      ShopTransactionResult transactionResult = this.main.getShopManager().handleItemSell(player, shopItem, availableToSell, false, true);
+      ShopTransactionResult transactionResult = this.main.getShopManager().handleItemSell(player, shopItem, availableToSell, false, false);
       if (transactionResult.getResult() == ShopTransactionResultType.SUCCESS) {
          if (leftover > 0) {
             ItemStack returned = stack.clone();
@@ -368,7 +383,7 @@ public class SellGuiManager {
             this.returnItem(player, returned);
          }
 
-         return new SellAttemptResult(transactionResult.getAmount(), transactionResult.getPrice(), leftover);
+         return new SellAttemptResult(transactionResult.getAmount(), transactionResult.getPrice(), leftover, soldItemName);
       }
 
       if (leftover > 0) {
@@ -377,7 +392,7 @@ public class SellGuiManager {
          this.returnItem(player, returned);
       }
 
-      return new SellAttemptResult(0, 0.0D, stack.getAmount());
+      return new SellAttemptResult(0, 0.0D, stack.getAmount(), null);
    }
 
    private void returnAllSellSlotItems(Player player, SellGuiSession session) {
@@ -592,6 +607,35 @@ public class SellGuiManager {
       return ChatUtils.fixColors(PlaceholderUtils.apply(player, config.getMessage(key, fallback), placeholders));
    }
 
+   private void sendMessageLines(Player player, SellGuiConfig config, String key, List<String> fallback, Map<String, String> placeholders) {
+      for(String line : config.getMessageLines(key, fallback)) {
+         String rendered = ChatUtils.fixColors(PlaceholderUtils.apply(player, line, placeholders));
+         if (rendered != null && !rendered.trim().isEmpty()) {
+            player.sendMessage(rendered);
+         }
+      }
+   }
+
+   private void sendSoldLineSummary(Player player, SellGuiConfig config, Map<String, SoldLineSummary> soldLines) {
+      if (soldLines.isEmpty()) {
+         return;
+      }
+
+      List<String> template = java.util.Collections.singletonList("&8• &f%amount%x &7%item% &8→ &a%money%");
+      for(SoldLineSummary summary : soldLines.values()) {
+         Map<String, String> placeholders = new HashMap<>();
+         placeholders.put("%amount%", String.valueOf(summary.amount));
+         placeholders.put("%item%", summary.itemName);
+         placeholders.put("%money%", ChatUtils.formatCurrencyString(summary.money));
+         this.sendMessageLines(player, config, "soldLines", template, placeholders);
+      }
+   }
+
+   private String resolveItemName(Player player, ShopItem shopItem, ItemStack stack) {
+      ItemStack reference = shopItem == null ? stack : (shopItem.getPlaceholder() == null ? shopItem.getItem() : shopItem.getPlaceholder());
+      return ItemUtils.formatItemName(reference == null ? stack : reference, player);
+   }
+
    private void playSound(Player player, SellGuiConfig config, String key) {
       SellGuiConfig.GuiSound sound = config.getSound(key);
       if (sound != null && sound.isEnabled()) {
@@ -620,11 +664,13 @@ public class SellGuiManager {
       private final int soldAmount;
       private final double soldMoney;
       private final int failedAmount;
+      private final String itemName;
 
-      private SellAttemptResult(int soldAmount, double soldMoney, int failedAmount) {
+      private SellAttemptResult(int soldAmount, double soldMoney, int failedAmount, String itemName) {
          this.soldAmount = soldAmount;
          this.soldMoney = soldMoney;
          this.failedAmount = failedAmount;
+         this.itemName = itemName;
       }
    }
 
@@ -637,6 +683,21 @@ public class SellGuiManager {
          this.amount = amount;
          this.money = money;
          this.failed = failed;
+      }
+   }
+
+   private static final class SoldLineSummary {
+      private final String itemName;
+      private int amount;
+      private double money;
+
+      private SoldLineSummary(String itemName) {
+         this.itemName = itemName;
+      }
+
+      private void add(int soldAmount, double soldMoney) {
+         this.amount += soldAmount;
+         this.money += soldMoney;
       }
    }
 }

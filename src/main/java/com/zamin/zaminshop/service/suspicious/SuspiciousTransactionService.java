@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import org.bukkit.Bukkit;
@@ -88,7 +89,13 @@ public class SuspiciousTransactionService {
    }
 
    private void alert(Player player, int transactionCount, double moneyEarned, int itemsSold, int sameItemCount) {
-      String message = "[ZaminShop] Suspicious sell activity detected from " + player.getName() + ": " + transactionCount + " transactions in 10 seconds, $" + moneyEarned + " earned in 1 minute, " + itemsSold + " items sold in 1 minute, " + sameItemCount + " same-item sells in 10 seconds.";
+      String message = Lang.WARN_SUSPICIOUS_ACTIVITY.format(
+         "%player%", player.getName(),
+         "%transactions%", String.valueOf(transactionCount),
+         "%money%", String.valueOf(moneyEarned),
+         "%items%", String.valueOf(itemsSold),
+         "%sameItem%", String.valueOf(sameItemCount)
+      );
       if (Settings.suspiciousTransactionsLogConsole) {
          this.main.warning(message);
       }

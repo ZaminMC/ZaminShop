@@ -293,14 +293,14 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
 
    private void sendAbout(CommandSender sender) {
       sender.sendMessage(ChatUtils.fixColors("&aRunning ZaminShop &f" + this.main.getDescription().getVersion()));
-      sender.sendMessage(ChatUtils.fixColors("&7created by Zamin and Abasing"));
+      sender.sendMessage(ChatUtils.fixColors("&7created by Zamin"));
       sender.sendMessage(ChatUtils.fixColors("&7Use /shop for shop menus."));
    }
 
    private void sendNotLoaded(CommandSender sender) {
       sender.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       if (!Settings.hideShopLoadingSupportMessage) {
-         sender.sendMessage(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&cIf this was unexpected, check startup errors in the console: &ehttps://github.com/Abasing/ZaminShop"));
+         sender.sendMessage(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&cIf this was unexpected, check startup errors in the console: &ehttps://github.com/ZaminMC/ZaminShop"));
       }
    }
 

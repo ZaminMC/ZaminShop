@@ -171,6 +171,10 @@ priceModifiersType: BOTH
 closeGuiAfterSellAll: false
 # Choose if bulk buy/sell guis should be opened immediately after clicking an item (enableBuyGUI and enableSellGUI have to be enabled as well and players need the bulk buy/sell permissions)
 openBulkGuiImmediately: false
+# Choose whether the dedicated bulk buy GUI can be opened at all.
+enableBulkBuyGUI: true
+# Choose whether the dedicated bulk sell GUI can be opened at all.
+enableBulkSellGUI: true
 # Choose if players who have the shop opened by console with /zaminshop open [player] should be able to access all shops regardless of permissions they have
 sudoAllowAllShopsAccess: false
 disableShopsInGamemodes:

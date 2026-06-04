@@ -146,9 +146,9 @@ final class AmountMenuClickHandler {
       } else if (actionId.equals("cancel")) {
          this.plugin.getSoundManager().playSound(player, SoundAction.CANCEL);
          this.returnFromAmountMenu(player, amountMenu);
-      } else if (actionId.equals("buyMore") && amountMenu.getActionType() == ShopManager.ShopAction.BUY && amountMenu.getShopItem().isEnableBuyMoreGUI()) {
+      } else if (actionId.equals("buyMore") && Settings.enableBulkBuyGUI && amountMenu.getActionType() == ShopManager.ShopAction.BUY && amountMenu.getShopItem().isEnableBuyMoreGUI()) {
          this.openBulkBuyMenu(player, playerData, amountMenu);
-      } else if (actionId.equals("sellMore") && amountMenu.getActionType() == ShopManager.ShopAction.SELL && amountMenu.getShopItem().isEnableSellMoreGUI() && amountMenu.getShopItem().getType() != ShopItemType.COMMAND && PermissionManager.hasPermission(player, "zaminshop.sellmore")) {
+      } else if (actionId.equals("sellMore") && Settings.enableBulkSellGUI && amountMenu.getActionType() == ShopManager.ShopAction.SELL && amountMenu.getShopItem().isEnableSellMoreGUI() && amountMenu.getShopItem().getType() != ShopItemType.COMMAND && PermissionManager.hasPermission(player, "zaminshop.sellmore")) {
          this.openBulkSellMenu(player, playerData, amountMenu);
       }
    }

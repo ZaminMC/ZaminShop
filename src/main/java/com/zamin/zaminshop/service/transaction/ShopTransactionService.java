@@ -172,8 +172,7 @@ public class ShopTransactionService {
       context.setAmount(amount);
       context.setPrice(price);
       itemStack.setAmount(amount);
-      CurrencyValue balanceValue = this.normalizeBalance(shop.getEconomyProvider().getBalance(player));
-      if (!CurrencyService.hasEnough(balanceValue.getValue(), price)) {
+      if (!this.hasEnoughBalance(shop, player, price)) {
          this.main.getSoundManager().playSound(player, SoundAction.INSUFFICIENT_FUNDS);
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_ITEM_CANNOTAFFORD.toMsg();
          player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%amount%", String.valueOf(amount)).replace("%item%", this.formatShopItemName(shopItem, itemStack, player)).replace("%price%", ChatUtils.formatCurrencyString(shop, price)));
@@ -549,7 +548,7 @@ public class ShopTransactionService {
       price = priceValue.getValue();
       context.setAmount(amount);
       context.setPrice(price);
-      if (!CurrencyService.hasEnough(this.normalizeBalance(shop.getEconomyProvider().getBalance(player)).getValue(), price)) {
+      if (!this.hasEnoughBalance(shop, player, price)) {
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_COMMAND_CANNOTAFFORD.toMsg();
          player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%command%", this.formatShopItemName(shopItem, shopItem.getItem().clone(), player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for command buy");
@@ -649,7 +648,7 @@ public class ShopTransactionService {
       } else if (shopItem.getEnchantmentStackSizeLimit() > 0 && heldItem.getAmount() > shopItem.getEnchantmentStackSizeLimit()) {
          player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_TOOMANY.toString().replace("%amount%", String.valueOf(shopItem.getEnchantmentStackSizeLimit())));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_TOO_MANY_ITEMS, "held stack exceeds enchantment stack size limit");
-      } else if (!CurrencyService.hasEnough(this.normalizeBalance(shop.getEconomyProvider().getBalance(player)).getValue(), price)) {
+      } else if (!this.hasEnoughBalance(shop, player, price)) {
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_ENCHANT_CANNOTAFFORD.toMsg();
          player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for enchantment buy");
@@ -730,7 +729,7 @@ public class ShopTransactionService {
          }
       }
 
-      if (!CurrencyService.hasEnough(this.normalizeBalance(shop.getEconomyProvider().getBalance(player)).getValue(), price)) {
+      if (!this.hasEnoughBalance(shop, player, price)) {
          String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_PERMISSION_CANNOTAFFORD.toMsg();
          player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", ChatUtils.formatCurrencyString(shop, price)).replace("%permission%", this.formatShopItemName(shopItem, shopItem.getItem(), player)));
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for permission buy");
@@ -910,13 +909,33 @@ public class ShopTransactionService {
    private void logEconomyFailure(TransactionContext context, EconomyTransactionResult result, String reason) {
       Player player = context.getPlayer();
       ShopItem shopItem = context.getShopItem();
-      this.main.severe("Transaction failed safely.");
-      this.main.severe("TX: " + context.getTransactionId() + " | Player: " + player.getName() + " | UUID: " + player.getUniqueId());
-      this.main.severe("Shop: " + shopItem.getShop().getId() + " | Item: " + shopItem.getId() + " | Action: " + context.getAction() + " | Amount: " + context.getAmount() + " | Price: " + context.getPrice());
-      this.main.severe("Reason: " + reason + " | Provider: " + shopItem.getShop().getEconomyProvider().getName() + " | Details: " + result.getReason());
+      this.main.severe(
+         Lang.WARN_TRANSACTION_ECONOMY_FAILURE.format(
+            "%transactionId%", context.getTransactionId(),
+            "%player%", player.getName(),
+            "%uuid%", String.valueOf(player.getUniqueId()),
+            "%shop%", shopItem.getShop().getId(),
+            "%item%", shopItem.getId(),
+            "%action%", String.valueOf(context.getAction()),
+            "%amount%", String.valueOf(context.getAmount()),
+            "%price%", String.valueOf(context.getPrice()),
+            "%reason%", reason,
+            "%provider%", shopItem.getShop().getEconomyProvider().getName(),
+            "%details%", result.getReason()
+         )
+      );
       if (result.getError() != null) {
-         this.main.getLogger().log(Level.SEVERE, "Economy failure stack trace for transaction " + context.getTransactionId(), result.getError());
+         this.main.getLogger().log(Level.SEVERE, Lang.WARN_TRANSACTION_ECONOMY_FAILURE_TRACE.format("%transactionId%", context.getTransactionId()), result.getError());
       }
+   }
+
+   private boolean hasEnoughBalance(Shop shop, Player player, double price) {
+      if (shop == null || player == null) {
+         return false;
+      }
+
+      CurrencyValue normalizedPrice = CurrencyService.normalizeTransactionPrice(price, false);
+      return normalizedPrice.isValid() && shop.getEconomyProvider().has(player, normalizedPrice.getValue());
    }
 
    private String nextTransactionId() {

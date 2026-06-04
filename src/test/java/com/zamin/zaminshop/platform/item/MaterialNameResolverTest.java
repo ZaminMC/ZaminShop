@@ -37,6 +37,7 @@ class MaterialNameResolverTest {
       assertEquals("BANNER:0", MaterialNameResolver.describeLegacyAlias("BLACK_BANNER"));
       assertEquals("STAINED_GLASS:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_STAINED_GLASS"));
       assertEquals("STAINED_GLASS_PANE:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_STAINED_GLASS_PANE"));
+      assertEquals("STAINED_GLASS_PANE:7", MaterialNameResolver.describeLegacyAlias("GRAY_STAINED_GLASS_PANE"));
       assertEquals("STAINED_CLAY:0", MaterialNameResolver.describeLegacyAlias("WHITE_STAINED_CLAY"));
       assertEquals("STAINED_CLAY:15", MaterialNameResolver.describeLegacyAlias("BLACK_STAINED_CLAY"));
       assertEquals("STAINED_CLAY:8", MaterialNameResolver.describeLegacyAlias("LIGHT_GRAY_TERRACOTTA"));
@@ -79,6 +80,7 @@ class MaterialNameResolverTest {
 
    @Test
    void describesModernNamesFromLegacyRuntimeStacks() {
+      assertEquals("INK_SAC", MaterialNameResolver.describeModernMaterial("INK_SACK", (short)0));
       assertEquals("LAPIS_LAZULI", MaterialNameResolver.describeModernMaterial("INK_SACK", (short)4));
       assertEquals("LIGHT_GRAY_DYE", MaterialNameResolver.describeModernMaterial("INK_SACK", (short)7));
       assertEquals("WHITE_TERRACOTTA", MaterialNameResolver.describeModernMaterial("STAINED_CLAY", (short)0));

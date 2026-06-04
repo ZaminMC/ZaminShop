@@ -15,7 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public class ValidateSubcommand extends BSubCommand {
-   private static final int MAX_DETAILS = 12;
+   private static final int MAX_DETAILS = 8;
 
    public ValidateSubcommand() {
       this.aliases.add("validate");
@@ -90,9 +90,6 @@ public class ValidateSubcommand extends BSubCommand {
          this.msgConfig("MSG.VALIDATE.MORE", "%count%", String.valueOf(report.getDiagnostics().size() - shown));
       }
 
-      if (report.hasErrors() || report.hasWarnings()) {
-         report.logToConsole(this.main);
-      }
    }
 
    private void sendMenuDiagnostics(MenuValidationReport report) {

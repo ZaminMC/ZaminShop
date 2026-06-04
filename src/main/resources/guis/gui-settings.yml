@@ -3,6 +3,8 @@
 # Global GUI toggles
 enableBuyGUI: true
 enableSellGUI: true
+enableBulkBuyGUI: true
+enableBulkSellGUI: true
 enableSellAll: true
 enableSellGUISellAll: true
 returnToShop: true
@@ -141,5 +143,7 @@ sellGui:
     disabled: "&cThe sell GUI is disabled."
     invalidItem: "&cYou cannot sell this item here."
     sold: "&aSold &f%amount%x &aitems for &6%money%&a."
+    soldLines:
+      - "&8• &f%amount%x &7%item% &8→ &a%money%"
     noItemsSold: "&cNo sellable items were found."
     inventoryFullReturned: "&eSome items were returned because they could not be sold."

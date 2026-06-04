@@ -90,6 +90,17 @@ class RiskGuardServiceTest {
       assertEquals(0, service.getFindings().size());
    }
 
+   @Test
+   void ignoresCraftingConversionsThatStopBeingProfitableAfterTransactionRounding() throws Exception {
+      RiskGuardService service = new RiskGuardService(this.plugin());
+      ShopItem diamondBlock = this.item("survival:blocks", "diamond_block", Material.DIAMOND_BLOCK, 50.0D, 0.0D, 1);
+      ShopItem diamond = this.item("survival:gems", "diamond", Material.DIAMOND, 0.0D, 5.556D, 1);
+
+      this.inspectCrossShopConversions(service, Arrays.asList(diamondBlock.getShop(), diamond.getShop()));
+
+      assertEquals(0, service.getFindings().size());
+   }
+
    private void inspect(RiskGuardService service, ShopItem item) throws Exception {
       Method method = RiskGuardService.class.getDeclaredMethod("inspectItem", ShopItem.class);
       method.setAccessible(true);

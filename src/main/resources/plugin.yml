@@ -1,6 +1,7 @@
 name: ZaminShop
 version: ${project.version}
 main: com.zamin.zaminshop.bootstrap.ZaminShopPlugin
+api-version: '1.13'
 description: Modern multi-version shop plugin for configurable server economies.
 website: https://github.com/ZaminMC/ZaminShop
 softdepend:

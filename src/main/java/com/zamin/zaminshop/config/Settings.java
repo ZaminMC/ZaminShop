@@ -56,6 +56,8 @@ public class Settings {
    public static boolean enableSellAll;
    public static boolean enableBuyGUI;
    public static boolean enableSellGUI;
+   public static boolean enableBulkBuyGUI;
+   public static boolean enableBulkSellGUI;
    public static boolean enableBuyMoreGUI;
    public static boolean enableSellMoreGUI;
    public static boolean returnToShop;
@@ -364,6 +366,8 @@ public class Settings {
       enableSellAll = getGuiSettingsConfig().getBoolean("enableSellAll", config.getBoolean("enableSellAll", true));
       enableBuyGUI = getGuiSettingsConfig().getBoolean("enableBuyGUI", config.getBoolean("enableBuyGUI", true));
       enableSellGUI = getGuiSettingsConfig().getBoolean("enableSellGUI", config.getBoolean("enableSellGUI", true));
+      enableBulkBuyGUI = getGuiSettingsConfig().getBoolean("enableBulkBuyGUI", config.getBoolean("enableBulkBuyGUI", true));
+      enableBulkSellGUI = getGuiSettingsConfig().getBoolean("enableBulkSellGUI", config.getBoolean("enableBulkSellGUI", true));
       enableBuyMoreGUI = config.getBoolean("enableBuyMoreGUI", true);
       enableSellMoreGUI = config.getBoolean("enableSellMoreGUI", true);
       returnToShop = config.getBoolean("returnToShop", true);

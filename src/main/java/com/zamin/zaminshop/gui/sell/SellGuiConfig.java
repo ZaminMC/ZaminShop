@@ -33,9 +33,10 @@ public class SellGuiConfig {
    private final Map<Integer, CustomItem> customItems;
    private final Map<String, GuiSound> sounds;
    private final Map<String, String> messages;
+   private final Map<String, List<String>> messageLines;
    private final ZMenuDefinition definition;
 
-   private SellGuiConfig(boolean enabled, String permission, String title, int rows, Set<Integer> sellSlots, boolean sellOnClose, boolean returnInvalidItemsOnClose, boolean allowShiftClick, boolean allowDragIntoSellSlots, Map<Integer, CustomItem> customItems, Map<String, GuiSound> sounds, Map<String, String> messages, ZMenuDefinition definition) {
+   private SellGuiConfig(boolean enabled, String permission, String title, int rows, Set<Integer> sellSlots, boolean sellOnClose, boolean returnInvalidItemsOnClose, boolean allowShiftClick, boolean allowDragIntoSellSlots, Map<Integer, CustomItem> customItems, Map<String, GuiSound> sounds, Map<String, String> messages, Map<String, List<String>> messageLines, ZMenuDefinition definition) {
       this.enabled = enabled;
       this.permission = permission;
       this.title = title;
@@ -48,6 +49,7 @@ public class SellGuiConfig {
       this.customItems = customItems;
       this.sounds = sounds;
       this.messages = messages;
+      this.messageLines = messageLines;
       this.definition = definition;
    }
 
@@ -68,6 +70,7 @@ public class SellGuiConfig {
       Set<Integer> sellSlots = new LinkedHashSet<>();
       Map<String, GuiSound> sounds = loadSounds(behavior.getConfigurationSection("sounds"));
       Map<String, String> messages = loadMessages(behavior.getConfigurationSection("messages"));
+      Map<String, List<String>> messageLines = loadMessageLines(behavior.getConfigurationSection("messages"));
       Map<Integer, CustomItem> customItems = new LinkedHashMap<>();
       Map<Integer, Integer> priorities = new LinkedHashMap<>();
       if (definition != null) {
@@ -103,7 +106,7 @@ public class SellGuiConfig {
          }
       }
 
-      return new SellGuiConfig(getBoolean(behavior, "enabled", true), getString(behavior, "permission", "zaminshop.sellgui"), definition == null ? root.getString("menu_title", "&8Sell Items") : definition.getTitle(), rows, Collections.unmodifiableSet(sellSlots), getBoolean(behavior, "sell-on-close", true), getBoolean(behavior, "return-invalid-items-on-close", true), getBoolean(behavior, "allow-shift-click", true), getBoolean(behavior, "allow-drag-into-sell-slots", true), Collections.unmodifiableMap(customItems), sounds, messages, definition);
+      return new SellGuiConfig(getBoolean(behavior, "enabled", true), getString(behavior, "permission", "zaminshop.sellgui"), definition == null ? root.getString("menu_title", "&8Sell Items") : definition.getTitle(), rows, Collections.unmodifiableSet(sellSlots), getBoolean(behavior, "sell-on-close", true), getBoolean(behavior, "return-invalid-items-on-close", true), getBoolean(behavior, "allow-shift-click", true), getBoolean(behavior, "allow-drag-into-sell-slots", true), Collections.unmodifiableMap(customItems), sounds, messages, messageLines, definition);
    }
 
    private static boolean getBoolean(ConfigurationSection section, String key, boolean fallback) {
@@ -252,10 +255,32 @@ public class SellGuiConfig {
       }
 
       for(String key : section.getKeys(false)) {
-         messages.put(key, ChatUtils.fixColors(section.getString(key, "")));
+         if (section.isString(key)) {
+            messages.put(key, ChatUtils.fixColors(section.getString(key, "")));
+         } else if (section.isList(key)) {
+            List<String> lines = section.getStringList(key);
+            messages.put(key, lines.isEmpty() ? "" : ChatUtils.fixColors(lines.get(0)));
+         }
       }
 
       return messages;
+   }
+
+   private static Map<String, List<String>> loadMessageLines(ConfigurationSection section) {
+      Map<String, List<String>> messageLines = new LinkedHashMap<>();
+      if (section == null) {
+         return messageLines;
+      }
+
+      for(String key : section.getKeys(false)) {
+         if (section.isList(key)) {
+            messageLines.put(key, ChatUtils.fixColors(section.getStringList(key)));
+         } else if (section.isString(key)) {
+            messageLines.put(key, Collections.singletonList(ChatUtils.fixColors(section.getString(key, ""))));
+         }
+      }
+
+      return messageLines;
    }
 
    public boolean isEnabled() {
@@ -313,6 +338,11 @@ public class SellGuiConfig {
    public String getMessage(String key, String fallback) {
       String value = this.messages.get(key);
       return value == null || value.isEmpty() ? fallback : value;
+   }
+
+   public List<String> getMessageLines(String key, List<String> fallback) {
+      List<String> lines = this.messageLines.get(key);
+      return lines == null || lines.isEmpty() ? fallback : new ArrayList<>(lines);
    }
 
    public ZMenuDefinition getDefinition() {

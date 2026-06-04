@@ -3,6 +3,8 @@ package com.zamin.zaminshop.service.risk;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.service.currency.CurrencyService;
+import com.zamin.zaminshop.service.currency.CurrencyService.CurrencyValue;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -45,7 +47,7 @@ final class DirectSellArbitrageAnalyzer {
                }
 
                double sellRevenue = sellTarget.getSellPriceForAmount(purchasedAmount);
-               if (sellRevenue <= sourceCost + 1.0E-6D) {
+               if (!isProfitable(sourceCost, sellRevenue)) {
                   continue;
                }
 
@@ -114,6 +116,12 @@ final class DirectSellArbitrageAnalyzer {
          && right.getShop() != null
          && left.getShop().getId().equalsIgnoreCase(right.getShop().getId())
          && left.getId().equalsIgnoreCase(right.getId());
+   }
+
+   private static boolean isProfitable(double sourceCost, double sellRevenue) {
+      CurrencyValue normalizedCost = CurrencyService.normalizeTransactionPrice(sourceCost, false);
+      CurrencyValue normalizedRevenue = CurrencyService.normalizeTransactionPrice(sellRevenue, true);
+      return normalizedCost.isValid() && normalizedRevenue.isValid() && normalizedRevenue.getValue() > normalizedCost.getValue();
    }
 
    static final class DirectSellArbitrageOpportunity {

@@ -248,7 +248,6 @@ public class LanguageManager {
          return null;
       }
 
-      this.warnDuplicateKeys(file);
       YamlLoadAssistant.Result result = YamlLoadAssistant.load(file);
       if (!result.hasConfiguration()) {
          if (logFailures) {
@@ -467,57 +466,6 @@ public class LanguageManager {
 
       String directValue = this.resolveStringValue(language, key);
       return directValue == null ? null : Collections.singletonList(directValue);
-   }
-
-   private void warnDuplicateKeys(File file) {
-      Set<String> seen = new LinkedHashSet<>();
-      Set<String> warned = new LinkedHashSet<>();
-      try {
-         List<String> pathByDepth = new ArrayList<>();
-         for(String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
-            String rawLine = line.replace("\t", "  ");
-            String trimmed = rawLine.trim();
-            if (trimmed.isEmpty() || trimmed.startsWith("#") || trimmed.startsWith("-")) {
-               continue;
-            }
-
-            int separatorIndex = trimmed.indexOf(':');
-            if (separatorIndex <= 0) {
-               continue;
-            }
-
-            String key = trimmed.substring(0, separatorIndex).trim();
-            if (key.isEmpty() || key.startsWith("\"") || key.startsWith("'")) {
-               continue;
-            }
-
-            int indentation = rawLine.indexOf(trimmed);
-            int depth = Math.max(0, indentation / 2);
-            while(pathByDepth.size() > depth) {
-               pathByDepth.remove(pathByDepth.size() - 1);
-            }
-            while(pathByDepth.size() < depth) {
-               pathByDepth.add("");
-            }
-
-            String fullKey = pathByDepth.isEmpty() ? key : String.join(".", pathByDepth) + "." + key;
-            if (!seen.add(fullKey) && warned.add(fullKey)) {
-               this.main.warning("Warning: duplicate language key '" + fullKey + "' found in " + file.getName() + ".");
-            }
-
-            if (trimmed.endsWith(":")) {
-               if (pathByDepth.size() == depth) {
-                  pathByDepth.add(key);
-               } else {
-                  pathByDepth.set(depth, key);
-               }
-            } else if (pathByDepth.size() == depth + 1) {
-               pathByDepth.remove(pathByDepth.size() - 1);
-            }
-         }
-      } catch (IOException exception) {
-         this.main.warning("Warning: could not scan " + file.getName() + " for duplicate language keys.");
-      }
    }
 
    private static Set<String> extractPlaceholders(String value) {
