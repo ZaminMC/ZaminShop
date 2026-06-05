@@ -44,19 +44,16 @@ public class SoundResolver {
             return ResolvedSound.modern(token.toLowerCase(Locale.ROOT));
          }
 
-         try {
-            Sound sound = Sound.valueOf(token);
-            return ResolvedSound.modern(sound.getKey().getKey());
-         } catch (IllegalArgumentException ignored) {
-            return ResolvedSound.modern(token.toLowerCase(Locale.ROOT));
-         }
+         // Modern Paper no longer guarantees that org.bukkit.Sound behaves like
+         // an enum at runtime, so the modern branch must stay key-based.
+         return ResolvedSound.modern(toModernSoundKey(token));
       }
 
       String legacyToken = LEGACY_ALIASES.getOrDefault(token, token);
       for(String candidate : LEGACY_FALLBACK_CANDIDATES.getOrDefault(token, Arrays.asList(legacyToken, token))) {
-         try {
-            return ResolvedSound.legacy(Sound.valueOf(candidate));
-         } catch (IllegalArgumentException ignored) {
+         Sound legacySound = resolveLegacySound(candidate);
+         if (legacySound != null) {
+            return ResolvedSound.legacy(legacySound);
          }
       }
 
@@ -76,5 +73,22 @@ public class SoundResolver {
 
    private static void registerLegacyFallback(String token, String... candidates) {
       LEGACY_FALLBACK_CANDIDATES.put(token, Arrays.asList(candidates));
+   }
+
+   private static String toModernSoundKey(String token) {
+      return token.toLowerCase(Locale.ROOT).replace('_', '.');
+   }
+
+   @SuppressWarnings({"rawtypes", "unchecked"})
+   private static Sound resolveLegacySound(String candidate) {
+      if (candidate == null || !Sound.class.isEnum()) {
+         return null;
+      }
+
+      try {
+         return (Sound)Enum.valueOf((Class<? extends Enum>)Sound.class, candidate);
+      } catch (IllegalArgumentException ignored) {
+         return null;
+      }
    }
 }
