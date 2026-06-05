@@ -23,19 +23,19 @@ jobs:
             esac
           done < <(bash scripts/ci/resolve-paper-build.sh latest)
           matrix_json="$(python3 - "$latest_version" "$latest_java" <<'PY'
-import json
-import sys
-
-latest_version = sys.argv[1]
-latest_java = sys.argv[2]
-matrix = {
-    "include": [
-        {"label": "paper-1.8.8", "server_version": "1.8.8", "java": "8"},
-        {"label": "paper-latest", "server_version": latest_version, "java": latest_java},
-    ]
-}
-print(json.dumps(matrix))
-PY
+          import json
+          import sys
+          
+          latest_version = sys.argv[1]
+          latest_java = sys.argv[2]
+          matrix = {
+              "include": [
+                  {"label": "paper-1.8.8", "server_version": "1.8.8", "java": "8"},
+                  {"label": "paper-latest", "server_version": latest_version, "java": latest_java},
+              ]
+          }
+          print(json.dumps(matrix))
+          PY
 )"
           echo "matrix=${matrix_json}" >> "$GITHUB_OUTPUT"
 
