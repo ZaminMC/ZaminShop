@@ -28,12 +28,19 @@ public final class YamlLoadAssistant {
          return Result.failure("could not read YAML file: " + exception.getMessage());
       }
 
-      return loadFromString(rawYaml);
+      List<String> warnings = new ArrayList<>();
+      String sanitizedYaml = sanitize(rawYaml == null ? "" : rawYaml, warnings);
+      persistSanitizedContent(file, rawYaml, sanitizedYaml);
+      return loadSanitizedString(sanitizedYaml, warnings);
    }
 
    public static Result loadFromString(String rawYaml) {
       List<String> warnings = new ArrayList<>();
       String sanitizedYaml = sanitize(rawYaml == null ? "" : rawYaml, warnings);
+      return loadSanitizedString(sanitizedYaml, warnings);
+   }
+
+   private static Result loadSanitizedString(String sanitizedYaml, List<String> warnings) {
       LoadAttempt initialAttempt = tryLoad(sanitizedYaml);
       if (initialAttempt.configuration != null) {
          return Result.success(initialAttempt.configuration, warnings);
@@ -55,7 +62,6 @@ public final class YamlLoadAssistant {
       String sanitizedYaml = yamlContent;
       if (sanitizedYaml.startsWith("\ufeff")) {
          sanitizedYaml = sanitizedYaml.substring(1);
-         warnings.add("removed an unexpected UTF-8 BOM marker before parsing.");
       }
 
       if (sanitizedYaml.indexOf('\t') >= 0) {
@@ -64,6 +70,17 @@ public final class YamlLoadAssistant {
       }
 
       return sanitizedYaml;
+   }
+
+   private static void persistSanitizedContent(File file, String originalYaml, String sanitizedYaml) {
+      if (file == null || originalYaml == null || sanitizedYaml == null || originalYaml.equals(sanitizedYaml)) {
+         return;
+      }
+
+      try {
+         Files.write(file.toPath(), sanitizedYaml.getBytes(StandardCharsets.UTF_8));
+      } catch (IOException ignored) {
+      }
    }
 
    private static LoadAttempt tryLoad(String yamlContent) {

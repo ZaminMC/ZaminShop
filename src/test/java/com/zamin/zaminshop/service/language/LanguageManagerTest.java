@@ -11,7 +11,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -82,6 +85,18 @@ class LanguageManagerTest {
       assertEquals("No access.", manager.getStringList("MSG.NOACCESS").get(0));
    }
 
+   @Test
+   void usesFallbackDuringReloadWithoutUnknownLocaleWarnings() throws Exception {
+      ZaminShopPlugin plugin = this.mockPlugin();
+      LanguageManager manager = new LanguageManager(plugin);
+      this.writeLanguage("unknown.yml", "LANGUAGE:\n  CODE: \"unknown\"\n  NAME: \"Unknown\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\n");
+
+      manager.reload("unknown");
+      manager.get("MSG.NUMBERFORMAT.SHORTSCALE.THOUSAND");
+
+      verify(plugin, never()).warning(contains("in unknown.yml. Falling back to en_US.yml."));
+   }
+
    private ZaminShopPlugin mockPlugin() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());
@@ -90,7 +105,7 @@ class LanguageManagerTest {
          String path = invocation.getArgument(0);
          String content;
          if ("lang/en_US.yml".equals(path)) {
-            content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\n  AUTHOR: \"Zamin\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\nMSG.ITEM.BOUGHT: \"Bought %item%.\"\nHELP.PLAYER:\n  - \"/shop :: Open shop\"\n";
+            content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\n  AUTHOR: \"Zamin\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\nMSG.ITEM.BOUGHT: \"Bought %item%.\"\nMSG.NUMBERFORMAT.SHORTSCALE.THOUSAND: \" Thousand\"\nHELP.PLAYER:\n  - \"/shop :: Open shop\"\n";
          } else {
             return null;
          }

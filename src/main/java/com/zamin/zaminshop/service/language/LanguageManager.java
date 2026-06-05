@@ -39,6 +39,7 @@ public class LanguageManager {
    private final File languageDirectory;
    private final Set<String> warnedMissingKeys = ConcurrentHashMap.newKeySet();
    private final Set<String> warnedPlaceholderIssues = ConcurrentHashMap.newKeySet();
+   private volatile String requestedLanguageCode = DEFAULT_LANGUAGE;
    private volatile Map<String, Language> languages = Collections.emptyMap();
    private volatile Language selectedLanguage;
    private volatile Language fallbackLanguage;
@@ -51,6 +52,7 @@ public class LanguageManager {
    public synchronized void reload(String selectedCode) {
       this.warnedMissingKeys.clear();
       this.warnedPlaceholderIssues.clear();
+      this.requestedLanguageCode = normalizeCode(selectedCode == null || selectedCode.trim().isEmpty() ? DEFAULT_LANGUAGE : selectedCode);
       this.ensureLanguageDirectory();
       this.migrateLegacyLangFile();
       this.copyBundledLanguages();
@@ -59,6 +61,11 @@ public class LanguageManager {
          fallback = this.createEnumFallbackLanguage();
          this.main.warning(Lang.WARN_LANGUAGE_DEFAULT_LOAD_FAILED.toString());
       }
+
+      // Install the fallback immediately so any lookups triggered during reload
+      // resolve consistently instead of reporting against an unknown locale.
+      this.fallbackLanguage = fallback;
+      this.selectedLanguage = fallback;
 
       Map<String, Language> loaded = new LinkedHashMap<>();
       File[] files = this.languageDirectory.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
@@ -77,7 +84,7 @@ public class LanguageManager {
       }
 
       loaded.putIfAbsent(fallback.getCode().toLowerCase(Locale.ROOT), fallback);
-      String normalizedSelected = normalizeCode(selectedCode == null || selectedCode.trim().isEmpty() ? DEFAULT_LANGUAGE : selectedCode);
+      String normalizedSelected = this.requestedLanguageCode;
       Language selected = loaded.get(normalizedSelected.toLowerCase(Locale.ROOT));
       if (selected == null) {
          this.main.warning(Lang.WARN_LANGUAGE_SELECTED_MISSING.format("%language%", selectedCode));
@@ -107,7 +114,9 @@ public class LanguageManager {
       Language fallback = this.fallbackLanguage;
       value = this.resolveStringValue(fallback, normalizedKey);
       if (value != null) {
-         this.warnMissingKeyOnce(normalizedKey, selected);
+         if (this.shouldWarnForFallbackMiss(selected)) {
+            this.warnMissingKeyOnce(normalizedKey, selected);
+         }
          return value;
       }
 
@@ -159,7 +168,9 @@ public class LanguageManager {
       Language fallback = this.fallbackLanguage;
       value = this.resolveFlexibleLines(fallback, normalizedKey);
       if (value != null) {
-         this.warnMissingKeyOnce(normalizedKey, selected);
+         if (this.shouldWarnForFallbackMiss(selected)) {
+            this.warnMissingKeyOnce(normalizedKey, selected);
+         }
          return value;
       }
 
@@ -410,11 +421,15 @@ public class LanguageManager {
    }
 
    private void warnMissingKeyOnce(String key, Language selected) {
-      String code = selected == null ? "unknown" : selected.getCode();
+      String code = selected == null ? this.requestedLanguageCode : selected.getCode();
       String warningKey = code + ":" + key;
       if (this.warnedMissingKeys.add(warningKey)) {
          this.main.warning("Warning: missing translation key '" + key + "' in " + code + ".yml. Falling back to " + DEFAULT_LANGUAGE + ".yml.");
       }
+   }
+
+   private boolean shouldWarnForFallbackMiss(Language selected) {
+      return selected == null || DEFAULT_LANGUAGE.equalsIgnoreCase(selected.getCode());
    }
 
    private String resolveStringValue(Language language, String key) {
