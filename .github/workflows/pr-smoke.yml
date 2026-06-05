@@ -1,8 +1,9 @@
 name: PR Smoke
 
-on:
-  pull_request:
-  push:
+"on":
+  workflow_dispatch: {}
+  pull_request: {}
+  push: {}
 
 jobs:
   prepare:

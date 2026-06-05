@@ -1,7 +1,7 @@
 name: Compatibility Matrix
 
-on:
-  workflow_dispatch:
+"on":
+  workflow_dispatch: {}
   schedule:
     - cron: '0 2 * * *'
 
