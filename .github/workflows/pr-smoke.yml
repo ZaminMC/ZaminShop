@@ -16,27 +16,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          while IFS='=' read -r key value; do
-            case "$key" in
-              paper_version) latest_version="$value" ;;
-              paper_java_version) latest_java="$value" ;;
-            esac
-          done < <(bash scripts/ci/resolve-paper-build.sh latest)
-          matrix_json="$(python3 - "$latest_version" "$latest_java" <<'PY'
-          import json
-          import sys
-          
-          latest_version = sys.argv[1]
-          latest_java = sys.argv[2]
-          matrix = {
-              "include": [
-                  {"label": "paper-1.8.8", "server_version": "1.8.8", "java": "8"},
-                  {"label": "paper-latest", "server_version": latest_version, "java": latest_java},
-              ]
-          }
-          print(json.dumps(matrix))
-          PY
-)"
+          matrix_json="$(bash scripts/ci/build-paper-matrix.sh smoke)"
           echo "matrix=${matrix_json}" >> "$GITHUB_OUTPUT"
 
   build:
