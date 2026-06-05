@@ -22,7 +22,8 @@ fi
 declare -A PAPER_INFO
 while IFS='=' read -r key value; do
   PAPER_INFO["${key}"]="${value}"
-done < <("${SCRIPT_DIR}/resolve-paper-build.sh" "${REQUESTED_VERSION}")
+# Use an explicit bash invocation so CI does not depend on executable bits being preserved by git on Windows.
+done < <(bash "${SCRIPT_DIR}/resolve-paper-build.sh" "${REQUESTED_VERSION}")
 
 SERVER_VERSION="${PAPER_INFO[paper_version]}"
 SERVER_LABEL="paper-${SERVER_VERSION}"
