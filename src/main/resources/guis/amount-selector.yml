@@ -1,100 +1,128 @@
-menu_title: "&8Amount Selector"
-size: 54
+menu_title: "%zaminshop_current_category% ➜ %zaminshop_current_item%"
+size: 36
 
 items:
   filler:
     type: CUSTOM
-    material: BLACK_STAINED_GLASS_PANE
+    material: GRAY_STAINED_GLASS_PANE
     slots:
-      - 0-53
-    display-name: " "
-    priority: 999
+      - 0-8
+      - 12
+      - 14
+      - 18-28
+      - 30
+      - 32
+      - 34-35
+    display_name: "&f"
 
   selected-item:
     type: SHOP_ITEM
-    slot: 22
-    priority: 1
+    slot: 13
+    
+  fill_empty_remove:
+    type: CUSTOM
+    material: RED_STAINED_GLASS_PANE
+    slots:
+      - 9-11
+    display-name: "&r"
+    priority: 100
+    
+  fill_empty_add:
+    type: CUSTOM
+    material: LIME_STAINED_GLASS_PANE
+    slots:
+      - 15-17
+    display-name: "&r"
+    priority: 100
 
   set1:
     type: CUSTOM
     material: RED_STAINED_GLASS_PANE
     amount: 1
-    slot: 18
-    display-name: "&c&lSet to 1"
+    slot: 9
+    display_name: "&c&lSet to 1"
+    priority: 1
 
   remove10:
     type: CUSTOM
     material: RED_STAINED_GLASS_PANE
     amount: 10
-    slot: 19
-    display-name: "&c&lRemove 10"
+    slot: 10
+    display_name: "&c&lRemove 10"
+    priority: 1
 
   remove1:
     type: CUSTOM
     material: RED_STAINED_GLASS_PANE
     amount: 1
-    slot: 20
-    display-name: "&c&lRemove 1"
+    slot: 11
+    display_name: "&c&lRemove 1"
+    priority: 1
 
   add1:
     type: CUSTOM
     material: LIME_STAINED_GLASS_PANE
     amount: 1
-    slot: 24
-    display-name: "&a&lAdd 1"
+    slot: 15
+    display_name: "&a&lAdd 1"
+    priority: 1
+    
 
   add10:
     type: CUSTOM
     material: LIME_STAINED_GLASS_PANE
     amount: 10
-    slot: 25
-    display-name: "&a&lAdd 10"
+    slot: 16
+    display_name: "&a&lAdd 10"
+    priority: 1
 
   set16:
     type: CUSTOM
     material: LIME_STAINED_GLASS_PANE
     amount: 16
-    slot: 26
-    display-name: "&a&lSet to 16"
+    slot: 17
+    display_name: "&a&lSet to 16"
+    priority: 1
 
   set64:
     type: CUSTOM
     material: LIME_STAINED_GLASS_PANE
     amount: 64
-    slot: 27
-    display-name: "&a&lSet to 64"
+    slot: 17
+    display_name: "&a&lSet to 64"
+    priority: 1
 
   confirm:
     type: CUSTOM
     material: GREEN_STAINED_GLASS
     amount: 1
-    slot: 39
-    display-name: "&a&lConfirm"
+    slot: 33
+    display_name: "&a&lConfirm"
 
   sellAll:
     type: CUSTOM
-    material: GREEN_STAINED_GLASS
-    amount: 1
-    slot: 40
-    display-name: "&a&lSell all"
+    material: GOLD_INGOT
+    slot: 22
+    display_name: "&e&lSell Inventory"
+    priority: 1
 
   cancel:
     type: CUSTOM
     material: RED_STAINED_GLASS
     amount: 1
-    slot: 41
-    display-name: "&c&lCancel"
+    slot: 29
+    display_name: "&c&lCancel"
 
   buyMore:
     type: CUSTOM
     material: CHEST
     amount: 1
-    slot: 35
-    display-name: "&a&lBuy more"
+    slot: 31
+    display_name: "&e&lBuy more"
 
   sellMore:
     type: CUSTOM
     material: CHEST
     amount: 1
-    slot: 49
-    display-name: "&a&lSell more"
+    slot: 31
+    display_name: "&c&lSell more"

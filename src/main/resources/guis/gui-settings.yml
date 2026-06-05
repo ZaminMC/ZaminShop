@@ -3,8 +3,6 @@
 # Global GUI toggles
 enableBuyGUI: true
 enableSellGUI: true
-enableBulkBuyGUI: true
-enableBulkSellGUI: true
 enableSellAll: true
 enableSellGUISellAll: true
 returnToShop: true
@@ -12,9 +10,9 @@ quickBuySell: false
 
 # Price visibility and placeholders
 hideBuyPriceForUnbuyable: true
-buyPriceForUnsellablePlaceholder: "-"
+buyPriceForUnsellablePlaceholder: "&cN/A"
 hideSellPriceForUnsellable: true
-sellPriceForUnsellablePlaceholder: "-"
+sellPriceForUnsellablePlaceholder: "&cN/A"
 
 # Click behavior
 clickActions:
@@ -26,26 +24,40 @@ clickActions:
 # Item lore formats
 shopItemLoreFormat:
   item:
-    - "&7Buy price: &c%buy%"
-    - "&7Sell price: &a%sell%"
+    - "&r"
+    - "&r   &e▪ &fBuy Price: &e%buy%   &r"
+    - "&r   &c▪ &fSell Price: &e%sell%   &r"
+    - "&r"
 
   itemBuyGUI:
-    - "&7Buy price: &c%buy%"
+    - "&r"
+    - "&r   &e▪ &fBuy Price: &e%buy%   &r"
+    - "&r"
 
   itemSellGUI:
-    - "&7Sell price: &a%sell%"
+    - "&r"
+    - "&r   &c▪ &fSell Price: &e%sell%   &r"
+    - "&r"
 
   itemSellGUISellAll:
-    - "&7Sell all for: &a%sell%"
+    - "&r"
+    - "&r   &c▪ &fSell Price: &e%sell%   &r"
+    - "&r"
 
   permission:
-    - "&7Buy price: &c%buy%"
+    - "&r"
+    - "&r   &e▪ &fBuy Price: &e%buy%   &r"
+    - "&r"
 
   enchantment:
-    - "&7Buy price: &c%buy%"
+    - "&r"
+    - "&r   &e▪ &fBuy Price: &e%buy%   &r"
+    - "&r"
 
   command:
-    - "&7Buy price: &c%buy%"
+    - "&r"
+    - "&r   &e▪ &fBuy Price: &e%buy%   &r"
+    - "&r"
 
 # Item stack-size caps
 itemStackSizeCappedAt:
@@ -108,7 +120,7 @@ buttons:
 # Sell GUI
 sellGui:
   enabled: true
-  permission: "zaminshop.sellgui"
+  permission: "zaminshop.player.sellgui"
   sellOnClose: true
   returnInvalidItemsOnClose: true
   allowShiftClick: true
@@ -143,7 +155,5 @@ sellGui:
     disabled: "&cThe sell GUI is disabled."
     invalidItem: "&cYou cannot sell this item here."
     sold: "&aSold &f%amount%x &aitems for &6%money%&a."
-    soldLines:
-      - "&8• &f%amount%x &7%item% &8→ &a%money%"
     noItemsSold: "&cNo sellable items were found."
     inventoryFullReturned: "&eSome items were returned because they could not be sold."

@@ -1,0 +1,149 @@
+menu_title: "ZaminShop ➜ %zaminshop_current_category%"
+rows: 5
+
+pagination:
+  shop-item-slots:
+    - 10-16
+    - 19-25
+    - 28-34
+    - 37-43
+
+items:
+  filler:
+    type: CUSTOM
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-54
+    display-name: "&r"
+    priority: 100
+    
+  DISPENSER:
+    type: SHOP_ITEM
+    material: DISPENSER
+    buy-price: 220
+    
+  STICKY_PISTON:
+    type: SHOP_ITEM
+    material: STICKY_PISTON
+    buy-price: 450
+    
+  PISTON:
+    type: SHOP_ITEM
+    material: PISTON
+    buy-price: 300
+    
+  REDSTONE_TORCH:
+    type: SHOP_ITEM
+    material: REDSTONE_TORCH
+    buy-price: 10
+    
+  LEVER:
+    type: SHOP_ITEM
+    material: LEVER
+    buy-price: 10
+    
+  STONE_PRESSURE_PLATE:
+    type: SHOP_ITEM
+    material: STONE_PRESSURE_PLATE
+    buy-price: 10
+    
+  OAK_PRESSURE_PLATE:
+    type: SHOP_ITEM
+    material: OAK_PRESSURE_PLATE
+    buy-price: 10
+    
+  STONE_BUTTON:
+    type: SHOP_ITEM
+    material: STONE_BUTTON
+    buy-price: 7
+    
+  OAK_TRAPDOOR:
+    type: SHOP_ITEM
+    material: OAK_TRAPDOOR
+    buy-price: 10
+    
+  TRAPPED_CHEST:
+    type: SHOP_ITEM
+    material: TRAPPED_CHEST
+    buy-price: 350
+    
+  REDSTONE_LAMP:
+    type: SHOP_ITEM
+    material: REDSTONE_LAMP
+    buy-price: 100
+    
+  TRIPWIRE_HOOK:
+    type: SHOP_ITEM
+    material: TRIPWIRE_HOOK
+    buy-price: 25
+    
+  OAK_BUTTON:
+    type: SHOP_ITEM
+    material: OAK_BUTTON
+    buy-price: 7
+    
+  REPEATER:
+    type: SHOP_ITEM
+    material: REPEATER
+    buy-price: 250
+    
+  COMPARATOR:
+    type: SHOP_ITEM
+    material: COMPARATOR
+    buy-price: 500
+    
+  REDSTONE_BLOCK:
+    type: SHOP_ITEM
+    material: REDSTONE_BLOCK
+    buy-price: 1800
+    sell-price: 28.35
+    
+  HOPPER:
+    type: SHOP_ITEM
+    material: HOPPER
+    buy-price: 15000
+    
+  DROPPER:
+    type: SHOP_ITEM
+    material: DROPPER
+    buy-price: 150 
+    
+  IRON_TRAPDOOR:
+    type: SHOP_ITEM
+    material: IRON_TRAPDOOR
+    buy-price: 80
+    
+  REDSTONE:
+    type: SHOP_ITEM
+    material: REDSTONE
+    buy-price: 200
+    sell-price: 3.15
+    
+  previous-page:
+    type: PREVIOUS_PAGE
+    material: ARROW
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    slot: 39
+    left_click_actions:
+      - "[previous_page]"
+    priority: 50
+    
+  back:
+    type: BACK
+    material: BARRIER
+    display-name: "&cBack"
+    slot: 40
+    left_click_actions:
+      - "[back]"
+    priority: 50
+    
+  next-page:
+    type: NEXT_PAGE
+    material: ARROW
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    slot: 41
+    left_click_actions:
+      - "[next_page]"
+    priority: 50

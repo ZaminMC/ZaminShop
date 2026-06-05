@@ -1,97 +1,323 @@
-menu_title: "%zaminshop_shop_miscellaneous_title%"
-rows: 5
+menu_title: "ZaminShop ➜ %zaminshop_current_category%"
+rows: 6
 
 pagination:
   shop-item-slots:
     - 10-16
     - 19-25
     - 28-34
-    - 37-43
 
 items:
   filler:
     type: CUSTOM
-    material: BLACK_STAINED_GLASS_PANE
+    material: GRAY_STAINED_GLASS_PANE
     slots:
-      - 0-44
+      - 0-53
     display-name: " "
-    priority: 999
-  bucket:
+    priority: 100
+    
+
+  ENCHANTING_TABLE:
+    type: SHOP_ITEM
+    material: ENCHANTING_TABLE
+    buy-price: 7000
+    
+  BEACON:
+    type: SHOP_ITEM
+    material: BEACON
+    buy-price: 500000
+    
+  BUCKET:
     type: SHOP_ITEM
     material: BUCKET
-    amount: 1
-    quantity: 1
-    buy-price: 100
-    sell-price: 10
-    slot: 10
-  water_bucket:
+    buy-price: 1000
+    
+  WATER_BUCKET:
     type: SHOP_ITEM
     material: WATER_BUCKET
-    amount: 1
-    quantity: 1
-    buy-price: 200
-    sell-price: 20
-    slot: 11
-  lava_bucket:
+    buy-price: 1250
+    
+  LAVA_BUCKET:
     type: SHOP_ITEM
     material: LAVA_BUCKET
-    amount: 1
-    quantity: 1
-    buy-price: 200
-    sell-price: 20
-    slot: 12
-  cauldron:
+    buy-price: 2000
+    
+  MILK_BUCKET:
     type: SHOP_ITEM
-    material: CAULDRON
-    amount: 1
-    quantity: 1
-    buy-price: 300
-    sell-price: 30
-    slot: 13
-  brewing_stand:
+    material: MILK_BUCKET
+    buy-price: 500
+    
+  ARMOR_STAND:
     type: SHOP_ITEM
-    material: BREWING_STAND
-    amount: 1
-    quantity: 1
-    buy-price: 1000
-    slot: 14
-  red_bed:
+    material: ARMOR_STAND
+    buy-price: 2500
+    
+  NOTE_BLOCK:
     type: SHOP_ITEM
-    material: RED_BED
-    amount: 1
-    quantity: 1
-    buy-price: 80
-    sell-price: 15
-    slot: 15
-  name_tag:
-    type: SHOP_ITEM
-    material: NAME_TAG
-    amount: 1
-    quantity: 1
+    material: NOTE_BLOCK
     buy-price: 100
-    sell-price: 10
-    slot: 16
-  lead:
+    
+  JUKEBOX:
+    type: SHOP_ITEM
+    material: JUKEBOX
+    buy-price: 200
+    
+  LEAD:
     type: SHOP_ITEM
     material: LEAD
-    amount: 1
-    quantity: 1
-    buy-price: 20
-    sell-price: 2
-    slot: 21
-  saddle:
+    buy-price: 150
+    
+  SADDLE:
     type: SHOP_ITEM
     material: SADDLE
-    amount: 1
-    quantity: 1
-    buy-price: 200
-    sell-price: 50
-    slot: 22
+    buy-price: 10000
+    
+  IRON_HORSE_ARMOR:
+    type: SHOP_ITEM
+    material: IRON_HORSE_ARMOR
+    buy-price: 2000
+    
+  GOLDEN_HORSE_ARMOR:
+    type: SHOP_ITEM
+    material: GOLDEN_HORSE_ARMOR
+    buy-price: 3000
+    
+  DIAMOND_HORSE_ARMOR:
+    type: SHOP_ITEM
+    material: DIAMOND_HORSE_ARMOR
+    buy-price: 50000
+    
+  SPONGE:
+    type: SHOP_ITEM
+    material: SPONGE
+    buy-price: 4000
+    sell-price: 400
+    
+  ENDER_CHEST:
+    type: SHOP_ITEM
+    material: ENDER_CHEST
+    buy-price: 25000
+    
+  CHEST:
+    type: SHOP_ITEM
+    material: CHEST
+    buy-price: 30
+    
+  TRAPPED_CHEST:
+    type: SHOP_ITEM
+    material: TRAPPED_CHEST
+    buy-price: 45
+    
+  BOOKSHELF:
+    type: SHOP_ITEM
+    material: BOOKSHELF
+    buy-price: 100
+    
+  ANVIL:
+    type: SHOP_ITEM
+    material: ANVIL
+    buy-price: 2000
+    
+  FISHING_ROD:
+    type: SHOP_ITEM
+    material: FISHING_ROD
+    buy-price: 2000
+    
+  OAK_FENCE:
+    type: SHOP_ITEM
+    material: OAK_FENCE
+    buy-price: 500
+    
+  IRON_BARS:
+    type: SHOP_ITEM
+    material: IRON_BARS
+    buy-price: 750
+    
+  GLASS_PANE:
+    type: SHOP_ITEM
+    material: GLASS_PANE
+    buy-price: 300
+    
+  NETHER_BRICK_FENCE:
+    type: SHOP_ITEM
+    material: NETHER_BRICK_FENCE
+    buy-price: 150
+    
+  DANDELION:
+    type: SHOP_ITEM
+    material: DANDELION
+    buy-price: 25
+    
+  POPPY:
+    type: SHOP_ITEM
+    material: POPPY
+    buy-price: 25
+    
+  BLUE_ORCHID:
+    type: SHOP_ITEM
+    material: BLUE_ORCHID
+    buy-price: 25
+    
+  ALLIUM:
+    type: SHOP_ITEM
+    material: ALLIUM
+    buy-price: 25
+    
+  AZURE_BLUET:
+    type: SHOP_ITEM
+    material: AZURE_BLUET
+    buy-price: 25
+    
+  RED_TULIP:
+    type: SHOP_ITEM
+    material: RED_TULIP
+    buy-price: 25
+    
+  ORANGE_TULIP:
+    type: SHOP_ITEM
+    material: ORANGE_TULIP
+    buy-price: 25
+    
+  WHITE_TULIP:
+    type: SHOP_ITEM
+    material: WHITE_TULIP
+    buy-price: 25
+    
+  PINK_TULIP:
+    type: SHOP_ITEM
+    material: PINK_TULIP
+    buy-price: 25
+    
+  OXEYE_DAISY:
+    type: SHOP_ITEM
+    material: OXEYE_DAISY
+    buy-price: 25
+    
+  COBWEB:
+    type: SHOP_ITEM
+    material: COBWEB
+    buy-price: 120
+    
+  FERN:
+    type: SHOP_ITEM
+    material: FERN
+    buy-price: 20
+    
+  DEAD_BUSH:
+    type: SHOP_ITEM
+    material: DEAD_BUSH
+    buy-price: 25
+    
+  SUNFLOWER:
+    type: SHOP_ITEM
+    material: SUNFLOWER
+    buy-price: 35
+    
+  BRICKS:
+    type: SHOP_ITEM
+    material: BRICKS
+    buy-price: 50
+    
+  LILY_PAD:
+    type: SHOP_ITEM
+    material: LILY_PAD
+    buy-price: 50
+    
+  TALL_GRASS:
+    type: SHOP_ITEM
+    material: TALL_GRASS
+    buy-price: 50
+    
+  ITEM_FRAME:
+    type: SHOP_ITEM
+    material: ITEM_FRAME
+    buy-price: 500
+    
+  PAINTING:
+    type: SHOP_ITEM
+    material: PAINTING
+    buy-price: 1000
+    
+  MUSIC_DISC_13:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_13
+    buy-price: 25000
+    
+  MUSIC_DISC_CAT:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_CAT
+    buy-price: 25000
+    
+  MUSIC_DISC_BLOCKS:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_BLOCKS
+    buy-price: 25000
+    
+  MUSIC_DISC_CHIRP:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_CHIRP
+    buy-price: 25000
+    
+  MUSIC_DISC_FAR:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_FAR
+    buy-price: 25000
+    
+  MUSIC_DISC_MALL:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_MALL
+    buy-price: 25000
+    
+  MUSIC_DISC_MELLOHI:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_MELLOHI
+    buy-price: 25000
+    
+  MUSIC_DISC_STAL:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_STAL
+    buy-price: 25000
+    
+  MUSIC_DISC_STRAD:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_STRAD
+    buy-price: 25000
+    
+  MUSIC_DISC_WARD:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_WARD
+    buy-price: 25000
+    
+  MUSIC_DISC_WAIT:
+    type: SHOP_ITEM
+    material: MUSIC_DISC_WAIT
+    buy-price: 25000
+
+  previous-page:
+    type: PREVIOUS_PAGE
+    material: ARROW
+    slot: 48
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    left_click_actions:
+      - "[previous_page]"
+    priority: 50
+    
   back:
     type: BACK
     material: BARRIER
-    slot: 40
+    slot: 49
     display-name: "&cBack"
     left_click_actions:
       - "[back]"
+    priority: 50
+    
+  next-page:
+    type: NEXT_PAGE
+    material: ARROW
+    slot: 50
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    left_click_actions:
+      - "[next_page]"
     priority: 50

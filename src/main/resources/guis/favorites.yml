@@ -194,7 +194,7 @@ items:
     
   information:
     type: CUSTOM
-    material: OAK_SIGN
+    material: SIGN
     slot: 41
     display-name: "&e&lWhat is this Menu?"
 
