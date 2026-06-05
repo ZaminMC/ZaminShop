@@ -64,7 +64,7 @@ jobs:
       - name: Build release jar
         run: mvn -q -DskipTests clean package
       - name: Upload plugin jar
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ZaminShop-${{ github.sha }}
           path: |
