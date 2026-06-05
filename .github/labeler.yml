@@ -1,0 +1,23 @@
+documentation:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "**/*.md"
+          - ".github/ISSUE_TEMPLATE/**"
+          - ".github/pull_request_template.md"
+
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "src/test/**"
+
+ci:
+  - changed-files:
+      - any-glob-to-any-file:
+          - ".github/workflows/**"
+          - "scripts/ci/**"
+
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "pom.xml"
+          - ".github/dependabot.yml"

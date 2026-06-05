@@ -1,0 +1,31 @@
+name: Question
+description: Ask for guidance about using or configuring ZaminShop.
+title: "[Question]: "
+labels:
+  - question
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions are welcome. Please explain what you are trying to achieve and what you have already checked.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      placeholder: I want one shop pack command to open a specific category directly...
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What have you already tried?
+      placeholder: I checked the config, commands, and current docs...
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant config or commands
+      render: yaml
+    validations:
+      required: false

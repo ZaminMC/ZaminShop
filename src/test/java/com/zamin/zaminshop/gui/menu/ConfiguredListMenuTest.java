@@ -106,7 +106,7 @@ class ConfiguredListMenuTest {
    }
 
    private YamlConfiguration loadBundledGui(String path) {
-      InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(path);
+      InputStream stream = ConfiguredListMenuTest.class.getClassLoader().getResourceAsStream(path);
       assertNotNull(stream, path + " must be bundled");
       return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
    }

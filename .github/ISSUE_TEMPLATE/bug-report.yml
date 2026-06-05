@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a reproducible problem in ZaminShop.
+title: "[Bug]: "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting this. Please fill in every section so the issue can be reproduced and fixed quickly.
+  - type: input
+    id: summary
+    attributes:
+      label: Summary
+      description: Short description of the problem.
+      placeholder: Selling through the sell GUI pays the wrong price for lapis.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps needed to reproduce the issue.
+      placeholder: |
+        1. Open the survival shop
+        2. Buy lapis from category A
+        3. Sell lapis in category B
+        4. Observe the wrong price
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: The sell GUI should use the configured sell price from the matching shop item.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      placeholder: The item appears as ink sac and pays the wrong price.
+    validations:
+      required: true
+  - type: input
+    id: zaminshop-version
+    attributes:
+      label: ZaminShop version
+      placeholder: 1.14.6
+    validations:
+      required: true
+  - type: input
+    id: server-version
+    attributes:
+      label: Server software and version
+      placeholder: Paper 1.8.8 / Paper 1.21.1
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs or stack traces
+      description: Paste the relevant console output, startup warnings, or stack traces.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Relevant config or shop snippet
+      description: Include only the config needed to reproduce the problem.
+      render: yaml
+    validations:
+      required: false

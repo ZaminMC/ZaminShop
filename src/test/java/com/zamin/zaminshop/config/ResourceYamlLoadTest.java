@@ -41,7 +41,7 @@ class ResourceYamlLoadTest {
 
       for(String resource : resources) {
          assertDoesNotThrow(() -> {
-            InputStream input = Thread.currentThread().getContextClassLoader().getResourceAsStream(resource);
+            InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream(resource);
             assertNotNull(input, resource + " is missing");
             YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
          }, resource + " must be valid YAML");
@@ -50,7 +50,7 @@ class ResourceYamlLoadTest {
 
    @Test
    void bundledSellGuiUsesUnifiedMenuKeys() {
-      InputStream input = Thread.currentThread().getContextClassLoader().getResourceAsStream("guis/sell.yml");
+      InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream("guis/sell.yml");
       assertNotNull(input, "guis/sell.yml is missing");
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
 
@@ -74,7 +74,7 @@ class ResourceYamlLoadTest {
       );
 
       for(String shop : shops) {
-         InputStream input = Thread.currentThread().getContextClassLoader().getResourceAsStream("shops/" + shop + ".yml");
+         InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream("shops/" + shop + ".yml");
          assertNotNull(input, "shops/" + shop + ".yml is missing");
          YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
 

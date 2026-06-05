@@ -56,7 +56,7 @@ class DeluxeStyleMenuCompatibilityTest {
    }
 
    private YamlConfiguration load(String path) {
-      InputStream stream = Thread.currentThread().getContextClassLoader().getResourceAsStream(path);
+      InputStream stream = DeluxeStyleMenuCompatibilityTest.class.getClassLoader().getResourceAsStream(path);
       assertNotNull(stream, path + " must be bundled");
       return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
    }
