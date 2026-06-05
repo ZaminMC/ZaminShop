@@ -20,7 +20,7 @@ jobs:
       # Only allow Dependabot patch and minor updates to enter the auto-merge queue, and only after the normal branch protections succeed.
       - name: Read Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Enable auto-merge for safe updates
