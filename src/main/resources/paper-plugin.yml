@@ -5,5 +5,13 @@ api-version: '26.1.2'
 description: Modern multi-version shop plugin for configurable server economies.
 website: https://github.com/ZaminMC/ZaminShop
 folia-supported: true
-softdepend:
-  - PlaceholderAPI
+dependencies:
+  server:
+    Vault:
+      load: BEFORE
+      required: false
+      join-classpath: true
+    PlaceholderAPI:
+      load: BEFORE
+      required: false
+      join-classpath: true

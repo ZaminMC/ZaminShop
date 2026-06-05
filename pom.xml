@@ -5,7 +5,7 @@
 
     <groupId>com.zamin</groupId>
     <artifactId>ZaminShop</artifactId>
-    <version>1.14.6</version>
+    <version>1.14.7</version>
     <name>ZaminShop</name>
     <description>Modernized multi-version shop plugin rebuilt from a recovered legacy codebase.</description>
     <url>https://github.com/ZaminMC/ZaminShop</url>
@@ -159,7 +159,7 @@
         <dependency>
             <groupId>com.github.MilkBowl</groupId>
             <artifactId>VaultAPI</artifactId>
-            <version>1.7</version>
+            <version>1.7.1</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
