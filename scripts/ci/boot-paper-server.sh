@@ -9,7 +9,8 @@ fi
 REQUESTED_VERSION="$1"
 PLUGIN_JAR="$2"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-WORK_ROOT="${WORK_ROOT:-${RUNNER_TEMP:-$(pwd)}/zaminshop-paper-ci}"
+TEMP_ROOT="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
+WORK_ROOT="${WORK_ROOT:-${TEMP_ROOT}/zaminshop-paper-ci}"
 LOG_ROOT="${LOG_ROOT:-${WORK_ROOT}/logs}"
 BOOT_TIMEOUT_SECONDS="${BOOT_TIMEOUT_SECONDS:-240}"
 USER_AGENT="${PAPER_USER_AGENT:-ZaminShop-CI/1.0 (https://github.com/ZaminMC/ZaminShop)}"
@@ -46,7 +47,8 @@ fi
 
 (
   cd "${SERVER_DIR}"
-  "${JAVA_CMD}" -Xms512M -Xmx1024M -Dcom.mojang.eula.agree=true -jar "${SERVER_JAR}" --nogui
+  # Older Paper/Spigot jars such as 1.8.8 reject `--nogui`, while `nogui` works across the supported range.
+  "${JAVA_CMD}" -Xms512M -Xmx1024M -Dcom.mojang.eula.agree=true -jar "${SERVER_JAR}" nogui
 ) > "${LOG_FILE}" 2>&1 &
 SERVER_PID=$!
 
