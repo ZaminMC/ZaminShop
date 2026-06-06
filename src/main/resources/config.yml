@@ -120,7 +120,11 @@ suspicious-transactions:
     block-duration-seconds: 30
 search:
   enabled: true
-  fuzzy: true
+  # EXACT  = only exact item names
+  # SIMPLE = exact + contains
+  # FUZZY  = typo tolerant
+  # SMART  = exact + aliases + contains + fuzzy + ranking
+  mode: SMART
   max-results: 45
   search-on-unknown-shop-command: false
 recent-menu:

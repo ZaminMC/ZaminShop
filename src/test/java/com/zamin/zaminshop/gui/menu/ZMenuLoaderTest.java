@@ -200,6 +200,22 @@ class ZMenuLoaderTest {
    }
 
    @Test
+   void parsesDynamicMenuSizeFlag() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Search'\n" +
+            "size: dynamic\n" +
+            "items:\n" +
+            "  result:\n" +
+            "    type: SEARCH_ITEM\n" +
+            "    display-name: '&eResult'\n"));
+
+      ZMenuDefinition definition = this.loader.load("search", yaml);
+
+      assertTrue(definition.isDynamicSize());
+      assertEquals(54, definition.getSize());
+   }
+
+   @Test
    void preservesShiftClickJumpMetadataForPaginationButtons() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
          "menu_title: '&8Paged'\n" +

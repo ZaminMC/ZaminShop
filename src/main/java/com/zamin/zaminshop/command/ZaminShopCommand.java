@@ -68,6 +68,10 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return true;
       }
 
+      if (this.tryHandleMenuRootCommand(sender, label, args)) {
+         return true;
+      }
+
       if (this.tryOpenShopCommand(sender, label, args)) {
          return true;
       }
@@ -326,6 +330,29 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
 
       String menuId = this.main.getMenuRegistry().findMenuByCommand(label, args);
       return menuId != null && !menuId.isEmpty() && this.openMenuTarget((Player)sender, menuId);
+   }
+
+   private boolean tryHandleMenuRootCommand(CommandSender sender, String label, String[] args) {
+      if (!(sender instanceof Player) || this.main.getMenuRegistry() == null) {
+         return false;
+      }
+
+      String menuId = this.main.getMenuRegistry().findMenuByRootCommand(label);
+      if (menuId == null || menuId.isEmpty()) {
+         return false;
+      }
+
+      Player player = (Player)sender;
+      if ("search".equalsIgnoreCase(menuId)) {
+         if (args.length == 0) {
+            this.main.getShopManager().openConfiguredMenu(player, menuId, null);
+         } else {
+            this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, null, null);
+         }
+         return true;
+      }
+
+      return args.length == 0 && this.openMenuTarget(player, menuId);
    }
 
    private boolean tryOpenShopCommand(CommandSender sender, String label, String[] args) {

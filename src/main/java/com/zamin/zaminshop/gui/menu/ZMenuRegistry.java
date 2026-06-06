@@ -208,6 +208,10 @@ public class ZMenuRegistry {
       return this.openCommands.get(String.join(" ", parts));
    }
 
+   public String findMenuByRootCommand(String label) {
+      return this.openCommands.get(normalizeCommand(label));
+   }
+
    public Map<String, ZMenuDefinition> getMenus() {
       return this.menus;
    }

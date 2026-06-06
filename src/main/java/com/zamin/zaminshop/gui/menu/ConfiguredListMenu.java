@@ -124,8 +124,8 @@ public class ConfiguredListMenu {
    }
 
    public Inventory render(Player player, MenuSession session, List<Entry> entries) {
-      int size = normalizeSize(this.definition.getSize());
       MenuPageState pageState = this.resolvePageState(session, entries);
+      int size = this.resolveInventorySize(player, session, entries.isEmpty(), pageState);
       String rawTitle = PlaceholderUtils.apply(player, firstNonBlank(this.definition.getTitle(), this.kind == Kind.RECENT ? "&8Recent Items" : this.kind == Kind.SEARCH ? "&8Search Results" : "&8Favorite Items"), this.createMenuPlaceholders(player, session, entries.size(), pageState));
       String title = (new InventoryTitleResolver((new ServerCapabilityDetector()).detect())).resolve(rawTitle);
       Inventory inventory = this.kind == Kind.RECENT ? (new RecentTransactionsInventoryHolder(size, ChatUtils.fixColors(title))).getInventory() : this.kind == Kind.SEARCH ? (new SearchResultsInventoryHolder(size, ChatUtils.fixColors(title))).getInventory() : (new FavoritesInventoryHolder(size, ChatUtils.fixColors(title))).getInventory();
@@ -136,6 +136,49 @@ public class ConfiguredListMenu {
       this.renderConfiguredItems(player, session, inventory, entries.isEmpty(), sortMode, entries.size(), pageState);
       this.renderDynamicItems(player, session, inventory, entries, sortMode, pageState);
       return inventory;
+   }
+
+   private int resolveInventorySize(Player player, MenuSession session, boolean empty, MenuPageState pageState) {
+      if (!this.definition.isDynamicSize()) {
+         return normalizeSize(this.definition.getSize());
+      }
+
+      int highestSlot = 8;
+      Map<String, String> placeholders = this.createMenuPlaceholders(player, session, pageState.getEnd(), pageState);
+      for(ZMenuItemDefinition item : this.definition.getItems().values()) {
+         if (!item.isVisibleOnPage(pageState.getPage() + 1)) {
+            continue;
+         }
+
+         String type = item.getType().toUpperCase(Locale.ROOT);
+         if (isDynamicType(type)) {
+            continue;
+         }
+
+         if (!empty && item.isShowWhenEmpty()) {
+            continue;
+         }
+
+         if (!this.requirementEvaluator.test(player, item.getViewRequirement(), this.placeholderContextBuilder.createContext(player, session, null, null, placeholders))) {
+            continue;
+         }
+
+         if (!this.shouldRenderPageControl(type, item, pageState)) {
+            continue;
+         }
+
+         for(int slot : item.getSlots()) {
+            highestSlot = Math.max(highestSlot, slot);
+         }
+      }
+
+      for(int slot : pageState.getSlots()) {
+         highestSlot = Math.max(highestSlot, slot);
+      }
+
+      // Dynamic list menus stay aligned to full inventory rows while still
+      // shrinking when only a compact slot layout is needed.
+      return normalizeSize(highestSlot + 1);
    }
 
    private void renderConfiguredItems(Player player, MenuSession session, Inventory inventory, boolean empty, String sortMode, int resultCount, MenuPageState pageState) {

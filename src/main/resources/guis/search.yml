@@ -1,12 +1,13 @@
 menu_title: "&8ZaminShop ➔ Search: %query%"
-size: 54
+size: dynamic
+open_command: search
+register_command: true
 
 pagination:
   search-item-slots:
     single-page:
-      - 10-16
-      - 19-25
-      - 28-34
+      - 9-17
+      - 18-26
     first-page:
       - 10-16
       - 19-25
@@ -26,10 +27,8 @@ items:
     material: GRAY_STAINED_GLASS_PANE
     display-name: "&r"
     slots:
-      - 0-8
-      - 36-44
-      - 45-47
-      - 51-53
+      - 3
+      - 5-6
     priority: 100
 
   search-item:
@@ -57,7 +56,7 @@ items:
 
   sort:
     type: SORT_CYCLE
-    slot: 48
+    slot: 0
     priority: 1
     default: RELEVANCE
     modes:
@@ -126,7 +125,7 @@ items:
   previous:
     type: PREVIOUS_PAGE
     material: ARROW
-    slot: 47
+    slot: 1
     show-when-unavailable: false
     display-name: "&ePrevious Page"
     left_click_actions:
@@ -136,7 +135,7 @@ items:
   back:
     type: BACK
     material: EMERALD
-    slot: 49
+    slot: 7
     display-name: "&a&lGo back to Shop"
     left_click_actions:
       - "[back]"
@@ -144,7 +143,7 @@ items:
   next:
     type: NEXT_PAGE
     material: ARROW
-    slot: 51
+    slot: 8
     show-when-unavailable: false
     display-name: "&eNext Page"
     left_click_actions:
@@ -154,5 +153,5 @@ items:
   information:
     type: CUSTOM
     material: OAK_SIGN
-    slot: 50
+    slot: 2
     display-name: "&e&lWhat is this Menu?"

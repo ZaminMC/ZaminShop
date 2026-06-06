@@ -25,7 +25,7 @@ public class ZMenuLoader {
 
    public ZMenuDefinition load(String id, FileConfiguration config) {
       if (config == null) {
-         return new ZMenuDefinition(id, "", 54, 0, false, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.empty());
+         return new ZMenuDefinition(id, "", 54, false, 0, false, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.empty());
       }
 
       return this.loadModernMenu(id, config);
@@ -33,7 +33,7 @@ public class ZMenuLoader {
 
    public ZMenuDefinition load(String id, ConfigurationSection config) {
       if (config == null) {
-         return new ZMenuDefinition(id, "", 54, 0, false, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.empty());
+         return new ZMenuDefinition(id, "", 54, false, 0, false, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.empty());
       }
 
       return this.loadModernMenu(id, config);
@@ -67,8 +67,21 @@ public class ZMenuLoader {
       }
 
       String title = firstNonBlank(root.getString("menu_title"));
-      int size = normalizeSize(root.isSet("rows") ? root.getInt("rows", 6) * 9 : root.getInt("size", 54));
-      return new ZMenuDefinition(id, title, size, root.getInt("update_interval", root.getInt("refresh", 0)), root.getBoolean("register_command", false), readStringList(root, "open_command"), readStringList(root, "open_actions", "open_commands"), readStringList(root, "close_actions"), parseRequirement(root.getConfigurationSection("open_requirement")), items, PaginationLayout.from(root));
+      boolean dynamicSize = isDynamicSize(root);
+      int size = dynamicSize ? 54 : normalizeSize(root.isSet("rows") ? root.getInt("rows", 6) * 9 : root.getInt("size", 54));
+      return new ZMenuDefinition(id, title, size, dynamicSize, root.getInt("update_interval", root.getInt("refresh", 0)), root.getBoolean("register_command", false), readStringList(root, "open_command"), readStringList(root, "open_actions", "open_commands"), readStringList(root, "close_actions"), parseRequirement(root.getConfigurationSection("open_requirement")), items, PaginationLayout.from(root));
+   }
+
+   private static boolean isDynamicSize(ConfigurationSection root) {
+      if (root == null) {
+         return false;
+      }
+
+      return isDynamicToken(root.get("size")) || isDynamicToken(root.get("rows"));
+   }
+
+   private static boolean isDynamicToken(Object value) {
+      return value instanceof String && "dynamic".equalsIgnoreCase(String.valueOf(value).trim());
    }
 
    public static Map<String, List<String>> parseClickActions(ConfigurationSection section) {

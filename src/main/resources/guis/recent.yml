@@ -1,5 +1,7 @@
 menu_title: "&8Recent Items"
 size: 45
+open_command: recent
+register_command: true
 
 pagination:
   recent-item-slots:

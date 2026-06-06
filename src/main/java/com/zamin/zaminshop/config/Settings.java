@@ -139,6 +139,7 @@ public class Settings {
    public static boolean suspiciousTransactionsTemporarilyBlockSelling;
    public static boolean searchEnabled;
    public static boolean searchFuzzy;
+   public static SearchMode searchMode;
    public static boolean searchOnUnknownShopCommand;
    public static boolean recentMenuEnabled;
    public static boolean recentMenuShowBought;
@@ -449,7 +450,8 @@ public class Settings {
       suspiciousTransactionsWarnAdmins = config.getBoolean("suspicious-transactions.actions.warn-admins", true);
       suspiciousTransactionsTemporarilyBlockSelling = config.getBoolean("suspicious-transactions.actions.temporarily-block-selling", false);
       searchEnabled = config.getBoolean("search.enabled", true);
-      searchFuzzy = config.getBoolean("search.fuzzy", true);
+      searchMode = resolveSearchMode();
+      searchFuzzy = searchMode == SearchMode.FUZZY || searchMode == SearchMode.SMART;
       searchOnUnknownShopCommand = config.getBoolean("search.search-on-unknown-shop-command", false);
       recentMenuEnabled = config.getBoolean("recent-menu.enabled", true);
       recentMenuShowBought = config.getBoolean("recent-menu.show-bought", true);
@@ -756,6 +758,25 @@ public class Settings {
       NEAREST,
       NONE,
       UP
+   }
+
+   public static enum SearchMode {
+      EXACT,
+      SIMPLE,
+      FUZZY,
+      SMART
+   }
+
+   private static SearchMode resolveSearchMode() {
+      String configuredMode = config.getString("search.mode", "").trim();
+      if (!configuredMode.isEmpty()) {
+         try {
+            return SearchMode.valueOf(configuredMode.toUpperCase(java.util.Locale.ROOT));
+         } catch (IllegalArgumentException ignored) {
+         }
+      }
+
+      return config.getBoolean("search.fuzzy", true) ? SearchMode.FUZZY : SearchMode.SIMPLE;
    }
 }
 

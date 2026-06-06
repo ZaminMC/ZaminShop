@@ -1,5 +1,7 @@
 menu_title: "&8Favorite Items"
 size: 45
+open_command: favorites
+register_command: true
 
 pagination:
   favorite-item-slots:

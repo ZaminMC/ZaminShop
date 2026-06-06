@@ -10,11 +10,23 @@ final class MenuRootValidator {
          }
       }
 
+      if (isDynamicSize(root)) {
+         return 54;
+      }
+
       int rawSize = root.contains("size") ? root.getInt("size") : root.getInt("rows", 6) * 9;
       if (rawSize < 9 || rawSize > 54 || rawSize % 9 != 0) {
          report.addError(filePath, "size", "menu size must be a multiple of 9 between 9 and 54.");
       }
 
       return Math.max(9, Math.min(54, rawSize));
+   }
+
+   private boolean isDynamicSize(ConfigurationSection root) {
+      return isDynamicToken(root.get("size")) || isDynamicToken(root.get("rows"));
+   }
+
+   private boolean isDynamicToken(Object rawValue) {
+      return rawValue instanceof String && "dynamic".equalsIgnoreCase(String.valueOf(rawValue).trim());
    }
 }

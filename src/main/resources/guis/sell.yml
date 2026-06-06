@@ -1,5 +1,7 @@
 menu_title: "&8Sell Items"
 size: 54
+open_command: sellmenu
+register_command: true
 
 items:
 #################################################

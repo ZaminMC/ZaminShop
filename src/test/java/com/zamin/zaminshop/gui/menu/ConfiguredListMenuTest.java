@@ -73,14 +73,19 @@ class ConfiguredListMenuTest {
    void bundledSearchGuiYamlUsesConfigurableSearchItems() {
       YamlConfiguration search = this.loadBundledGui("guis/search.yml");
 
-      assertEquals(54, search.getInt("size"));
+      assertEquals("dynamic", search.getString("size"));
+      assertEquals("search", search.getString("open_command"));
+      assertTrue(search.getBoolean("register_command"));
       assertTrue(search.getString("menu_title", "").startsWith("&8ZaminShop"));
       assertTrue(search.getString("menu_title", "").contains("Search: %query%"));
       assertEquals("SEARCH_ITEM", search.getString("items.search-item.type"));
+      assertTrue(search.getStringList("pagination.search-item-slots.single-page").contains("9-17"));
+      assertTrue(search.getStringList("pagination.search-item-slots.single-page").contains("18-26"));
       assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("9-17"));
       assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("18-26"));
       assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("27-35"));
       assertEquals("SORT_CYCLE", search.getString("items.sort.type"));
+      assertEquals(0, search.getInt("items.sort.slot"));
       assertEquals("PREVIOUS_PAGE", search.getString("items.previous.type"));
       assertEquals("NEXT_PAGE", search.getString("items.next.type"));
       assertFalse(search.getBoolean("items.previous.show-when-unavailable", true));

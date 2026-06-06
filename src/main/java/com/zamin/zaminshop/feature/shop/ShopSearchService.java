@@ -86,6 +86,7 @@ public class ShopSearchService {
             return 0;
         }
 
+        Settings.SearchMode mode = Settings.searchMode == null ? Settings.SearchMode.FUZZY : Settings.searchMode;
         List<String> candidates = new ArrayList<>(this.baseCandidates(item));
         if (item.getPlaceholder() != null) {
             candidates.add(ItemUtils.formatItemName(item.getPlaceholder(), player));
@@ -101,7 +102,7 @@ public class ShopSearchService {
                 continue;
             }
 
-            int score = scoreBaseMatch(normalizedCandidate, normalizedQuery);
+            int score = scoreBaseMatch(normalizedCandidate, normalizedQuery, mode);
             int matchedTerms = 0;
             for (String term : terms) {
                 if (term.isEmpty()) {
@@ -111,12 +112,12 @@ public class ShopSearchService {
                 if (normalizedCandidate.contains(term)) {
                     score += 100;
                     matchedTerms++;
-                } else if (Settings.searchFuzzy && isFuzzyTokenMatch(normalizedCandidate, term)) {
+                } else if (allowsFuzzyMatching(mode) && isFuzzyTokenMatch(normalizedCandidate, term)) {
                     score += 35;
                 }
             }
 
-            if (matchedTerms == terms.length) {
+            if (matchedTerms == terms.length && mode != Settings.SearchMode.EXACT) {
                 score += 150;
             }
             bestScore = Math.max(bestScore, score);
@@ -125,9 +126,12 @@ public class ShopSearchService {
         return bestScore;
     }
 
-    private int scoreBaseMatch(String candidate, String query) {
+    private int scoreBaseMatch(String candidate, String query, Settings.SearchMode mode) {
         if (candidate.equals(query)) {
             return 1000;
+        }
+        if (mode == Settings.SearchMode.EXACT) {
+            return 0;
         }
         if (candidate.startsWith(query)) {
             return 700;
@@ -136,6 +140,10 @@ public class ShopSearchService {
             return 500;
         }
         return 0;
+    }
+
+    private boolean allowsFuzzyMatching(Settings.SearchMode mode) {
+        return mode == Settings.SearchMode.FUZZY || mode == Settings.SearchMode.SMART;
     }
 
     private boolean isFuzzyTokenMatch(String candidate, String term) {
