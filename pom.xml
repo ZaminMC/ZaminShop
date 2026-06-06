@@ -192,7 +192,7 @@
         <dependency>
             <groupId>it.unimi.dsi</groupId>
             <artifactId>fastutil</artifactId>
-            <version>8.5.13</version>
+            <version>8.5.18</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
