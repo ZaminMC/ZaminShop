@@ -20,15 +20,28 @@ public class InventoryUtils {
    private static final int ARMOR_START_SLOT = 36;
    private static final int ARMOR_END_SLOT = 39;
    private static final int OFFHAND_SLOT = 40;
+   private static final int OPEN_INVENTORY_VERIFICATION_RETRIES = 2;
 
    private static PlatformScheduler scheduler = ZaminShopPlugin.scheduler();
 
    public static boolean compareInventories(Inventory firstInventory, Inventory secondInventory) {
+      if (firstInventory == null || secondInventory == null) {
+         return false;
+      }
+
       return compareInventoriesInternal(firstInventory, secondInventory)
             && compareInventoryContents(firstInventory, secondInventory);
    }
 
    private static boolean compareInventoriesInternal(Inventory firstInventory, Inventory secondInventory) {
+      if (firstInventory == secondInventory) {
+         return true;
+      }
+
+      if (firstInventory == null || secondInventory == null) {
+         return false;
+      }
+
       return firstInventory.getType() == secondInventory.getType()
             && firstInventory.getHolder() instanceof BInventoryHolder
             && secondInventory.getHolder() instanceof BInventoryHolder
@@ -39,6 +52,14 @@ public class InventoryUtils {
    }
 
    private static boolean compareInventoryContents(Inventory firstInventory, Inventory secondInventory) {
+      if (firstInventory == secondInventory) {
+         return true;
+      }
+
+      if (firstInventory == null || secondInventory == null) {
+         return false;
+      }
+
       ItemStack[] firstContents = firstInventory.getContents();
       ItemStack[] secondContents = secondInventory.getContents();
       if (firstContents.length != secondContents.length) {
@@ -65,25 +86,7 @@ public class InventoryUtils {
 
       runTaskSynchronously(player, () -> {
          player.openInventory(inventory);
-         runTaskSynchronously(player, () -> {
-            Inventory topInventory = InventoryViewAccess.getTopInventory(player);
-            if (compareInventories(inventory, topInventory)) {
-               if (playerData.hasOpenMenu() && playerData.getOpenMenu() != null && playerData.getOpenMenu() != session) {
-                  playerData.getOpenMenu().cancelRefreshTask();
-               }
-
-               session.setOpenInventory(inventory);
-               playerData.setSwitchingGui(false);
-               playerData.setOpenMenu(session);
-               scheduleMenuRefresh(player, playerData, session);
-            } else {
-               session.cancelRefreshTask();
-               playerData.resetOpenMenu();
-               player.closeInventory();
-               updateInventory(player, playerData);
-            }
-
-         });
+         verifyOpenedInventory(player, playerData, inventory, session, OPEN_INVENTORY_VERIFICATION_RETRIES);
       });
    }
 
@@ -98,6 +101,33 @@ public class InventoryUtils {
 
    private static void runTaskSynchronously(Player player, Runnable task) {
       scheduler.runAtEntityLater(player, task, 1L);
+   }
+
+   private static void verifyOpenedInventory(Player player, PlayerData playerData, Inventory inventory, MenuSession session, int retriesRemaining) {
+      runTaskSynchronously(player, () -> {
+         Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+         if (compareInventories(inventory, topInventory)) {
+            if (playerData.hasOpenMenu() && playerData.getOpenMenu() != null && playerData.getOpenMenu() != session) {
+               playerData.getOpenMenu().cancelRefreshTask();
+            }
+
+            session.setOpenInventory(topInventory);
+            playerData.setSwitchingGui(false);
+            playerData.setOpenMenu(session);
+            scheduleMenuRefresh(player, playerData, session);
+            return;
+         }
+
+         if (topInventory == null && retriesRemaining > 0) {
+            verifyOpenedInventory(player, playerData, inventory, session, retriesRemaining - 1);
+            return;
+         }
+
+         session.cancelRefreshTask();
+         playerData.resetOpenMenu();
+         player.closeInventory();
+         updateInventory(player, playerData);
+      });
    }
 
    private static void scheduleMenuRefresh(Player player, PlayerData playerData, MenuSession session) {

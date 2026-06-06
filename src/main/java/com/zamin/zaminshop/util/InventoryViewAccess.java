@@ -11,6 +11,8 @@ import org.bukkit.inventory.Inventory;
  * changed InventoryView from a class to an interface.
  */
 public final class InventoryViewAccess {
+   private static final Method TOP_INVENTORY_METHOD = resolveTopInventoryMethod();
+
    private InventoryViewAccess() {
    }
 
@@ -32,10 +34,23 @@ public final class InventoryViewAccess {
       }
 
       try {
-         Method method = inventoryView.getClass().getMethod("getTopInventory");
+         Method method = TOP_INVENTORY_METHOD != null ? TOP_INVENTORY_METHOD : inventoryView.getClass().getMethod("getTopInventory");
+         if (!method.isAccessible()) {
+            method.setAccessible(true);
+         }
+
          Object result = method.invoke(inventoryView);
          return result instanceof Inventory ? (Inventory)result : null;
-      } catch (ReflectiveOperationException | RuntimeException exception) {
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
+         return null;
+      }
+   }
+
+   private static Method resolveTopInventoryMethod() {
+      try {
+         Class<?> inventoryViewClass = Class.forName("org.bukkit.inventory.InventoryView");
+         return inventoryViewClass.getMethod("getTopInventory");
+      } catch (ReflectiveOperationException | RuntimeException | LinkageError exception) {
          return null;
       }
    }
