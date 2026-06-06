@@ -14,11 +14,13 @@ public class SqliteDataManager extends DataManager {
    }
 
    public void setup() {
-      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` INTEGER PRIMARY KEY, `uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `priceModifiers` TEXT NOT NULL);")) {
+      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` INTEGER PRIMARY KEY, `uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `priceModifiers` TEXT NOT NULL, `preferences` TEXT NOT NULL DEFAULT '{}');")) {
          statement.executeUpdate();
       } catch (SQLException exception) {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite schema", exception);
       }
+
+      this.ensurePreferencesColumn();
 
       try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.favoritesTableName + " (`player_uuid` TEXT NOT NULL, `favorite_key` TEXT NOT NULL, `created_at` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (`player_uuid`, `favorite_key`));")) {
          statement.executeUpdate();
@@ -32,6 +34,13 @@ public class SqliteDataManager extends DataManager {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite recent transaction schema", exception);
       }
 
+   }
+
+   private void ensurePreferencesColumn() {
+      try (PreparedStatement statement = this.getConnection().prepareStatement("ALTER TABLE " + this.playersTableName + " ADD COLUMN `preferences` TEXT NOT NULL DEFAULT '{}'")) {
+         statement.executeUpdate();
+      } catch (SQLException ignored) {
+      }
    }
 
    public void open() {

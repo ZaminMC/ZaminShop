@@ -15,6 +15,8 @@ import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
 import com.zamin.zaminshop.gui.menu.SearchResultsSession;
 import com.zamin.zaminshop.gui.menu.ShopDirectorySession;
 import com.zamin.zaminshop.gui.menu.ShopMenuSession;
+import com.zamin.zaminshop.gui.menu.AmountSelectorMenu;
+import com.zamin.zaminshop.gui.menu.BulkAmountSelectorMenu;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.gui.menu.ZMenuRequirementEvaluator;
@@ -28,6 +30,7 @@ import com.tcoded.folialib.impl.PlatformScheduler;
 import com.zamin.zaminshop.platform.sound.ResolvedSound;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.player.PlayerPreferences;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.LinkedHashMap;
@@ -155,6 +158,12 @@ final class ConfiguredMenuActionHandler {
             ConfiguredListMenu menu = this.createConfiguredListMenu(session);
             this.reopenConfiguredListMenu(player, session, menu == null ? null : menu.getDefaultSortMode(), 0);
             return;
+         case TOGGLE_PLAYER_SETTING:
+            this.togglePlayerSetting(player, session, parsed.getArgument());
+            return;
+         case TOGGLE_CONFIG_SETTING:
+            this.toggleConfigSetting(player, parsed.getArgument());
+            return;
          case MESSAGE:
             player.sendMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, parsed.getArgument())));
             return;
@@ -259,6 +268,10 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void openBackTarget(Player player, MenuSession session) {
+      if (session != null && session.getPreviousRuntimeSession() != null && this.reopenPreviousRuntimeMenu(player, session.getPreviousRuntimeSession())) {
+         return;
+      }
+
       if (session instanceof ShopMenuSession) {
          this.openShopBackTarget(player, (ShopMenuSession)session);
       } else if (this.getPagedSession(session) != null && this.getPagedSession(session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(this.getPagedSession(session).getPreviousMenuId()) != null) {
@@ -271,6 +284,54 @@ final class ConfiguredMenuActionHandler {
             this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
          }
       }
+   }
+
+   private boolean reopenPreviousRuntimeMenu(Player player, MenuSession previousSession) {
+      if (player == null || previousSession == null || previousSession.getPlayerData() == null) {
+         return false;
+      }
+
+      if (previousSession instanceof AmountSelectorMenu || previousSession instanceof BulkAmountSelectorMenu) {
+         org.bukkit.inventory.Inventory inventory = previousSession.getInventory();
+         if (inventory == null) {
+            return false;
+         }
+
+         com.zamin.zaminshop.util.InventoryUtils.openInventory(player, previousSession.getPlayerData(), inventory, previousSession);
+         return true;
+      }
+
+      if (previousSession instanceof ShopMenuSession) {
+         ShopMenuSession shopSession = (ShopMenuSession)previousSession;
+         this.plugin.getShopManager().openShopMenu(player, shopSession.getShop(), shopSession.getCurrentPage(), false, shopSession);
+         return true;
+      }
+
+      if (previousSession instanceof SearchResultsSession) {
+         SearchResultsSession searchSession = (SearchResultsSession)previousSession;
+         this.plugin.getShopManager().openSearchResults(player, searchSession.getQuery(), searchSession.getSortMode(), searchSession.getPage(), searchSession.isCompactMode(), searchSession.getShopPackId(), searchSession.getPreviousMenuId());
+         return true;
+      }
+
+      if (previousSession instanceof FavoritesSession) {
+         FavoritesSession favoritesSession = (FavoritesSession)previousSession;
+         this.plugin.getShopManager().openFavorites(player, favoritesSession.getSortMode(), favoritesSession.getPage(), favoritesSession.isCompactMode());
+         return true;
+      }
+
+      if (previousSession instanceof RecentTransactionsSession) {
+         RecentTransactionsSession recentSession = (RecentTransactionsSession)previousSession;
+         this.plugin.getShopManager().openRecentTransactions(player, recentSession.getSortMode(), recentSession.getPage(), recentSession.isCompactMode());
+         return true;
+      }
+
+      if (previousSession instanceof CustomMenuSession) {
+         CustomMenuSession customSession = (CustomMenuSession)previousSession;
+         this.plugin.getShopManager().openConfiguredMenu(player, customSession.getMenuId(), customSession.getPreviousMenuId(), customSession);
+         return true;
+      }
+
+      return false;
    }
 
    private void openShopBackTarget(Player player, ShopMenuSession session) {
@@ -412,7 +473,7 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void executeConfiguredBuy(Player player, ShopItem shopItem, String argument) {
-      int amount = parseConfiguredAmount(argument, 1);
+      int amount = this.parseConfiguredAmount(player, shopItem, argument, 1);
       if (shopItem.getType() == ShopItemType.ITEM) {
          this.plugin.getShopManager().handleItemBuy(player, shopItem, amount, true);
       } else if (shopItem.getType() == ShopItemType.COMMAND) {
@@ -427,18 +488,62 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void executeConfiguredSell(Player player, ShopItem shopItem, String argument) {
-      int amount = parseConfiguredAmount(argument, 1);
+      int amount = this.parseConfiguredAmount(player, shopItem, argument, 1);
       if (shopItem.getType() == ShopItemType.ITEM) {
          this.plugin.getShopManager().handleItemSell(player, shopItem, amount, true, true);
       }
    }
 
-   private int parseConfiguredAmount(String argument, int fallback) {
+   private int parseConfiguredAmount(Player player, ShopItem shopItem, String argument, int fallback) {
+      String resolved = PlaceholderUtils.apply(player, argument == null ? "" : argument);
+      if (resolved != null) {
+         String trimmed = resolved.trim();
+         if (!trimmed.isEmpty()) {
+            try {
+               return Math.max(1, Integer.parseInt(trimmed));
+            } catch (NumberFormatException ignored) {
+            }
+         }
+      }
+
+      if (shopItem != null && player != null && this.plugin.getPlaceholderContextService() != null) {
+         String contextAmount = this.plugin.getPlaceholderContextService().getValue(player, "amount");
+         if (contextAmount != null && !contextAmount.trim().isEmpty()) {
+            try {
+               return Math.max(1, Integer.parseInt(contextAmount.trim()));
+            } catch (NumberFormatException ignored) {
+            }
+         }
+      }
+
       try {
          return Math.max(1, Integer.parseInt(argument.trim()));
       } catch (NumberFormatException ignored) {
          return fallback;
       }
+   }
+
+   private void togglePlayerSetting(Player player, MenuSession session, String argument) {
+      if (session == null || session.getPlayerData() == null || session.getPlayerData().getPreferences() == null) {
+         return;
+      }
+
+      PlayerPreferences preferences = session.getPlayerData().getPreferences();
+      preferences.toggle(argument);
+      this.plugin.getDataManager().savePlayerData(session.getPlayerData());
+      this.refreshConfiguredMenu(player, session);
+   }
+
+   private void toggleConfigSetting(Player player, String argument) {
+      if (this.plugin.getConfigMain() == null || argument == null || argument.trim().isEmpty()) {
+         return;
+      }
+
+      String path = argument.trim();
+      boolean nextValue = !this.plugin.getConfigMain().getConfig().getBoolean(path, false);
+      this.plugin.getConfigMain().getConfig().set(path, nextValue);
+      this.plugin.getConfigMain().save();
+      this.plugin.reloadPluginState(false);
    }
 
    private static String stripLeadingSlash(String command) {

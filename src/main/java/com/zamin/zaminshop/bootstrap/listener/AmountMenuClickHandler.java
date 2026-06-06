@@ -82,10 +82,15 @@ final class AmountMenuClickHandler {
          return;
       }
 
+      int selectedAmount = buyButton.getItemQuantityValue(bulkMenu.getShopItem().getMaxStackSize());
+      if (this.shouldRequirePurchaseConfirmation(playerData, bulkMenu.getShopItem()) && this.plugin.getShopManager().openPurchaseConfirmation(player, playerData, bulkMenu.getShopItem(), selectedAmount, ShopManager.ShopAction.BUY, bulkMenu)) {
+         return;
+      }
+
       if (bulkMenu.getShopItem().getType().equals(ShopItemType.COMMAND)) {
-         this.plugin.getShopManager().handleCommandBuy(player, bulkMenu.getShopItem(), buyButton.getItemQuantityValue(bulkMenu.getShopItem().getMaxStackSize()), true);
+         this.plugin.getShopManager().handleCommandBuy(player, bulkMenu.getShopItem(), selectedAmount, true);
       } else {
-         this.plugin.getShopManager().handleItemBuy(player, bulkMenu.getShopItem(), buyButton.getItemQuantityValue(bulkMenu.getShopItem().getMaxStackSize()), true);
+         this.plugin.getShopManager().handleItemBuy(player, bulkMenu.getShopItem(), selectedAmount, true);
       }
 
       if (!Settings.quickBuySell) {
@@ -155,6 +160,10 @@ final class AmountMenuClickHandler {
 
    private void confirmAmountSelection(Player player, AmountSelectorMenu amountMenu) {
       if (amountMenu.getActionType() == ShopManager.ShopAction.BUY) {
+         if (this.shouldRequirePurchaseConfirmation(amountMenu.getPlayerData(), amountMenu.getShopItem()) && this.plugin.getShopManager().openPurchaseConfirmation(player, amountMenu.getPlayerData(), amountMenu.getShopItem(), amountMenu.getItemStack().getAmount(), ShopManager.ShopAction.BUY, amountMenu)) {
+            return;
+         }
+
          if (amountMenu.getShopItem().getType() == ShopItemType.ITEM) {
             this.plugin.getShopManager().handleItemBuy(player, amountMenu.getShopItem(), amountMenu.getItemStack().getAmount(), true);
          } else if (amountMenu.getShopItem().getType() == ShopItemType.COMMAND) {
@@ -192,7 +201,7 @@ final class AmountMenuClickHandler {
    }
 
    private void returnFromBulkMenu(Player player, BulkAmountSelectorMenu bulkMenu) {
-      if (Settings.returnToShop) {
+      if (this.shouldReturnToShop(bulkMenu.getPlayerData())) {
          this.plugin.getShopManager().openShopMenu(player, bulkMenu.getShop(), bulkMenu.getShopItem().getPage(), false);
       } else {
          player.closeInventory();
@@ -200,11 +209,23 @@ final class AmountMenuClickHandler {
    }
 
    private void returnFromAmountMenu(Player player, AmountSelectorMenu amountMenu) {
-      if (Settings.returnToShop) {
+      if (this.shouldReturnToShop(amountMenu.getPlayerData())) {
          this.plugin.getShopManager().openShopMenu(player, amountMenu.getShop(), amountMenu.getShopItem().getPage(), false);
       } else {
          player.closeInventory();
       }
+   }
+
+   private boolean shouldRequirePurchaseConfirmation(PlayerData playerData, ShopItem shopItem) {
+      return playerData != null
+            && playerData.getPreferences() != null
+            && playerData.getPreferences().isConfirmPurchases()
+            && shopItem != null
+            && (shopItem.getType() == ShopItemType.ITEM || shopItem.getType() == ShopItemType.COMMAND);
+   }
+
+   private boolean shouldReturnToShop(PlayerData playerData) {
+      return playerData != null && playerData.getPreferences() != null ? playerData.getPreferences().isReturnToShop() : Settings.returnToShop;
    }
 
    interface ConfiguredActionHandler {

@@ -18,7 +18,7 @@ import java.util.Map;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public class ZMenuRegistry {
-   private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell"));
+   private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell", "confirm-purchase", "player-settings", "admin-settings"));
    private final Map<String, ZMenuDefinition> menus;
    private final Map<String, String> openCommands;
 
@@ -44,6 +44,9 @@ public class ZMenuRegistry {
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "favorites", plugin.getConfigFavoritesMenu());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "search", plugin.getConfigSearchMenu());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "sell", plugin.getConfigSellGui());
+      loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "confirm-purchase", plugin.getConfigConfirmPurchaseMenu());
+      loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "player-settings", plugin.getConfigPlayerSettingsMenu());
+      loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "admin-settings", plugin.getConfigAdminSettingsMenu());
       for(com.zamin.zaminshop.feature.shop.ShopFileManager.ShopMenuSource source : plugin.getShopFileManager().getShopMenuSources(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport())) {
          String menuId = source.getPack().getMenuId();
          try {
@@ -149,6 +152,9 @@ public class ZMenuRegistry {
       putMenuFile(files, "favorites", plugin.getConfigFavoritesMenu());
       putMenuFile(files, "search", plugin.getConfigSearchMenu());
       putMenuFile(files, "sell", plugin.getConfigSellGui());
+      putMenuFile(files, "confirm-purchase", plugin.getConfigConfirmPurchaseMenu());
+      putMenuFile(files, "player-settings", plugin.getConfigPlayerSettingsMenu());
+      putMenuFile(files, "admin-settings", plugin.getConfigAdminSettingsMenu());
       return files;
    }
 

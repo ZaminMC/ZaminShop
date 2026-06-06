@@ -15,6 +15,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.modifier.command.CommandPriceModifiers;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.player.PlayerPreferences;
 import com.zamin.zaminshop.util.BackgroundExecutors;
 import org.bukkit.entity.Player;
 
@@ -117,7 +118,11 @@ public abstract class DataManager {
    protected PlayerData getPlayerDataFromResult(ResultSet resultSet) throws SQLException {
       CommandPriceModifiers modifiers = (CommandPriceModifiers)this.main.getGson().fromJson(resultSet.getString("priceModifiers"), (new TypeToken<CommandPriceModifiers>() {
       }).getType());
-      return new PlayerData(UUID.fromString(resultSet.getString("uuid")), resultSet.getString("name"), modifiers);
+      String rawPreferences = resultSet.getString("preferences");
+      PlayerPreferences preferences = rawPreferences == null || rawPreferences.trim().isEmpty()
+            ? PlayerPreferences.createDefaults()
+            : (PlayerPreferences)this.main.getGson().fromJson(rawPreferences, PlayerPreferences.class);
+      return new PlayerData(UUID.fromString(resultSet.getString("uuid")), resultSet.getString("name"), modifiers, preferences);
    }
 
    public void loadPlayerData(Player player, Callback<PlayerData> callback) {
@@ -163,22 +168,26 @@ public abstract class DataManager {
    }
 
    public void registerPlayerData(PlayerData playerData) {
-      String sql = "INSERT INTO " + this.playersTableName + "(uuid, name, priceModifiers) VALUES (?, ?, ?)";
+      String sql = "INSERT INTO " + this.playersTableName + "(uuid, name, priceModifiers, preferences) VALUES (?, ?, ?, ?)";
       String priceModifiersJson = this.main.getGson().toJson(playerData.getPriceModifiers());
+      String preferencesJson = this.main.getGson().toJson(playerData.getPreferences());
       this.executeUpdateAsync(sql, (statement) -> {
          statement.setString(1, playerData.getId().toString());
          statement.setString(2, playerData.getName());
          statement.setString(3, priceModifiersJson);
+         statement.setString(4, preferencesJson);
       }, "register player " + playerData.getId());
    }
 
    public void savePlayerData(PlayerData playerData) {
-      String sql = "UPDATE " + this.playersTableName + " SET name=?, priceModifiers=? WHERE uuid=?";
+      String sql = "UPDATE " + this.playersTableName + " SET name=?, priceModifiers=?, preferences=? WHERE uuid=?";
       String priceModifiersJson = this.main.getGson().toJson(playerData.getPriceModifiers());
+      String preferencesJson = this.main.getGson().toJson(playerData.getPreferences());
       this.executeUpdateAsync(sql, (statement) -> {
          statement.setString(1, playerData.getName());
          statement.setString(2, priceModifiersJson);
-         statement.setString(3, playerData.getId().toString());
+         statement.setString(3, preferencesJson);
+         statement.setString(4, playerData.getId().toString());
       }, "save player " + playerData.getId());
    }
 

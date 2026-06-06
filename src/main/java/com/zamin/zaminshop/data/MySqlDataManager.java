@@ -15,11 +15,13 @@ public class MySqlDataManager extends DataManager {
    }
 
    public void setup() {
-      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` int(11) NOT NULL AUTO_INCREMENT, `uuid` char(36) CHARACTER SET utf8 NOT NULL, `name` varchar(16) CHARACTER SET utf8 NOT NULL, `priceModifiers` TEXT NOT NULL, PRIMARY KEY (`id`));")) {
+      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` int(11) NOT NULL AUTO_INCREMENT, `uuid` char(36) CHARACTER SET utf8 NOT NULL, `name` varchar(16) CHARACTER SET utf8 NOT NULL, `priceModifiers` TEXT NOT NULL, `preferences` TEXT NOT NULL, PRIMARY KEY (`id`));")) {
          statement.executeUpdate();
       } catch (SQLException exception) {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize MySQL schema", exception);
       }
+
+      this.ensurePreferencesColumn();
 
       try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.favoritesTableName + " (`player_uuid` char(36) CHARACTER SET utf8 NOT NULL, `favorite_key` varchar(255) CHARACTER SET utf8 NOT NULL, `created_at` BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (`player_uuid`, `favorite_key`));")) {
          statement.executeUpdate();
@@ -33,6 +35,13 @@ public class MySqlDataManager extends DataManager {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize MySQL recent transaction schema", exception);
       }
 
+   }
+
+   private void ensurePreferencesColumn() {
+      try (PreparedStatement statement = this.getConnection().prepareStatement("ALTER TABLE " + this.playersTableName + " ADD COLUMN `preferences` TEXT NOT NULL")) {
+         statement.executeUpdate();
+      } catch (SQLException ignored) {
+      }
    }
 
    public void open() {

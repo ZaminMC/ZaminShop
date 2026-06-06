@@ -27,6 +27,7 @@ public class ConfiguredStaticMenu {
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
    private final MenuAccessPresentationService accessPresentationService;
    private final MenuDiagnostics diagnostics;
+   private final ConfiguredStatefulMenuItemRenderer statefulItemRenderer;
 
    public ConfiguredStaticMenu(ZaminShopPlugin plugin, ZMenuDefinition definition) {
       this.plugin = plugin;
@@ -35,6 +36,7 @@ public class ConfiguredStaticMenu {
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
       this.accessPresentationService = new MenuAccessPresentationService(plugin);
       this.diagnostics = new MenuDiagnostics(plugin);
+      this.statefulItemRenderer = new ConfiguredStatefulMenuItemRenderer(plugin);
    }
 
    public Inventory render(Player player, MenuSession session) {
@@ -47,7 +49,7 @@ public class ConfiguredStaticMenu {
       MenuSlotBindingService slotBinder = new MenuSlotBindingService();
 
       for(ZMenuItemDefinition item : this.definition.getItems().values()) {
-         if (item.getItemSpec() == null || item.getSlots().isEmpty()) {
+         if (item.getSlots().isEmpty()) {
             continue;
          }
 
@@ -59,12 +61,12 @@ public class ConfiguredStaticMenu {
             continue;
          }
 
-         ItemStack rendered = this.compileConfiguredItem(player, item, placeholders);
+         ItemStack rendered = this.compileMenuItem(player, session, item, placeholders);
          if (rendered == null) {
             continue;
          }
 
-         Map<String, List<String>> actions = this.resolveActions(player, item, session);
+         Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(this.plugin, player, this.definition.getId(), item, session, this.diagnostics);
          rendered = this.applyCategoryAccessLore(player, rendered, item, session, placeholders, actions);
          for(int slot : item.getSlots()) {
             if (slotBinder.place(inventory, slot, item.getPriority(), rendered)) {
@@ -84,6 +86,19 @@ public class ConfiguredStaticMenu {
          this.diagnostics.warningOnce(warningKey, Lang.WARN_GUI_ITEM_SKIPPED.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%material%", item.getItemSpec().getMaterial(), "%reason%", exception.getMessage()));
          return null;
       }
+   }
+
+   private ItemStack compileMenuItem(Player player, MenuSession session, ZMenuItemDefinition item, Map<String, String> placeholders) {
+      ItemStack stateful = this.statefulItemRenderer.render(player, session, session == null ? null : session.getShop(), item, placeholders);
+      if (stateful != null) {
+         return stateful;
+      }
+
+      if (item.getItemSpec() == null) {
+         return null;
+      }
+
+      return this.compileConfiguredItem(player, item, placeholders);
    }
 
    static void configureMaterial(org.bukkit.configuration.ConfigurationSection item, String material) {
@@ -106,36 +121,6 @@ public class ConfiguredStaticMenu {
       }
    }
 
-   private Map<String, List<String>> resolveActions(Player player, ZMenuItemDefinition item, MenuSession session) {
-      Map<String, List<String>> actions = new LinkedHashMap<>(item.getClickActions());
-      String type = item.getType() == null ? "" : item.getType().toUpperCase(Locale.ROOT);
-      if (actions.isEmpty()) {
-         if ("SHOP_CATEGORY".equals(type)) {
-            String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
-            if (shopId != null) {
-               String shopPackId = session == null ? null : session.getShopPackId();
-               Shop targetShop = this.plugin.getShopManager().resolveShop(shopId, shopPackId);
-               if (targetShop == null) {
-                  String warningKey = this.definition.getId() + ":" + item.getId() + ":" + shopId + ":" + (shopPackId == null ? "" : shopPackId);
-                  this.diagnostics.warningOnce(warningKey, Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", this.definition.getId(), "%item%", item.getId(), "%shop%", shopId));
-               } else if (player != null && !targetShop.hasAccess(player)) {
-                  return Collections.emptyMap();
-               } else {
-                  actions.put("left", Collections.singletonList("[shop] " + shopId));
-               }
-            }
-         } else if ("BACK".equals(type)) {
-            actions.put("left", Collections.singletonList("[back]"));
-         } else if ("PREVIOUS_PAGE".equals(type)) {
-            actions.put("left", Collections.singletonList("[previous_page]"));
-         } else if ("NEXT_PAGE".equals(type)) {
-            actions.put("left", Collections.singletonList("[next_page]"));
-         }
-      }
-
-      return actions;
-   }
-
    private ItemStack applyCategoryAccessLore(Player player, ItemStack rendered, ZMenuItemDefinition item, MenuSession session, Map<String, String> placeholders, Map<String, List<String>> actions) {
       return this.accessPresentationService.applyCategoryAccessState(player, rendered, item, session == null ? null : session.getShopPackId(), placeholders, actions);
    }
@@ -146,15 +131,5 @@ public class ConfiguredStaticMenu {
 
    public com.zamin.zaminshop.gui.menu.model.ZRequirementResult evaluateOpen(Player player) {
       return this.requirementEvaluator.evaluate(player, this.definition.getOpenRequirement(), this.placeholderContextBuilder.createContext(player, null, null, null, this.placeholderContextBuilder.createBase(player)));
-   }
-
-   private static String firstNonBlank(String... values) {
-      for(String value : values) {
-         if (value != null && !value.trim().isEmpty()) {
-            return value;
-         }
-      }
-
-      return null;
    }
 }

@@ -144,6 +144,8 @@ public class Settings {
    public static boolean recentMenuEnabled;
    public static boolean recentMenuShowBought;
    public static boolean recentMenuShowSold;
+   public static boolean playerSettingDefaultConfirmPurchases;
+   public static boolean playerSettingDefaultReturnToShop;
    public static int databaseMySQLPort;
    public static int shopMenuSize;
    public static int maxEnchantments;
@@ -456,6 +458,8 @@ public class Settings {
       recentMenuEnabled = config.getBoolean("recent-menu.enabled", true);
       recentMenuShowBought = config.getBoolean("recent-menu.show-bought", true);
       recentMenuShowSold = config.getBoolean("recent-menu.show-sold", true);
+      playerSettingDefaultConfirmPurchases = config.getBoolean("player-settings.defaults.confirm-purchases", false);
+      playerSettingDefaultReturnToShop = config.getBoolean("player-settings.defaults.return-to-shop", returnToShop);
       databaseMySQLPort = config.getInt("database.mySQLPort", 3306);
       shopMenuSize = resolveShopMenuSize();
       maxEnchantments = config.getInt("maxEnchantments", -1);

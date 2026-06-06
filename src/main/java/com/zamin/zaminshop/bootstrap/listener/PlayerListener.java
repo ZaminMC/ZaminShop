@@ -505,6 +505,10 @@ public class PlayerListener implements Listener {
       Shop shop = shopItem.getShop();
       if (this.handleRiskBlockedItem(player, shopItem, ShopManager.ShopAction.BUY)) {
          return;
+      } else if (this.shouldRequirePurchaseConfirmation(playerData, shopItem)) {
+         if (this.main.getShopManager().openPurchaseConfirmation(player, playerData, shopItem, this.getConfiguredTransactionAmount(shopItem), ShopManager.ShopAction.BUY, playerData.getOpenMenu())) {
+            return;
+         }
       } else if (shopItem.getBuyPrice(player) <= (double)0.0F) {
          player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTBUY.toString());
       } else if (Settings.enableBuyGUI && shopItem.isEnableBuyGUI()) {
@@ -583,6 +587,12 @@ public class PlayerListener implements Listener {
 
    private void clickBuyCommand(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack) {
       Shop shop = shopItem.getShop();
+      if (this.shouldRequirePurchaseConfirmation(playerData, shopItem)) {
+         if (this.main.getShopManager().openPurchaseConfirmation(player, playerData, shopItem, this.getConfiguredTransactionAmount(shopItem), ShopManager.ShopAction.BUY, playerData.getOpenMenu())) {
+            return;
+         }
+      }
+
       if (Settings.enableBuyGUI && shopItem.isEnableBuyGUI()) {
          if (Settings.openBulkGuiImmediately && Settings.enableBulkBuyGUI) {
             if (PermissionManager.hasPermission(player, "zaminshop.buymore")) {
@@ -603,6 +613,14 @@ public class PlayerListener implements Listener {
 
    private int getConfiguredTransactionAmount(ShopItem shopItem) {
       return Math.min(Math.max(1, shopItem.getOriginalStackSize()), shopItem.getMaxStackSize());
+   }
+
+   private boolean shouldRequirePurchaseConfirmation(PlayerData playerData, ShopItem shopItem) {
+      return playerData != null
+            && playerData.getPreferences() != null
+            && playerData.getPreferences().isConfirmPurchases()
+            && shopItem != null
+            && (shopItem.getType() == ShopItemType.ITEM || shopItem.getType() == ShopItemType.COMMAND);
    }
 
 }

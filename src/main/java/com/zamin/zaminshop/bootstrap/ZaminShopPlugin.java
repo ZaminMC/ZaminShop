@@ -85,6 +85,9 @@ public class ZaminShopPlugin extends JavaPlugin {
    private BConfig configFavoritesMenu;
    private BConfig configSearchMenu;
    private BConfig configSellGui;
+   private BConfig configConfirmPurchaseMenu;
+   private BConfig configPlayerSettingsMenu;
+   private BConfig configAdminSettingsMenu;
    private SellItemsCommand sellCommand;
    private ZaminShopCommand shopCommand;
    private ZaminShopTabCompleterService shopTabCompleter;
@@ -188,6 +191,18 @@ public class ZaminShopPlugin extends JavaPlugin {
 
    public BConfig getConfigSellGui() {
       return this.configSellGui;
+   }
+
+   public BConfig getConfigConfirmPurchaseMenu() {
+      return this.configConfirmPurchaseMenu;
+   }
+
+   public BConfig getConfigPlayerSettingsMenu() {
+      return this.configPlayerSettingsMenu;
+   }
+
+   public BConfig getConfigAdminSettingsMenu() {
+      return this.configAdminSettingsMenu;
    }
 
    public SellItemsCommand getSellCommand() {
@@ -578,7 +593,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       String configResource = "config.yml";
       String guiResourceDirectory = "guis";
       BConfig mainConfig = new BConfig(this, "config.yml", configResource);
-      return new ConfigSnapshot(configResource, guiResourceDirectory, mainConfig, null, new BConfig(this, "pricemodifiers.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "gui-settings", "guis/gui-settings.yml"), guiResourceDirectory + "/gui-settings.yml"), null, new BConfig(this, this.resolveGuiMenuPath(mainConfig, "amount-selector", "guis/amount-selector.yml"), guiResourceDirectory + "/amount-selector.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-buy", "guis/bulk-buy.yml"), guiResourceDirectory + "/bulk-buy.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-sell", "guis/bulk-sell.yml"), guiResourceDirectory + "/bulk-sell.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "recent", "guis/recent.yml"), guiResourceDirectory + "/recent.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "favorites", "guis/favorites.yml"), guiResourceDirectory + "/favorites.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "search", "guis/search.yml"), guiResourceDirectory + "/search.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "sell", "guis/sell.yml"), guiResourceDirectory + "/sell.yml"));
+      return new ConfigSnapshot(configResource, guiResourceDirectory, mainConfig, null, new BConfig(this, "pricemodifiers.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "gui-settings", "guis/gui-settings.yml"), guiResourceDirectory + "/gui-settings.yml"), null, new BConfig(this, this.resolveGuiMenuPath(mainConfig, "amount-selector", "guis/amount-selector.yml"), guiResourceDirectory + "/amount-selector.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-buy", "guis/bulk-buy.yml"), guiResourceDirectory + "/bulk-buy.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "bulk-sell", "guis/bulk-sell.yml"), guiResourceDirectory + "/bulk-sell.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "recent", "guis/recent.yml"), guiResourceDirectory + "/recent.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "favorites", "guis/favorites.yml"), guiResourceDirectory + "/favorites.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "search", "guis/search.yml"), guiResourceDirectory + "/search.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "sell", "guis/sell.yml"), guiResourceDirectory + "/sell.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "confirm-purchase", "guis/confirm-purchase.yml"), guiResourceDirectory + "/confirm-purchase.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "player-settings", "guis/player-settings.yml"), guiResourceDirectory + "/player-settings.yml"), new BConfig(this, this.resolveGuiMenuPath(mainConfig, "admin-settings", "guis/admin-settings.yml"), guiResourceDirectory + "/admin-settings.yml"));
    }
 
    private String resolveGuiMenuPath(BConfig mainConfig, String menuId, String defaultPath) {
@@ -627,6 +642,9 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.configFavoritesMenu = snapshot.getConfigFavoritesMenu();
       this.configSearchMenu = snapshot.getConfigSearchMenu();
       this.configSellGui = snapshot.getConfigSellGui();
+      this.configConfirmPurchaseMenu = snapshot.getConfigConfirmPurchaseMenu();
+      this.configPlayerSettingsMenu = snapshot.getConfigPlayerSettingsMenu();
+      this.configAdminSettingsMenu = snapshot.getConfigAdminSettingsMenu();
       Settings.setConfig(this.configMain);
       Settings.setGuiConfigs(this.configGuiSettings, this.configShopDirectory, this.configAmountSelector, this.configBulkBuy, this.configBulkSell);
    }

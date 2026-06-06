@@ -39,6 +39,9 @@ public class ConfigCompatibilityValidator {
       this.scanConfig(this.main.getConfigFavoritesMenu(), report);
       this.scanConfig(this.main.getConfigSearchMenu(), report);
       this.scanConfig(this.main.getConfigSellGui(), report);
+      this.scanConfig(this.main.getConfigConfirmPurchaseMenu(), report);
+      this.scanConfig(this.main.getConfigPlayerSettingsMenu(), report);
+      this.scanConfig(this.main.getConfigAdminSettingsMenu(), report);
       this.validateSellGui(report);
       return report;
    }

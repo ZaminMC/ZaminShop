@@ -1,0 +1,180 @@
+package com.zamin.zaminshop.gui.menu;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.ShopManager;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.platform.text.InventoryTitleResolver;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.ItemUtils;
+import com.zamin.zaminshop.util.PlaceholderUtils;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+/**
+ * Renders menu items whose appearance depends on runtime context instead of only
+ * static YAML fields.
+ */
+final class ConfiguredStatefulMenuItemRenderer {
+   private final ZaminShopPlugin plugin;
+
+   ConfiguredStatefulMenuItemRenderer(ZaminShopPlugin plugin) {
+      this.plugin = plugin;
+   }
+
+   ItemStack render(Player player, MenuSession session, Shop shop, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item, Map<String, String> placeholders) {
+      if (item == null) {
+         return null;
+      }
+
+      String type = item.getType() == null ? "" : item.getType().trim().toUpperCase(Locale.ROOT);
+      if ("SHOP_ITEM".equals(type)) {
+         return this.renderPrimaryShopItem(player, session, shop, item, placeholders);
+      }
+
+      if ("PLAYER_SETTING".equals(type) || "CONFIRM".equals(type)) {
+         return this.renderToggleItem(player, session, item, placeholders, this.resolvePlayerMode(session, item));
+      }
+
+      if ("CONFIG_SETTING".equals(type)) {
+         return this.renderToggleItem(player, session, item, placeholders, this.resolveConfigMode(item));
+      }
+
+      return null;
+   }
+
+   private ItemStack renderPrimaryShopItem(Player player, MenuSession session, Shop shop, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item, Map<String, String> placeholders) {
+      if (session == null || session.getPrimaryContextShopItem() == null) {
+         return null;
+      }
+
+      ShopItem contextItem = session.getPrimaryContextShopItem();
+      ItemStack display = contextItem.getPlaceholder() == null ? contextItem.getItem().clone() : contextItem.getPlaceholder().clone();
+      int amount = session.getPrimaryContextAmount();
+      if (display != null) {
+         display.setAmount(Math.min(Math.max(1, amount), Math.max(1, display.getMaxStackSize())));
+      }
+
+      Map<String, String> merged = new HashMap<>(placeholders);
+      merged.put("%amount%", String.valueOf(amount));
+      merged.put("%quantity%", String.valueOf(amount));
+      display = ItemUtils.applyViewerPlaceholders(player, display, merged);
+      Shop owningShop = contextItem.getShop() == null ? shop : contextItem.getShop();
+      if (owningShop != null) {
+         this.plugin.getShopManager().applyShopLore(display, player, owningShop, contextItem, contextItem.getBuyPriceForAmount(player, amount), contextItem.getSellPriceForAmount(player, amount));
+      }
+
+      this.applyConfiguredMeta(player, display, item.getSourceSection(), merged);
+      return display;
+   }
+
+   private ItemStack renderToggleItem(Player player, MenuSession session, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item, Map<String, String> placeholders, String mode) {
+      ConfigurationSection source = item.getSourceSection();
+      if (source == null) {
+         return null;
+      }
+
+      ConfigurationSection currentSection = source.getConfigurationSection("current." + mode);
+      ConfigurationSection renderSection = currentSection == null ? source : currentSection;
+      Map<String, String> merged = new HashMap<>(placeholders);
+      merged.put("%zaminshop_setting_mode%", mode);
+      merged.put("%setting_mode%", mode);
+      merged.putAll(resolveSettingPlaceholders(session, item));
+      String material = PlaceholderUtils.apply(player, renderSection.getString("material", source.getString("material", "STONE")), merged);
+      return ConfiguredItemRenderer.render(player, renderSection, material, merged);
+   }
+
+   private Map<String, String> resolveSettingPlaceholders(MenuSession session, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
+      Map<String, String> placeholders = new HashMap<>();
+      String playerKey = resolvePlayerSettingKey(item);
+      if (!playerKey.isEmpty()) {
+         placeholders.put("%zaminshop_setting_key%", playerKey);
+         placeholders.put("%setting_key%", playerKey);
+      }
+
+      String configPath = normalizeKey(item.getStringMetadata("config-path"));
+      if (!configPath.isEmpty()) {
+         placeholders.put("%zaminshop_config_path%", configPath);
+         placeholders.put("%config_path%", configPath);
+      }
+
+      if (session != null && session.getPlayerData() != null && session.getPlayerData().getPreferences() != null) {
+         placeholders.putAll(session.getPlayerData().getPreferences().asPlaceholderValues());
+      }
+
+      return placeholders;
+   }
+
+   private String resolvePlayerMode(MenuSession session, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
+      if (session == null || session.getPlayerData() == null || session.getPlayerData().getPreferences() == null) {
+         return "OFF";
+      }
+
+      return session.getPlayerData().getPreferences().getMode(resolvePlayerSettingKey(item));
+   }
+
+   private String resolveConfigMode(com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
+      if (this.plugin == null || this.plugin.getConfigMain() == null) {
+         return "OFF";
+      }
+
+      String path = item.getStringMetadata("config-path");
+      if (path == null || path.trim().isEmpty()) {
+         return "OFF";
+      }
+
+      return this.plugin.getConfigMain().getConfig().getBoolean(path, false) ? "ON" : "OFF";
+   }
+
+   static String resolvePlayerSettingKey(com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
+      if (item == null) {
+         return "";
+      }
+
+      String type = item.getType() == null ? "" : item.getType().trim().toUpperCase(Locale.ROOT);
+      if ("CONFIRM".equals(type)) {
+         return "confirm-purchases";
+      }
+
+      return normalizeKey(item.getStringMetadata("setting-key"));
+   }
+
+   private void applyConfiguredMeta(Player player, ItemStack itemStack, ConfigurationSection section, Map<String, String> placeholders) {
+      if (itemStack == null || section == null || itemStack.getItemMeta() == null) {
+         return;
+      }
+
+      ItemMeta meta = itemStack.getItemMeta();
+      String configuredName = firstNonBlank(section.getString("display-name"), section.getString("display_name"));
+      if (configuredName != null && !configuredName.trim().isEmpty()) {
+         meta.setDisplayName(ChatUtils.fixColors(PlaceholderUtils.apply(player, configuredName, placeholders)));
+      }
+
+      if (section.isList("lore")) {
+         List<String> lore = PlaceholderUtils.apply(player, section.getStringList("lore"), placeholders);
+         meta.setLore(ChatUtils.fixColors(lore));
+      }
+
+      itemStack.setItemMeta(meta);
+   }
+
+   private static String firstNonBlank(String... values) {
+      for(String value : values) {
+         if (value != null && !value.trim().isEmpty()) {
+            return value;
+         }
+      }
+
+      return null;
+   }
+
+   private static String normalizeKey(String key) {
+      return key == null ? "" : key.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+   }
+}

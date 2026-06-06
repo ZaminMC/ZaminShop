@@ -10,6 +10,7 @@ import com.tcoded.folialib.wrapper.task.WrappedTask;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.service.recent.RecentTransactionAction;
 import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -34,6 +35,10 @@ public class MenuSession {
    protected String menuId;
    protected String shopPackId;
    protected List<String> closeActions;
+   protected ShopItem primaryContextShopItem;
+   protected int primaryContextAmount;
+   protected ShopManager.ShopAction primaryContextAction;
+   protected MenuSession previousRuntimeSession;
    protected boolean closed;
    protected WrappedTask refreshTask;
 
@@ -54,6 +59,7 @@ public class MenuSession {
       this.contextualDynamicTypes = new HashMap<>();
       this.menuId = type == null ? "" : type.name().toLowerCase();
       this.closeActions = java.util.Collections.emptyList();
+      this.primaryContextAmount = 1;
       this.closed = false;
    }
 
@@ -134,6 +140,10 @@ public class MenuSession {
       this.player = null;
       this.playerData = null;
       this.shop = null;
+      this.primaryContextShopItem = null;
+      this.primaryContextAction = null;
+      this.primaryContextAmount = 1;
+      this.previousRuntimeSession = null;
    }
 
    public void resetActions() {
@@ -160,6 +170,38 @@ public class MenuSession {
 
    public void setCloseActions(List<String> closeActions) {
       this.closeActions = closeActions == null ? java.util.Collections.emptyList() : closeActions;
+   }
+
+   public ShopItem getPrimaryContextShopItem() {
+      return this.primaryContextShopItem;
+   }
+
+   public void setPrimaryContextShopItem(ShopItem primaryContextShopItem) {
+      this.primaryContextShopItem = primaryContextShopItem;
+   }
+
+   public int getPrimaryContextAmount() {
+      return this.primaryContextAmount;
+   }
+
+   public void setPrimaryContextAmount(int primaryContextAmount) {
+      this.primaryContextAmount = Math.max(1, primaryContextAmount);
+   }
+
+   public ShopManager.ShopAction getPrimaryContextAction() {
+      return this.primaryContextAction;
+   }
+
+   public void setPrimaryContextAction(ShopManager.ShopAction primaryContextAction) {
+      this.primaryContextAction = primaryContextAction;
+   }
+
+   public MenuSession getPreviousRuntimeSession() {
+      return this.previousRuntimeSession;
+   }
+
+   public void setPreviousRuntimeSession(MenuSession previousRuntimeSession) {
+      this.previousRuntimeSession = previousRuntimeSession;
    }
 
    public String getShopPackId() {

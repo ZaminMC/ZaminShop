@@ -44,7 +44,7 @@ final class MenuItemValidator {
          this.materialValidator.validateMaterial(filePath, prefix, item, report);
       }
 
-      if ("SORT_CYCLE".equals(type)) {
+      if ("SORT_CYCLE".equals(type) || "CONFIRM".equals(type) || "PLAYER_SETTING".equals(type) || "CONFIG_SETTING".equals(type)) {
          this.validateSortCycleMaterials(filePath, prefix, item, report);
       }
 
@@ -62,7 +62,7 @@ final class MenuItemValidator {
    }
 
    private boolean requiresMaterial(String type, String itemId, ConfigurationSection item) {
-      if ("RECENT_ITEM".equals(type) || "FAVORITE_ITEM".equals(type) || "SEARCH_ITEM".equals(type) || "SELL_SLOT".equals(type) || "SORT_CYCLE".equals(type)) {
+      if ("RECENT_ITEM".equals(type) || "FAVORITE_ITEM".equals(type) || "SEARCH_ITEM".equals(type) || "SELL_SLOT".equals(type) || "SORT_CYCLE".equals(type) || "CONFIRM".equals(type) || "PLAYER_SETTING".equals(type) || "CONFIG_SETTING".equals(type)) {
          return false;
       }
 

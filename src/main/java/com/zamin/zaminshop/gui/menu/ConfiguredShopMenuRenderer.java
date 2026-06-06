@@ -37,6 +37,8 @@ public class ConfiguredShopMenuRenderer {
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
    private final MenuPaginationService paginationService;
    private final MenuAccessPresentationService accessPresentationService;
+   private final MenuDiagnostics diagnostics;
+   private final ConfiguredStatefulMenuItemRenderer statefulItemRenderer;
 
    public ConfiguredShopMenuRenderer(ZaminShopPlugin plugin, Shop shop) {
       this.plugin = plugin;
@@ -46,6 +48,8 @@ public class ConfiguredShopMenuRenderer {
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
       this.paginationService = new MenuPaginationService();
       this.accessPresentationService = new MenuAccessPresentationService(plugin);
+      this.diagnostics = new MenuDiagnostics(plugin);
+      this.statefulItemRenderer = new ConfiguredStatefulMenuItemRenderer(plugin);
    }
 
    public Inventory render(Player player, ShopMenuSession session) {
@@ -85,22 +89,19 @@ public class ConfiguredShopMenuRenderer {
             continue;
          }
 
-         if (item.getItemSpec() == null) {
-            continue;
-         }
-
          if (!this.requirementEvaluator.test(player, item.getViewRequirement(), this.placeholderContextBuilder.createContext(player, session, this.shop, null, placeholders))) {
             continue;
          }
 
-         ItemStack rendered = this.compileConfiguredItem(player, item, placeholders);
+         ItemStack rendered = this.compileMenuItem(player, session, item, placeholders);
          if (rendered == null) {
             continue;
          }
 
+         Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(this.plugin, player, this.definition.getId(), item, session, this.diagnostics);
          for(int slot : item.getSlots()) {
             if (slotBinder.place(inventory, slot, item.getPriority(), rendered)) {
-               slotBinder.bindConfigured(session, slot, this.resolveStaticActionId(type, slot), item.getClickActions(), item.getClickRequirements(), item.getMetadata());
+               slotBinder.bindConfigured(session, slot, this.resolveStaticActionId(type, slot), actions, item.getClickRequirements(), item.getMetadata());
             }
          }
       }
@@ -174,6 +175,19 @@ public class ConfiguredShopMenuRenderer {
 
    private ItemStack compileConfiguredItem(Player player, ZMenuItemDefinition item, Map<String, String> placeholders) {
       return ConfiguredItemRenderer.render(player, item.getSourceSection(), item.getItemSpec(), placeholders);
+   }
+
+   private ItemStack compileMenuItem(Player player, MenuSession session, ZMenuItemDefinition item, Map<String, String> placeholders) {
+      ItemStack stateful = this.statefulItemRenderer.render(player, session, this.shop, item, placeholders);
+      if (stateful != null) {
+         return stateful;
+      }
+
+      if (item.getItemSpec() == null) {
+         return null;
+      }
+
+      return this.compileConfiguredItem(player, item, placeholders);
    }
 
    private static String resolveStaticActionId(String type, int slot) {

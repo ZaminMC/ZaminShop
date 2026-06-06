@@ -126,6 +126,9 @@ public class MenuSettingsValidator {
       this.putBuiltInMenuConfig(configs, this.main.getConfigFavoritesMenu());
       this.putBuiltInMenuConfig(configs, this.main.getConfigSearchMenu());
       this.putBuiltInMenuConfig(configs, this.main.getConfigSellGui());
+      this.putBuiltInMenuConfig(configs, this.main.getConfigConfirmPurchaseMenu());
+      this.putBuiltInMenuConfig(configs, this.main.getConfigPlayerSettingsMenu());
+      this.putBuiltInMenuConfig(configs, this.main.getConfigAdminSettingsMenu());
       return configs;
    }
 

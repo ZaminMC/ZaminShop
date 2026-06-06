@@ -233,6 +233,10 @@ public class PlaceholderContextService {
          return player.getGameMode().toString().toLowerCase();
       } else if (normalized.equals("balance")) {
          return this.main.getEconomyManager() == null || this.main.getEconomyManager().getDefaultEconomyProvider() == null ? "" : ChatUtils.formatCurrencyString(this.main.getEconomyManager().getDefaultEconomyProvider(), this.main.getEconomyManager().getDefaultEconomyProvider().getBalance(player));
+      } else if (normalized.equals("confirmpurchases")) {
+         return this.resolvePreferenceMode(player, "confirm-purchases");
+      } else if (normalized.equals("returntoshop")) {
+         return this.resolvePreferenceMode(player, "return-to-shop");
       } else {
          return null;
       }
@@ -332,5 +336,17 @@ public class PlaceholderContextService {
       }
 
       return displayName.toString();
+   }
+
+   private String resolvePreferenceMode(Player player, String key) {
+      if (player == null || this.main.getPlayerManager() == null || !this.main.getPlayerManager().isPlayerLoaded(player)) {
+         return "";
+      }
+
+      try {
+         return this.main.getPlayerManager().getPlayerData(player).getPreferences().getMode(key);
+      } catch (com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException ignored) {
+         return "";
+      }
    }
 }

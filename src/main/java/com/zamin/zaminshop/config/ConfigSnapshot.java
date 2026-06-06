@@ -17,8 +17,11 @@ public class ConfigSnapshot {
    private final BConfig configFavoritesMenu;
    private final BConfig configSearchMenu;
    private final BConfig configSellGui;
+   private final BConfig configConfirmPurchaseMenu;
+   private final BConfig configPlayerSettingsMenu;
+   private final BConfig configAdminSettingsMenu;
 
-   public ConfigSnapshot(String bundledConfigProfile, String bundledGuiProfile, BConfig configMain, BConfig configLang, BConfig configPriceModifiers, BConfig configGuiSettings, BConfig configShopDirectory, BConfig configAmountSelector, BConfig configBulkBuy, BConfig configBulkSell, BConfig configRecentMenu, BConfig configFavoritesMenu, BConfig configSearchMenu, BConfig configSellGui) {
+   public ConfigSnapshot(String bundledConfigProfile, String bundledGuiProfile, BConfig configMain, BConfig configLang, BConfig configPriceModifiers, BConfig configGuiSettings, BConfig configShopDirectory, BConfig configAmountSelector, BConfig configBulkBuy, BConfig configBulkSell, BConfig configRecentMenu, BConfig configFavoritesMenu, BConfig configSearchMenu, BConfig configSellGui, BConfig configConfirmPurchaseMenu, BConfig configPlayerSettingsMenu, BConfig configAdminSettingsMenu) {
       this.bundledConfigProfile = bundledConfigProfile;
       this.bundledGuiProfile = bundledGuiProfile;
       this.configMain = configMain;
@@ -33,6 +36,9 @@ public class ConfigSnapshot {
       this.configFavoritesMenu = configFavoritesMenu;
       this.configSearchMenu = configSearchMenu;
       this.configSellGui = configSellGui;
+      this.configConfirmPurchaseMenu = configConfirmPurchaseMenu;
+      this.configPlayerSettingsMenu = configPlayerSettingsMenu;
+      this.configAdminSettingsMenu = configAdminSettingsMenu;
    }
 
    public String getBundledConfigProfile() {
@@ -89,5 +95,17 @@ public class ConfigSnapshot {
 
    public BConfig getConfigSellGui() {
       return this.configSellGui;
+   }
+
+   public BConfig getConfigConfirmPurchaseMenu() {
+      return this.configConfirmPurchaseMenu;
+   }
+
+   public BConfig getConfigPlayerSettingsMenu() {
+      return this.configPlayerSettingsMenu;
+   }
+
+   public BConfig getConfigAdminSettingsMenu() {
+      return this.configAdminSettingsMenu;
    }
 }

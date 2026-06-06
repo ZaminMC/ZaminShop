@@ -314,6 +314,29 @@ public class ShopManager {
       this.openConfiguredMenu(player, menuId, previousMenuId, null);
    }
 
+   public boolean openPurchaseConfirmation(final Player player, final PlayerData playerData, final ShopItem shopItem, final int amount, final ShopManager.ShopAction action, final MenuSession sourceSession) {
+      if (player == null || playerData == null || shopItem == null || this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get("confirm-purchase") == null) {
+         return false;
+      }
+
+      if (this.main.getPlaceholderContextService() != null) {
+         Shop shop = shopItem.getShop();
+         double price = action == ShopManager.ShopAction.SELL ? shopItem.getSellPriceForAmount(player, amount) : shopItem.getBuyPriceForAmount(player, amount);
+         this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.CUSTOM.name(), shop, shopItem.getPage(), null, shop == null ? null : shop.getPackId());
+         this.main.getPlaceholderContextService().updateItemContext(player, shopItem, amount, price, null, null);
+      }
+
+      CustomMenuSession seedSession = new CustomMenuSession(player, playerData, "confirm-purchase", sourceSession == null ? null : sourceSession.getMenuId());
+      seedSession.setShop(shopItem.getShop());
+      seedSession.setShopPackId(shopItem.getShop() == null ? null : shopItem.getShop().getPackId());
+      seedSession.setPrimaryContextShopItem(shopItem);
+      seedSession.setPrimaryContextAmount(amount);
+      seedSession.setPrimaryContextAction(action);
+      seedSession.setPreviousRuntimeSession(sourceSession);
+      this.openConfiguredMenu(player, "confirm-purchase", sourceSession == null ? null : sourceSession.getMenuId(), seedSession);
+      return true;
+   }
+
    public void openConfiguredMenu(final Player player, final String menuId, final String previousMenuId, final MenuSession sourceSession) {
       if (player == null || this.main.getMenuRegistry() == null) {
          return;
@@ -596,12 +619,23 @@ public class ShopManager {
 
    private void copyCustomMenuState(CustomMenuSession target, MenuSession source) {
       if (target == null || !(source instanceof PagedMenuSession)) {
+         if (target != null && source != null) {
+            target.setShopPackId(source.getShopPackId());
+            target.setPrimaryContextShopItem(source.getPrimaryContextShopItem());
+            target.setPrimaryContextAmount(source.getPrimaryContextAmount());
+            target.setPrimaryContextAction(source.getPrimaryContextAction());
+            target.setPreviousRuntimeSession(source.getPreviousRuntimeSession());
+         }
          return;
       }
 
       PagedMenuSession pagedSource = (PagedMenuSession)source;
       this.applyPagedMenuState(target, pagedSource.getSortMode(), pagedSource.getPage(), pagedSource.isCompactMode(), pagedSource.getQuery());
       target.setShopPackId(source.getShopPackId());
+      target.setPrimaryContextShopItem(source.getPrimaryContextShopItem());
+      target.setPrimaryContextAmount(source.getPrimaryContextAmount());
+      target.setPrimaryContextAction(source.getPrimaryContextAction());
+      target.setPreviousRuntimeSession(source.getPreviousRuntimeSession());
    }
 
    private void applyPagedMenuState(PagedMenuSession session, String sortMode, int page, boolean compactMode, String query) {

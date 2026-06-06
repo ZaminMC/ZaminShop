@@ -132,6 +132,10 @@ recent-menu:
   max-records-per-player: 20
   show-bought: true
   show-sold: true
+player-settings:
+  defaults:
+    confirm-purchases: false
+    return-to-shop: true
 
 # Fixed GUI menu file locations.
 # If you move a built-in menu file, update only its file path here.
@@ -152,6 +156,12 @@ gui_menus:
     file: guis/search.yml
   sell:
     file: guis/sell.yml
+  confirm-purchase:
+    file: guis/confirm-purchase.yml
+  player-settings:
+    file: guis/player-settings.yml
+  admin-settings:
+    file: guis/admin-settings.yml
 
 # Shop packs are loaded directly from:
 #   plugins/ZaminShop/shops/<folder>/main.yml

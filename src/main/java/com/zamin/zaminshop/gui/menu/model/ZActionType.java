@@ -23,6 +23,8 @@ public enum ZActionType {
    SORT_NEXT,
    SORT_PREVIOUS,
    SORT_RESET,
+   TOGGLE_PLAYER_SETTING,
+   TOGGLE_CONFIG_SETTING,
    BUY,
    SELL,
    SELL_ALL,

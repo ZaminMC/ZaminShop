@@ -46,7 +46,7 @@ public class PlayerManager {
    public PlayerData registerPlayer(Player player) {
       PriceModifierEntry globalModifiers = this.createBasePriceModifiers();
       CommandPriceModifiers commandModifiers = new CommandPriceModifiers(globalModifiers, new HashMap<>(), new HashMap<>());
-      PlayerData createdData = new PlayerData(player.getUniqueId(), player.getName(), commandModifiers);
+      PlayerData createdData = new PlayerData(player.getUniqueId(), player.getName(), commandModifiers, PlayerPreferences.createDefaults());
       this.loadedPlayers.put(player.getUniqueId(), createdData);
       this.plugin.getDataManager().registerPlayerData(createdData);
       return createdData;

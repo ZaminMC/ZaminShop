@@ -8,6 +8,7 @@ public class PlayerData {
    private UUID id;
    private String name;
    private final CommandPriceModifiers priceModifiers;
+   private final PlayerPreferences preferences;
    private long lastGuiClick;
    private long lastAmountMenuClick;
    private MenuSession openGui;
@@ -15,9 +16,14 @@ public class PlayerData {
    private boolean bypassShopAccessForCurrentMenu;
 
    public PlayerData(UUID id, String name, CommandPriceModifiers priceModifiers) {
+      this(id, name, priceModifiers, PlayerPreferences.createDefaults());
+   }
+
+   public PlayerData(UUID id, String name, CommandPriceModifiers priceModifiers, PlayerPreferences preferences) {
       this.id = id;
       this.name = name;
       this.priceModifiers = priceModifiers;
+      this.preferences = preferences == null ? PlayerPreferences.createDefaults() : PlayerPreferences.fromStorage(preferences);
       this.lastGuiClick = 0L;
       this.lastAmountMenuClick = 0L;
       this.bypassShopAccessForCurrentMenu = false;
@@ -41,6 +47,10 @@ public class PlayerData {
 
    public CommandPriceModifiers getPriceModifiers() {
       return this.priceModifiers;
+   }
+
+   public PlayerPreferences getPreferences() {
+      return this.preferences;
    }
 
    public long getLastGuiClick() {
