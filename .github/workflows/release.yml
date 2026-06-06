@@ -15,7 +15,7 @@ jobs:
     steps:
       # Tags create the public release artifact and let GitHub generate release notes from merged pull requests.
       - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
