@@ -4,6 +4,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BInventoryHolder;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.util.InventoryViewAccess;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryDragEvent;
 
@@ -15,11 +16,17 @@ final class InventoryDragHandler {
    }
 
    void handle(InventoryDragEvent event) {
+      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+      if (topInventory == null) {
+         event.setCancelled(true);
+         return;
+      }
+
       if (this.sanitizeCursor(event)) {
          return;
       }
 
-      if (this.plugin.getSellGuiManager() != null && this.plugin.getSellGuiManager().isSellGui(event.getView().getTopInventory())) {
+      if (this.plugin.getSellGuiManager() != null && this.plugin.getSellGuiManager().isSellGui(topInventory)) {
          this.plugin.getSellGuiManager().handleDrag(event);
       } else if (event.getInventory().getHolder() instanceof BInventoryHolder) {
          event.setCancelled(true);
@@ -59,7 +66,8 @@ final class InventoryDragHandler {
             return;
          }
 
-         int topInventorySize = event.getView().getTopInventory().getSize();
+         org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+         int topInventorySize = topInventory == null ? 0 : topInventory.getSize();
          for(int rawSlot : event.getRawSlots()) {
             if (rawSlot < topInventorySize) {
                event.setCancelled(true);

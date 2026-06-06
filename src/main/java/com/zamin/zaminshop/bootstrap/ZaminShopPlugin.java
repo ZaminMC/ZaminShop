@@ -55,6 +55,7 @@ import com.zamin.zaminshop.hook.spawner.SpawnerManager;
 import com.zamin.zaminshop.bootstrap.task.LoadShopsTask;
 import com.zamin.zaminshop.util.Constants;
 import com.zamin.zaminshop.util.FileUtils;
+import com.zamin.zaminshop.util.InventoryViewAccess;
 import com.zamin.zaminshop.util.LogFormatter;
 import com.zamin.zaminshop.util.PluginUtils;
 import com.tcoded.folialib.FoliaLib;
@@ -975,7 +976,8 @@ public class ZaminShopPlugin extends JavaPlugin {
 
    private void closeManagedMenusAndSanitizePlayers() {
       for(org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
-         if (this.sellGuiManager != null && this.sellGuiManager.isSellGui(player.getOpenInventory().getTopInventory())) {
+         org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+         if (this.sellGuiManager != null && this.sellGuiManager.isSellGui(topInventory)) {
             player.closeInventory();
          } else if (this.playerManager != null && this.playerManager.isPlayerLoaded(player)) {
             try {

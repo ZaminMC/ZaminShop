@@ -89,7 +89,7 @@ items:
 
   grass_block:
     type: SHOP_ITEM
-    material: GRASS
+    material: GRASS_BLOCK
     buy-price: 100
     sell-price: 2.7
     
@@ -100,7 +100,7 @@ items:
 
   mycelium:
     type: SHOP_ITEM
-    material: MYCEL
+    material: MYCELIUM
     buy-price: 450
     sell-price: 45
     

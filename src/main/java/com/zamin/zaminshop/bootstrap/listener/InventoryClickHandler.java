@@ -13,6 +13,7 @@ import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.tcoded.folialib.impl.PlatformScheduler;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.util.InventoryViewAccess;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.ClickType;
@@ -40,7 +41,13 @@ final class InventoryClickHandler {
       Player player = (Player)event.getWhoClicked();
       int rawSlot = event.getRawSlot();
       ClickType clickType = event.getClick();
-      int topInventorySize = event.getView().getTopInventory().getSize();
+      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+      if (topInventory == null) {
+         event.setCancelled(true);
+         return;
+      }
+
+      int topInventorySize = topInventory.getSize();
       if (this.plugin.getGuiOwnedItemService() != null) {
          if (this.plugin.getGuiOwnedItemService().sanitizeCursor(player)) {
             event.setCancelled(true);
@@ -56,7 +63,7 @@ final class InventoryClickHandler {
          }
       }
 
-      if (this.plugin.getSellGuiManager() != null && this.plugin.getSellGuiManager().isSellGui(event.getView().getTopInventory())) {
+      if (this.plugin.getSellGuiManager() != null && this.plugin.getSellGuiManager().isSellGui(topInventory)) {
          this.plugin.getSellGuiManager().handleClick(event);
          return;
       }
@@ -132,6 +139,7 @@ final class InventoryClickHandler {
    }
 
    private boolean isSafeGuiClick(InventoryClickEvent event, Player player, PlayerData playerData, MenuSession session, int rawSlot, int topInventorySize) {
+      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
       if (session == null || session.isClosed()) {
          return false;
       }
@@ -139,7 +147,7 @@ final class InventoryClickHandler {
          this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
          return false;
       }
-      if (!session.matchesTopInventory(event.getView().getTopInventory())) {
+      if (!session.matchesTopInventory(topInventory)) {
          this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
          return false;
       }
@@ -156,7 +164,9 @@ final class InventoryClickHandler {
       }
 
       InventoryAction action = event.getAction();
-      if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY && (clickType == ClickType.SHIFT_LEFT || clickType == ClickType.SHIFT_RIGHT) && event.getRawSlot() >= 0 && event.getRawSlot() < event.getView().getTopInventory().getSize()) {
+      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+      int topSize = topInventory == null ? 0 : topInventory.getSize();
+      if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY && (clickType == ClickType.SHIFT_LEFT || clickType == ClickType.SHIFT_RIGHT) && event.getRawSlot() >= 0 && event.getRawSlot() < topSize) {
          return false;
       }
 

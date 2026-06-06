@@ -16,7 +16,9 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 public class ShopFileManager {
-   private static final String[] DEFAULT_CATEGORY_FILES = new String[]{"armor.yml", "blocks.yml", "drops.yml", "dyes.yml", "farming.yml", "food.yml", "miscellaneous.yml", "ores.yml", "tools.yml"};
+   private static final String DEFAULT_PACK_FOLDER = "survival_shop";
+   private static final String BUNDLED_PACK_MAIN = "survival_shop/main.yml";
+   private static final String[] DEFAULT_CATEGORY_FILES = new String[]{"building_blocks.yml", "colorful_blocks.yml", "food.yml", "minerals.yml", "miscellaneous.yml", "mob_drops.yml", "redstone_items.yml", "spawners.yml"};
    private static final String PACK_MAIN_FILE = "main.yml";
    private final ZaminShopPlugin main;
 
@@ -31,7 +33,7 @@ public class ShopFileManager {
       }
 
       if (!this.hasPackFolder(shopsDirectory)) {
-         this.copyDefaultShopPack(new File(shopsDirectory, "default"), PACK_MAIN_FILE);
+         this.copyDefaultShopPack(new File(shopsDirectory, DEFAULT_PACK_FOLDER), PACK_MAIN_FILE);
       }
 
       for(ShopPackDefinition pack : this.getShopPacks(new ShopLoadReport())) {
@@ -185,7 +187,7 @@ public class ShopFileManager {
          FileUtils.mkdir(categoriesDirectory);
       }
 
-      this.copyBundledResource("default-shop/main.yml", new File(packDirectory, mainFileName));
+      this.copyBundledResource(BUNDLED_PACK_MAIN, new File(packDirectory, mainFileName));
       for(String categoryFileName : DEFAULT_CATEGORY_FILES) {
          this.copyBundledResource("shops/" + categoryFileName, new File(categoriesDirectory, categoryFileName));
       }

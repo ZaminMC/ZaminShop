@@ -39,7 +39,7 @@ items:
     type: CUSTOM
     material: GRAY_STAINED_GLASS_PANE
     slots:
-      - 0-54
+      - 0-53
     display-name: "&r"
     priority: 100
     
@@ -400,7 +400,7 @@ items:
     
   DANDELION_YELLOW:
     type: SHOP_ITEM
-    material: DANDELION_YELLOW
+    material: YELLOW_DYE
     buy-price: 50
     
   PINK_DYE:
@@ -415,7 +415,7 @@ items:
     
   LIGHT_GRAY_DYE:
     type: SHOP_ITEM
-    material: LIGHT_BLUE_DYE
+    material: LIGHT_GRAY_DYE
     buy-price: 50
     
   CYAN_DYE:
@@ -441,12 +441,12 @@ items:
     
   CACTUS_GREEN:
     type: SHOP_ITEM
-    material: CACTUS_GREEN
+    material: GREEN_DYE
     buy-price: 50
     
   ROSE_RED:
     type: SHOP_ITEM
-    material: ROSE_RED
+    material: RED_DYE
     buy-price: 50
     
   previous-page:

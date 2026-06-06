@@ -154,7 +154,7 @@ items:
     
   category_spawners:
     type: SHOP_CATEGORY
-    material: MOB_SPAWNER
+    material: SPAWNER
     slot: 25
     display-name: "&e&lSpawners"
     lore:

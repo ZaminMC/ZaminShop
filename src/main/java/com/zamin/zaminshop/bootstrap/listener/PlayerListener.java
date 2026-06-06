@@ -41,6 +41,7 @@ import com.zamin.zaminshop.service.recent.RecentTransactionAction;
 import com.zamin.zaminshop.service.sound.SoundAction;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.InventoryUtils;
+import com.zamin.zaminshop.util.InventoryViewAccess;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import com.tcoded.folialib.impl.PlatformScheduler;
@@ -180,7 +181,8 @@ public class PlayerListener implements Listener {
       ShopMenuSession shopSession = (ShopMenuSession)menuSession;
       Shop shop = shopSession.getShop();
       int currentPage = shopSession.getCurrentPage();
-      if (slot < player.getOpenInventory().getTopInventory().getSize()) {
+      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+      if (topInventory != null && slot < topInventory.getSize()) {
          if (this.configuredMenuActionHandler.handle(player, slot, clickType, playerData, menuSession, shopSession.getContextShopItem(slot))) {
             return;
          }

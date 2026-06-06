@@ -107,6 +107,11 @@ final class MaterialAliasRegistry {
       }
 
       String normalizedName = legacyMaterialName.trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+      String directModernAlias = this.legacyDirectModernAliases.get(buildLegacyLookupKey(normalizedName, damage));
+      if (directModernAlias != null) {
+         return directModernAlias;
+      }
+
       LegacyMaterialReference mappedAlias = this.legacyToModernAliases.get(buildLegacyLookupKey(normalizedName, damage));
       if (mappedAlias != null) {
          return mappedAlias.getMaterialName();
@@ -183,6 +188,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("CRACKED_STONE_BRICKS", "SMOOTH_BRICK:2");
       this.registerLegacyAlias("CHISELED_STONE_BRICKS", "SMOOTH_BRICK:3");
       this.registerLegacyAlias("GRASS_BLOCK", "GRASS");
+      this.registerLegacyAlias("MYCELIUM", "MYCEL");
       this.registerLegacyAlias("COBWEB", "WEB");
       this.registerLegacyAlias("LILY_PAD", "WATER_LILY");
       this.registerLegacyAlias("FERN", "LONG_GRASS:2");
@@ -293,7 +299,9 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("COOKED_COD", "COOKED_FISH:0");
       this.registerLegacyAlias("COOKED_SALMON", "COOKED_FISH:1");
       this.registerLegacyAlias("COOKED_PORKCHOP", "GRILLED_PORK");
+      this.registerLegacyAlias("COD", "RAW_FISH:0");
       this.registerModernAlias("MOB_SPAWNER", 0, "SPAWNER");
+      this.registerModernAlias("SIGN", 0, "OAK_SIGN");
       this.registerSpawnEggAlias("BAT_SPAWN_EGG", 65);
       this.registerSpawnEggAlias("BLAZE_SPAWN_EGG", 61);
       this.registerSpawnEggAlias("CAVE_SPIDER_SPAWN_EGG", 59);
@@ -330,6 +338,7 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("SMOOTH_BRICK", 2, "CRACKED_STONE_BRICKS");
       this.registerModernAlias("SMOOTH_BRICK", 3, "CHISELED_STONE_BRICKS");
       this.registerModernAlias("GRASS", 0, "GRASS_BLOCK");
+      this.registerModernAlias("MYCEL", 0, "MYCELIUM");
       this.registerModernAlias("WEB", 0, "COBWEB");
       this.registerModernAlias("WATER_LILY", 0, "LILY_PAD");
       this.registerModernAlias("LONG_GRASS", 2, "FERN");
@@ -444,6 +453,7 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("FIREBALL", 0, "FIRE_CHARGE");
       this.registerModernAlias("GOLDEN_APPLE", 1, "ENCHANTED_GOLDEN_APPLE");
       this.registerModernAlias("MUSHROOM_SOUP", 0, "MUSHROOM_STEW");
+      this.registerModernAlias("RAW_FISH", 0, "COD");
       this.registerModernAlias("COOKED_FISH", 0, "COOKED_COD");
       this.registerModernAlias("COOKED_FISH", 1, "COOKED_SALMON");
       this.registerModernAlias("GRILLED_PORK", 0, "COOKED_PORKCHOP");

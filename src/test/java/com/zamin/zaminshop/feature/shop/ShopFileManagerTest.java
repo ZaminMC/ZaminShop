@@ -143,8 +143,8 @@ class ShopFileManagerTest {
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       fileManager.loadDefaultShopConfigs();
 
-      assertTrue(new File(this.dataFolder, "shops/default/main.yml").isFile());
-      assertTrue(new File(this.dataFolder, "shops/default/categories/blocks.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/survival_shop/main.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/survival_shop/categories/building_blocks.yml").isFile());
    }
 
    @Test

@@ -13,7 +13,7 @@ items:
     type: CUSTOM
     material: GRAY_STAINED_GLASS_PANE
     slots:
-      - 0-53
+      - 0-44
     display-name: " "
     priority: 100
     

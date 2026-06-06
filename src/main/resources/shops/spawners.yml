@@ -13,7 +13,7 @@ items:
     type: CUSTOM
     material: GRAY_STAINED_GLASS_PANE
     slots:
-      - 0-54
+      - 0-44
     display-name: "&r"
     priority: 100
     
@@ -67,7 +67,7 @@ items:
     
   ZOMBIE_SPAWNER:
     type: SHOP_ITEM
-    material: SPAWNER-
+    material: SPAWNER-ZOMBIE
     display-name: "&eZombie &fSpawner"
     buy-price: 33000
     

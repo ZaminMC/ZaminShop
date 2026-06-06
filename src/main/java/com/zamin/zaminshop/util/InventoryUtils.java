@@ -66,7 +66,8 @@ public class InventoryUtils {
       runTaskSynchronously(player, () -> {
          player.openInventory(inventory);
          runTaskSynchronously(player, () -> {
-            if (compareInventories(inventory, player.getOpenInventory().getTopInventory())) {
+            Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+            if (compareInventories(inventory, topInventory)) {
                if (playerData.hasOpenMenu() && playerData.getOpenMenu() != null && playerData.getOpenMenu() != session) {
                   playerData.getOpenMenu().cancelRefreshTask();
                }
@@ -116,7 +117,8 @@ public class InventoryUtils {
       }
 
       session.setRefreshTask(scheduler.runAtEntityTimer(player, () -> {
-         if (!player.isOnline() || session.isClosed() || !session.isSnapshotValid(ZaminShopPlugin.getInstance().getConfigSnapshotVersion()) || !playerData.hasOpenMenu() || playerData.getOpenMenu() != session || !session.matchesTopInventory(player.getOpenInventory().getTopInventory())) {
+         Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+         if (!player.isOnline() || session.isClosed() || !session.isSnapshotValid(ZaminShopPlugin.getInstance().getConfigSnapshotVersion()) || !playerData.hasOpenMenu() || playerData.getOpenMenu() != session || !session.matchesTopInventory(topInventory)) {
             session.cancelRefreshTask();
             return;
          }

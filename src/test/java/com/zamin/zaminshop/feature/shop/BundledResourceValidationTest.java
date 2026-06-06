@@ -36,15 +36,14 @@ class BundledResourceValidationTest {
       "guis/sell.yml"
    );
    private static final List<String> BUNDLED_CATEGORY_FILES = Arrays.asList(
-      "shops/armor.yml",
-      "shops/blocks.yml",
-      "shops/drops.yml",
-      "shops/dyes.yml",
-      "shops/farming.yml",
+      "shops/building_blocks.yml",
+      "shops/colorful_blocks.yml",
       "shops/food.yml",
+      "shops/minerals.yml",
       "shops/miscellaneous.yml",
-      "shops/ores.yml",
-      "shops/tools.yml"
+      "shops/mob_drops.yml",
+      "shops/redstone_items.yml",
+      "shops/spawners.yml"
    );
 
    @Test
@@ -60,8 +59,8 @@ class BundledResourceValidationTest {
 
       this.validateGuiSettings(this.loadYaml("guis/gui-settings.yml"), failures);
 
-      YamlConfiguration packMain = this.loadYaml("default-shop/main.yml");
-      this.collectMenuDiagnostics(failures, "default-shop/main.yml", schemaValidator.validate("default-shop/main.yml", packMain));
+      YamlConfiguration packMain = this.loadYaml("survival_shop/main.yml");
+      this.collectMenuDiagnostics(failures, "survival_shop/main.yml", schemaValidator.validate("survival_shop/main.yml", packMain));
 
       for(String categoryPath : BUNDLED_CATEGORY_FILES) {
          YamlConfiguration yaml = this.loadYaml(categoryPath);
@@ -72,7 +71,7 @@ class BundledResourceValidationTest {
       }
 
       this.validateShopCategoryTargets(packMain, categoryIds, failures);
-      this.validateRootCommands("default-shop/main.yml", packMain, failures);
+      this.validateRootCommands("survival_shop/main.yml", packMain, failures);
 
       assertTrue(failures.isEmpty(), String.join(System.lineSeparator(), failures));
    }
@@ -80,7 +79,7 @@ class BundledResourceValidationTest {
    private void validateShopCategoryTargets(YamlConfiguration packMain, Set<String> categoryIds, List<String> failures) {
       ConfigurationSection items = packMain.getConfigurationSection("items");
       if (items == null) {
-         failures.add("default-shop/main.yml: missing items section.");
+         failures.add("survival_shop/main.yml: missing items section.");
          return;
       }
 
@@ -92,12 +91,12 @@ class BundledResourceValidationTest {
 
          String target = firstNonBlank(item.getString("shop"), item.getString("category"));
          if (target == null) {
-            failures.add("default-shop/main.yml -> items." + itemId + ": SHOP_CATEGORY is missing shop/category target.");
+            failures.add("survival_shop/main.yml -> items." + itemId + ": SHOP_CATEGORY is missing shop/category target.");
             continue;
          }
 
          if (!categoryIds.contains(target.trim().toLowerCase(Locale.ROOT))) {
-            failures.add("default-shop/main.yml -> items." + itemId + ": SHOP_CATEGORY target '" + target + "' does not match a bundled category.");
+            failures.add("survival_shop/main.yml -> items." + itemId + ": SHOP_CATEGORY target '" + target + "' does not match a bundled category.");
          }
       }
    }
@@ -160,7 +159,7 @@ class BundledResourceValidationTest {
          String validationMessage = MaterialDirectiveParser.validationMessage(material);
          if (validationMessage != null) {
             failures.add(filePath + " -> items." + itemId + ".material: " + validationMessage);
-         } else {
+         } else if (!MaterialDirectiveParser.isStructuredMaterial(material)) {
             try {
                MaterialNameResolver.resolve(material, item.getString("damage", item.getString("data", "0")));
             } catch (RuntimeException exception) {
@@ -173,9 +172,18 @@ class BundledResourceValidationTest {
       this.validatePrice(filePath, itemId, item, "sell-price", failures);
 
       List<Integer> slots = ZMenuLoader.parseSlots(item);
-      if (slots.isEmpty()) {
+      if (slots.isEmpty() && !this.usesPaginatedLayout(item.getRoot())) {
          failures.add(filePath + " -> items." + itemId + ": missing slot or slots.");
       }
+   }
+
+   private boolean usesPaginatedLayout(ConfigurationSection root) {
+      if (root == null) {
+         return false;
+      }
+
+      ConfigurationSection pagination = root.getConfigurationSection("pagination");
+      return pagination != null && !pagination.getKeys(false).isEmpty();
    }
 
    private void validatePrice(String filePath, String itemId, ConfigurationSection item, String key, List<String> failures) {

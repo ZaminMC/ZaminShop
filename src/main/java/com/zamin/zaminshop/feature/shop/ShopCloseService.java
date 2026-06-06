@@ -6,6 +6,7 @@ import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.ShopMenuSession;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.InventoryUtils;
+import com.zamin.zaminshop.util.InventoryViewAccess;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
@@ -29,7 +30,7 @@ public class ShopCloseService {
             return;
         }
 
-        final Inventory openInventory = player.getOpenInventory().getTopInventory();
+        final Inventory openInventory = InventoryViewAccess.getTopInventory(player);
         plugin.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
             @Override
             public void onSuccess(PlayerData playerData) {

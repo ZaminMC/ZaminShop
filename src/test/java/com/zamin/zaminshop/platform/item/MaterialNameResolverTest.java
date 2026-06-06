@@ -122,4 +122,19 @@ class MaterialNameResolverTest {
       assertEquals("LAPIS_LAZULI", MaterialNameResolver.resolve("INK_SACK", (short)4).getNormalizedName());
       assertEquals("BONE_MEAL", MaterialNameResolver.resolve("INK_SACK", (short)15).getNormalizedName());
    }
+
+   @Test
+   void resolvesLegacySemanticAliasesOnModernRuntime() {
+      assertEquals("OAK_SIGN", MaterialNameResolver.resolve("SIGN", (short)0).getNormalizedName());
+      assertEquals("SPAWNER", MaterialNameResolver.resolve("MOB_SPAWNER", (short)0).getNormalizedName());
+      assertEquals("GRASS_BLOCK", MaterialNameResolver.resolve("GRASS", (short)0).getNormalizedName());
+      assertEquals("MYCELIUM", MaterialNameResolver.resolve("MYCEL", (short)0).getNormalizedName());
+      assertEquals("STONE_BRICKS", MaterialNameResolver.resolve("STONEBRICKS", (short)0).getNormalizedName());
+      assertEquals("WHITE_TERRACOTTA", MaterialNameResolver.resolve("WHITE_STAINED_CLAY", (short)0).getNormalizedName());
+      assertEquals("LIGHT_GRAY_DYE", MaterialNameResolver.resolve("LIGHT_GRAY_DYE", (short)0).getNormalizedName());
+      assertEquals("YELLOW_DYE", MaterialNameResolver.resolve("DANDELION_YELLOW", (short)0).getNormalizedName());
+      assertEquals("GREEN_DYE", MaterialNameResolver.resolve("CACTUS_GREEN", (short)0).getNormalizedName());
+      assertEquals("RED_DYE", MaterialNameResolver.resolve("ROSE_RED", (short)0).getNormalizedName());
+      assertEquals("COD", MaterialNameResolver.resolve("RAW_FISH", (short)0).getNormalizedName());
+   }
 }

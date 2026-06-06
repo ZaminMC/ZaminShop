@@ -211,6 +211,15 @@ public final class MaterialNameResolver {
          return resolved;
       }
 
+      if (resolver.prefersDirectLookup()) {
+         resolved = resolver.resolveDirect(token, damage);
+         if (resolved != null) {
+            return resolved;
+         }
+
+         return resolver.resolveAlias(token, damage);
+      }
+
       resolved = resolver.resolveAlias(token, damage);
       if (resolved != null) {
          return resolved;
@@ -220,12 +229,19 @@ public final class MaterialNameResolver {
    }
 
    private interface RuntimeMaterialResolver {
+      boolean prefersDirectLookup();
+
       ResolvedMaterial resolveDirect(String token, short damage);
 
       ResolvedMaterial resolveAlias(String token, short damage);
    }
 
    private static final class LegacyRuntimeMaterialResolver implements RuntimeMaterialResolver {
+      @Override
+      public boolean prefersDirectLookup() {
+         return false;
+      }
+
       @Override
       public ResolvedMaterial resolveDirect(String token, short damage) {
          Material directMaterial = Material.getMaterial(token);
@@ -265,6 +281,11 @@ public final class MaterialNameResolver {
 
    private static final class ModernRuntimeMaterialResolver implements RuntimeMaterialResolver {
       @Override
+      public boolean prefersDirectLookup() {
+         return true;
+      }
+
+      @Override
       public ResolvedMaterial resolveDirect(String token, short damage) {
          Material directMaterial = Material.getMaterial(token);
          if (directMaterial == null) {
@@ -277,6 +298,29 @@ public final class MaterialNameResolver {
 
       @Override
       public ResolvedMaterial resolveAlias(String token, short damage) {
+         String translatedModernName = ALIAS_REGISTRY.toModernMaterialName(token, damage);
+         if (translatedModernName != null) {
+            Material translatedMaterial = Material.getMaterial(translatedModernName);
+            if (translatedMaterial != null) {
+               return new ResolvedMaterial(translatedMaterial, (short)0, translatedMaterial.name(), true);
+            }
+         }
+
+         ResolvedMaterial parsedAliasResolution = this.resolveParsedAlias(ALIAS_REGISTRY.parseLegacyAlias(token), damage);
+         if (parsedAliasResolution != null) {
+            return parsedAliasResolution;
+         }
+
+         parsedAliasResolution = this.resolveParsedAlias(ALIAS_REGISTRY.findColoredFamilyAlias(token), damage);
+         if (parsedAliasResolution != null) {
+            return parsedAliasResolution;
+         }
+
+         parsedAliasResolution = this.resolveParsedAlias(ALIAS_REGISTRY.findModernDyeAlias(token), damage);
+         if (parsedAliasResolution != null) {
+            return parsedAliasResolution;
+         }
+
          String directModernAlias = ALIAS_REGISTRY.getLegacyDirectModernAlias(token, damage);
          if (directModernAlias != null) {
             Material material = Material.getMaterial(directModernAlias);
@@ -319,6 +363,29 @@ public final class MaterialNameResolver {
          }
 
          return null;
+      }
+
+      private ResolvedMaterial resolveParsedAlias(MaterialAliasRegistry.LegacyMaterialReference alias, short fallbackDamage) {
+         if (alias == null) {
+            return null;
+         }
+
+         short resolvedDamage = alias.hasOwnDamage() ? alias.getDamage() : fallbackDamage;
+         String translatedModernName = ALIAS_REGISTRY.toModernMaterialName(alias.getMaterialName(), resolvedDamage);
+         if (translatedModernName != null) {
+            Material translatedMaterial = Material.getMaterial(translatedModernName);
+            if (translatedMaterial != null) {
+               return new ResolvedMaterial(translatedMaterial, (short)0, translatedMaterial.name(), true);
+            }
+         }
+
+         Material legacyMaterial = Material.getMaterial(alias.getMaterialName());
+         if (legacyMaterial == null) {
+            return null;
+         }
+
+         ResolvedMaterial translatedMaterial = this.translateLegacyDataToModern(legacyMaterial, resolvedDamage);
+         return translatedMaterial != null ? translatedMaterial : new ResolvedMaterial(legacyMaterial, resolvedDamage, alias.getMaterialName(), true);
       }
 
       private ResolvedMaterial translateLegacyDataToModern(Material material, short damage) {

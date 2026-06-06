@@ -21,7 +21,8 @@ class DeluxeStyleMenuCompatibilityTest {
       YamlConfiguration favorites = this.load("guis/favorites.yml");
 
       assertNotNull(amountSelector.getConfigurationSection("items"));
-      assertEquals("&8Amount Selector", amountSelector.getString("menu_title"));
+      assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop_current_category%"));
+      assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop_current_item%"));
       assertFalse(amountSelector.isConfigurationSection("amountSelectionGUI"));
       assertEquals("FAVORITE_ITEM", favorites.getString("items.favorite-item.type"));
       assertFalse(favorites.isConfigurationSection("shopMenuItems"));

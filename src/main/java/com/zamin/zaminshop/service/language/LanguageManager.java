@@ -4,6 +4,7 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -56,7 +57,10 @@ public class LanguageManager {
       this.ensureLanguageDirectory();
       this.migrateLegacyLangFile();
       this.copyBundledLanguages();
-      Language fallback = this.loadLanguageFile(new File(this.languageDirectory, DEFAULT_LANGUAGE + ".yml"), DEFAULT_LANGUAGE, false);
+      Language fallback = this.loadBundledLanguage(DEFAULT_LANGUAGE);
+      if (fallback == null) {
+         fallback = this.loadLanguageFile(new File(this.languageDirectory, DEFAULT_LANGUAGE + ".yml"), DEFAULT_LANGUAGE, false);
+      }
       if (fallback == null) {
          fallback = this.createEnumFallbackLanguage();
          this.main.warning(Lang.WARN_LANGUAGE_DEFAULT_LOAD_FAILED.toString());
@@ -341,6 +345,27 @@ public class LanguageManager {
       String name = config.getString("LANGUAGE.NAME", code);
       String author = config.getString("LANGUAGE.AUTHOR", "Zamin");
       return new Language(code, name, author, file, values, lists);
+   }
+
+   private Language loadBundledLanguage(String code) {
+      InputStream inputStream = this.main.getResource("lang/" + code + ".yml");
+      if (inputStream == null) {
+         return null;
+      }
+
+      try (InputStream stream = inputStream; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+         byte[] buffer = new byte[4096];
+         int read;
+         while((read = stream.read(buffer)) != -1) {
+            output.write(buffer, 0, read);
+         }
+
+         String rawYaml = new String(output.toByteArray(), StandardCharsets.UTF_8);
+         YamlLoadAssistant.Result result = YamlLoadAssistant.loadFromString(rawYaml);
+         return result.hasConfiguration() ? this.toLanguage(null, code, result.getConfiguration()) : null;
+      } catch (IOException exception) {
+         return null;
+      }
    }
 
    private void migrateMissingKeys(File file, Language fallback) {

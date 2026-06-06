@@ -16,6 +16,7 @@ import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.InventoryUtils;
+import com.zamin.zaminshop.util.InventoryViewAccess;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.NmsUtils;
 import com.zamin.zaminshop.util.NmsVersion;
@@ -100,7 +101,8 @@ public class SellGuiManager {
       }
 
       Player player = (Player)event.getWhoClicked();
-      SellGuiSession session = this.getSession(player, event.getView().getTopInventory());
+      Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+      SellGuiSession session = this.getSession(player, topInventory);
       if (session == null) {
          return;
       }
@@ -110,7 +112,7 @@ public class SellGuiManager {
          return;
       }
 
-      int topSize = event.getView().getTopInventory().getSize();
+      int topSize = topInventory == null ? 0 : topInventory.getSize();
       int rawSlot = event.getRawSlot();
       if (rawSlot < topSize) {
          this.handleTopClick(event, player, session, config, rawSlot);
@@ -128,14 +130,15 @@ public class SellGuiManager {
       }
 
       Player player = (Player)event.getWhoClicked();
-      SellGuiSession session = this.getSession(player, event.getView().getTopInventory());
+      Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+      SellGuiSession session = this.getSession(player, topInventory);
       if (session == null) {
          event.setCancelled(true);
          return;
       }
 
       SellGuiConfig config = SellGuiConfig.load(this.main);
-      int topSize = event.getView().getTopInventory().getSize();
+      int topSize = topInventory == null ? 0 : topInventory.getSize();
       for(int rawSlot : event.getRawSlots()) {
          if (rawSlot < topSize) {
             event.setCancelled(true);

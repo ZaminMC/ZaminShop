@@ -13,7 +13,7 @@ items:
     type: CUSTOM
     material: GRAY_STAINED_GLASS_PANE
     slots:
-      - 0-54
+      - 0-53
     display-name: "&r"
     priority: 100
     
@@ -114,7 +114,7 @@ items:
     
   raw_fish:
     type: SHOP_ITEM
-    material: RAW_FISH
+    material: COD
     buy-price: 45
     sell-price: 2.7
     

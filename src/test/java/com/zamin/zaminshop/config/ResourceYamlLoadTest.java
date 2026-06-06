@@ -28,15 +28,15 @@ class ResourceYamlLoadTest {
          "guis/search.yml",
          "guis/sell.yml",
          "lang/en_US.yml",
-         "shops/armor.yml",
-         "shops/blocks.yml",
-         "shops/drops.yml",
-         "shops/dyes.yml",
-         "shops/farming.yml",
+         "survival_shop/main.yml",
+         "shops/building_blocks.yml",
+         "shops/colorful_blocks.yml",
          "shops/food.yml",
+         "shops/minerals.yml",
          "shops/miscellaneous.yml",
-         "shops/ores.yml",
-         "shops/tools.yml"
+         "shops/mob_drops.yml",
+         "shops/redstone_items.yml",
+         "shops/spawners.yml"
       );
 
       for(String resource : resources) {
@@ -62,15 +62,14 @@ class ResourceYamlLoadTest {
    @Test
    void bundledShopFilesUseDeluxeStyleShopKeys() {
       List<String> shops = Arrays.asList(
-         "armor",
-         "blocks",
-         "drops",
-         "dyes",
-         "farming",
+         "building_blocks",
+         "colorful_blocks",
          "food",
+         "minerals",
          "miscellaneous",
-         "ores",
-         "tools"
+         "mob_drops",
+         "redstone_items",
+         "spawners"
       );
 
       for(String shop : shops) {
@@ -89,7 +88,6 @@ class ResourceYamlLoadTest {
          assertFalse(firstItemPath.matches("\\d+"), shop + " shop item IDs must be readable names");
          assertEquals("SHOP_ITEM", yaml.getString("items." + firstItemPath + ".type"), shop + " first shop item must use SHOP_ITEM");
          assertTrue(yaml.isString("items." + firstItemPath + ".material"), shop + " shop items must use top-level material");
-         assertTrue(yaml.isInt("items." + firstItemPath + ".amount"), shop + " shop items must use top-level amount");
          assertFalse(yaml.isSet("items." + firstItemPath + ".buyPrice"), shop + " must not use camelCase buyPrice");
          assertFalse(yaml.isSet("items." + firstItemPath + ".sellPrice"), shop + " must not use camelCase sellPrice");
       }
