@@ -19,7 +19,7 @@ jobs:
       # Keep the repository label set in sync with the declarative labels file.
       - uses: actions/checkout@v4
       - name: Sync configured labels
-        uses: crazy-max/ghaction-github-labeler@v5
+        uses: crazy-max/ghaction-github-labeler@v6
         with:
           yaml-file: .github/labels.yml
           skip-delete: false
