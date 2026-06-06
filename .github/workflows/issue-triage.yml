@@ -16,7 +16,7 @@ jobs:
     steps:
       # Issue forms already collect labels, but this workflow checks for missing response placeholders and asks for follow-up when needed.
       - name: Review submitted issue details
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const issue = context.payload.issue;

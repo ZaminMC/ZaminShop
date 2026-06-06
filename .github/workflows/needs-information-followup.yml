@@ -15,7 +15,7 @@ jobs:
     steps:
       # Close issues that still have the needs-information label 14 days after the bot asked for missing details.
       - name: Close unresolved issues
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const marker = "<!-- zaminshop-needs-information -->";

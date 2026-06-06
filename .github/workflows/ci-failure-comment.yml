@@ -19,7 +19,7 @@ jobs:
     steps:
       # Comment on the PR with a short summary of which CI checks failed and what to inspect first.
       - name: Post failure summary
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         with:
           script: |
             const run = context.payload.workflow_run;
