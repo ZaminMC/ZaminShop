@@ -18,7 +18,7 @@ jobs:
     steps:
       # This workflow only reads metadata and changed-file lists. It does not check out or run PR code.
       - name: Apply path-based labels
-        uses: actions/labeler@v5
+        uses: actions/labeler@v6
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           configuration-path: .github/labeler.yml
