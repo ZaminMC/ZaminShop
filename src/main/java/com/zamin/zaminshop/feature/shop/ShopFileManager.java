@@ -7,6 +7,8 @@ import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.util.FileUtils;
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -37,7 +39,7 @@ public class ShopFileManager {
       }
 
       for(ShopPackDefinition pack : this.getShopPacks(new ShopLoadReport())) {
-         this.removeBundledCategoryBalanceItem(pack.getCategoriesDirectory());
+         this.sanitizeBundledCategoryDefaults(pack.getCategoriesDirectory());
       }
    }
 
@@ -193,7 +195,7 @@ public class ShopFileManager {
       }
    }
 
-   private void removeBundledCategoryBalanceItem(File categoriesDirectory) {
+   private void sanitizeBundledCategoryDefaults(File categoriesDirectory) {
       if (!categoriesDirectory.isDirectory()) {
          return;
       }
@@ -206,6 +208,7 @@ public class ShopFileManager {
       for(File categoryFile : categoryFiles) {
          try {
             String fileLabel = categoryFile.getPath().replace('\\', '/');
+            boolean updated = this.applyBundledCategoryTextFixes(categoryFile);
             YamlLoadAssistant.Result result = YamlLoadAssistant.load(categoryFile);
             for(String warning : result.getWarnings()) {
                this.main.warning("Warning: category file '" + fileLabel + "' " + warning);
@@ -217,16 +220,31 @@ public class ShopFileManager {
 
             YamlConfiguration configuration = result.getConfiguration();
             ConfigurationSection balanceSection = configuration.getConfigurationSection("items.balance");
-            if (!this.isBundledCategoryBalanceItem(balanceSection)) {
-               continue;
+            if (this.isBundledCategoryBalanceItem(balanceSection)) {
+               configuration.set("items.balance", null);
+               updated = true;
             }
 
-            configuration.set("items.balance", null);
-            configuration.save(categoryFile);
+            if (updated) {
+               configuration.save(categoryFile);
+            }
          } catch (IOException | RuntimeException exception) {
-            this.main.warning("Warning: failed to sanitize bundled category balance item in " + categoryFile.getPath().replace('\\', '/') + ".");
+            this.main.warning("Warning: failed to sanitize bundled category defaults in " + categoryFile.getPath().replace('\\', '/') + ".");
          }
       }
+   }
+
+   private boolean applyBundledCategoryTextFixes(File categoryFile) throws IOException {
+      String originalContent = new String(Files.readAllBytes(categoryFile.toPath()), StandardCharsets.UTF_8);
+      String updatedContent = originalContent
+         .replace("  ZOMBIE_SPAWNER:\r\n    type: SHOP_ITEM\r\n    material: SPAWNER-\r\n", "  ZOMBIE_SPAWNER:\r\n    type: SHOP_ITEM\r\n    material: SPAWNER-ZOMBIE\r\n")
+         .replace("  ZOMBIE_SPAWNER:\n    type: SHOP_ITEM\n    material: SPAWNER-\n", "  ZOMBIE_SPAWNER:\n    type: SHOP_ITEM\n    material: SPAWNER-ZOMBIE\n");
+      if (originalContent.equals(updatedContent)) {
+         return false;
+      }
+
+      Files.write(categoryFile.toPath(), updatedContent.getBytes(StandardCharsets.UTF_8));
+      return true;
    }
 
    private boolean isBundledCategoryBalanceItem(ConfigurationSection balanceSection) {

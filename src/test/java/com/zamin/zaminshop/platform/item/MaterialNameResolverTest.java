@@ -62,7 +62,7 @@ class MaterialNameResolverTest {
       assertEquals("IRON_BARDING", MaterialNameResolver.describeLegacyAlias("IRON_HORSE_ARMOR"));
       assertEquals("THIN_GLASS", MaterialNameResolver.describeLegacyAlias("GLASS_PANE"));
       assertEquals("NETHER_FENCE", MaterialNameResolver.describeLegacyAlias("NETHER_BRICK_FENCE"));
-      assertEquals("BRICK_BLOCK", MaterialNameResolver.describeLegacyAlias("BRICKS"));
+      assertEquals("BRICK", MaterialNameResolver.describeLegacyAlias("BRICKS"));
       assertEquals("LONG_GRASS:1", MaterialNameResolver.describeLegacyAlias("TALL_GRASS"));
       assertEquals("GOLD_RECORD", MaterialNameResolver.describeLegacyAlias("MUSIC_DISC_13"));
       assertEquals("RECORD_12", MaterialNameResolver.describeLegacyAlias("MUSIC_DISC_WAIT"));

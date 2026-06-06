@@ -165,7 +165,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("IRON_BARS", "IRON_FENCE");
       this.registerLegacyAlias("GLASS_PANE", "THIN_GLASS");
       this.registerLegacyAlias("NETHER_BRICK_FENCE", "NETHER_FENCE");
-      this.registerLegacyAlias("BRICKS", "BRICK_BLOCK");
+      this.registerLegacyAlias("BRICKS", "BRICK");
       this.registerLegacyAlias("TALL_GRASS", "LONG_GRASS:1");
       this.registerLegacyAlias("MUSIC_DISC_13", "GOLD_RECORD");
       this.registerLegacyAlias("MUSIC_DISC_CAT", "GREEN_RECORD");
