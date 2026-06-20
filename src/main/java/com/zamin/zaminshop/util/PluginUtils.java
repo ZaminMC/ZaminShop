@@ -55,7 +55,6 @@ public final class PluginUtils {
    public static void unregisterCommand(Plugin plugin, String commandName) {
       PluginCommand pluginCommand = plugin.getServer().getPluginCommand(commandName);
       if (pluginCommand == null) {
-         plugin.getLogger().warning("Cannot unregister missing command: " + commandName);
          return;
       }
 
