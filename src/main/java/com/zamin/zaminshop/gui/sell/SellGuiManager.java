@@ -2,7 +2,6 @@ package com.zamin.zaminshop.gui.sell;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
-import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult.ShopTransactionResultType;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
@@ -11,9 +10,8 @@ import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
-import com.zamin.zaminshop.platform.sound.ResolvedSound;
-import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.security.permission.PermissionManager;
+import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.InventoryUtils;
 import com.zamin.zaminshop.util.InventoryViewAccess;
@@ -43,9 +41,11 @@ import org.bukkit.inventory.ItemStack;
 public class SellGuiManager {
    private final ZaminShopPlugin main;
    private final Map<UUID, SellGuiSession> sessions = new ConcurrentHashMap<>();
+   private final ConfiguredSoundSupport configuredSoundSupport;
 
    public SellGuiManager(ZaminShopPlugin main) {
       this.main = main;
+      this.configuredSoundSupport = new ConfiguredSoundSupport((new ServerCapabilityDetector()).detect());
    }
 
    public void open(Player player) {
@@ -108,13 +108,13 @@ public class SellGuiManager {
       }
 
       SellGuiConfig config = SellGuiConfig.load(this.main);
-      if (this.isUnsafeClick(event)) {
+      if (SellGuiClickRules.isBlockedClick(event)) {
          return;
       }
 
       int topSize = topInventory == null ? 0 : topInventory.getSize();
       int rawSlot = event.getRawSlot();
-      if (rawSlot < topSize) {
+      if (SellGuiClickRules.isTopInventorySlot(rawSlot, topSize)) {
          this.handleTopClick(event, player, session, config, rawSlot);
       } else {
          this.handlePlayerInventoryClick(event, player, session, config);
@@ -237,12 +237,12 @@ public class SellGuiManager {
          return;
       }
 
-      if (!config.isAllowShiftClick() && event.isShiftClick()) {
+      if (SellGuiClickRules.isShiftTransferDisabled(config, event)) {
          return;
       }
 
       ItemStack moving = current.clone();
-      int leftover = this.addToSellSlots(session.getInventory(), session, moving);
+      int leftover = SellGuiItemMover.addToSellSlots(session.getInventory(), session, moving);
       if (leftover == current.getAmount()) {
          return;
       }
@@ -274,41 +274,6 @@ public class SellGuiManager {
       }
 
       player.updateInventory();
-   }
-
-   private boolean isUnsafeClick(InventoryClickEvent event) {
-      ClickType click = event.getClick();
-      if (click == ClickType.DOUBLE_CLICK || click == ClickType.NUMBER_KEY || click == ClickType.CREATIVE || click == ClickType.UNKNOWN) {
-         return true;
-      }
-
-      InventoryAction action = event.getAction();
-      return action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD || action == InventoryAction.UNKNOWN;
-   }
-
-   private int addToSellSlots(Inventory inventory, SellGuiSession session, ItemStack item) {
-      int remaining = item.getAmount();
-      for(int slot : session.getSellSlots()) {
-         if (remaining <= 0) {
-            break;
-         }
-
-         ItemStack existing = inventory.getItem(slot);
-         int maxStack = Math.min(item.getMaxStackSize(), 64);
-         if (existing == null || existing.getType() == Material.AIR) {
-            int moved = Math.min(remaining, maxStack);
-            ItemStack placed = item.clone();
-            placed.setAmount(moved);
-            inventory.setItem(slot, placed);
-            remaining -= moved;
-         } else if (existing.isSimilar(item) && existing.getAmount() < maxStack) {
-            int moved = Math.min(remaining, maxStack - existing.getAmount());
-            existing.setAmount(existing.getAmount() + moved);
-            remaining -= moved;
-         }
-      }
-
-      return remaining;
    }
 
    private void processClose(Player player, SellGuiSession session, SellGuiConfig config) {
@@ -435,14 +400,8 @@ public class SellGuiManager {
          return null;
       }
 
-      InventoryHolder holder = inventory.getHolder();
-      if (!(holder instanceof SellGuiHolder)) {
-         return null;
-      }
-
-      SellGuiHolder sellGuiHolder = (SellGuiHolder)holder;
       SellGuiSession session = this.sessions.get(player.getUniqueId());
-      if (session == null || !sellGuiHolder.getSessionId().equals(session.getSessionId())) {
+      if (session == null || !session.matches(new SellGuiSession.PlayerInventoryAccess(player.getUniqueId(), inventory))) {
          return null;
       }
 
@@ -647,20 +606,7 @@ public class SellGuiManager {
    }
 
    private void playSound(Player player, String soundName, float volume, float pitch) {
-      if (soundName == null || soundName.trim().isEmpty()) {
-         return;
-      }
-
-      ResolvedSound resolvedSound = (new SoundResolver((new ServerCapabilityDetector()).detect())).resolve(new CanonicalSoundSpec(soundName));
-      if (resolvedSound == null) {
-         return;
-      }
-
-      if (resolvedSound.isModern()) {
-         player.playSound(player.getLocation(), resolvedSound.getModernSoundKey(), volume, pitch);
-      } else {
-         player.playSound(player.getLocation(), resolvedSound.getLegacySound(), volume, pitch);
-      }
+      this.configuredSoundSupport.play(player, soundName, volume, pitch);
    }
 
    private static final class SellAttemptResult {

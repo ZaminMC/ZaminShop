@@ -1,7 +1,12 @@
 package com.zamin.zaminshop.util;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.Locale;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandMap;
@@ -53,26 +58,22 @@ public final class PluginUtils {
    }
 
    public static void unregisterCommand(Plugin plugin, String commandName) {
+      unregisterCommand(plugin, commandName, true);
+   }
+
+   public static void unregisterCommand(Plugin plugin, String commandName, boolean warnIfMissing) {
       PluginCommand pluginCommand = plugin.getServer().getPluginCommand(commandName);
       if (pluginCommand == null) {
-         plugin.getLogger().warning("Cannot unregister missing command: " + commandName);
+         if (warnIfMissing) {
+            plugin.getLogger().warning("Cannot unregister missing command: " + commandName);
+         }
          return;
       }
 
       try {
          CommandMap commandMap = getCommandMap();
          Map<String, org.bukkit.command.Command> knownCommands = getKnownCommands();
-         String pluginPrefix = plugin.getName().toLowerCase();
-
-         knownCommands.remove(commandName);
-         knownCommands.remove(pluginPrefix + ":" + commandName);
-
-         for(String alias : pluginCommand.getAliases()) {
-            knownCommands.remove(alias);
-            knownCommands.remove(pluginPrefix + ":" + alias);
-         }
-
-         boolean unregistered = pluginCommand.unregister(commandMap);
+         boolean unregistered = unregisterPluginCommand(commandMap, knownCommands, plugin, pluginCommand);
          if (unregistered) {
             plugin.getLogger().info("Successfully unregistered command: " + pluginCommand.getName());
          } else {
@@ -80,6 +81,36 @@ public final class PluginUtils {
          }
       } catch (ReflectiveOperationException exception) {
          plugin.getLogger().log(Level.WARNING, "Something went wrong while trying to unregister command: " + commandName, exception);
+      }
+   }
+
+   public static PluginCommand ensureCommandRegistered(Plugin plugin, String commandName) {
+      if (commandName == null || commandName.trim().isEmpty()) {
+         return null;
+      }
+
+      String normalizedCommand = commandName.trim().toLowerCase(Locale.ROOT);
+      PluginCommand existingCommand = plugin.getServer().getPluginCommand(normalizedCommand);
+      if (existingCommand != null) {
+         return existingCommand.getPlugin() == plugin ? existingCommand : null;
+      }
+
+      Map<String, Map<String, Object>> commandDefinitions = plugin.getDescription().getCommands();
+      if (commandDefinitions == null) {
+         return null;
+      }
+
+      Map<String, Object> commandDefinition = commandDefinitions.get(normalizedCommand);
+      if (commandDefinition == null) {
+         return null;
+      }
+
+      try {
+         CommandMap commandMap = getCommandMap();
+         return registerPluginCommand(commandMap, plugin, normalizedCommand, commandDefinition);
+      } catch (ReflectiveOperationException exception) {
+         plugin.getLogger().log(Level.WARNING, "Failed to re-register plugin command: " + normalizedCommand, exception);
+         return null;
       }
    }
 
@@ -99,6 +130,89 @@ public final class PluginUtils {
          knownCommands.remove("zaminshop:" + normalized);
       } catch (ReflectiveOperationException ignored) {
       }
+   }
+
+   static PluginCommand registerPluginCommand(CommandMap commandMap, Plugin plugin, String commandName, Map<String, Object> commandDefinition) throws ReflectiveOperationException {
+      PluginCommand pluginCommand = createPluginCommand(commandName, plugin);
+      applyCommandDefinition(pluginCommand, commandDefinition);
+      commandMap.register(plugin.getName().toLowerCase(Locale.ROOT), pluginCommand);
+      return pluginCommand;
+   }
+
+   static boolean unregisterPluginCommand(CommandMap commandMap, Map<String, org.bukkit.command.Command> knownCommands, Plugin plugin, PluginCommand pluginCommand) {
+      String pluginPrefix = plugin.getName().toLowerCase(Locale.ROOT);
+      String commandName = pluginCommand.getName().toLowerCase(Locale.ROOT);
+      knownCommands.remove(commandName);
+      knownCommands.remove(pluginPrefix + ":" + commandName);
+
+      for(String alias : pluginCommand.getAliases()) {
+         String normalizedAlias = alias.toLowerCase(Locale.ROOT);
+         knownCommands.remove(normalizedAlias);
+         knownCommands.remove(pluginPrefix + ":" + normalizedAlias);
+      }
+
+      return pluginCommand.unregister(commandMap);
+   }
+
+   private static PluginCommand createPluginCommand(String commandName, Plugin plugin) throws ReflectiveOperationException {
+      java.lang.reflect.Constructor<PluginCommand> constructor = PluginCommand.class.getDeclaredConstructor(String.class, Plugin.class);
+      constructor.setAccessible(true);
+      return constructor.newInstance(commandName, plugin);
+   }
+
+   private static void applyCommandDefinition(PluginCommand pluginCommand, Map<String, Object> commandDefinition) throws ReflectiveOperationException {
+      pluginCommand.setDescription(stringValue(commandDefinition.get("description"), ""));
+      pluginCommand.setUsage(stringValue(commandDefinition.get("usage"), ""));
+      pluginCommand.setAliases(stringList(commandDefinition.get("aliases")));
+
+      String permission = stringValue(commandDefinition.get("permission"), null);
+      if (permission != null && !permission.trim().isEmpty()) {
+         pluginCommand.setPermission(permission);
+      }
+
+      String permissionMessage = stringValue(commandDefinition.get("permission-message"), null);
+      if (permissionMessage != null && !permissionMessage.trim().isEmpty()) {
+         setPermissionMessage(pluginCommand, permissionMessage);
+      }
+   }
+
+   private static void setPermissionMessage(PluginCommand pluginCommand, String permissionMessage) throws ReflectiveOperationException {
+      Method method = PluginCommand.class.getMethod("setPermissionMessage", String.class);
+      method.invoke(pluginCommand, permissionMessage);
+   }
+
+   private static String stringValue(Object value, String fallback) {
+      if (value == null) {
+         return fallback;
+      }
+
+      String stringValue = String.valueOf(value).trim();
+      return stringValue.isEmpty() ? fallback : stringValue;
+   }
+
+   private static List<String> stringList(Object value) {
+      if (value == null) {
+         return Collections.emptyList();
+      }
+
+      List<String> values = new ArrayList<>();
+      if (value instanceof Iterable) {
+         for(Object element : (Iterable<?>)value) {
+            if (element != null) {
+               String normalized = String.valueOf(element).trim();
+               if (!normalized.isEmpty()) {
+                  values.add(normalized);
+               }
+            }
+         }
+      } else {
+         String normalized = String.valueOf(value).trim();
+         if (!normalized.isEmpty()) {
+            values.add(normalized);
+         }
+      }
+
+      return values;
    }
 
    private static boolean classExists(String className) {

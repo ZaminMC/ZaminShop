@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +43,21 @@ class PlayerIdentityServiceTest {
 
       assertTrue(lookupIds.contains(offlineUuid("Abasing")));
       assertTrue(lookupIds.contains(offlineUuid("abasing")));
+   }
+
+   @Test
+   void fallsBackToPlayerUuidWhenOfflineIdentityModeHasNoPlayerName() {
+      Settings.playerIdentityMode = "OFFLINE_NAME_UUID";
+      Player player = mock(Player.class);
+      UUID playerId = UUID.randomUUID();
+      when(player.getUniqueId()).thenReturn(playerId);
+
+      PlayerIdentityService service = new PlayerIdentityService(mock(ZaminShopPlugin.class));
+
+      assertEquals(playerId, service.resolvePrimaryId(player));
+      Set<UUID> lookupIds = service.resolveLookupIds(player);
+      assertTrue(lookupIds.contains(playerId));
+      assertFalse(lookupIds.contains(null));
    }
 
    private static UUID offlineUuid(String playerName) {

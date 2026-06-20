@@ -13,6 +13,7 @@ import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.tcoded.folialib.impl.PlatformScheduler;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.util.InventoryClickSafety;
 import com.zamin.zaminshop.util.InventoryViewAccess;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -159,18 +160,16 @@ final class InventoryClickHandler {
 
    static boolean isUnsafeClick(InventoryClickEvent event) {
       ClickType clickType = event.getClick();
-      if (clickType == ClickType.DOUBLE_CLICK || clickType == ClickType.NUMBER_KEY || clickType == ClickType.CREATIVE || clickType == ClickType.UNKNOWN || "SWAP_OFFHAND".equalsIgnoreCase(clickType.name())) {
+      if (InventoryClickSafety.isBlockedClickType(clickType)) {
          return true;
       }
 
       InventoryAction action = event.getAction();
-      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
-      int topSize = topInventory == null ? 0 : topInventory.getSize();
-      if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY && (clickType == ClickType.SHIFT_LEFT || clickType == ClickType.SHIFT_RIGHT) && event.getRawSlot() >= 0 && event.getRawSlot() < topSize) {
+      if (InventoryClickSafety.isShiftMoveFromTopInventory(event)) {
          return false;
       }
 
-      return action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD || action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.UNKNOWN;
+      return InventoryClickSafety.isBlockedInventoryAction(action) || action == InventoryAction.MOVE_TO_OTHER_INVENTORY;
    }
 
    private void expireSession(Player player, PlayerData playerData, MenuSession session, String message) {

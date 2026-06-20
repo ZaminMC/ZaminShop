@@ -1,7 +1,6 @@
 package com.zamin.zaminshop.bootstrap.listener;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
@@ -27,10 +26,9 @@ import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import com.zamin.zaminshop.gui.menu.model.ZRequirementResult;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.tcoded.folialib.impl.PlatformScheduler;
-import com.zamin.zaminshop.platform.sound.ResolvedSound;
-import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.service.player.PlayerPreferences;
+import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.LinkedHashMap;
@@ -46,12 +44,14 @@ final class ConfiguredMenuActionHandler {
    private final PlatformScheduler scheduler;
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
+   private final ConfiguredSoundSupport configuredSoundSupport;
 
    ConfiguredMenuActionHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler) {
       this.plugin = plugin;
       this.scheduler = scheduler;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
+      this.configuredSoundSupport = new ConfiguredSoundSupport((new ServerCapabilityDetector()).detect());
    }
 
    boolean handle(Player player, int slot, ClickType clickType, PlayerData playerData, MenuSession session, ShopItem shopItem) {
@@ -440,36 +440,7 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void playConfiguredSound(Player player, String soundName) {
-      if (soundName == null || soundName.trim().isEmpty()) {
-         return;
-      }
-
-      String[] parts = soundName.trim().split("\\s+");
-      String token = parts[0];
-      float volume = this.parseFloat(parts, 1, 0.2F);
-      float pitch = this.parseFloat(parts, 2, 1.0F);
-      ResolvedSound resolvedSound = (new SoundResolver((new ServerCapabilityDetector()).detect())).resolve(new CanonicalSoundSpec(token));
-      if (resolvedSound == null) {
-         return;
-      }
-
-      if (resolvedSound.isModern()) {
-         player.playSound(player.getLocation(), resolvedSound.getModernSoundKey(), volume, pitch);
-      } else {
-         player.playSound(player.getLocation(), resolvedSound.getLegacySound(), volume, pitch);
-      }
-   }
-
-   private float parseFloat(String[] parts, int index, float fallback) {
-      if (parts.length <= index) {
-         return fallback;
-      }
-
-      try {
-         return Float.parseFloat(parts[index]);
-      } catch (NumberFormatException ignored) {
-         return fallback;
-      }
+      this.configuredSoundSupport.play(player, soundName, 0.2F, 1.0F);
    }
 
    private void executeConfiguredBuy(Player player, ShopItem shopItem, String argument) {

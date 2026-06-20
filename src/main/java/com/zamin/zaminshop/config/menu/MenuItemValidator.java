@@ -1,13 +1,12 @@
 package com.zamin.zaminshop.config.menu;
 
-import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
-import com.zamin.zaminshop.platform.sound.SoundResolver;
+import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -17,7 +16,7 @@ import org.bukkit.configuration.ConfigurationSection;
 final class MenuItemValidator {
    private final MaterialDirectiveValidator materialValidator;
    private final PaginationValidator paginationValidator;
-   private final SoundResolver soundResolver = createSoundResolver();
+   private final ConfiguredSoundSupport soundSupport = createSoundSupport();
    private final VersionedItemFeatureSupport itemFeatureSupport = new VersionedItemFeatureSupport((new ServerCapabilityDetector()).detect());
 
    MenuItemValidator(MaterialDirectiveValidator materialValidator, PaginationValidator paginationValidator) {
@@ -115,13 +114,12 @@ final class MenuItemValidator {
          return false;
       }
 
-      String[] parts = argument.trim().split("\\s+");
-      return this.soundResolver == null || this.soundResolver.resolve(new CanonicalSoundSpec(parts[0])) != null;
+      return this.soundSupport == null || this.soundSupport.canResolve(argument);
    }
 
-   private static SoundResolver createSoundResolver() {
+   private static ConfiguredSoundSupport createSoundSupport() {
       try {
-         return new SoundResolver((new com.zamin.zaminshop.platform.capability.ServerCapabilityDetector()).detect());
+         return new ConfiguredSoundSupport((new com.zamin.zaminshop.platform.capability.ServerCapabilityDetector()).detect());
       } catch (Throwable ignored) {
          return null;
       }
