@@ -7,6 +7,7 @@ import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.gui.sell.SellGuiConfig;
+import com.zamin.zaminshop.service.sound.SoundAction;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -143,6 +144,13 @@ public class ConfigCompatibilityValidator {
    private void validateSound(String path, String value, ConfigCompatibilityReport report) {
       if (value == null || value.trim().isEmpty()) {
          return;
+      }
+
+      String normalized = value.trim().toUpperCase(Locale.ROOT).replace('-', '_');
+      try {
+         SoundAction.valueOf(normalized);
+         return;
+      } catch (IllegalArgumentException ignored) {
       }
 
       if ((new SoundResolver(this.capabilities)).resolve(new CanonicalSoundSpec(value)) == null) {
