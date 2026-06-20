@@ -284,6 +284,6 @@ ZaminShop is free to use on private servers.
 
 If your server makes money, buying a license is recommended.
 
-You are allowed to compile and use the plugin, but redistribution is prohibited. That includes redistributed jars, repackaged source, modified public builds, copied releases, or claiming the project as your own in any form.
+We won't stop you from compiling and using the plugin, but redistribution is prohibited. That includes redistributed jars, repackaged source, modified public builds, copied releases, or claiming the project as your own in any form.
 
 See the repository license file for the exact terms.
