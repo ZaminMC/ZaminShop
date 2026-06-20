@@ -29,6 +29,7 @@ import com.zamin.zaminshop.event.ZaminShopPostEnableEvent;
 import com.zamin.zaminshop.service.favorite.FavoriteService;
 import com.zamin.zaminshop.service.item.ItemManager;
 import com.zamin.zaminshop.bootstrap.listener.PlayerListener;
+import com.zamin.zaminshop.bootstrap.lifecycle.LifecycleTaskSupport;
 import com.zamin.zaminshop.service.modifier.PriceModifierManager;
 import com.zamin.zaminshop.service.language.LanguageManager;
 import com.zamin.zaminshop.service.placeholder.PlaceholderContextService;
@@ -63,6 +64,7 @@ import com.tcoded.folialib.impl.PlatformScheduler;
 import com.tcoded.folialib.wrapper.task.WrappedTask;
 import net.milkbowl.vault.permission.Permission;
 import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.RegisteredServiceProvider;
@@ -358,27 +360,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
       this.shopCommand = new ZaminShopCommand(this);
       this.shopTabCompleter = new ZaminShopTabCompleterService(this);
-      scheduler.runNextTick((task) -> {
-         if (this.getCommand("shop") != null) {
-            this.getCommand("shop").setExecutor(this.shopCommand);
-            this.getCommand("shop").setTabCompleter(this.shopTabCompleter);
-         }
-
-         if (this.getCommand("zaminshop") != null) {
-            this.getCommand("zaminshop").setExecutor(this.shopCommand);
-            this.getCommand("zaminshop").setTabCompleter(this.shopTabCompleter);
-         }
-      });
-      if (!Settings.disableCommandSell) {
-         this.sellCommand = new SellItemsCommand(this);
-         scheduler.runNextTick((task) -> {
-            if (this.getCommand("sell") != null) {
-               this.getCommand("sell").setExecutor(this.sellCommand);
-            }
-         });
-      } else {
-         PluginUtils.unregisterCommand(this, "sell");
-      }
+      this.refreshBuiltInCommands();
    }
 
    private void init() {
@@ -461,9 +443,10 @@ public class ZaminShopPlugin extends JavaPlugin {
             this.menuRegistry = ZMenuRegistry.load(this, previousMenuRegistry);
             Settings.load();
             this.languageManager.reload(Settings.language);
+            this.refreshBuiltInCommands();
             this.setupPermissions();
             this.setupLanguage();
-            this.setupPlaceholderApi();
+            this.refreshOptionalRuntimeHooks();
             this.itemManager.setup();
             this.spawnerManager.setup();
             Settings.loadItemStacks();
@@ -657,8 +640,10 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.activateConfigSnapshot(snapshot);
       Settings.load();
       this.languageManager.reload(Settings.language);
+      this.refreshBuiltInCommands();
       this.setupPermissions();
       this.setupLanguage();
+      this.refreshOptionalRuntimeHooks();
       this.itemManager.setup();
       this.spawnerManager.setup();
       Settings.loadItemStacks();
@@ -697,6 +682,8 @@ public class ZaminShopPlugin extends JavaPlugin {
    }
 
    public void onDisable() {
+      this.cancelShopsLoadTask();
+
       if (this.metrics != null) {
          this.metrics.shutdown();
       }
@@ -864,12 +851,51 @@ public class ZaminShopPlugin extends JavaPlugin {
       }
    }
 
+   private void refreshOptionalRuntimeHooks() {
+      // Reload should rebuild optional hooks from current plugin state instead of
+      // assuming the old registration is still valid after config and provider changes.
+      this.teardownPlaceholderApi();
+      this.setupPlaceholderApi();
+   }
+
    private void cancelShopsLoadTask() {
-      scheduler.cancelTask(this.loadShopsTaskId);
+      this.loadShopsTaskId = LifecycleTaskSupport.cancel(scheduler, this.loadShopsTaskId);
    }
 
    public void onEnable() {
       this.bootstrapPlugin();
+   }
+
+   private void refreshBuiltInCommands() {
+      scheduler.runNextTick((task) -> this.applyBuiltInCommands());
+   }
+
+   private void applyBuiltInCommands() {
+      bindShopRootCommand("shop");
+      bindShopRootCommand("zaminshop");
+
+      if (Settings.disableCommandSell) {
+         this.sellCommand = null;
+         PluginUtils.unregisterCommand(this, "sell", false);
+         return;
+      }
+
+      if (this.sellCommand == null) {
+         this.sellCommand = new SellItemsCommand(this);
+      }
+
+      PluginCommand sellRoot = PluginUtils.ensureCommandRegistered(this, "sell");
+      if (sellRoot != null) {
+         sellRoot.setExecutor(this.sellCommand);
+      }
+   }
+
+   private void bindShopRootCommand(String commandName) {
+      PluginCommand rootCommand = PluginUtils.ensureCommandRegistered(this, commandName);
+      if (rootCommand != null) {
+         rootCommand.setExecutor(this.shopCommand);
+         rootCommand.setTabCompleter(this.shopTabCompleter);
+      }
    }
 
    private String describeSchedulerMode() {

@@ -1,13 +1,11 @@
 package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.tcoded.folialib.impl.PlatformScheduler;
-import com.zamin.zaminshop.platform.sound.ResolvedSound;
-import com.zamin.zaminshop.platform.sound.SoundResolver;
+import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import org.bukkit.Bukkit;
@@ -16,12 +14,12 @@ import org.bukkit.entity.Player;
 final class ShopMenuOpenActionService {
    private final ZaminShopPlugin plugin;
    private final PlatformScheduler scheduler;
-   private final SoundResolver soundResolver;
+   private final ConfiguredSoundSupport configuredSoundSupport;
 
    ShopMenuOpenActionService(ZaminShopPlugin plugin, PlatformScheduler scheduler) {
       this.plugin = plugin;
       this.scheduler = scheduler;
-      this.soundResolver = new SoundResolver(new ServerCapabilityDetector().detect());
+      this.configuredSoundSupport = new ConfiguredSoundSupport(new ServerCapabilityDetector().detect());
    }
 
    void execute(Player player, String menuId) {
@@ -61,35 +59,7 @@ final class ShopMenuOpenActionService {
    }
 
    private void playSound(Player player, String soundName) {
-      if (soundName == null || soundName.trim().isEmpty()) {
-         return;
-      }
-
-      String[] parts = soundName.trim().split("\\s+");
-      float volume = parseFloatOrDefault(parts, 1, 1.0F);
-      float pitch = parseFloatOrDefault(parts, 2, 1.0F);
-      ResolvedSound resolvedSound = this.soundResolver.resolve(new CanonicalSoundSpec(parts[0]));
-      if (resolvedSound == null) {
-         return;
-      }
-
-      if (resolvedSound.isModern()) {
-         player.playSound(player.getLocation(), resolvedSound.getModernSoundKey(), volume, pitch);
-      } else {
-         player.playSound(player.getLocation(), resolvedSound.getLegacySound(), volume, pitch);
-      }
-   }
-
-   private static float parseFloatOrDefault(String[] parts, int index, float defaultValue) {
-      if (parts.length <= index) {
-         return defaultValue;
-      }
-
-      try {
-         return Float.parseFloat(parts[index]);
-      } catch (NumberFormatException exception) {
-         return defaultValue;
-      }
+      this.configuredSoundSupport.play(player, soundName, 1.0F, 1.0F);
    }
 
    private static String stripLeadingSlash(String command) {

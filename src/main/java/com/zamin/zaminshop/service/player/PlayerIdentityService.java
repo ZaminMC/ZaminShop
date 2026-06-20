@@ -29,7 +29,12 @@ public final class PlayerIdentityService {
          return null;
       }
 
-      return this.resolveMode() == Mode.OFFLINE_NAME_UUID ? this.toOfflineNameUuid(player.getName()) : player.getUniqueId();
+      if (this.resolveMode() != Mode.OFFLINE_NAME_UUID) {
+         return player.getUniqueId();
+      }
+
+      UUID offlineNameUuid = this.toOfflineNameUuid(player.getName());
+      return offlineNameUuid != null ? offlineNameUuid : player.getUniqueId();
    }
 
    public Set<UUID> resolveLookupIds(Player player) {
@@ -40,8 +45,13 @@ public final class PlayerIdentityService {
 
       // Keep every stable identifier variant we can derive so data survives online/offline
       // mode changes and older builds that generated offline UUIDs differently.
-      ids.add(this.resolvePrimaryId(player));
-      ids.add(player.getUniqueId());
+      UUID primaryId = this.resolvePrimaryId(player);
+      if (primaryId != null) {
+         ids.add(primaryId);
+      }
+      if (player.getUniqueId() != null) {
+         ids.add(player.getUniqueId());
+      }
       UUID offlineNameUuid = this.toOfflineNameUuid(player.getName());
       if (offlineNameUuid != null) {
          ids.add(offlineNameUuid);

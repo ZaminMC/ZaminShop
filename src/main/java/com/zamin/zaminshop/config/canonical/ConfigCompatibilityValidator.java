@@ -4,9 +4,12 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
+import com.zamin.zaminshop.gui.menu.ZMenuLoader;
+import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.gui.sell.SellGuiConfig;
+import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -21,11 +24,13 @@ public class ConfigCompatibilityValidator {
    private final ZaminShopPlugin main;
    private final ServerCapabilities capabilities;
    private final VersionedItemFeatureSupport itemFeatureSupport;
+   private final ConfiguredSoundSupport configuredSoundSupport;
 
    public ConfigCompatibilityValidator(ZaminShopPlugin main, ServerCapabilities capabilities) {
       this.main = main;
       this.capabilities = capabilities;
       this.itemFeatureSupport = new VersionedItemFeatureSupport(capabilities);
+      this.configuredSoundSupport = new ConfiguredSoundSupport(capabilities);
    }
 
    public ConfigCompatibilityReport validate() {
@@ -53,51 +58,39 @@ public class ConfigCompatibilityValidator {
       }
 
       ConfigurationSection root = config.getConfig();
-      int rows = root.getInt("rows", 6);
       String path = config.getName() == null ? "guis/sell.yml" : config.getName();
-      if (rows < 1 || rows > 6) {
+      String behaviorPath = this.main.getConfigGuiSettings() == null || this.main.getConfigGuiSettings().getName() == null ? "guis/gui-settings.yml" : this.main.getConfigGuiSettings().getName();
+      ConfigurationSection behavior = this.main.getConfigGuiSettings() == null ? null : this.main.getConfigGuiSettings().getConfig().getConfigurationSection("sellGui");
+      ZMenuDefinition definition = this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get("sell") != null ? this.main.getMenuRegistry().get("sell") : (new ZMenuLoader()).load("sell", config);
+      SellGuiConfig.ValidationView view = SellGuiConfig.createValidationView(root, behavior, definition);
+      if (view.getRows() < 1 || view.getRows() > 6) {
          report.warn(path + ".rows", "rows must be between 1 and 6");
       }
 
-      int size = Math.max(1, Math.min(6, rows)) * 9;
-      Set<Integer> sellSlots = SellGuiConfig.parseSlots(root.getList("sellSlots"), size);
-      if (sellSlots.isEmpty()) {
+      if (view.getSellSlots().isEmpty()) {
          report.warn(path + ".sellSlots", "sell GUI has no valid sell slots");
       }
 
-      Set<Integer> utilitySlots = new HashSet<>();
-      ConfigurationSection filler = root.getConfigurationSection("filler");
-      if (filler != null && filler.isList("slots")) {
-         utilitySlots.addAll(SellGuiConfig.parseSlots(filler.getList("slots"), size));
-      }
-
-      ConfigurationSection customItems = root.getConfigurationSection("customItems");
-      if (customItems != null) {
-         for(String key : customItems.getKeys(false)) {
-            ConfigurationSection item = customItems.getConfigurationSection(key);
-            if (item == null) {
-               continue;
-            }
-
-            int slot = item.getInt("slot", -1);
-            if (slot < 0 || slot >= size) {
-               report.warn(path + ".customItems." + key + ".slot", "custom item slot is outside menu size " + size);
-            } else if (!utilitySlots.add(slot)) {
-               report.warn(path + ".customItems." + key + ".slot", "custom item slot overlaps another utility slot");
+      Set<Integer> occupiedUtilitySlots = new HashSet<>();
+      for(Map.Entry<String, Set<Integer>> entry : view.getUtilitySlots().entrySet()) {
+         for(Integer slot : entry.getValue()) {
+            if (slot < 0 || slot >= view.getSize()) {
+               report.warn(path + "." + entry.getKey() + ".slot", "custom item slot is outside menu size " + view.getSize());
+            } else if (!occupiedUtilitySlots.add(slot)) {
+               report.warn(path + "." + entry.getKey() + ".slot", "custom item slot overlaps another utility slot");
             }
          }
       }
 
-      for(Integer slot : sellSlots) {
-         if (utilitySlots.contains(slot)) {
+      for(Integer slot : view.getSellSlots()) {
+         if (occupiedUtilitySlots.contains(slot)) {
             report.warn(path + ".sellSlots", "sell slot " + slot + " overlaps filler/custom item slots");
          }
       }
 
-      ConfigurationSection messages = root.getConfigurationSection("messages");
       for(String key : Arrays.asList("invalidItem", "sold", "noItemsSold", "inventoryFullReturned")) {
-         if (messages == null || !messages.isString(key)) {
-            report.warn(path + ".messages." + key, "required sell GUI message is missing");
+         if (!view.hasMessage(key)) {
+            report.warn(behaviorPath + ".sellGui.messages." + key, "required sell GUI message is missing");
          }
       }
    }
@@ -145,7 +138,7 @@ public class ConfigCompatibilityValidator {
          return;
       }
 
-      if ((new SoundResolver(this.capabilities)).resolve(new CanonicalSoundSpec(value)) == null) {
+      if (!this.configuredSoundSupport.canResolve(value)) {
          report.warn(path, "sound '" + value + "' is unsupported on this server version");
       }
    }
