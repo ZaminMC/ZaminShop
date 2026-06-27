@@ -3,6 +3,7 @@ package com.zamin.zaminshop.command.shop;
 import java.util.List;
 import com.zamin.zaminshop.common.support.BSubCommand;
 import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.NumberUtils;
 import net.md_5.bungee.api.chat.ClickEvent;
@@ -27,7 +28,7 @@ public class HelpSubcommand extends BSubCommand {
    }
 
    public void sendHelp(CommandSender sender, int requestedPage) {
-      List<String> entries = this.main.getLanguageManager().getStringList(this.adminHelp ? "HELP.ADMIN" : "HELP.PLAYER");
+      List<String> entries = this.filterEntries(this.main.getLanguageManager().getStringList(this.adminHelp ? "HELP.ADMIN" : "HELP.PLAYER"));
       int commandsPerPage = this.getCommandsPerPage();
       int maxPage = Math.max(1, (int)Math.ceil((double)entries.size() / (double)commandsPerPage));
       int page = Math.max(1, Math.min(requestedPage, maxPage));
@@ -109,5 +110,24 @@ public class HelpSubcommand extends BSubCommand {
       }
 
       ((Player)sender).spigot().sendMessage(line);
+   }
+
+   private List<String> filterEntries(List<String> entries) {
+      if (!this.adminHelp || entries == null || entries.isEmpty()) {
+         return entries;
+      }
+
+      java.util.List<String> filtered = new java.util.ArrayList<String>();
+      for (String entry : entries) {
+         String command = entry == null ? "" : entry.split("::", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
+         if (command.startsWith("/zaminshop ")) {
+            String[] parts = command.substring("/zaminshop ".length()).split("\\s+");
+            if (parts.length > 0 && Settings.isHardcodedCommandDisabled(parts[0])) {
+               continue;
+            }
+         }
+         filtered.add(entry);
+      }
+      return filtered;
    }
 }

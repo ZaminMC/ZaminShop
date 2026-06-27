@@ -9,6 +9,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.security.permission.PermissionManager;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -102,7 +103,7 @@ public class SuspiciousTransactionService {
 
       if (Settings.suspiciousTransactionsNotifyAdmins && Settings.suspiciousTransactionsWarnAdmins) {
          for(Player onlinePlayer : Bukkit.getOnlinePlayers()) {
-            if (onlinePlayer.hasPermission("zaminshop.admin")) {
+            if (PermissionManager.hasPermission(onlinePlayer, "zaminshop.admin.*")) {
                onlinePlayer.sendMessage(message);
             }
          }

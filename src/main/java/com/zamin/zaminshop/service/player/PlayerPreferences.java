@@ -34,7 +34,10 @@ public class PlayerPreferences {
          return defaults;
       }
 
-      return new PlayerPreferences(storedPreferences.confirmPurchases, storedPreferences.returnToShop);
+      return new PlayerPreferences(
+         storedPreferences.confirmPurchases,
+         storedPreferences.returnToShop
+      );
    }
 
    public boolean isConfirmPurchases() {

@@ -6,6 +6,7 @@ import java.util.List;
 import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import org.bukkit.entity.Player;
+import com.zamin.zaminshop.hook.economy.EconomyProvider;
 
 public class TransactionContext {
    private final String transactionId;
@@ -18,6 +19,8 @@ public class TransactionContext {
    private int amount;
    private double price;
    private String failureReason;
+   private String currencyProviderId;
+   private EconomyProvider economyProvider;
 
    public TransactionContext(String transactionId, Player player, ShopManager.ShopAction action, ShopItem shopItem, int amount) {
       this.transactionId = transactionId;
@@ -73,6 +76,22 @@ public class TransactionContext {
 
    public void setFailureReason(String failureReason) {
       this.failureReason = failureReason;
+   }
+
+   public String getCurrencyProviderId() {
+      return this.currencyProviderId;
+   }
+
+   public void setCurrencyProviderId(String currencyProviderId) {
+      this.currencyProviderId = currencyProviderId;
+   }
+
+   public EconomyProvider getEconomyProvider() {
+      return this.economyProvider;
+   }
+
+   public void setEconomyProvider(EconomyProvider economyProvider) {
+      this.economyProvider = economyProvider;
    }
 
    public void advanceTo(TransactionState nextState) {

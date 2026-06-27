@@ -1,47 +1,41 @@
 package com.zamin.zaminshop.feature.shop;
 
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.Settings;
-import com.zamin.zaminshop.exception.item.ItemLoadException;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
-import com.zamin.zaminshop.gui.click.GuiClickActions;
-import com.zamin.zaminshop.gui.element.button.GuiButton;
 import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.service.economy.EconomyType;
 import com.zamin.zaminshop.util.ChatUtils;
-import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.inventory.ItemStack;
 
-final class ShopDefinitionLoader {
-   Shop load(ShopConfigSource source, ShopLoadReport report) {
+public final class ShopDefinitionLoader {
+   public Shop load(ShopConfigSource source, ShopLoadReport report) {
       String shopId = source.getShopId();
       ConfigurationSection shopSection = source.getSection();
       int inventorySize = this.readInventorySize(shopSection, source, report);
-      Map<Integer, String> namePerPage = this.readNamesPerPage(shopSection);
       EconomyType economyType = this.readEconomyType(shopSection, source, report);
-      ItemStack fillItem = this.readFillItem(shopSection, source, report);
-      GuiClickActions guiClickActions = this.readClickActions(shopSection);
       List<String> worldsWhitelist = new ArrayList<String>();
       List<String> worldsBlacklist = new ArrayList<String>();
       this.readWorldFilters(shopSection, worldsWhitelist, worldsBlacklist);
 
-      String menuTitle = shopSection.getString("menu_title", shopSection.getString("name"));
-      Shop shop = new Shop(shopId, ChatUtils.fixColors(PlaceholderUtils.apply(null, menuTitle)), namePerPage, inventorySize, economyType, fillItem, guiClickActions, worldsWhitelist, worldsBlacklist);
+      String menuTitle = ConfigurationKeys.getString(shopSection, "menu-title", shopSection.getString("name"));
+      Shop shop = new Shop(shopId, ChatUtils.fixColors(PlaceholderUtils.apply(null, menuTitle)), inventorySize, economyType, worldsWhitelist, worldsBlacklist);
       shop.setPackId(source.getShopPackId());
       shop.setLocalId(source.getLocalShopId());
+      ShopPackDefinition pack = ZaminShopPlugin.getInstance().getShopManager().getShopPack(source.getShopPackId());
+      if (pack != null) {
+         shop.setCurrencyProviderIds(pack.getCurrencyProviderIds());
+      }
       shop.setMenuDefinition((new ZMenuLoader()).load(shopId, shopSection));
-      shop.setOpenSubCommands(this.readStringList(shopSection, "open_sub_command", "open_sub_commands"));
+      shop.setOpenSubCommands(this.readStringList(shopSection, "open-sub-command"));
       this.applyShopOptions(shop, shopSection);
-      this.applyShopButtons(shop, shopSection, source, report);
       return shop;
    }
 
@@ -57,19 +51,6 @@ final class ShopDefinitionLoader {
       return configuredSize;
    }
 
-   private Map<Integer, String> readNamesPerPage(ConfigurationSection shopSection) {
-      Map<Integer, String> namePerPage = new HashMap<Integer, String>();
-      if (!shopSection.isConfigurationSection("namePerPage")) {
-         return namePerPage;
-      }
-
-      ConfigurationSection namesSection = shopSection.getConfigurationSection("namePerPage");
-      for(String page : namesSection.getKeys(false)) {
-         namePerPage.put(Integer.valueOf(page), ChatUtils.fixColors(PlaceholderUtils.apply(null, namesSection.getString(page))));
-      }
-      return namePerPage;
-   }
-
    private EconomyType readEconomyType(ConfigurationSection shopSection, ShopConfigSource source, ShopLoadReport report) {
       if (!shopSection.isSet("economy")) {
          return null;
@@ -83,115 +64,37 @@ final class ShopDefinitionLoader {
       }
    }
 
-   private ItemStack readFillItem(ConfigurationSection shopSection, ShopConfigSource source, ShopLoadReport report) {
-      if (shopSection.isConfigurationSection("items.filler")) {
-         try {
-            return ShopConfigItemStackReader.load(shopSection.getConfigurationSection("items.filler"));
-         } catch (ItemLoadException exception) {
-            report.warn(source.describe("items.filler"), "invalid filler item, using air instead: " + exception.getMessage());
-            return new ItemStack(Material.AIR, 1);
-         }
-      }
-
-      if (shopSection.isConfigurationSection("fillItem")) {
-         try {
-            return ItemUtils.loadItemStackFromConfig(shopSection, "fillItem");
-         } catch (ItemLoadException exception) {
-            report.warn(source.describe("fillItem"), "invalid fill item, using air instead: " + exception.getMessage());
-         }
-      }
-
-      return new ItemStack(Material.AIR, 1);
-   }
-
-   private GuiClickActions readClickActions(ConfigurationSection shopSection) {
-      GuiClickActions guiClickActions = new GuiClickActions();
-      if (shopSection.isConfigurationSection("clickActions")) {
-         guiClickActions.load(shopSection.getConfigurationSection("clickActions"), false);
-      }
-      return guiClickActions;
-   }
-
    private void readWorldFilters(ConfigurationSection shopSection, List<String> worldsWhitelist, List<String> worldsBlacklist) {
-      if (shopSection.isList("worldsWhitelist")) {
-         shopSection.getStringList("worldsWhitelist").forEach(world -> worldsWhitelist.add(world.toLowerCase(Locale.ROOT)));
-      } else if (shopSection.isList("worldsBlacklist")) {
-         shopSection.getStringList("worldsBlacklist").forEach(world -> worldsBlacklist.add(world.toLowerCase(Locale.ROOT)));
+      if (ConfigurationKeys.isList(shopSection, "worlds-whitelist")) {
+         ConfigurationKeys.getStringList(shopSection, "worlds-whitelist").forEach(world -> worldsWhitelist.add(world.toLowerCase(Locale.ROOT)));
+      } else if (ConfigurationKeys.isList(shopSection, "worlds-blacklist")) {
+         ConfigurationKeys.getStringList(shopSection, "worlds-blacklist").forEach(world -> worldsBlacklist.add(world.toLowerCase(Locale.ROOT)));
       }
    }
 
    private void applyShopOptions(Shop shop, ConfigurationSection shopSection) {
-      shop.setDenyDirectAccess(shopSection.getBoolean("denyDirectAccess", false));
-      shop.setEnablePerItemPermissions(shopSection.getBoolean("enablePerItemPermissions", false));
+      shop.setDenyDirectAccess(ConfigurationKeys.getBoolean(shopSection, "deny-direct-access", false));
+      shop.setEnablePerItemPermissions(ConfigurationKeys.getBoolean(shopSection, "enable-per-item-permissions", false));
       shop.setRequiredPermissions(this.readPermissionList(shopSection));
-      shop.setEnableBuyGUI(shopSection.getBoolean("enableBuyGUI", Settings.enableBuyGUI));
-      shop.setEnableSellGUI(shopSection.getBoolean("enableSellGUI", Settings.enableSellGUI));
-      shop.setEnableBuyMoreGUI(shopSection.getBoolean("enableBuyMoreGUI", Settings.enableBuyMoreGUI));
-      shop.setEnableSellMoreGUI(shopSection.getBoolean("enableSellMoreGUI", Settings.enableSellMoreGUI));
-      shop.setEnableSellGUISellAll(shopSection.getBoolean("enableSellGUISellAll", Settings.enableSellGUISellAll));
-      shop.setMessageBuy(shopSection.getString("messageBuy"));
-      shop.setMessageSell(shopSection.getString("messageSell"));
-      shop.setMessageSellAll(shopSection.getString("messageSellAll"));
-      shop.setMessageCannotAfford(shopSection.getString("messageCannotAfford"));
-   }
-
-   private void applyShopButtons(Shop shop, ConfigurationSection shopSection, ShopConfigSource source, ShopLoadReport report) {
-      if (shopSection.isConfigurationSection("buttons.goBack")) {
-         ItemStack goBackItem = this.loadOptionalButtonItem(shopSection, "buttons.goBack.item", source, report, "go-back");
-         if (goBackItem == null) {
-            goBackItem = Settings.buttonGoBack.getItemStack().clone();
-         }
-
-         if (shopSection.get("buttons.goBack.slots") != null) {
-            shop.setButtonGoBack(new GuiButton("goBack", goBackItem, shopSection.getIntegerList("buttons.goBack.slots")));
-         } else if (shopSection.get("buttons.goBack.slot") != null) {
-            int goBackSlot = shopSection.getInt("buttons.goBack.slot", Settings.buttonGoBack.getSlot());
-            shop.setButtonGoBack(new GuiButton("goBack", goBackItem, goBackSlot));
-         }
-      }
-
-      if (shopSection.isConfigurationSection("buttons.previousPage")) {
-         ItemStack previousPageItem = this.loadOptionalButtonItem(shopSection, "buttons.previousPage.item", source, report, "previous-page");
-         if (previousPageItem == null) {
-            previousPageItem = Settings.buttonPreviousPage.getItemStack().clone();
-         }
-
-         int previousPageSlot = shopSection.getInt("buttons.previousPage.slot", Settings.buttonPreviousPage.getSlot());
-         shop.setButtonPreviousPage(new GuiButton("previousPage", previousPageItem, previousPageSlot));
-      }
-
-      if (shopSection.isConfigurationSection("buttons.nextPage")) {
-         ItemStack nextPageItem = this.loadOptionalButtonItem(shopSection, "buttons.nextPage.item", source, report, "next-page");
-         if (nextPageItem == null) {
-            nextPageItem = Settings.buttonNextPage.getItemStack().clone();
-         }
-
-         int nextPageSlot = shopSection.getInt("buttons.nextPage.slot", Settings.buttonNextPage.getSlot());
-         shop.setButtonNextPage(new GuiButton("nextPage", nextPageItem, nextPageSlot));
-      }
-   }
-
-   private ItemStack loadOptionalButtonItem(ConfigurationSection section, String path, ShopConfigSource source, ShopLoadReport report, String label) {
-      if (!section.isConfigurationSection(path)) {
-         return null;
-      }
-
-      try {
-         return ItemUtils.loadItemStackFromConfig(section, path);
-      } catch (ItemLoadException exception) {
-         report.warn(source.describe(path), "invalid " + label + " button item, using default button: " + exception.getMessage());
-         return null;
-      }
+      shop.setEnableBuyGUI(ConfigurationKeys.getBoolean(shopSection, "enable-buy-gui", Settings.enableBuyGUI));
+      shop.setEnableSellGUI(ConfigurationKeys.getBoolean(shopSection, "enable-sell-gui", Settings.enableSellGUI));
+      shop.setEnableBuyMoreGUI(ConfigurationKeys.getBoolean(shopSection, "enable-buy-more-gui", Settings.enableBuyMoreGUI));
+      shop.setEnableSellMoreGUI(ConfigurationKeys.getBoolean(shopSection, "enable-sell-more-gui", Settings.enableSellMoreGUI));
+      shop.setEnableSellGUISellAll(ConfigurationKeys.getBoolean(shopSection, "enable-sell-gui-sell-all", Settings.enableSellGUISellAll));
+      shop.setMessageBuy(ConfigurationKeys.getString(shopSection, "message-buy"));
+      shop.setMessageSell(ConfigurationKeys.getString(shopSection, "message-sell"));
+      shop.setMessageSellAll(ConfigurationKeys.getString(shopSection, "message-sell-all"));
+      shop.setMessageCannotAfford(ConfigurationKeys.getString(shopSection, "message-cannot-afford"));
    }
 
    private List<String> readStringList(ConfigurationSection section, String... keys) {
       for(String key : keys) {
-         if (section.isList(key)) {
-            return new ArrayList<>(section.getStringList(key));
+         if (ConfigurationKeys.isList(section, key)) {
+            return new ArrayList<>(ConfigurationKeys.getStringList(section, key));
          }
 
-         if (section.isString(key)) {
-            return Collections.singletonList(section.getString(key));
+         if (ConfigurationKeys.isString(section, key)) {
+            return Collections.singletonList(ConfigurationKeys.getString(section, key));
          }
       }
 
@@ -203,24 +106,12 @@ final class ShopDefinitionLoader {
          return Collections.emptyList();
       }
 
-      if (section.isList("required-permissions")) {
-         return new ArrayList<>(section.getStringList("required-permissions"));
-      }
-
-      if (section.isList("required_permissions")) {
-         return new ArrayList<>(section.getStringList("required_permissions"));
+      if (ConfigurationKeys.isList(section, "required-permissions")) {
+         return new ArrayList<>(ConfigurationKeys.getStringList(section, "required-permissions"));
       }
 
       if (section.isString("permission")) {
          return Collections.singletonList(section.getString("permission"));
-      }
-
-      if (section.isList("permissions")) {
-         return new ArrayList<>(section.getStringList("permissions"));
-      }
-
-      if (section.isString("permissions")) {
-         return Collections.singletonList(section.getString("permissions"));
       }
 
       return Collections.emptyList();

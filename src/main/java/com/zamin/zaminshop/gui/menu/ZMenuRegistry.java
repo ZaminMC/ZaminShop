@@ -18,7 +18,7 @@ import java.util.Map;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public class ZMenuRegistry {
-   private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell", "confirm-purchase", "player-settings", "admin-settings"));
+   private static final List<String> BUILT_IN_MENU_IDS = Collections.unmodifiableList(java.util.Arrays.asList("amount-selector", "bulk-buy", "bulk-sell", "recent", "favorites", "search", "sell", "confirm-purchase"));
    private final Map<String, ZMenuDefinition> menus;
    private final Map<String, String> openCommands;
 
@@ -45,35 +45,33 @@ public class ZMenuRegistry {
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "search", plugin.getConfigSearchMenu());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "sell", plugin.getConfigSellGui());
       loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "confirm-purchase", plugin.getConfigConfirmPurchaseMenu());
-      loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "player-settings", plugin.getConfigPlayerSettingsMenu());
-      loadFixedMenu(plugin, previousRegistry, definitions, loader, validator, "admin-settings", plugin.getConfigAdminSettingsMenu());
+      java.util.List<com.zamin.zaminshop.feature.shop.ShopPackDefinition> packs = plugin.getShopFileManager().getShopPacks(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport());
       for(com.zamin.zaminshop.feature.shop.ShopFileManager.ShopMenuSource source : plugin.getShopFileManager().getShopMenuSources(new com.zamin.zaminshop.feature.shop.loading.ShopLoadReport())) {
          String menuId = source.getPack().getMenuId();
-         try {
-            MenuValidationReport report = validator.validate(source.getFileLabel(), source.getConfiguration());
-            if (report.hasErrors()) {
-               plugin.warning("Warning: shop pack menu '" + source.getFileLabel() + "' was skipped. " + firstError(report));
-               preservePreviousDefinition(previousRegistry, definitions, menuId);
-               continue;
-            }
-
-            ZMenuDefinition definition = loader.load(menuId, source.getConfiguration());
-            ConfiguredItemRenderer.prime(definition);
+         ZMenuDefinition definition = loadDefinition(plugin, previousRegistry, loader, validator, menuId, source.getFileLabel(), source.getConfiguration());
+         if (definition != null) {
             definitions.put(menuId, definition);
             source.getPack().replaceCommandLabels(new java.util.LinkedHashSet<>(definition.getOpenCommands()));
-         } catch (Exception exception) {
-            plugin.warning("Warning: shop pack menu '" + source.getFileLabel() + "' was skipped. " + exception.getMessage());
-            preservePreviousDefinition(previousRegistry, definitions, menuId);
          }
       }
+      for(com.zamin.zaminshop.feature.shop.ShopPackDefinition pack : packs) {
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, com.zamin.zaminshop.feature.shop.ShopPackDefinition.AMOUNT_SELECTOR, "shops/shared_menus/amount-selectors/" + pack.getAmountSelectorFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, com.zamin.zaminshop.feature.shop.ShopPackDefinition.BULK_BUY, "shops/shared_menus/bulk-buy/" + pack.getBulkBuyFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, com.zamin.zaminshop.feature.shop.ShopPackDefinition.BULK_SELL, "shops/shared_menus/bulk-sell/" + pack.getBulkSellFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, com.zamin.zaminshop.feature.shop.ShopPackDefinition.PURCHASE_CONFIRMATION, "shops/shared_menus/purchase-confirmation/" + pack.getPurchaseConfirmationFileName());
+      }
 
-      File guiFolder = new File(plugin.getDataFolder(), "guis");
+      java.util.List<File> guiFolders = new java.util.ArrayList<File>();
+      guiFolders.add(new File(plugin.getDataFolder(), "menus"));
+      for (File guiFolder : guiFolders) {
       if (guiFolder.isDirectory()) {
          try {
             Files.walk(guiFolder.toPath()).filter((path) -> path.toString().toLowerCase(Locale.ROOT).endsWith(".yml")).forEach((path) -> {
                File file = path.toFile();
                String id = toMenuId(guiFolder, file);
-               String relativeFile = "guis/" + guiFolder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
+               String normalizedFolder = guiFolder.getPath().replace('\\', '/');
+               String rootLabel = "menus";
+               String relativeFile = rootLabel + "/" + guiFolder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
                if ("gui-settings".equalsIgnoreCase(id) || fixedMenuFiles.containsValue(relativeFile.toLowerCase(Locale.ROOT))) {
                   return;
                }
@@ -90,17 +88,11 @@ public class ZMenuRegistry {
                      plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' " + warning);
                   }
 
-                  FileConfiguration configuration = loadResult.getConfiguration();
-                  MenuValidationReport report = validator.validate("guis/" + id + ".yml", configuration);
-                  if (report.hasErrors()) {
-                     plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + firstError(report));
-                     preservePreviousDefinition(previousRegistry, definitions, id);
-                     return;
+                  org.bukkit.configuration.ConfigurationSection configuration = loadResult.getConfiguration();
+                  ZMenuDefinition definition = loadDefinition(plugin, previousRegistry, loader, validator, id, relativeFile, configuration);
+                  if (definition != null) {
+                     definitions.put(id, definition);
                   }
-
-                  ZMenuDefinition definition = loader.load(id, configuration);
-                  ConfiguredItemRenderer.prime(definition);
-                  definitions.put(id, definition);
                } catch (Exception exception) {
                   plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + exception.getMessage());
                   preservePreviousDefinition(previousRegistry, definitions, id);
@@ -109,6 +101,7 @@ public class ZMenuRegistry {
          } catch (Exception exception) {
             plugin.warning("Warning: failed to scan custom GUI menus. " + exception.getMessage());
          }
+      }
       }
 
       Map<String, String> commandMap = new LinkedHashMap<>();
@@ -122,6 +115,54 @@ public class ZMenuRegistry {
       }
 
       return new ZMenuRegistry(definitions, commandMap);
+   }
+
+   public static ZMenuRegistry replaceMenus(ZMenuRegistry currentRegistry, Map<String, ZMenuDefinition> replacements, java.util.Collection<String> removals) {
+      Map<String, ZMenuDefinition> definitions = new LinkedHashMap<String, ZMenuDefinition>();
+      if (currentRegistry != null) {
+         definitions.putAll(currentRegistry.getMenus());
+      }
+      if (removals != null) {
+         for(String removal : removals) {
+            if (removal != null) {
+               definitions.remove(removal);
+            }
+         }
+      }
+      if (replacements != null) {
+         definitions.putAll(replacements);
+      }
+      Map<String, String> commands = new LinkedHashMap<String, String>();
+      for(Map.Entry<String, ZMenuDefinition> entry : definitions.entrySet()) {
+         for(String command : entry.getValue().getOpenCommands()) {
+            String normalized = normalizeCommand(command);
+            if (!normalized.isEmpty()) {
+               commands.putIfAbsent(normalized, entry.getKey());
+            }
+         }
+      }
+      return new ZMenuRegistry(definitions, commands);
+   }
+
+   public static Map<String, ZMenuDefinition> loadPackMenus(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry, com.zamin.zaminshop.feature.shop.ShopFileManager.ShopMenuSource source) {
+      Map<String, ZMenuDefinition> definitions = new LinkedHashMap<String, ZMenuDefinition>();
+      if (plugin == null || source == null) {
+         return definitions;
+      }
+
+      ZMenuLoader loader = new ZMenuLoader();
+      MenuSchemaValidator validator = new MenuSchemaValidator();
+      String menuId = source.getPack().getMenuId();
+      ZMenuDefinition definition = loadDefinition(plugin, previousRegistry, loader, validator, menuId, source.getFileLabel(), source.getConfiguration());
+      if (definition != null) {
+         definitions.put(menuId, definition);
+      }
+
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), com.zamin.zaminshop.feature.shop.ShopPackDefinition.AMOUNT_SELECTOR, "shops/shared_menus/amount-selectors/" + source.getPack().getAmountSelectorFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), com.zamin.zaminshop.feature.shop.ShopPackDefinition.BULK_BUY, "shops/shared_menus/bulk-buy/" + source.getPack().getBulkBuyFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), com.zamin.zaminshop.feature.shop.ShopPackDefinition.BULK_SELL, "shops/shared_menus/bulk-sell/" + source.getPack().getBulkSellFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), com.zamin.zaminshop.feature.shop.ShopPackDefinition.PURCHASE_CONFIRMATION, "shops/shared_menus/purchase-confirmation/" + source.getPack().getPurchaseConfirmationFileName());
+      return definitions;
    }
 
    private static void loadFixedMenu(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry, Map<String, ZMenuDefinition> definitions, ZMenuLoader loader, MenuSchemaValidator validator, String id, BConfig config) {
@@ -153,8 +194,6 @@ public class ZMenuRegistry {
       putMenuFile(files, "search", plugin.getConfigSearchMenu());
       putMenuFile(files, "sell", plugin.getConfigSellGui());
       putMenuFile(files, "confirm-purchase", plugin.getConfigConfirmPurchaseMenu());
-      putMenuFile(files, "player-settings", plugin.getConfigPlayerSettingsMenu());
-      putMenuFile(files, "admin-settings", plugin.getConfigAdminSettingsMenu());
       return files;
    }
 
@@ -171,7 +210,7 @@ public class ZMenuRegistry {
          }
       }
 
-      return "validation failed.";
+      return "configuration check failed.";
    }
 
    private static void preservePreviousDefinition(ZMenuRegistry previousRegistry, Map<String, ZMenuDefinition> definitions, String id) {
@@ -182,6 +221,49 @@ public class ZMenuRegistry {
       ZMenuDefinition previous = previousRegistry.get(id);
       if (previous != null) {
          definitions.put(id, previous);
+      }
+   }
+
+   private static ZMenuDefinition loadDefinition(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry, ZMenuLoader loader, MenuSchemaValidator validator, String menuId, String filePath, org.bukkit.configuration.ConfigurationSection configuration) {
+      try {
+         MenuValidationReport report = validator.validate(filePath, configuration);
+         if (report.hasErrors()) {
+            plugin.warning("Warning: menu '" + filePath + "' was skipped. " + firstError(report));
+            return previousRegistry == null ? null : previousRegistry.get(menuId);
+         }
+
+         ZMenuDefinition definition = loader.load(menuId, configuration);
+         ConfiguredItemRenderer.prime(definition);
+         return definition;
+      } catch (Exception exception) {
+         plugin.warning("Warning: menu '" + filePath + "' was skipped. " + exception.getMessage());
+         return previousRegistry == null ? null : previousRegistry.get(menuId);
+      }
+   }
+
+   private static void loadSharedMenu(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry, Map<String, ZMenuDefinition> definitions, ZMenuLoader loader, MenuSchemaValidator validator, com.zamin.zaminshop.feature.shop.ShopPackDefinition pack, String family, String relativePath) {
+      File file = new File(plugin.getDataFolder(), relativePath);
+      String menuId = pack.getScopedMenuId(family);
+      if (!file.isFile()) {
+         plugin.warning("Warning: shared menu '" + relativePath + "' was not found for pack '" + pack.getId() + "'.");
+         preservePreviousDefinition(previousRegistry, definitions, menuId);
+         return;
+      }
+
+      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file);
+      if (!result.hasConfiguration()) {
+         plugin.warning("Warning: shared menu '" + relativePath + "' could not be loaded for pack '" + pack.getId() + "'. " + result.getError());
+         preservePreviousDefinition(previousRegistry, definitions, menuId);
+         return;
+      }
+
+      for(String warning : result.getWarnings()) {
+         plugin.warning("Warning: shared menu '" + relativePath + "' " + warning);
+      }
+
+      ZMenuDefinition definition = loadDefinition(plugin, previousRegistry, loader, validator, menuId, relativePath, result.getConfiguration());
+      if (definition != null) {
+         definitions.put(menuId, definition);
       }
    }
 

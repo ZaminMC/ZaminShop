@@ -4,8 +4,14 @@ import java.io.File;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 public class ShopPackDefinition {
+   public static final String AMOUNT_SELECTOR = "amount-selector";
+   public static final String BULK_BUY = "bulk-buy";
+   public static final String BULK_SELL = "bulk-sell";
+   public static final String PURCHASE_CONFIRMATION = "purchase-confirmation";
    private final String id;
    private final String displayName;
    private final String folderName;
@@ -14,6 +20,11 @@ public class ShopPackDefinition {
    private final File mainFile;
    private final File categoriesDirectory;
    private final Set<String> commandLabels = new LinkedHashSet<>();
+   private final List<String> currencyProviderIds = new ArrayList<String>();
+   private String amountSelectorFileName = "default.yml";
+   private String bulkBuyFileName = "default.yml";
+   private String bulkSellFileName = "default.yml";
+   private String purchaseConfirmationFileName = "default.yml";
 
    public ShopPackDefinition(String id, String displayName, String folderName, String mainFileName, File folder) {
       this.id = id == null ? "" : id;
@@ -54,7 +65,12 @@ public class ShopPackDefinition {
    }
 
    public String getFileLabel() {
-      return "shops/" + this.folderName + "/" + this.mainFileName;
+      File parent = this.folder == null ? null : this.folder.getParentFile();
+      String root = parent == null || parent.getParentFile() == null ? "shops" : parent.getParentFile().getName();
+      if (parent != null && "packs".equalsIgnoreCase(parent.getName())) {
+         return root + "/packs/" + this.folderName + "/" + this.mainFileName;
+      }
+      return root + "/" + this.folderName + "/" + this.mainFileName;
    }
 
    public String getMenuId() {
@@ -70,5 +86,75 @@ public class ShopPackDefinition {
       if (labels != null) {
          this.commandLabels.addAll(labels);
       }
+   }
+
+   public List<String> getCurrencyProviderIds() {
+      return Collections.unmodifiableList(this.currencyProviderIds);
+   }
+
+   public void replaceCurrencyProviderIds(List<String> providerIds) {
+      this.currencyProviderIds.clear();
+      if (providerIds != null) {
+         this.currencyProviderIds.addAll(providerIds);
+      }
+   }
+
+   public String getAmountSelectorFileName() {
+      return this.amountSelectorFileName;
+   }
+
+   public void setAmountSelectorFileName(String amountSelectorFileName) {
+      this.amountSelectorFileName = normalizeMenuFileName(amountSelectorFileName);
+   }
+
+   public String getBulkBuyFileName() {
+      return this.bulkBuyFileName;
+   }
+
+   public void setBulkBuyFileName(String bulkBuyFileName) {
+      this.bulkBuyFileName = normalizeMenuFileName(bulkBuyFileName);
+   }
+
+   public String getBulkSellFileName() {
+      return this.bulkSellFileName;
+   }
+
+   public void setBulkSellFileName(String bulkSellFileName) {
+      this.bulkSellFileName = normalizeMenuFileName(bulkSellFileName);
+   }
+
+   public String getPurchaseConfirmationFileName() {
+      return this.purchaseConfirmationFileName;
+   }
+
+   public void setPurchaseConfirmationFileName(String purchaseConfirmationFileName) {
+      this.purchaseConfirmationFileName = normalizeMenuFileName(purchaseConfirmationFileName);
+   }
+
+   public String getSharedMenuFileName(String family) {
+      if (AMOUNT_SELECTOR.equalsIgnoreCase(family)) {
+         return this.amountSelectorFileName;
+      }
+      if (BULK_BUY.equalsIgnoreCase(family)) {
+         return this.bulkBuyFileName;
+      }
+      if (BULK_SELL.equalsIgnoreCase(family)) {
+         return this.bulkSellFileName;
+      }
+      if (PURCHASE_CONFIRMATION.equalsIgnoreCase(family)) {
+         return this.purchaseConfirmationFileName;
+      }
+      return "default.yml";
+   }
+
+   public String getScopedMenuId(String family) {
+      return this.getMenuId() + ":" + family;
+   }
+
+   private static String normalizeMenuFileName(String value) {
+      if (value == null || value.trim().isEmpty()) {
+         return "default.yml";
+      }
+      return value.trim();
    }
 }

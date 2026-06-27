@@ -1,9 +1,5 @@
 package com.zamin.zaminshop.service.favorite;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -15,18 +11,14 @@ import java.util.UUID;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.data.DataManager;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
 
 public class FavoriteStorage {
    private final ZaminShopPlugin main;
-   private final File legacyFile;
    private final Map<UUID, Set<String>> favoritesByPlayer = new LinkedHashMap<>();
    private boolean initialized;
 
    public FavoriteStorage(ZaminShopPlugin main) {
       this.main = main;
-      this.legacyFile = new File(main.getDataFolder(), "favorites.yml");
    }
 
    public synchronized boolean toggle(UUID playerId, String favoriteKey) {
@@ -94,7 +86,6 @@ public class FavoriteStorage {
       }
 
       this.loadFromDatabase();
-      this.migrateLegacyFile();
       this.initialized = true;
    }
 
@@ -126,49 +117,6 @@ public class FavoriteStorage {
          }
       } catch (Exception exception) {
          this.main.getLogger().log(Level.SEVERE, "Failed to load favorites from database", exception);
-      }
-   }
-
-   private void migrateLegacyFile() {
-      if (!this.legacyFile.exists()) {
-         return;
-      }
-
-      YamlConfiguration config = YamlConfiguration.loadConfiguration(this.legacyFile);
-      ConfigurationSection players = config.getConfigurationSection("players");
-      if (players == null) {
-         this.archiveLegacyFile();
-         return;
-      }
-
-      boolean migrated = false;
-      for(String uuidText : players.getKeys(false)) {
-         try {
-            UUID playerId = UUID.fromString(uuidText);
-            List<String> values = players.getStringList(uuidText + ".entries");
-            Set<String> merged = this.favoritesByPlayer.computeIfAbsent(playerId, ignored -> new LinkedHashSet<>());
-            if (merged.addAll(values)) {
-               this.replaceFavorites(playerId, merged);
-               migrated = true;
-            }
-         } catch (IllegalArgumentException exception) {
-            this.main.warning("Warning: ignored invalid favorites entry for player key '" + uuidText + "'.");
-         }
-      }
-
-      if (migrated) {
-         this.main.info("Migrated legacy favorites.yml data into the configured database backend.");
-      }
-
-      this.archiveLegacyFile();
-   }
-
-   private void archiveLegacyFile() {
-      File archivedFile = new File(this.legacyFile.getParentFile(), this.legacyFile.getName() + ".migrated");
-      try {
-         Files.move(this.legacyFile.toPath(), archivedFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-      } catch (IOException exception) {
-         this.main.getLogger().log(Level.WARNING, "Failed to archive migrated favorites.yml file", exception);
       }
    }
 

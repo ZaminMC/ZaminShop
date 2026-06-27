@@ -250,7 +250,7 @@ class ShopItemLoaderTest {
             "      sharpness: 2\n" +
             "    required-permissions:\n" +
             "      - zaminshop.items.custom\n" +
-            "    permission-deny-lore:\n" +
+            "    permission_denied_lore:\n" +
             "      - '&cLocked'\n"));
       Shop shop = newShop("weapons");
       ShopLoadStats stats;
@@ -301,7 +301,7 @@ class ShopItemLoaderTest {
    }
 
    private static Shop newShop(String id) {
-      return new Shop(id, id, new HashMap<>(), 54, null, new ItemStack(Material.AIR), new GuiClickActions(), Collections.emptyList(), Collections.emptyList());
+      return new Shop(id, id, 54, null, Collections.emptyList(), Collections.emptyList());
    }
 
    private static ShopConfigSource source(YamlConfiguration yaml) {

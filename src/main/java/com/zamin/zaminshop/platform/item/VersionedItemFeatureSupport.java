@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.platform.item;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import java.util.ArrayList;
@@ -35,25 +36,23 @@ public final class VersionedItemFeatureSupport {
       }
 
       List<CompatibilityWarning> warnings = new ArrayList<>();
-      warnings.addAll(LegacyItemDirectiveSupport.inspect(section, safePath));
       this.warnIfSet(warnings, safePath, section, "custom-model-data", !this.capabilities.supportsCustomModelData(), "custom model data will be ignored on this server version");
-      this.warnIfSet(warnings, safePath, section, "custom_model_data", !this.capabilities.supportsCustomModelData(), "custom model data will be ignored on this server version");
       this.warnIfSet(warnings, safePath, section, "model", !this.capabilities.supportsCustomModelData(), "model value will be ignored on this server version");
       boolean supportsGoatHorns = this.supportsGoatHorns();
       boolean supportsArmorTrim = this.supportsArmorTrim();
       boolean supportsItemComponents = this.supportsItemComponents();
       boolean supportsPotionMeta = this.supportsPotionMeta();
       boolean supportsShieldMeta = this.supportsShieldMeta();
-      this.warnIfSet(warnings, safePath, section, "musicInstrument", !supportsGoatHorns, "music instruments are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "trim_material", !supportsArmorTrim, "armor trims are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "trim_pattern", !supportsArmorTrim, "armor trims are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "armorTrim", !supportsArmorTrim, "armor trims are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "model_data_component", !supportsItemComponents, "item components are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "item_model", !supportsItemComponents, "item model components are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "tooltip_style", !supportsItemComponents, "tooltip styles are unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "hide_tooltip", !supportsItemComponents, "hide_tooltip is unsupported on this server version");
-      this.warnIfSet(warnings, safePath, section, "enchantment_glint_override", !supportsItemComponents, "enchantment glint overrides are unsupported on this server version");
-      if (!supportsPotionMeta && (section.isConfigurationSection("potion") || section.isList("potion_effects"))) {
+      this.warnIfSet(warnings, safePath, section, "music-instrument", !supportsGoatHorns, "music instruments are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "trim-material", !supportsArmorTrim, "armor trims are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "trim-pattern", !supportsArmorTrim, "armor trims are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "armor-trim", !supportsArmorTrim, "armor trims are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "model-data-component", !supportsItemComponents, "item components are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "item-model", !supportsItemComponents, "item model components are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "tooltip-style", !supportsItemComponents, "tooltip styles are unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "hide-tooltip", !supportsItemComponents, "hide-tooltip is unsupported on this server version");
+      this.warnIfSet(warnings, safePath, section, "enchantment-glint-override", !supportsItemComponents, "enchantment glint overrides are unsupported on this server version");
+      if (!supportsPotionMeta && (section.isConfigurationSection("potion") || ConfigurationKeys.isList(section, "potion-effects"))) {
          warnings.add(new CompatibilityWarning(safePath + ".potion", "potion metadata is unsupported on this server version"));
       }
 
@@ -78,8 +77,8 @@ public final class VersionedItemFeatureSupport {
    }
 
    private void warnIfSet(List<CompatibilityWarning> warnings, String path, ConfigurationSection section, String key, boolean unsupported, String message) {
-      if (unsupported && section.isSet(key)) {
-         warnings.add(new CompatibilityWarning(path + "." + key, message));
+      if (unsupported && ConfigurationKeys.isSet(section, key)) {
+         warnings.add(new CompatibilityWarning(path + "." + ConfigurationKeys.find(section, key), message));
       }
    }
 
@@ -95,7 +94,7 @@ public final class VersionedItemFeatureSupport {
       }
 
       try {
-         return expectedMaterial.equals(MaterialNameResolver.resolve(materialName, section.getString("damage", section.getString("data", "0"))).getNormalizedName());
+         return expectedMaterial.equals(MaterialNameResolver.resolve(materialName, section.getString("damage", "0")).getNormalizedName());
       } catch (RuntimeException ignored) {
          return false;
       }

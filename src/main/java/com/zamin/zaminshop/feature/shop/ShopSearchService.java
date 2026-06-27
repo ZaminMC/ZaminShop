@@ -1,14 +1,18 @@
 package com.zamin.zaminshop.feature.shop;
 
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.config.settings.SettingsSnapshot;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
+import com.zamin.zaminshop.util.PluginUtils;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -18,28 +22,62 @@ import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 
 public class ShopSearchService {
+    private static final Map<String, String> PROVIDER_ALIASES = createProviderAliases();
 
+    private final ZaminShopPlugin plugin;
     private final ShopPermissionService permissionService;
     private final Map<ShopItem, List<String>> searchCandidateCache = Collections.synchronizedMap(new WeakHashMap<ShopItem, List<String>>());
 
-    public ShopSearchService(ShopPermissionService permissionService) {
+    public ShopSearchService(ZaminShopPlugin plugin, ShopPermissionService permissionService) {
+        this.plugin = plugin;
         this.permissionService = permissionService;
     }
 
     public List<ShopItem> search(Player player, Collection<Shop> shops, String query) {
-        if (!Settings.searchEnabled || query == null || query.trim().isEmpty()) {
-            return Collections.emptyList();
+        return this.search(player, shops, query, null).getResults();
+    }
+
+    public SearchResponse search(Player player, Collection<Shop> shops, String query, String scopeShopId) {
+        SettingsSnapshot snapshot = Settings.getSnapshot();
+        boolean searchEnabled = snapshot == null ? Settings.searchEnabled : snapshot.getMenuSettings().isSearchEnabled();
+        int maxResults = snapshot == null ? Settings.searchMaxResults : snapshot.getMenuSettings().getSearchMaxResults();
+        int maxLength = resolveMaxLength();
+        boolean allowProviderFilter = isSearchFilterEnabled("input.search.allow-provider-filter", true);
+        boolean allowCategoryFilter = isSearchFilterEnabled("input.search.allow-category-filter", true);
+        if (!searchEnabled) {
+            return SearchResponse.rejected("", SearchStatus.DISABLED);
+        }
+        ShopSearchQueryParser.ParsedQuery parsedQuery = ShopSearchQueryParser.parse(query, maxLength, allowProviderFilter, allowCategoryFilter);
+        if (parsedQuery.getStatus() != ShopSearchQueryParser.ParsedQuery.Status.OK) {
+            return SearchResponse.rejected(parsedQuery.getQuery(), SearchStatus.INVALID_QUERY);
         }
 
-        String normalizedQuery = normalize(query);
+        String providerFilter = normalizeProviderFilter(parsedQuery.getProviderFilter());
+        if (parsedQuery.getProviderFilter() != null && providerFilter == null) {
+            return SearchResponse.rejected(parsedQuery.getQuery(), SearchStatus.INVALID_PROVIDER);
+        }
+        if (providerFilter != null && !isProviderAvailable(providerFilter)) {
+            return SearchResponse.rejected(parsedQuery.getQuery(), SearchStatus.UNAVAILABLE_PROVIDER);
+        }
+
+        Collection<Shop> scopedShops = this.applyScopedShopFilter(shops, scopeShopId);
+        Collection<Shop> filteredShops = this.applyCategoryFilter(scopedShops, parsedQuery.getCategoryFilter());
+        if (parsedQuery.getCategoryFilter() != null && filteredShops.isEmpty()) {
+            return SearchResponse.rejected(parsedQuery.getQuery(), SearchStatus.INVALID_CATEGORY);
+        }
+
+        String normalizedQuery = normalize(parsedQuery.getQuery());
         List<SearchMatch> matches = new ArrayList<>();
-        for (Shop shop : shops) {
+        for (Shop shop : filteredShops) {
             if (!shop.hasAccess(player) || permissionService.isWorldBlocked(player, shop)) {
                 continue;
             }
 
             for (ShopItem item : shop.getShopItems()) {
                 if (!isSearchableItemType(item) || !shop.hasAccessToItem(player, item, false)) {
+                    continue;
+                }
+                if (providerFilter != null && !providerFilter.equalsIgnoreCase(normalizeProviderFilter(item.getSourceProviderId()))) {
                     continue;
                 }
 
@@ -57,9 +95,9 @@ public class ShopSearchService {
                 .thenComparingInt(result -> result.getItem().getPage())
                 .thenComparingInt(result -> result.getItem().getSlot()));
         return matches.stream()
-                .limit(Settings.searchMaxResults)
+                .limit(maxResults)
                 .map(SearchMatch::getItem)
-                .collect(Collectors.toList());
+                .collect(Collectors.collectingAndThen(Collectors.toList(), results -> SearchResponse.accepted(parsedQuery.getQuery(), results)));
     }
 
     public boolean isSearchableItemType(ShopItem item) {
@@ -83,10 +121,11 @@ public class ShopSearchService {
 
     private int score(Player player, String normalizedQuery, ShopItem item) {
         if (normalizedQuery.isEmpty()) {
-            return 0;
+            return 1;
         }
 
-        Settings.SearchMode mode = Settings.searchMode == null ? Settings.SearchMode.FUZZY : Settings.searchMode;
+        SettingsSnapshot snapshot = Settings.getSnapshot();
+        Settings.SearchMode mode = snapshot == null || snapshot.getMenuSettings() == null ? (Settings.searchMode == null ? Settings.SearchMode.FUZZY : Settings.searchMode) : toLegacyMode(snapshot.getMenuSettings().getSearchMode());
         List<String> candidates = new ArrayList<>(this.baseCandidates(item));
         if (item.getPlaceholder() != null) {
             candidates.add(ItemUtils.formatItemName(item.getPlaceholder(), player));
@@ -124,6 +163,24 @@ public class ShopSearchService {
         }
 
         return bestScore;
+    }
+
+    private Settings.SearchMode toLegacyMode(com.zamin.zaminshop.config.settings.SettingsSearchMode mode) {
+        if (mode == null) {
+            return Settings.SearchMode.FUZZY;
+        }
+
+        switch (mode) {
+            case EXACT:
+                return Settings.SearchMode.EXACT;
+            case SIMPLE:
+                return Settings.SearchMode.SIMPLE;
+            case SMART:
+                return Settings.SearchMode.SMART;
+            case FUZZY:
+            default:
+                return Settings.SearchMode.FUZZY;
+        }
     }
 
     private int scoreBaseMatch(String candidate, String query, Settings.SearchMode mode) {
@@ -186,7 +243,7 @@ public class ShopSearchService {
         Shop shop = item.getShop();
         if (shop != null) {
             candidates.add(shop.getId());
-            candidates.add(shop.getName(item.getPage()));
+            candidates.add(shop.getName().replace("%page%", String.valueOf(item.getPage())));
         }
 
         candidates.add(item.getId());
@@ -196,6 +253,151 @@ public class ShopSearchService {
         }
 
         return candidates;
+    }
+
+    private int resolveMaxLength() {
+        if (this.plugin == null || this.plugin.getConfigGuiSettings() == null || this.plugin.getConfigGuiSettings().getConfig() == null) {
+            return 32;
+        }
+        return Math.max(1, this.plugin.getConfigGuiSettings().getConfig().getInt("input.search.max-length", 32));
+    }
+
+    private boolean isSearchFilterEnabled(String path, boolean fallback) {
+        if (this.plugin == null || this.plugin.getConfigGuiSettings() == null || this.plugin.getConfigGuiSettings().getConfig() == null) {
+            return fallback;
+        }
+
+        return this.plugin.getConfigGuiSettings().getConfig().getBoolean(path, fallback);
+    }
+
+    private Collection<Shop> applyScopedShopFilter(Collection<Shop> shops, String scopeShopId) {
+        if (scopeShopId == null || scopeShopId.trim().isEmpty()) {
+            return shops;
+        }
+
+        List<Shop> scoped = new ArrayList<Shop>();
+        for (Shop shop : shops) {
+            if (scopeShopId.equalsIgnoreCase(shop.getId()) || scopeShopId.equalsIgnoreCase(shop.getLocalId())) {
+                scoped.add(shop);
+            }
+        }
+        return scoped;
+    }
+
+    private Collection<Shop> applyCategoryFilter(Collection<Shop> shops, String categoryFilter) {
+        if (categoryFilter == null || categoryFilter.trim().isEmpty()) {
+            return shops;
+        }
+
+        List<Shop> filtered = new ArrayList<Shop>();
+        String normalizedFilter = normalize(categoryFilter);
+        for (Shop shop : shops) {
+            if (normalize(shop.getLocalId()).equals(normalizedFilter) || normalize(shop.getId()).equals(normalizedFilter)) {
+                filtered.add(shop);
+            }
+        }
+        return filtered;
+    }
+
+    private static Map<String, String> createProviderAliases() {
+        Map<String, String> aliases = new HashMap<String, String>();
+        aliases.put("itemsadder", "itemsadder");
+        aliases.put("ia", "itemsadder");
+        aliases.put("oraxen", "oraxen");
+        aliases.put("nexo", "nexo");
+        aliases.put("hdb", "headdatabase");
+        aliases.put("headdatabase", "headdatabase");
+        aliases.put("mmoitems", "mmoitems");
+        return aliases;
+    }
+
+    private static String normalizeProviderFilter(String provider) {
+        if (provider == null || provider.trim().isEmpty()) {
+            return null;
+        }
+        return PROVIDER_ALIASES.get(provider.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private boolean isProviderAvailable(String providerId) {
+        if ("itemsadder".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("ItemsAdder");
+        }
+        if ("oraxen".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("Oraxen");
+        }
+        if ("nexo".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("Nexo");
+        }
+        if ("headdatabase".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("HeadDatabase");
+        }
+        if ("mmoitems".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("MMOItems");
+        }
+        return false;
+    }
+
+    public enum SearchStatus {
+        OK,
+        DISABLED,
+        INVALID_QUERY,
+        INVALID_PROVIDER,
+        UNAVAILABLE_PROVIDER,
+        INVALID_CATEGORY
+    }
+
+    public static final class SearchResponse {
+        private final String query;
+        private final List<ShopItem> results;
+        private final SearchStatus status;
+
+        private SearchResponse(String query, List<ShopItem> results, SearchStatus status) {
+            this.query = query == null ? "" : query;
+            this.results = results == null ? Collections.<ShopItem>emptyList() : Collections.unmodifiableList(new ArrayList<ShopItem>(results));
+            this.status = status == null ? SearchStatus.OK : status;
+        }
+
+        private static SearchResponse accepted(String query, List<ShopItem> results) {
+            return new SearchResponse(query, results, SearchStatus.OK);
+        }
+
+        private static SearchResponse rejected(String query, SearchStatus status) {
+            return new SearchResponse(query, Collections.<ShopItem>emptyList(), status);
+        }
+
+        public boolean isAccepted() {
+            return this.status == SearchStatus.OK;
+        }
+
+        public List<ShopItem> getResults() {
+            return this.results;
+        }
+
+        public String getQuery() {
+            return this.query;
+        }
+
+        public SearchStatus getStatus() {
+            return this.status;
+        }
+
+        public String getMessage(ZaminShopPlugin plugin) {
+            switch (this.status) {
+                case INVALID_PROVIDER:
+                    return plugin.getLanguageManager().get("MSG.SEARCH.INVALID.PROVIDER", "%query%", this.query);
+                case UNAVAILABLE_PROVIDER:
+                    return plugin.getLanguageManager().get("MSG.SEARCH.UNAVAILABLE.PROVIDER", "%query%", this.query);
+                case INVALID_CATEGORY:
+                    return plugin.getLanguageManager().get("MSG.SEARCH.INVALID.CATEGORY", "%query%", this.query);
+                case INVALID_QUERY:
+                    return plugin.getLanguageManager().get("MSG.SEARCH.INVALID.INPUT", "%query%", this.query);
+                case DISABLED:
+                    return com.zamin.zaminshop.config.Lang.MSG_SEARCH_DISABLED.toMsg();
+                case OK:
+                default:
+                    return com.zamin.zaminshop.config.Lang.MSG_SEARCH_NO_RESULTS.toMsg().replace("%query%", this.query);
+            }
+        }
     }
 
     private static final class SearchMatch {

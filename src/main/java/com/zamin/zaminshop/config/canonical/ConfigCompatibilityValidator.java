@@ -3,13 +3,13 @@ package com.zamin.zaminshop.config.canonical;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BConfig;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
-import com.zamin.zaminshop.gui.menu.ZMenuLoader;
-import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.gui.sell.SellGuiConfig;
-import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
+import com.zamin.zaminshop.service.economy.EconomyType;
+import com.zamin.zaminshop.service.economy.ItemCurrencyDefinition;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -24,13 +24,11 @@ public class ConfigCompatibilityValidator {
    private final ZaminShopPlugin main;
    private final ServerCapabilities capabilities;
    private final VersionedItemFeatureSupport itemFeatureSupport;
-   private final ConfiguredSoundSupport configuredSoundSupport;
 
    public ConfigCompatibilityValidator(ZaminShopPlugin main, ServerCapabilities capabilities) {
       this.main = main;
       this.capabilities = capabilities;
       this.itemFeatureSupport = new VersionedItemFeatureSupport(capabilities);
-      this.configuredSoundSupport = new ConfiguredSoundSupport(capabilities);
    }
 
    public ConfigCompatibilityReport validate() {
@@ -45,10 +43,27 @@ public class ConfigCompatibilityValidator {
       this.scanConfig(this.main.getConfigSearchMenu(), report);
       this.scanConfig(this.main.getConfigSellGui(), report);
       this.scanConfig(this.main.getConfigConfirmPurchaseMenu(), report);
-      this.scanConfig(this.main.getConfigPlayerSettingsMenu(), report);
-      this.scanConfig(this.main.getConfigAdminSettingsMenu(), report);
       this.validateSellGui(report);
+      this.validateItemCurrency(report);
       return report;
+   }
+
+   private void validateItemCurrency(ConfigCompatibilityReport report) {
+      BConfig currencyConfig = this.main.getConfigCurrency();
+      ConfigurationSection root = currencyConfig == null ? this.main.getConfigMain().getConfig() : currencyConfig.getConfig();
+      ConfigurationSection itemProvider = root.getConfigurationSection("providers.item");
+      boolean enabled = itemProvider != null
+         ? itemProvider.getBoolean("enabled", false) && EconomyType.parse(itemProvider.getString("type")) == EconomyType.ITEM
+         : root.getStringList("economyTypes").stream().map(EconomyType::parse).anyMatch(type -> type == EconomyType.ITEM);
+      if (!enabled) {
+         return;
+      }
+
+      try {
+         ItemCurrencyDefinition.validateConfiguration(root);
+      } catch (IllegalArgumentException exception) {
+         report.error("config.yml.item-currency", exception.getMessage());
+      }
    }
 
    private void validateSellGui(ConfigCompatibilityReport report) {
@@ -58,39 +73,54 @@ public class ConfigCompatibilityValidator {
       }
 
       ConfigurationSection root = config.getConfig();
-      String path = config.getName() == null ? "guis/sell.yml" : config.getName();
-      String behaviorPath = this.main.getConfigGuiSettings() == null || this.main.getConfigGuiSettings().getName() == null ? "guis/gui-settings.yml" : this.main.getConfigGuiSettings().getName();
-      ConfigurationSection behavior = this.main.getConfigGuiSettings() == null ? null : this.main.getConfigGuiSettings().getConfig().getConfigurationSection("sellGui");
-      ZMenuDefinition definition = this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get("sell") != null ? this.main.getMenuRegistry().get("sell") : (new ZMenuLoader()).load("sell", config);
-      SellGuiConfig.ValidationView view = SellGuiConfig.createValidationView(root, behavior, definition);
-      if (view.getRows() < 1 || view.getRows() > 6) {
+      if (usesConfiguredSellSlots(root)) {
+         return;
+      }
+      int rows = root.getInt("rows", 6);
+      String path = config.getName() == null ? "menus/sell_menu.yml" : config.getName();
+      if (rows < 1 || rows > 6) {
          report.warn(path + ".rows", "rows must be between 1 and 6");
       }
 
-      if (view.getSellSlots().isEmpty()) {
+      int size = Math.max(1, Math.min(6, rows)) * 9;
+      Set<Integer> sellSlots = SellGuiConfig.parseSlots(root.getList("sellSlots"), size);
+      if (sellSlots.isEmpty()) {
          report.warn(path + ".sellSlots", "sell GUI has no valid sell slots");
       }
 
-      Set<Integer> occupiedUtilitySlots = new HashSet<>();
-      for(Map.Entry<String, Set<Integer>> entry : view.getUtilitySlots().entrySet()) {
-         for(Integer slot : entry.getValue()) {
-            if (slot < 0 || slot >= view.getSize()) {
-               report.warn(path + "." + entry.getKey() + ".slot", "custom item slot is outside menu size " + view.getSize());
-            } else if (!occupiedUtilitySlots.add(slot)) {
-               report.warn(path + "." + entry.getKey() + ".slot", "custom item slot overlaps another utility slot");
+      Set<Integer> utilitySlots = new HashSet<>();
+      ConfigurationSection filler = root.getConfigurationSection("filler");
+      if (filler != null && filler.isList("slots")) {
+         utilitySlots.addAll(SellGuiConfig.parseSlots(filler.getList("slots"), size));
+      }
+
+      ConfigurationSection customItems = root.getConfigurationSection("customItems");
+      if (customItems != null) {
+         for(String key : customItems.getKeys(false)) {
+            ConfigurationSection item = customItems.getConfigurationSection(key);
+            if (item == null) {
+               continue;
+            }
+
+            int slot = item.getInt("slot", -1);
+            if (slot < 0 || slot >= size) {
+               report.warn(path + ".customItems." + key + ".slot", "custom item slot is outside menu size " + size);
+            } else if (!utilitySlots.add(slot)) {
+               report.warn(path + ".customItems." + key + ".slot", "custom item slot overlaps another utility slot");
             }
          }
       }
 
-      for(Integer slot : view.getSellSlots()) {
-         if (occupiedUtilitySlots.contains(slot)) {
+      for(Integer slot : sellSlots) {
+         if (utilitySlots.contains(slot)) {
             report.warn(path + ".sellSlots", "sell slot " + slot + " overlaps filler/custom item slots");
          }
       }
 
+      ConfigurationSection messages = root.getConfigurationSection("messages");
       for(String key : Arrays.asList("invalidItem", "sold", "noItemsSold", "inventoryFullReturned")) {
-         if (!view.hasMessage(key)) {
-            report.warn(behaviorPath + ".sellGui.messages." + key, "required sell GUI message is missing");
+         if (messages == null || !messages.isString(key)) {
+            report.warn(path + ".messages." + key, "required sell GUI message is missing");
          }
       }
    }
@@ -126,8 +156,17 @@ public class ConfigCompatibilityValidator {
    }
 
    private void validateMaterial(String path, ConfigurationSection section, String key, ConfigCompatibilityReport report) {
+      String material = section.getString(key);
+      if (MaterialDirectiveParser.isStructuredMaterial(material)) {
+         String validationMessage = MaterialDirectiveParser.validationMessage(material);
+         if (validationMessage != null) {
+            report.error(path, validationMessage);
+         }
+         return;
+      }
+
       try {
-         MaterialNameResolver.resolve(section.getString(key), section.getString("damage", "0"));
+         MaterialNameResolver.resolve(material, section.getString("damage", "0"));
       } catch (RuntimeException exception) {
          report.error(path, exception.getMessage());
       }
@@ -138,7 +177,7 @@ public class ConfigCompatibilityValidator {
          return;
       }
 
-      if (!this.configuredSoundSupport.canResolve(value)) {
+      if ((new SoundResolver(this.capabilities)).resolve(new CanonicalSoundSpec(value)) == null) {
          report.warn(path, "sound '" + value + "' is unsupported on this server version");
       }
    }
@@ -207,13 +246,13 @@ public class ConfigCompatibilityValidator {
    }
 
    private boolean isActionKey(String key) {
-      String normalized = key.toLowerCase(Locale.ROOT);
-      return normalized.equals("actions") || normalized.equals("click_actions") || normalized.equals("open_actions") || normalized.equals("open_commands") || normalized.equals("close_actions") || normalized.equals("deny_actions") || normalized.equals("deny_commands") || normalized.endsWith("_click_actions") || normalized.endsWith("_click_commands") || normalized.endsWith("_requirement");
+      String normalized = key.toLowerCase(Locale.ROOT).replace('_', '-');
+      return normalized.equals("actions") || normalized.equals("click-actions") || normalized.equals("open-actions") || normalized.equals("close-actions") || normalized.equals("deny-actions") || normalized.endsWith("-click-actions") || normalized.endsWith("-requirement");
    }
 
    private void validateSlots(String name, ConfigurationSection root, ConfigCompatibilityReport report) {
       int size = this.detectMenuSize(root);
-      Map<Integer, String> usedSlots = new HashMap<>();
+      Map<Integer, List<SlotEntry>> usedSlots = new HashMap<>();
       List<SlotEntry> slots = new ArrayList<>();
       this.collectSlots(name, root, slots);
 
@@ -231,10 +270,14 @@ public class ConfigCompatibilityValidator {
             report.warn(entry.path, "slot " + entry.slot + " is outside menu size " + size);
          }
 
-         String previousPath = usedSlots.putIfAbsent(entry.slot, entry.path);
-         if (previousPath != null && !this.isAllowedDynamicOverlap(entry.path, previousPath)) {
-            report.warn(entry.path, "slot " + entry.slot + " conflicts with " + previousPath);
+         List<SlotEntry> previousEntries = usedSlots.computeIfAbsent(entry.slot, ignored -> new ArrayList<>());
+         for(SlotEntry previousEntry : previousEntries) {
+            if (!this.isAllowedOverlap(entry, previousEntry)) {
+               report.warn(entry.path, "slot " + entry.slot + " conflicts with " + previousEntry.path);
+               break;
+            }
          }
+         previousEntries.add(entry);
       }
    }
 
@@ -266,14 +309,15 @@ public class ConfigCompatibilityValidator {
    }
 
    private void collectSlots(String path, ConfigurationSection section, List<SlotEntry> slots) {
+      int priority = section.getInt("priority", Integer.MAX_VALUE);
       if (section.isInt("slot")) {
-         slots.add(new SlotEntry(path + ".slot", section.getInt("slot")));
+         slots.add(new SlotEntry(path + ".slot", section.getInt("slot"), priority));
       }
 
       if (section.isList("slots")) {
          for(Object value : section.getList("slots")) {
             for(Integer slot : this.parseSlotValue(value)) {
-               slots.add(new SlotEntry(path + ".slots", slot));
+               slots.add(new SlotEntry(path + ".slots", slot, priority));
             }
          }
       }
@@ -314,8 +358,40 @@ public class ConfigCompatibilityValidator {
       return output;
    }
 
-   private boolean isAllowedDynamicOverlap(String firstPath, String secondPath) {
-      return firstPath.contains(".empty.") || secondPath.contains(".empty.");
+   private boolean isAllowedOverlap(SlotEntry first, SlotEntry second) {
+      if (first.priority != second.priority) {
+         return true;
+      }
+
+      return first.path.contains(".empty.") || second.path.contains(".empty.")
+         || isAmountSelectorStateOverlap(first.path, second.path);
+   }
+
+   private static boolean usesConfiguredSellSlots(ConfigurationSection root) {
+      ConfigurationSection items = root.getConfigurationSection("items");
+      if (items == null) {
+         return false;
+      }
+      for(String itemId : items.getKeys(false)) {
+         ConfigurationSection item = items.getConfigurationSection(itemId);
+         if (item != null && "SELL_SLOT".equalsIgnoreCase(item.getString("type"))) {
+            return true;
+         }
+      }
+      return false;
+   }
+
+   private static boolean isAmountSelectorStateOverlap(String firstPath, String secondPath) {
+      if (!firstPath.contains("amount-selectors/default.yml") || !secondPath.contains("amount-selectors/default.yml")) {
+         return false;
+      }
+      return isPair(firstPath, secondPath, ".items.set16.", ".items.set64.")
+         || isPair(firstPath, secondPath, ".items.buyMore.", ".items.sellMore.");
+   }
+
+   private static boolean isPair(String firstPath, String secondPath, String firstItem, String secondItem) {
+      return firstPath.contains(firstItem) && secondPath.contains(secondItem)
+         || firstPath.contains(secondItem) && secondPath.contains(firstItem);
    }
 
    private String stripLegacyColors(String value) {
@@ -325,10 +401,12 @@ public class ConfigCompatibilityValidator {
    private static final class SlotEntry {
       private final String path;
       private final int slot;
+      private final int priority;
 
-      private SlotEntry(String path, int slot) {
+      private SlotEntry(String path, int slot, int priority) {
          this.path = path;
          this.slot = slot;
+         this.priority = priority;
       }
    }
 }

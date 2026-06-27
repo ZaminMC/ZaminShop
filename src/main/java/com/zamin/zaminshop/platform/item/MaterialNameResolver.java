@@ -379,6 +379,16 @@ public final class MaterialNameResolver {
             }
          }
 
+         // Minecraft 1.13 flattened materials before several dye names were renamed
+         // again in 1.14. Prefer the native transitional name when it is available.
+         String transitionalName = ALIAS_REGISTRY.toModernDisplayName(alias.getMaterialName(), resolvedDamage);
+         if (transitionalName != null) {
+            Material transitionalMaterial = Material.getMaterial(transitionalName);
+            if (transitionalMaterial != null) {
+               return new ResolvedMaterial(transitionalMaterial, (short)0, transitionalMaterial.name(), true);
+            }
+         }
+
          Material legacyMaterial = Material.getMaterial(alias.getMaterialName());
          if (legacyMaterial == null) {
             return null;

@@ -57,6 +57,11 @@ final class MaterialAliasRegistry {
          return alias.hasOwnDamage() ? alias.getMaterialName() + ":" + alias.getDamage() : alias.getMaterialName();
       }
 
+      String modernAlias = this.findLegacyAliasFromModernName(materialName);
+      if (modernAlias != null) {
+         return modernAlias;
+      }
+
       alias = this.findColoredFamilyAlias(materialName);
       if (alias != null) {
          return alias.getMaterialName() + ":" + alias.getDamage();
@@ -91,6 +96,18 @@ final class MaterialAliasRegistry {
    LegacyMaterialReference findModernDyeAlias(String token) {
       Integer damage = this.legacyDyeDamage.get(token);
       return damage == null ? null : new LegacyMaterialReference("INK_SACK", damage.shortValue(), true);
+   }
+
+   private String findLegacyAliasFromModernName(String token) {
+      String normalizedToken = token.trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+
+      for(Map.Entry<String, LegacyMaterialReference> entry : this.legacyToModernAliases.entrySet()) {
+         if (normalizedToken.equals(entry.getValue().getMaterialName())) {
+            return entry.getKey();
+         }
+      }
+
+      return null;
    }
 
    String toModernDyeName(short damage) {
@@ -166,7 +183,9 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("GLASS_PANE", "THIN_GLASS");
       this.registerLegacyAlias("NETHER_BRICK_FENCE", "NETHER_FENCE");
       this.registerLegacyAlias("BRICKS", "BRICK");
+      this.registerLegacyAlias("BRICK", "CLAY_BRICK");
       this.registerLegacyAlias("TALL_GRASS", "LONG_GRASS:1");
+      this.registerLegacyAlias("SHORT_GRASS", "LONG_GRASS:1");
       this.registerLegacyAlias("MUSIC_DISC_13", "GOLD_RECORD");
       this.registerLegacyAlias("MUSIC_DISC_CAT", "GREEN_RECORD");
       this.registerLegacyAlias("MUSIC_DISC_BLOCKS", "RECORD_3");
@@ -180,6 +199,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("MUSIC_DISC_11", "RECORD_11");
       this.registerLegacyAlias("MUSIC_DISC_WAIT", "RECORD_12");
       this.registerLegacyAlias("RED_BED", "BED");
+      this.registerBedAliases();
       this.registerLegacyAlias("LEAD", "LEASH");
       this.registerLegacyAlias("STONEBRICKS", "SMOOTH_BRICK");
       this.registerLegacyAlias("STONE_BRICK", "SMOOTH_BRICK");
@@ -193,6 +213,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("LILY_PAD", "WATER_LILY");
       this.registerLegacyAlias("FERN", "LONG_GRASS:2");
       this.registerLegacyAlias("RED_SAND", "SAND:1");
+      this.registerLegacyAlias("WET_SPONGE", "SPONGE:1");
       this.registerLegacyAlias("GRANITE", "STONE:1");
       this.registerLegacyAlias("POLISHED_GRANITE", "STONE:2");
       this.registerLegacyAlias("DIORITE", "STONE:3");
@@ -203,6 +224,17 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("PODZOL", "DIRT:2");
       this.registerLegacyAlias("PRISMARINE_BRICKS", "PRISMARINE:1");
       this.registerLegacyAlias("DARK_PRISMARINE", "PRISMARINE:2");
+      this.registerLegacyAlias("CHISELED_SANDSTONE", "SANDSTONE:1");
+      this.registerLegacyAlias("CUT_SANDSTONE", "SANDSTONE:2");
+      this.registerLegacyAlias("CHISELED_RED_SANDSTONE", "RED_SANDSTONE:1");
+      this.registerLegacyAlias("CUT_RED_SANDSTONE", "RED_SANDSTONE:2");
+      this.registerLegacyAlias("CHISELED_QUARTZ_BLOCK", "QUARTZ_BLOCK:1");
+      this.registerLegacyAlias("QUARTZ_PILLAR", "QUARTZ_BLOCK:2");
+      this.registerLegacyAlias("COBBLESTONE_WALL", "COBBLE_WALL:0");
+      this.registerLegacyAlias("MOSSY_COBBLESTONE_WALL", "COBBLE_WALL:1");
+      this.registerLegacyAlias("END_PORTAL_FRAME", "ENDER_PORTAL_FRAME");
+      this.registerLegacyAlias("END_PORTAL", "ENDER_PORTAL");
+      this.registerLegacyAlias("NETHER_PORTAL", "PORTAL");
       this.registerLegacyAlias("SKELETON_SKULL", "SKULL_ITEM:0");
       this.registerLegacyAlias("WITHER_SKELETON_SKULL", "SKULL_ITEM:1");
       this.registerLegacyAlias("ZOMBIE_HEAD", "SKULL_ITEM:2");
@@ -269,6 +301,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("OXEYE_DAISY", "RED_ROSE:8");
       this.registerLegacyAlias("SUNFLOWER", "DOUBLE_PLANT:0");
       this.registerLegacyAlias("LILAC", "DOUBLE_PLANT:1");
+      this.registerLegacyAlias("LARGE_FERN", "DOUBLE_PLANT:3");
       this.registerLegacyAlias("ROSE_BUSH", "DOUBLE_PLANT:4");
       this.registerLegacyAlias("PEONY", "DOUBLE_PLANT:5");
       this.registerLegacyAlias("BLACK_BANNER", "BANNER:0");
@@ -288,20 +321,43 @@ final class MaterialAliasRegistry {
       this.registerLegacyAlias("ORANGE_BANNER", "BANNER:14");
       this.registerLegacyAlias("WHITE_BANNER", "BANNER:15");
       this.registerLegacyAlias("SPLASH_POTION", "POTION");
+      this.registerLegacyAlias("LINGERING_POTION", "SPLASH_POTION");
       this.registerLegacyAlias("TERRACOTTA", "HARD_CLAY");
       this.registerLegacyAlias("HARDENED_CLAY", "HARD_CLAY");
       this.registerLegacyAlias("END_STONE", "ENDER_STONE");
       this.registerLegacyAlias("ENCHANTING_TABLE", "ENCHANTMENT_TABLE");
       this.registerLegacyAlias("GUNPOWDER", "SULPHUR");
       this.registerLegacyAlias("INK_SAC", "INK_SACK");
+      this.registerLegacyAlias("GLISTERING_MELON_SLICE", "SPECKLED_MELON");
+      this.registerLegacyAlias("EXPERIENCE_BOTTLE", "EXP_BOTTLE");
+      this.registerLegacyAlias("FIREWORK_ROCKET", "FIREWORK");
+      this.registerLegacyAlias("NETHER_BRICK", "NETHER_BRICK_ITEM");
+      this.registerLegacyAlias("CHEST_MINECART", "STORAGE_MINECART");
+      this.registerLegacyAlias("FURNACE_MINECART", "POWERED_MINECART");
+      this.registerLegacyAlias("TNT_MINECART", "EXPLOSIVE_MINECART");
+      this.registerLegacyAlias("COMMAND_BLOCK_MINECART", "COMMAND_MINECART");
       this.registerLegacyAlias("ENCHANTED_GOLDEN_APPLE", "GOLDEN_APPLE:1");
       this.registerLegacyAlias("MUSHROOM_STEW", "MUSHROOM_SOUP");
       this.registerLegacyAlias("COOKED_COD", "COOKED_FISH:0");
       this.registerLegacyAlias("COOKED_SALMON", "COOKED_FISH:1");
       this.registerLegacyAlias("COOKED_PORKCHOP", "GRILLED_PORK");
+      this.registerLegacyAlias("PORKCHOP", "PORK");
+      this.registerLegacyAlias("BEEF", "RAW_BEEF");
+      this.registerLegacyAlias("CHICKEN", "RAW_CHICKEN");
       this.registerLegacyAlias("COD", "RAW_FISH:0");
+      this.registerLegacyAlias("SALMON", "RAW_FISH:1");
+      this.registerLegacyAlias("CLOWNFISH", "RAW_FISH:2");
+      this.registerLegacyAlias("PUFFERFISH", "RAW_FISH:3");
+      this.registerDoorItemAliases();
+      this.registerSlabAliases();
       this.registerModernAlias("MOB_SPAWNER", 0, "SPAWNER");
       this.registerModernAlias("SIGN", 0, "OAK_SIGN");
+      this.registerModernAlias("MONSTER_EGGS", 0, "INFESTED_STONE");
+      this.registerModernAlias("MONSTER_EGGS", 1, "INFESTED_COBBLESTONE");
+      this.registerModernAlias("MONSTER_EGGS", 2, "INFESTED_STONE_BRICKS");
+      this.registerModernAlias("MONSTER_EGGS", 3, "INFESTED_MOSSY_STONE_BRICKS");
+      this.registerModernAlias("MONSTER_EGGS", 4, "INFESTED_CRACKED_STONE_BRICKS");
+      this.registerModernAlias("MONSTER_EGGS", 5, "INFESTED_CHISELED_STONE_BRICKS");
       this.registerSpawnEggAlias("BAT_SPAWN_EGG", 65);
       this.registerSpawnEggAlias("BLAZE_SPAWN_EGG", 61);
       this.registerSpawnEggAlias("CAVE_SPIDER_SPAWN_EGG", 59);
@@ -312,8 +368,11 @@ final class MaterialAliasRegistry {
       this.registerSpawnEggAlias("ENDERMITE_SPAWN_EGG", 67);
       this.registerSpawnEggAlias("GHAST_SPAWN_EGG", 56);
       this.registerSpawnEggAlias("GUARDIAN_SPAWN_EGG", 68);
+      this.registerSpawnEggAlias("GIANT_SPAWN_EGG", 53);
       this.registerSpawnEggAlias("HORSE_SPAWN_EGG", 100);
       this.registerSpawnEggAlias("MAGMA_CUBE_SPAWN_EGG", 62);
+      this.registerSpawnEggAlias("ENDER_DRAGON_SPAWN_EGG", 63);
+      this.registerSpawnEggAlias("WITHER_SPAWN_EGG", 64);
       this.registerSpawnEggAlias("MUSHROOM_COW_SPAWN_EGG", 96);
       this.registerSpawnEggAlias("MOOSHROOM_SPAWN_EGG", 96);
       this.registerSpawnEggAlias("OCELOT_SPAWN_EGG", 98);
@@ -326,6 +385,7 @@ final class MaterialAliasRegistry {
       this.registerSpawnEggAlias("SKELETON_SPAWN_EGG", 51);
       this.registerSpawnEggAlias("SLIME_SPAWN_EGG", 55);
       this.registerSpawnEggAlias("SNOW_GOLEM_SPAWN_EGG", 97);
+      this.registerSpawnEggAlias("IRON_GOLEM_SPAWN_EGG", 99);
       this.registerSpawnEggAlias("SPIDER_SPAWN_EGG", 52);
       this.registerSpawnEggAlias("SQUID_SPAWN_EGG", 94);
       this.registerSpawnEggAlias("VILLAGER_SPAWN_EGG", 120);
@@ -342,7 +402,10 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("WEB", 0, "COBWEB");
       this.registerModernAlias("WATER_LILY", 0, "LILY_PAD");
       this.registerModernAlias("LONG_GRASS", 2, "FERN");
+      this.registerModernAlias("LONG_GRASS", 1, "TALL_GRASS");
+      this.registerModernAlias("DOUBLE_PLANT", 3, "LARGE_FERN");
       this.registerModernAlias("SAND", 1, "RED_SAND");
+      this.registerModernAlias("SPONGE", 1, "WET_SPONGE");
       this.registerModernAlias("WOOD", 0, "OAK_PLANKS");
       this.registerModernAlias("WOOD", 1, "SPRUCE_PLANKS");
       this.registerModernAlias("WOOD", 2, "BIRCH_PLANKS");
@@ -359,6 +422,14 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("DIRT", 2, "PODZOL");
       this.registerModernAlias("PRISMARINE", 1, "PRISMARINE_BRICKS");
       this.registerModernAlias("PRISMARINE", 2, "DARK_PRISMARINE");
+      this.registerModernAlias("SANDSTONE", 1, "CHISELED_SANDSTONE");
+      this.registerModernAlias("SANDSTONE", 2, "CUT_SANDSTONE");
+      this.registerModernAlias("RED_SANDSTONE", 1, "CHISELED_RED_SANDSTONE");
+      this.registerModernAlias("RED_SANDSTONE", 2, "CUT_RED_SANDSTONE");
+      this.registerModernAlias("QUARTZ_BLOCK", 1, "CHISELED_QUARTZ_BLOCK");
+      this.registerModernAlias("QUARTZ_BLOCK", 2, "QUARTZ_PILLAR");
+      this.registerModernAlias("COBBLE_WALL", 0, "COBBLESTONE_WALL");
+      this.registerModernAlias("COBBLE_WALL", 1, "MOSSY_COBBLESTONE_WALL");
       this.registerModernAlias("SKULL_ITEM", 0, "SKELETON_SKULL");
       this.registerModernAlias("SKULL_ITEM", 1, "WITHER_SKELETON_SKULL");
       this.registerModernAlias("SKULL_ITEM", 2, "ZOMBIE_HEAD");
@@ -423,6 +494,18 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("ENDER_STONE", 0, "END_STONE");
       this.registerModernAlias("ENCHANTMENT_TABLE", 0, "ENCHANTING_TABLE");
       this.registerModernAlias("SULPHUR", 0, "GUNPOWDER");
+      this.registerModernAlias("CLAY_BRICK", 0, "BRICK");
+      this.registerModernAlias("SPECKLED_MELON", 0, "GLISTERING_MELON_SLICE");
+      this.registerModernAlias("EXP_BOTTLE", 0, "EXPERIENCE_BOTTLE");
+      this.registerModernAlias("FIREWORK", 0, "FIREWORK_ROCKET");
+      this.registerModernAlias("NETHER_BRICK_ITEM", 0, "NETHER_BRICK");
+      this.registerModernAlias("STORAGE_MINECART", 0, "CHEST_MINECART");
+      this.registerModernAlias("POWERED_MINECART", 0, "FURNACE_MINECART");
+      this.registerModernAlias("EXPLOSIVE_MINECART", 0, "TNT_MINECART");
+      this.registerModernAlias("COMMAND_MINECART", 0, "COMMAND_BLOCK_MINECART");
+      this.registerModernAlias("ENDER_PORTAL_FRAME", 0, "END_PORTAL_FRAME");
+      this.registerModernAlias("ENDER_PORTAL", 0, "END_PORTAL");
+      this.registerModernAlias("PORTAL", 0, "NETHER_PORTAL");
       this.registerModernAlias("GOLD_HELMET", 0, "GOLDEN_HELMET");
       this.registerModernAlias("GOLD_CHESTPLATE", 0, "GOLDEN_CHESTPLATE");
       this.registerModernAlias("GOLD_LEGGINGS", 0, "GOLDEN_LEGGINGS");
@@ -453,7 +536,13 @@ final class MaterialAliasRegistry {
       this.registerModernAlias("FIREBALL", 0, "FIRE_CHARGE");
       this.registerModernAlias("GOLDEN_APPLE", 1, "ENCHANTED_GOLDEN_APPLE");
       this.registerModernAlias("MUSHROOM_SOUP", 0, "MUSHROOM_STEW");
+      this.registerModernAlias("PORK", 0, "PORKCHOP");
+      this.registerModernAlias("RAW_BEEF", 0, "BEEF");
+      this.registerModernAlias("RAW_CHICKEN", 0, "CHICKEN");
       this.registerModernAlias("RAW_FISH", 0, "COD");
+      this.registerModernAlias("RAW_FISH", 1, "SALMON");
+      this.registerModernAlias("RAW_FISH", 2, "CLOWNFISH");
+      this.registerModernAlias("RAW_FISH", 3, "PUFFERFISH");
       this.registerModernAlias("COOKED_FISH", 0, "COOKED_COD");
       this.registerModernAlias("COOKED_FISH", 1, "COOKED_SALMON");
       this.registerModernAlias("GRILLED_PORK", 0, "COOKED_PORKCHOP");
@@ -479,6 +568,7 @@ final class MaterialAliasRegistry {
       this.registerLegacyDisplayOverride("INK_SACK", 1, "ROSE_RED");
       this.registerLegacyDisplayOverride("INK_SACK", 2, "CACTUS_GREEN");
       this.registerLegacyDisplayOverride("INK_SACK", 3, "COCOA_BEANS");
+      this.registerLegacyDisplayOverride("INK_SACK", 11, "DANDELION_YELLOW");
    }
 
    private void registerLegacyAlias(String modernName, String legacyAlias) {
@@ -527,10 +617,68 @@ final class MaterialAliasRegistry {
       this.minimumVersionHints.put(modernMaterial, versionHint);
    }
 
-    private void registerStainedClayAliases() {
+   private void registerStainedClayAliases() {
       for(int index = 0; index < COLOR_ORDER.length; ++index) {
          this.registerLegacyAlias(COLOR_ORDER[index] + "_STAINED_CLAY", "STAINED_CLAY:" + index);
       }
+   }
+
+   private void registerBedAliases() {
+      for(String color : COLOR_ORDER) {
+         if (!"RED".equals(color)) {
+            this.registerLegacyAlias(color + "_BED", "BED");
+         }
+      }
+   }
+
+   private void registerDoorItemAliases() {
+      // Pre-1.13 exposes wood doors as *_DOOR_ITEM inventory materials while
+      // modern configs naturally use the block-style names.
+      this.registerLegacyAlias("SPRUCE_DOOR", "SPRUCE_DOOR_ITEM");
+      this.registerLegacyAlias("BIRCH_DOOR", "BIRCH_DOOR_ITEM");
+      this.registerLegacyAlias("JUNGLE_DOOR", "JUNGLE_DOOR_ITEM");
+      this.registerLegacyAlias("ACACIA_DOOR", "ACACIA_DOOR_ITEM");
+      this.registerLegacyAlias("DARK_OAK_DOOR", "DARK_OAK_DOOR_ITEM");
+
+      this.registerModernAlias("SPRUCE_DOOR_ITEM", 0, "SPRUCE_DOOR");
+      this.registerModernAlias("BIRCH_DOOR_ITEM", 0, "BIRCH_DOOR");
+      this.registerModernAlias("JUNGLE_DOOR_ITEM", 0, "JUNGLE_DOOR");
+      this.registerModernAlias("ACACIA_DOOR_ITEM", 0, "ACACIA_DOOR");
+      this.registerModernAlias("DARK_OAK_DOOR_ITEM", 0, "DARK_OAK_DOOR");
+   }
+
+   private void registerSlabAliases() {
+      // Slabs are a common migration pain point because 1.8 stores most of them
+      // as shared data-value families instead of individual material enums.
+      this.registerLegacyAlias("STONE_SLAB", "STEP:0");
+      this.registerLegacyAlias("SANDSTONE_SLAB", "STEP:1");
+      this.registerLegacyAlias("COBBLESTONE_SLAB", "STEP:3");
+      this.registerLegacyAlias("BRICK_SLAB", "STEP:4");
+      this.registerLegacyAlias("STONE_BRICK_SLAB", "STEP:5");
+      this.registerLegacyAlias("NETHER_BRICK_SLAB", "STEP:6");
+      this.registerLegacyAlias("QUARTZ_SLAB", "STEP:7");
+      this.registerLegacyAlias("RED_SANDSTONE_SLAB", "STONE_SLAB2:0");
+      this.registerLegacyAlias("OAK_SLAB", "WOOD_STEP:0");
+      this.registerLegacyAlias("SPRUCE_SLAB", "WOOD_STEP:1");
+      this.registerLegacyAlias("BIRCH_SLAB", "WOOD_STEP:2");
+      this.registerLegacyAlias("JUNGLE_SLAB", "WOOD_STEP:3");
+      this.registerLegacyAlias("ACACIA_SLAB", "WOOD_STEP:4");
+      this.registerLegacyAlias("DARK_OAK_SLAB", "WOOD_STEP:5");
+
+      this.registerModernAlias("STEP", 0, "STONE_SLAB");
+      this.registerModernAlias("STEP", 1, "SANDSTONE_SLAB");
+      this.registerModernAlias("STEP", 3, "COBBLESTONE_SLAB");
+      this.registerModernAlias("STEP", 4, "BRICK_SLAB");
+      this.registerModernAlias("STEP", 5, "STONE_BRICK_SLAB");
+      this.registerModernAlias("STEP", 6, "NETHER_BRICK_SLAB");
+      this.registerModernAlias("STEP", 7, "QUARTZ_SLAB");
+      this.registerModernAlias("STONE_SLAB2", 0, "RED_SANDSTONE_SLAB");
+      this.registerModernAlias("WOOD_STEP", 0, "OAK_SLAB");
+      this.registerModernAlias("WOOD_STEP", 1, "SPRUCE_SLAB");
+      this.registerModernAlias("WOOD_STEP", 2, "BIRCH_SLAB");
+      this.registerModernAlias("WOOD_STEP", 3, "JUNGLE_SLAB");
+      this.registerModernAlias("WOOD_STEP", 4, "ACACIA_SLAB");
+      this.registerModernAlias("WOOD_STEP", 5, "DARK_OAK_SLAB");
    }
 
    private void registerColoredTerracottaAliases() {

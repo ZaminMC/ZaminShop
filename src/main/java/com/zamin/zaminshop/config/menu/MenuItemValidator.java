@@ -1,12 +1,14 @@
 package com.zamin.zaminshop.config.menu;
 
+import com.zamin.zaminshop.config.ConfigurationKeys;
+import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
-import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
+import com.zamin.zaminshop.platform.sound.SoundResolver;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -16,7 +18,7 @@ import org.bukkit.configuration.ConfigurationSection;
 final class MenuItemValidator {
    private final MaterialDirectiveValidator materialValidator;
    private final PaginationValidator paginationValidator;
-   private final ConfiguredSoundSupport soundSupport = createSoundSupport();
+   private final SoundResolver soundResolver = createSoundResolver();
    private final VersionedItemFeatureSupport itemFeatureSupport = new VersionedItemFeatureSupport((new ServerCapabilityDetector()).detect());
 
    MenuItemValidator(MaterialDirectiveValidator materialValidator, PaginationValidator paginationValidator) {
@@ -27,12 +29,13 @@ final class MenuItemValidator {
    String validateItem(String filePath, int menuSize, String itemId, ConfigurationSection item, MenuValidationReport report, Set<String> paginationFamilies) {
       String prefix = "items." + itemId;
       for(String key : item.getKeys(false)) {
-         if (!MenuValidationSupport.ITEM_KEYS.contains(key)) {
+         String normalizedKey = MenuValidationSupport.normalizeKey(key);
+         if (!MenuValidationSupport.ITEM_KEYS.contains(normalizedKey) && !isProviderPriceKey(normalizedKey)) {
             report.addWarning(filePath, prefix + "." + key, MenuValidationSupport.unknownKeyMessage(key, MenuValidationSupport.ITEM_KEYS));
          }
       }
 
-      String type = item.getString("type", "CUSTOM").toUpperCase(Locale.ROOT);
+      String type = normalizeItemType(item.getString("type", "CUSTOM"));
       if (!MenuValidationSupport.ITEM_TYPES.contains(type)) {
          report.addWarning(filePath, prefix + ".type", "invalid item type '" + type + "'. This item will be skipped.");
       }
@@ -43,7 +46,7 @@ final class MenuItemValidator {
          this.materialValidator.validateMaterial(filePath, prefix, item, report);
       }
 
-      if ("SORT_CYCLE".equals(type) || "CONFIRM".equals(type) || "PLAYER_SETTING".equals(type) || "CONFIG_SETTING".equals(type)) {
+      if ("SORT_CYCLE".equals(type) || "CONFIRM".equals(type) || "PLAYER_SETTING".equals(type)) {
          this.validateSortCycleMaterials(filePath, prefix, item, report);
       }
 
@@ -54,18 +57,61 @@ final class MenuItemValidator {
       this.paginationValidator.validateSlots(filePath, prefix, item, menuSize, report, type, paginationFamilies);
       this.paginationValidator.validateDisplayPage(filePath, prefix, item, report);
       this.paginationValidator.validatePageVisibility(filePath, prefix, item, report);
+      this.validatePrices(filePath, prefix, item, report);
       this.validateClickActions(filePath, prefix, item, report);
-      MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + ".display-name", item.isString("display-name") ? item.getString("display-name") : item.getString("display_name"), report, false);
+      MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + ".display-name", ConfigurationKeys.getString(item, "display-name"), report, false);
       MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + ".lore", item.getStringList("lore"), report, false);
       return type;
    }
 
+   private void validatePrices(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      this.validatePrice(filePath, prefix, item, "buy-price", report);
+      this.validatePrice(filePath, prefix, item, "sell-price", report);
+      for(String configuredKey : item.getKeys(false)) {
+         String normalizedKey = MenuValidationSupport.normalizeKey(configuredKey);
+         if (isProviderPriceKey(normalizedKey)) {
+            this.validatePrice(filePath, prefix, item, configuredKey, report);
+         }
+      }
+   }
+
+   private static boolean isProviderPriceKey(String key) {
+      return key != null
+         && (key.endsWith("-buy-price") || key.endsWith("-sell-price"))
+         && !"buy-price".equals(key)
+         && !"sell-price".equals(key);
+   }
+
+   private void validatePrice(String filePath, String prefix, ConfigurationSection item, String canonicalKey, MenuValidationReport report) {
+      if (!ConfigurationKeys.isSet(item, canonicalKey)) {
+         return;
+      }
+
+      String key = ConfigurationKeys.find(item, canonicalKey);
+      Object rawValue = item.get(key);
+      double value;
+      if (rawValue instanceof Number) {
+         value = ((Number)rawValue).doubleValue();
+      } else {
+         try {
+            value = Double.parseDouble(String.valueOf(rawValue).trim());
+         } catch (RuntimeException exception) {
+            report.addWarning(filePath, prefix + "." + key, key + " must be a non-negative finite number. This transaction direction will be disabled.");
+            return;
+         }
+      }
+
+      if (!Double.isFinite(value) || value < 0.0D) {
+         report.addWarning(filePath, prefix + "." + key, key + " must be a non-negative finite number. This transaction direction will be disabled.");
+      }
+   }
+
    private boolean requiresMaterial(String type, String itemId, ConfigurationSection item) {
-      if ("RECENT_ITEM".equals(type) || "FAVORITE_ITEM".equals(type) || "SEARCH_ITEM".equals(type) || "SELL_SLOT".equals(type) || "SORT_CYCLE".equals(type) || "CONFIRM".equals(type) || "PLAYER_SETTING".equals(type) || "CONFIG_SETTING".equals(type)) {
+      if ("RECENT_ITEM".equals(type) || "FAVORITE_ITEM".equals(type) || "SEARCH_ITEM".equals(type) || "SELL_SLOT".equals(type) || "SORT_CYCLE".equals(type) || "CONFIRM".equals(type) || "PLAYER_SETTING".equals(type) || "SEARCH".equals(type) || "AMOUNT_CONTROL".equals(type) || "AMOUNT_INPUT".equals(type)) {
          return false;
       }
 
-      return !"SHOP_ITEM".equals(type) || !("selected-item".equalsIgnoreCase(itemId) || item.isConfigurationSection("item"));
+      return !"SHOP_ITEM".equals(type) || !"selected-item".equalsIgnoreCase(itemId);
    }
 
    private void validateSortCycleMaterials(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
@@ -83,28 +129,29 @@ final class MenuItemValidator {
    }
 
    private void validateClickActions(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
-      for(String key : MenuValidationSupport.CLICK_KEYS) {
-         if (!item.contains(key)) {
+      for(String configuredKey : item.getKeys(false)) {
+         String key = MenuValidationSupport.normalizeKey(configuredKey);
+         if (!MenuValidationSupport.CLICK_KEYS.contains(key)) {
             continue;
          }
 
-         if (!item.isList(key)) {
-            report.addWarning(filePath, prefix + "." + key, key + " must be a list. This action set will be ignored.");
+         if (!item.isList(configuredKey)) {
+            report.addWarning(filePath, prefix + "." + configuredKey, configuredKey + " must be a list. This action set will be ignored.");
             continue;
          }
 
-         for(String actionText : item.getStringList(key)) {
+         for(String actionText : item.getStringList(configuredKey)) {
             ZAction action = ZMenuActionParser.parse(actionText);
             if (action.getType() == ZActionType.UNKNOWN) {
-               report.addWarning(filePath, prefix + "." + key, "unsupported action '" + actionText + "'. This action will be ignored.");
+               report.addWarning(filePath, prefix + "." + configuredKey, "unsupported action '" + actionText + "'. This action will be ignored.");
                continue;
             }
 
             if ((action.getType() == ZActionType.SOUND || action.getType() == ZActionType.RAWSOUND) && !this.validateSoundArgument(action.getArgument())) {
-               report.addWarning(filePath, prefix + "." + key, "invalid sound action '" + actionText + "'. This action will be ignored.");
+               report.addWarning(filePath, prefix + "." + configuredKey, "invalid sound action '" + actionText + "'. This action will be ignored.");
             }
 
-            MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + "." + key, actionText, report, false);
+            MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + "." + configuredKey, actionText, report, false);
          }
       }
    }
@@ -114,14 +161,24 @@ final class MenuItemValidator {
          return false;
       }
 
-      return this.soundSupport == null || this.soundSupport.canResolve(argument);
+      String[] parts = argument.trim().split("\\s+");
+      return this.soundResolver == null || this.soundResolver.resolve(new CanonicalSoundSpec(parts[0])) != null;
    }
 
-   private static ConfiguredSoundSupport createSoundSupport() {
+   private static SoundResolver createSoundResolver() {
       try {
-         return new ConfiguredSoundSupport((new com.zamin.zaminshop.platform.capability.ServerCapabilityDetector()).detect());
+         return new SoundResolver((new com.zamin.zaminshop.platform.capability.ServerCapabilityDetector()).detect());
       } catch (Throwable ignored) {
          return null;
       }
+   }
+
+   private static String normalizeItemType(String type) {
+      if (type == null) {
+         return "CUSTOM";
+      }
+
+      String normalized = type.trim().toUpperCase(Locale.ROOT);
+      return "AMOUNT".equals(normalized) ? "AMOUNT_INPUT" : normalized;
    }
 }

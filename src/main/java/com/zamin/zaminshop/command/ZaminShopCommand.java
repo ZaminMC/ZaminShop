@@ -7,24 +7,24 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.command.shop.AddPriceModifierSubcommand;
 import com.zamin.zaminshop.command.shop.CheckPriceModifiersSubcommand;
 import com.zamin.zaminshop.command.shop.CheckShopSubcommand;
+import com.zamin.zaminshop.command.shop.BlockLinkSubcommand;
+import com.zamin.zaminshop.command.shop.DumpSubcommand;
 import com.zamin.zaminshop.command.shop.FavoritesSubcommand;
 import com.zamin.zaminshop.command.shop.HelpSubcommand;
 import com.zamin.zaminshop.command.shop.LanguageSubcommand;
 import com.zamin.zaminshop.command.shop.RecentTransactionsSubcommand;
 import com.zamin.zaminshop.command.shop.ReloadSubcommand;
 import com.zamin.zaminshop.command.shop.ResetPriceModifierSubcommand;
-import com.zamin.zaminshop.command.shop.RiskSubcommand;
 import com.zamin.zaminshop.command.shop.SearchSubcommand;
 import com.zamin.zaminshop.command.shop.SellGuiSubcommand;
-import com.zamin.zaminshop.command.shop.SanitizeSubcommand;
-import com.zamin.zaminshop.command.shop.ValidateSubcommand;
-import com.zamin.zaminshop.command.shop.WorthSubcommand;
 import com.zamin.zaminshop.common.support.BCommand;
 import com.zamin.zaminshop.common.support.BSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.config.settings.SettingsSnapshot;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.security.permission.PermissionManager;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.NumberUtils;
 import org.bukkit.Bukkit;
@@ -46,16 +46,14 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       this.shopSubcommands.add(new SellGuiSubcommand());
 
       this.adminSubcommands.add(new HelpSubcommand(true));
+      this.adminSubcommands.add(new DumpSubcommand());
       this.adminSubcommands.add(new AddPriceModifierSubcommand());
       this.adminSubcommands.add(new CheckShopSubcommand());
-      this.adminSubcommands.add(new WorthSubcommand());
       this.adminSubcommands.add(new CheckPriceModifiersSubcommand());
       this.adminSubcommands.add(new ReloadSubcommand());
       this.adminSubcommands.add(new RecentTransactionsSubcommand());
-      this.adminSubcommands.add(new RiskSubcommand());
+      this.adminSubcommands.add(new BlockLinkSubcommand());
       this.adminSubcommands.add(new SearchSubcommand());
-      this.adminSubcommands.add(new ValidateSubcommand());
-      this.adminSubcommands.add(new SanitizeSubcommand());
       this.adminSubcommands.add(new ResetPriceModifierSubcommand());
       this.adminSubcommands.add(new LanguageSubcommand());
 
@@ -84,6 +82,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    }
 
    private boolean handleShopCommand(CommandSender sender, String label, String[] args) {
+      SettingsSnapshot snapshot = Settings.getSnapshot();
       String shopPackId = this.main.getShopManager().resolveShopPackIdByCommand(label);
       if (args.length > 0) {
          BSubCommand earlySubcommand = this.findSubcommand(this.shopSubcommands, args[0]);
@@ -134,10 +133,12 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return true;
       }
 
-      if (Settings.searchEnabled && Settings.searchOnUnknownShopCommand) {
+      boolean searchEnabled = snapshot == null ? Settings.searchEnabled : snapshot.getMenuSettings().isSearchEnabled();
+      boolean searchOnUnknown = snapshot == null ? Settings.searchOnUnknownShopCommand : snapshot.getMenuSettings().isSearchOnUnknownShopCommand();
+      if (searchEnabled && searchOnUnknown) {
          this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, shopPackId, null);
       } else {
-         player.sendMessage(Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/shop <help|search|favorite|recent>"));
+         this.notice(player, NotificationKey.INVALID_COMMAND, Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/shop <help|search|favorite|recent>").replace("%help%", "/shop help"));
       }
 
       return true;
@@ -157,7 +158,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       }
 
       if (args.length < 1) {
-         if (PermissionManager.hasPermission(sender, "zaminshop.admin.help")) {
+         if (!Settings.isHardcodedCommandDisabled("help") && !Settings.isHardcodedCommandDisabled("?") && PermissionManager.hasPermission(sender, "zaminshop.admin.help")) {
             new HelpSubcommand(true).sendHelp(sender, 1);
             return true;
          }
@@ -181,7 +182,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return this.openShopForOtherPlayer(sender, args);
       }
 
-      sender.sendMessage(Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/zaminshop <reload|risk|validate|language>"));
+      this.notice(sender, NotificationKey.INVALID_COMMAND, Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/zaminshop help").replace("%help%", "/zaminshop help"));
       return true;
    }
 
@@ -192,8 +193,10 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       }
 
       Player player = (Player)sender;
-      if (Settings.disableMainMenu) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_MAIN_MENU_DISABLED.toString());
+      SettingsSnapshot snapshot = Settings.getSnapshot();
+      boolean disableMainMenu = snapshot == null ? Settings.disableMainMenu : snapshot.getMenuSettings().isDisableMainMenu();
+      if (disableMainMenu) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, String.valueOf(Lang.PREFIX) + Lang.MSG_MAIN_MENU_DISABLED.toString());
          return true;
       }
 
@@ -208,7 +211,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
             this.main.getShopManager().openShopPackMain(player, shopPackId, false, null);
          }
       } else {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
+         this.notice(player, NotificationKey.NO_PERMISSION, String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
       }
 
       return true;
@@ -225,13 +228,15 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return true;
       }
 
-      if (!Settings.searchEnabled) {
-         player.sendMessage(Lang.MSG_SEARCH_DISABLED.toMsg());
+      SettingsSnapshot snapshot = Settings.getSnapshot();
+      boolean searchEnabled = snapshot == null ? Settings.searchEnabled : snapshot.getMenuSettings().isSearchEnabled();
+      if (!searchEnabled) {
+         this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
          return true;
       }
 
       if (args.length < 2) {
-         player.sendMessage(Lang.MSG_CMD_ZAMINSHOP_SEARCH_USAGE.toMsg());
+         this.main.getShopManager().requestSearchInput(player, shopPackId, null, null);
          return true;
       }
 
@@ -242,28 +247,30 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    private boolean openShopForOtherPlayer(CommandSender sender, String[] args) {
       Player target = Bukkit.getPlayer(args[0]);
       if (target == null) {
-         sender.sendMessage(Lang.MSG_INVALIDPLAYER.toMsg());
+         this.notice(sender, NotificationKey.INVALID_COMMAND, Lang.MSG_INVALIDPLAYER.toMsg());
          return true;
       }
 
       if (!PermissionManager.hasPermission(sender, "zaminshop.admin.open-others")) {
-         sender.sendMessage(Lang.MSG_NOACCESS.toMsg());
+         this.notice(sender, NotificationKey.NO_PERMISSION, Lang.MSG_NOACCESS.toMsg());
          return true;
       }
 
       if (Settings.disableShopsInGamemodes.contains(target.getGameMode())) {
-         sender.sendMessage(Lang.MSG_GAMEMODEBANNEDTARGET.toMsg().replace("%player%", target.getName()).replace("%gamemode%", target.getGameMode().toString().toLowerCase(Locale.ROOT)));
+         this.notice(sender, NotificationKey.SHOP_GAMEMODE_BLOCKED, Lang.MSG_GAMEMODEBANNEDTARGET.toMsg().replace("%player%", target.getName()).replace("%gamemode%", target.getGameMode().toString().toLowerCase(Locale.ROOT)));
          return true;
       }
 
       if (!Settings.disableSudoWorldPermissionCheck && Settings.disableShopsInWorlds.contains(target.getLocation().getWorld().getName())) {
-         sender.sendMessage(Lang.MSG_WORLDBANNEDTARGET.toMsg().replace("%player%", target.getName()).replace("%world%", target.getLocation().getWorld().getName()));
+         this.notice(sender, NotificationKey.SHOP_WORLD_BLOCKED, Lang.MSG_WORLDBANNEDTARGET.toMsg().replace("%player%", target.getName()).replace("%world%", target.getLocation().getWorld().getName()));
          return true;
       }
 
       if (args.length == 1) {
-         if (Settings.disableMainMenu) {
-            sender.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_MAIN_MENU_DISABLED.toString());
+         SettingsSnapshot snapshot = Settings.getSnapshot();
+         boolean disableMainMenu = snapshot == null ? Settings.disableMainMenu : snapshot.getMenuSettings().isDisableMainMenu();
+         if (disableMainMenu) {
+            this.notice(sender, NotificationKey.SHOP_UNAVAILABLE, String.valueOf(Lang.PREFIX) + Lang.MSG_MAIN_MENU_DISABLED.toString());
          } else {
             this.main.getShopManager().openShopDirectory(target, Settings.sudoAllowAllShopsAccess);
          }
@@ -283,12 +290,12 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
 
    private boolean canAccessShopCommand(Player player) {
       if (!PermissionManager.hasPermission(player, "zaminshop.player.bypass.gamemode") && Settings.disableShopsInGamemodes.contains(player.getGameMode())) {
-         player.sendMessage(Lang.MSG_GAMEMODEBANNED.toMsg().replace("%gamemode%", player.getGameMode().toString().toLowerCase(Locale.ROOT)));
+         this.notice(player, NotificationKey.SHOP_GAMEMODE_BLOCKED, Lang.MSG_GAMEMODEBANNED.toMsg().replace("%gamemode%", player.getGameMode().toString().toLowerCase(Locale.ROOT)));
          return false;
       }
 
       if (!PermissionManager.hasPermission(player, "zaminshop.player.bypass.world") && Settings.disableShopsInWorlds.contains(player.getLocation().getWorld().getName())) {
-         player.sendMessage(Lang.MSG_WORLDBANNED.toMsg().replace("%world%", player.getLocation().getWorld().getName()));
+         this.notice(player, NotificationKey.SHOP_WORLD_BLOCKED, Lang.MSG_WORLDBANNED.toMsg().replace("%world%", player.getLocation().getWorld().getName()));
          return false;
       }
 
@@ -298,12 +305,16 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    private void sendAbout(CommandSender sender) {
       sender.sendMessage(ChatUtils.fixColors("&aRunning ZaminShop &f" + this.main.getDescription().getVersion()));
       sender.sendMessage(ChatUtils.fixColors("&7created by Zamin"));
-      sender.sendMessage(ChatUtils.fixColors("&7Use /shop for shop menus."));
+      sender.sendMessage(ChatUtils.fixColors("&7Use /zaminshop help for available commands."));
    }
 
    private void sendNotLoaded(CommandSender sender) {
-      sender.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
-      if (!Settings.hideShopLoadingSupportMessage) {
+      boolean delivered = this.main.getNotificationService().send(
+         sender,
+         NotificationKey.SHOP_UNAVAILABLE,
+         this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg()
+      );
+      if (delivered && !Settings.hideShopLoadingSupportMessage) {
          sender.sendMessage(ChatUtils.fixColors(String.valueOf(Lang.PREFIX) + "&cIf this was unexpected, check startup errors in the console: &ehttps://github.com/ZaminMC/ZaminShop"));
       }
    }
@@ -311,6 +322,9 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    private BSubCommand findSubcommand(List<BSubCommand> commands, String alias) {
       String normalized = alias.toLowerCase(Locale.ROOT);
       for(BSubCommand subcommand : commands) {
+         if (this.isSubcommandDisabled(subcommand)) {
+            continue;
+         }
          if (subcommand.aliases.contains(normalized)) {
             return subcommand;
          }
@@ -320,7 +334,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
    }
 
    private boolean isShopLabel(String label) {
-      return "shop".equalsIgnoreCase(label) || this.main.getShopManager().isShopPackCommand(label);
+      return this.main.getShopManager().isShopPackCommand(label);
    }
 
    private boolean tryOpenMenuCommand(CommandSender sender, String label, String[] args) {
@@ -345,7 +359,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       Player player = (Player)sender;
       if ("search".equalsIgnoreCase(menuId)) {
          if (args.length == 0) {
-            this.main.getShopManager().openConfiguredMenu(player, menuId, null);
+            this.main.getShopManager().requestSearchInput(player, null, null, null);
          } else {
             this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, null, null);
          }
@@ -403,5 +417,18 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
 
       this.main.getShopManager().openShopMenu(player, shop, false);
       return true;
+   }
+
+   private void notice(CommandSender sender, NotificationKey key, String message) {
+      this.main.getNotificationService().send(sender, key, message);
+   }
+
+   private boolean isSubcommandDisabled(BSubCommand subcommand) {
+      for (String alias : subcommand.aliases) {
+         if (Settings.isHardcodedCommandDisabled(alias)) {
+            return true;
+         }
+      }
+      return false;
    }
 }

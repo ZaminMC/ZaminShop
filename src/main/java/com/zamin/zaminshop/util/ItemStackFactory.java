@@ -2,6 +2,7 @@ package com.zamin.zaminshop.util;
 
 import com.google.common.collect.ImmutableMultimap;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.config.canonical.CompatibilityWarning;
 import com.zamin.zaminshop.exception.item.InvalidArmorTrimException;
@@ -22,7 +23,6 @@ import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.CompiledItemStack;
 import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
 import com.zamin.zaminshop.platform.item.ItemStackCompiler;
-import com.zamin.zaminshop.platform.item.LegacyItemDirectiveSupport;
 import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
@@ -96,6 +96,10 @@ public final class ItemStackFactory {
       int quantity = Math.max(1, normalizedItemConfig.getInt("quantity", 1));
       ItemStack itemStack = ZaminShopPlugin.getInstance().getItemManager().loadItem(normalizedItemConfig);
       if (itemStack == null) {
+         String requiredProvider = MaterialDirectiveParser.requiredProvider(normalizedItemConfig.getString("material"));
+         if (requiredProvider != null && !ZaminShopPlugin.getInstance().getItemManager().hasProvider(requiredProvider)) {
+            throw new ItemLoadException(requiredProvider + " is required by this material directive but is not available.");
+         }
          itemStack = compileCanonicalItem(normalizedItemConfig, quantity, capabilities);
       } else {
          itemStack.setAmount(quantity);
@@ -286,7 +290,6 @@ public final class ItemStackFactory {
       org.bukkit.configuration.file.YamlConfiguration yaml = new org.bukkit.configuration.file.YamlConfiguration();
       ConfigurationSection normalized = yaml.createSection("item");
       copySection(itemConfig, normalized);
-      LegacyItemDirectiveSupport.applyCompatibilityMaterial(normalized);
       MaterialDirectiveParser.apply(normalized, normalized.getString("material"));
       return normalized;
    }
@@ -583,14 +586,20 @@ public final class ItemStackFactory {
 
       String displayName = itemConfig.getString("name");
       if (org.apache.commons.lang.StringUtils.isNotEmpty(displayName)) {
-         itemMeta.setDisplayName(ChatUtils.fixColors(displayName));
+         String resolvedDisplayName = ChatUtils.fixColors(displayName);
+         String plainDisplayName = resolvedDisplayName == null ? null : org.bukkit.ChatColor.stripColor(resolvedDisplayName);
+         itemMeta.setDisplayName(
+            resolvedDisplayName == null || resolvedDisplayName.isEmpty() || plainDisplayName == null || plainDisplayName.trim().isEmpty()
+               ? " "
+               : resolvedDisplayName
+         );
       }
 
       applyItemFlags(itemConfig, itemMeta);
       if (itemConfig.getBoolean("unbreakable")) {
          setUnbreakable(itemMeta);
       }
-      String modelValue = firstNonBlank(itemConfig.getString("model"), itemConfig.getString("model_data"), itemConfig.getString("custom-model-data"), itemConfig.getString("custom_model_data"));
+      String modelValue = firstNonBlank(itemConfig.getString("model"), ConfigurationKeys.getString(itemConfig, "custom-model-data"));
       if (ItemRuntimeSupport.current().supportsCustomModelData() && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
          itemMeta.setCustomModelData(parseModel(modelValue));
       }

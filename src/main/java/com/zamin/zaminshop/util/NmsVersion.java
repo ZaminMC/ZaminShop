@@ -1,7 +1,6 @@
 package com.zamin.zaminshop.util;
 
 public enum NmsVersion {
-   v1_7(7),
    v1_8(8),
    v1_9(9),
    v1_10(10),

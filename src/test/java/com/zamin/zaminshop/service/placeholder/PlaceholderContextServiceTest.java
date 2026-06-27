@@ -57,6 +57,11 @@ class PlaceholderContextServiceTest {
       String pluginYaml = new String(Files.readAllBytes(Paths.get("src/main/resources/plugin.yml")), StandardCharsets.UTF_8);
       assertTrue(pluginYaml.contains("softdepend:"));
       assertTrue(pluginYaml.contains("PlaceholderAPI"));
+      assertTrue(pluginYaml.contains("ItemsAdder"));
+      assertTrue(pluginYaml.contains("Oraxen"));
+      assertTrue(pluginYaml.contains("Nexo"));
+      assertTrue(pluginYaml.contains("MMOItems"));
+      assertTrue(pluginYaml.contains("ExcellentEconomy"));
    }
 
    @Test
@@ -71,7 +76,7 @@ class PlaceholderContextServiceTest {
       when(shop.getId()).thenReturn("survival:building_blocks");
       when(shop.getPackId()).thenReturn("survival");
       when(shop.getLocalId()).thenReturn("building_blocks");
-      when(shop.getName(2)).thenReturn("&8Blocks Shop Page 2");
+      when(shop.getName()).thenReturn("&8Blocks Shop Page %page%");
 
       ShopManager shopManager = mock(ShopManager.class);
       when(plugin.getShopManager()).thenReturn(shopManager);

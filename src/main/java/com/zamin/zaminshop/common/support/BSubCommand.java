@@ -7,6 +7,7 @@ import java.util.List;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.security.permission.PermissionManager;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.util.ChatUtils;
 import net.md_5.bungee.api.chat.ClickEvent;
 import net.md_5.bungee.api.chat.ComponentBuilder;
@@ -35,7 +36,7 @@ public abstract class BSubCommand {
       this.args = removeCommandAlias ? this.withoutCommandAlias(args) : args;
 
       if (this.permission != null && !this.permission.isEmpty() && !PermissionManager.hasPermission(sender, this.permission)) {
-         this.msg(Lang.MSG_NOACCESS.toMsg());
+         this.notice(NotificationKey.NO_PERMISSION, Lang.MSG_NOACCESS.toMsg());
          return;
       }
 
@@ -55,6 +56,16 @@ public abstract class BSubCommand {
 
    public void msgOther(CommandSender sender, String message) {
       sender.sendMessage(message);
+   }
+
+   /**
+    * Sends a routine command notice through the shared per-player limiter.
+    *
+    * @param key semantic notification type
+    * @param message rendered message text
+    */
+   public void notice(NotificationKey key, String message) {
+      this.main.getNotificationService().send(this.sender, key, message);
    }
 
    public void msgConfigLines(String key, Object... replacements) {
@@ -112,7 +123,8 @@ public abstract class BSubCommand {
 
    public void sendCorrectUsage() {
       String usageMessage = Lang.MSG_USAGE_SUBCOMMAND.toMsg();
-      this.msg(usageMessage.replace("%usage%", this.correctUsage));
+      String helpCommand = this.correctUsage != null && this.correctUsage.startsWith("/shop") ? "/shop help" : "/zaminshop help";
+      this.notice(NotificationKey.INVALID_COMMAND, usageMessage.replace("%usage%", this.correctUsage).replace("%help%", helpCommand));
    }
 
    public boolean isPlayer() {

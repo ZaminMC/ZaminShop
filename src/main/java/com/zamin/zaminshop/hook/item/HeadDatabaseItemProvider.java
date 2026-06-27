@@ -1,5 +1,6 @@
 package com.zamin.zaminshop.hook.item;
 
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import me.arcaniax.hdb.api.DatabaseLoadEvent;
 import me.arcaniax.hdb.api.HeadDatabaseAPI;
 import org.bukkit.configuration.ConfigurationSection;
@@ -12,11 +13,7 @@ public class HeadDatabaseItemProvider extends ItemProvider implements Listener {
 
    public HeadDatabaseItemProvider() {
       super("HeadDatabase");
-      this.waitForDatabaseLoad();
       this.headDatabaseApi = createApi();
-   }
-
-   private void waitForDatabaseLoad() {
       this.ready = false;
    }
 
@@ -44,6 +41,23 @@ public class HeadDatabaseItemProvider extends ItemProvider implements Listener {
    @EventHandler
    public void onDatabaseLoad(DatabaseLoadEvent event) {
       this.ready = true;
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin != null && plugin.getItemManager() != null) {
+         plugin.getItemManager().onProviderReady(this);
+      }
+   }
+
+   @Override
+   public void refresh() {
+      if (this.ready) {
+         return;
+      }
+      try {
+         // A non-null registry result also covers the case where the load event
+         // completed before ZaminShop registered its listener.
+         this.ready = this.headDatabaseApi.getRandomHead() != null;
+      } catch (RuntimeException | LinkageError ignored) {
+      }
    }
 }
 

@@ -1,7 +1,11 @@
 package com.zamin.zaminshop.feature.shop.item;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Stream;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
@@ -11,6 +15,7 @@ import com.zamin.zaminshop.gui.element.special.GuiSpecialElement;
 import com.zamin.zaminshop.service.modifier.PriceModifierActionType;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.service.currency.ProviderPrice;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -66,6 +71,9 @@ public class ShopItem {
    private List<String> commandsOnBuyConsole;
    private List<String> commandsOnSellConsole;
    private List<String> permissionDeniedLore;
+   private Map<String, ProviderPrice> providerPrices;
+   private String currencyProviderId;
+   private String sourceProviderId;
 
    public ShopItem(Shop shop, String id, ShopItemType type) {
       this.shop = shop;
@@ -110,6 +118,7 @@ public class ShopItem {
       this.commandsOnBuyConsole = new ArrayList<String>();
       this.commandsOnSellConsole = new ArrayList<String>();
       this.permissionDeniedLore = new ArrayList<String>();
+      this.providerPrices = new LinkedHashMap<String, ProviderPrice>();
    }
 
    private void copyFrom(ShopItem source) {
@@ -163,6 +172,9 @@ public class ShopItem {
       this.commandsOnBuyConsole = source.commandsOnBuyConsole;
       this.commandsOnSellConsole = source.commandsOnSellConsole;
       this.permissionDeniedLore = source.permissionDeniedLore;
+      this.providerPrices = new LinkedHashMap<String, ProviderPrice>(source.providerPrices);
+      this.currencyProviderId = source.currencyProviderId;
+      this.sourceProviderId = source.sourceProviderId;
    }
 
    public Shop getShop() {
@@ -229,14 +241,17 @@ public class ShopItem {
       this.buyPrice = buyPrice;
    }
 
-   /** @deprecated */
-   @Deprecated
-   public double getBuyPrice(Player player, PlayerData playerData) {
-      return this.getBuyPrice(player);
-   }
-
    public double getBuyPrice(Player player) {
       return this.buyPrice * this.getPriceModifier(player, PriceModifierActionType.BUY);
+   }
+
+   public double getBuyPrice(String providerId) {
+      ProviderPrice price = this.providerPrices.get(normalizeProviderId(providerId));
+      return price == null ? (this.providerPrices.isEmpty() ? this.buyPrice : 0.0D) : price.getBuyPrice();
+   }
+
+   public double getBuyPrice(Player player, String providerId) {
+      return this.getBuyPrice(providerId) * this.getPriceModifier(player, PriceModifierActionType.BUY);
    }
 
    public double getSellPrice() {
@@ -247,14 +262,17 @@ public class ShopItem {
       this.sellPrice = sellPrice;
    }
 
-   /** @deprecated */
-   @Deprecated
-   public double getSellPrice(Player player, PlayerData playerData) {
-      return this.getSellPrice(player);
-   }
-
    public double getSellPrice(Player player) {
       return this.sellPrice * this.getPriceModifier(player, PriceModifierActionType.SELL);
+   }
+
+   public double getSellPrice(String providerId) {
+      ProviderPrice price = this.providerPrices.get(normalizeProviderId(providerId));
+      return price == null ? (this.providerPrices.isEmpty() ? this.sellPrice : 0.0D) : price.getSellPrice();
+   }
+
+   public double getSellPrice(Player player, String providerId) {
+      return this.getSellPrice(providerId) * this.getPriceModifier(player, PriceModifierActionType.SELL);
    }
 
    private double getPriceModifier(Player player, PriceModifierActionType actionType) {
@@ -297,28 +315,56 @@ public class ShopItem {
       return Settings.parsePrice(this.buyPrice / (double)this.getPricingUnitSize() * (double)amount);
    }
 
-   /** @deprecated */
-   @Deprecated
-   public double getBuyPriceForAmount(Player player, PlayerData playerData, int amount) {
-      return Settings.parsePrice(this.getBuyPrice(player, playerData) / (double)this.getPricingUnitSize() * (double)amount);
-   }
-
    public double getBuyPriceForAmount(Player player, int amount) {
       return Settings.parsePrice(this.getBuyPrice(player) / (double)this.getPricingUnitSize() * (double)amount);
+   }
+
+   public double getBuyPriceForAmount(Player player, int amount, String providerId) {
+      return Settings.parsePrice(this.getBuyPrice(player, providerId) / (double)this.getPricingUnitSize() * (double)amount);
+   }
+
+   public double getBuyPriceForAmount(int amount, String providerId) {
+      return Settings.parsePrice(this.getBuyPrice(providerId) / (double)this.getPricingUnitSize() * (double)amount);
    }
 
    public double getSellPriceForAmount(int amount) {
       return Settings.parsePrice(this.sellPrice / (double)this.getPricingUnitSize() * (double)amount);
    }
 
-   /** @deprecated */
-   @Deprecated
-   public double getSellPriceForAmount(Player player, PlayerData playerData, int amount) {
-      return Settings.parsePrice(this.getSellPrice(player, playerData) / (double)this.getPricingUnitSize() * (double)amount);
-   }
-
    public double getSellPriceForAmount(Player player, int amount) {
       return Settings.parsePrice(this.getSellPrice(player) / (double)this.getPricingUnitSize() * (double)amount);
+   }
+
+   public double getSellPriceForAmount(Player player, int amount, String providerId) {
+      return Settings.parsePrice(this.getSellPrice(player, providerId) / (double)this.getPricingUnitSize() * (double)amount);
+   }
+
+   public double getSellPriceForAmount(int amount, String providerId) {
+      return Settings.parsePrice(this.getSellPrice(providerId) / (double)this.getPricingUnitSize() * (double)amount);
+   }
+
+   public Map<String, ProviderPrice> getProviderPrices() {
+      return Collections.unmodifiableMap(this.providerPrices);
+   }
+
+   public void setProviderPrices(Map<String, ProviderPrice> providerPrices) {
+      this.providerPrices = providerPrices == null ? new LinkedHashMap<String, ProviderPrice>() : new LinkedHashMap<String, ProviderPrice>(providerPrices);
+   }
+
+   public String getCurrencyProviderId() {
+      return this.currencyProviderId;
+   }
+
+   public void setCurrencyProviderId(String currencyProviderId) {
+      this.currencyProviderId = normalizeProviderId(currencyProviderId);
+   }
+
+   public String getSourceProviderId() {
+      return this.sourceProviderId;
+   }
+
+   public void setSourceProviderId(String sourceProviderId) {
+      this.sourceProviderId = normalizeProviderId(sourceProviderId);
    }
 
    private int getPricingUnitSize() {
@@ -690,13 +736,18 @@ public class ShopItem {
             && Objects.equals(this.commandsOnClickConsole, otherItem.commandsOnClickConsole)
             && Objects.equals(this.commandsOnBuyConsole, otherItem.commandsOnBuyConsole)
             && Objects.equals(this.commandsOnSellConsole, otherItem.commandsOnSellConsole)
-            && Objects.equals(this.permissionDeniedLore, otherItem.permissionDeniedLore);
+            && Objects.equals(this.permissionDeniedLore, otherItem.permissionDeniedLore)
+            && Objects.equals(this.providerPrices, otherItem.providerPrices)
+            && Objects.equals(this.currencyProviderId, otherItem.currencyProviderId);
    }
 
    @Override
    public int hashCode() {
-      return Objects.hash(this.shop, this.id, this.type, this.item, this.placeholder, this.page, this.slot, this.enchantmentLevel, this.buyPrice, this.sellPrice, this.originalStackSize, this.permissions, this.enchantment, this.commands, this.specialElement, this.runCommandsAsBuyer, this.requireInventorySpace, this.unstack, this.stacked, this.stripMeta, this.compareMeta, this.compareModel, this.compareDamage, this.compareNbt, this.itemStackSizeCappedAt, this.force, this.messageBuy, this.messageSell, this.messageSellAll, this.sellLimitMoney, this.sellLimitItems, this.enchantmentStackSizeLimit, this.requiredPermissions, this.commandsOnClick, this.commandsOnBuy, this.commandsOnSell, this.commandsOnClickConsole, this.commandsOnBuyConsole, this.commandsOnSellConsole, this.permissionDeniedLore);
+      return Objects.hash(this.shop, this.id, this.type, this.item, this.placeholder, this.page, this.slot, this.enchantmentLevel, this.buyPrice, this.sellPrice, this.originalStackSize, this.permissions, this.enchantment, this.commands, this.specialElement, this.runCommandsAsBuyer, this.requireInventorySpace, this.unstack, this.stacked, this.stripMeta, this.compareMeta, this.compareModel, this.compareDamage, this.compareNbt, this.itemStackSizeCappedAt, this.force, this.messageBuy, this.messageSell, this.messageSellAll, this.sellLimitMoney, this.sellLimitItems, this.enchantmentStackSizeLimit, this.requiredPermissions, this.commandsOnClick, this.commandsOnBuy, this.commandsOnSell, this.commandsOnClickConsole, this.commandsOnBuyConsole, this.commandsOnSellConsole, this.permissionDeniedLore, this.providerPrices, this.currencyProviderId);
+   }
+
+   private static String normalizeProviderId(String providerId) {
+      return providerId == null ? "" : providerId.trim().toLowerCase(Locale.ROOT).replace('_', '-');
    }
 }
-
 

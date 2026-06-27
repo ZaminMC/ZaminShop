@@ -2,17 +2,11 @@ package com.zamin.zaminshop.gui.sell;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.zamin.zaminshop.gui.menu.ZMenuLoader;
-import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Set;
+import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -56,71 +50,23 @@ class SellGuiConfigTest {
    }
 
    @Test
-   void validationViewReadsMessagesFromGuiSettingsBehavior() {
-      YamlConfiguration sellGui = YamlConfiguration.loadConfiguration(new StringReader(
-         "menu_title: '&8Sell'\n" +
-            "size: 54\n" +
-            "items:\n" +
-            "  sell-area:\n" +
-            "    type: SELL_SLOT\n" +
-            "    slots:\n" +
-            "      - '11-17'\n"));
-      YamlConfiguration guiSettings = YamlConfiguration.loadConfiguration(new StringReader(
-         "sellGui:\n" +
-            "  messages:\n" +
-            "    invalidItem: '&cBad item'\n" +
-            "    sold: '&aSold'\n" +
-            "    noItemsSold: '&cNone'\n" +
-            "    inventoryFullReturned: '&eReturned'\n"));
-      ZMenuDefinition definition = new ZMenuLoader().load("sell", sellGui);
+   void resolvesHyphenAndCamelCaseBehaviorKeys() throws Exception {
+      YamlConfiguration config = new YamlConfiguration();
+      config.loadFromString(
+         "sellGui:\n"
+            + "  allowShiftClick: false\n"
+            + "  allow-drag-into-sell-slots: false\n"
+      );
 
-      SellGuiConfig.ValidationView view = SellGuiConfig.createValidationView(sellGui, guiSettings.getConfigurationSection("sellGui"), definition);
+      ConfigurationSection section = config.getConfigurationSection("sellGui");
 
-      assertTrue(view.hasMessage("invalidItem"));
-      assertTrue(view.hasMessage("sold"));
-      assertEquals(7, view.getSellSlots().size());
-   }
+      java.lang.reflect.Method getBoolean = SellGuiConfig.class.getDeclaredMethod("getBoolean", ConfigurationSection.class, String.class, boolean.class);
+      getBoolean.setAccessible(true);
 
-   @Test
-   void validationViewFallsBackToLegacyLayoutWithoutMenuDefinition() {
-      YamlConfiguration sellGui = YamlConfiguration.loadConfiguration(new StringReader(
-         "rows: 6\n" +
-            "sellSlots:\n" +
-            "  - '11-17'\n" +
-            "filler:\n" +
-            "  slots:\n" +
-            "    - '0-8'\n" +
-            "customItems:\n" +
-            "  info:\n" +
-            "    slot: 49\n"));
+      boolean allowShiftClick = (Boolean) getBoolean.invoke(null, section, "allow-shift-click", true);
+      boolean allowDrag = (Boolean) getBoolean.invoke(null, section, "allow-drag-into-sell-slots", true);
 
-      SellGuiConfig.ValidationView view = SellGuiConfig.createValidationView(sellGui, null, null);
-
-      assertEquals(6, view.getRows());
-      assertEquals(7, view.getSellSlots().size());
-      assertEquals(2, view.getUtilitySlots().size());
-      assertTrue(view.getUtilitySlots().containsKey("filler"));
-      assertTrue(view.getUtilitySlots().containsKey("customItems.info"));
-   }
-
-   @Test
-   void bundledSellGuiValidationViewMatchesCurrentResources() {
-      YamlConfiguration sellGui = this.loadBundledYaml("guis/sell.yml");
-      YamlConfiguration guiSettings = this.loadBundledYaml("guis/gui-settings.yml");
-      ZMenuDefinition definition = new ZMenuLoader().load("sell", sellGui);
-
-      SellGuiConfig.ValidationView view = SellGuiConfig.createValidationView(sellGui, guiSettings.getConfigurationSection("sellGui"), definition);
-
-      assertNotNull(definition);
-      assertEquals(54, view.getSize());
-      assertEquals(28, view.getSellSlots().size());
-      assertTrue(view.hasMessage("invalidItem"));
-      assertTrue(view.getUtilitySlots().containsKey("summary"));
-   }
-
-   private YamlConfiguration loadBundledYaml(String path) {
-      InputStream stream = this.getClass().getClassLoader().getResourceAsStream(path);
-      assertNotNull(stream, "Missing bundled resource " + path);
-      return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
+      assertFalse(allowShiftClick);
+      assertFalse(allowDrag);
    }
 }

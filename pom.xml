@@ -5,14 +5,15 @@
 
     <groupId>com.zamin</groupId>
     <artifactId>ZaminShop</artifactId>
-    <version>1.14.7</version>
+    <version>1.24.3</version>
     <name>ZaminShop</name>
-    <description>Modernized multi-version shop plugin rebuilt from a recovered legacy codebase.</description>
+    <description>The All in one Shop plugin</description>
     <url>https://github.com/ZaminMC/ZaminShop</url>
 
     <properties>
         <maven.compiler.release>8</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <animal.sniffer.signature>org.codehaus.mojo.signature:java18:1.0</animal.sniffer.signature>
     </properties>
 
     <build>
@@ -45,6 +46,7 @@
                         <includes>
                             <include>de.tr7zw:item-nbt-api</include>
                             <include>com.tcoded:FoliaLib</include>
+                            <include>de.rapha149.signgui:signgui</include>
                         </includes>
                     </artifactSet>
                     <relocations>
@@ -55,6 +57,10 @@
                         <relocation>
                             <pattern>com.tcoded.folialib</pattern>
                             <shadedPattern>com.zamin.zaminshop.libs.folialib</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>de.rapha149.signgui</pattern>
+                            <shadedPattern>com.zamin.zaminshop.libs.signgui</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
@@ -75,6 +81,23 @@
                     <argLine>-Dnet.bytebuddy.experimental=true</argLine>
                     <useSystemClassLoader>false</useSystemClassLoader>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>animal-sniffer-maven-plugin</artifactId>
+                <version>1.24</version>
+                <executions>
+                    <execution>
+                        <id>check-java-8-api</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <signature>${animal.sniffer.signature}</signature>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
@@ -115,6 +138,10 @@
         <repository>
             <id>nightexpress-releases</id>
             <url>https://repo.nightexpressdev.com/releases</url>
+        </repository>
+        <repository>
+            <id>jsinco-repo</id>
+            <url>https://repo.jsinco.dev/releases</url>
         </repository>
         <repository>
             <id>phoenix</id>
@@ -169,6 +196,11 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
+            <groupId>de.rapha149.signgui</groupId>
+            <artifactId>signgui</artifactId>
+            <version>2.5.4</version>
+        </dependency>
+        <dependency>
             <groupId>de.tr7zw</groupId>
             <artifactId>item-nbt-api</artifactId>
             <version>2.15.7</version>
@@ -206,11 +238,17 @@
             <artifactId>oraxen</artifactId>
             <version>1.216.0</version>
             <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
-            <groupId>com.github.DieReicheErethons</groupId>
-            <artifactId>Brewery</artifactId>
-            <version>3.1.1</version>
+            <groupId>com.dre.brewery</groupId>
+            <artifactId>BreweryX</artifactId>
+            <version>3.4.3-SNAPSHOT</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
@@ -222,12 +260,12 @@
         <dependency>
             <groupId>com.nexomc</groupId>
             <artifactId>nexo</artifactId>
-            <version>0.9.0</version>
+            <version>1.24.0</version>
             <scope>provided</scope>
             <exclusions>
                 <exclusion>
-                    <groupId>net.byteflux</groupId>
-                    <artifactId>libby-bukkit</artifactId>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
         </dependency>

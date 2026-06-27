@@ -250,7 +250,7 @@ class MenuSchemaValidatorTest {
             "    material: SHIELD\n" +
             "    slot: 0\n" +
             "    dynamic_amount: '%amount%'\n" +
-            "    model_data: 12\n" +
+            "    custom_model_data: 12\n" +
             "    base_color: WHITE\n" +
             "    banner_meta:\n" +
             "      - 'BLACK;BASE'\n" +
@@ -314,5 +314,66 @@ class MenuSchemaValidatorTest {
 
       assertFalse(report.hasErrors());
       assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("mmoitems-type:id")));
+   }
+
+   @Test
+   void rejectsMalformedAndUnboundedPaginationTokensWithoutExpandingThem() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Broken Slots'\n" +
+            "size: 54\n" +
+            "pagination:\n" +
+            "  search-item-slots:\n" +
+            "    - 'abc'\n" +
+            "    - '0-999999999999999999999'\n" +
+            "items:\n" +
+            "  results:\n" +
+            "    type: SEARCH_ITEM\n"));
+
+      MenuValidationReport report = this.validator.validate("guis/search.yml", yaml);
+
+      assertTrue(report.hasErrors());
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("invalid slot token 'abc'")));
+      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("invalid slot range")));
+   }
+
+   @Test
+   void warnsForUnsafeConfiguredPrices() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Prices'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  invalid:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: STONE\n" +
+            "    slot: 0\n" +
+            "    buy-price: nope\n" +
+            "    sell-price: -2\n"));
+
+      MenuValidationReport report = this.validator.validate("shops/prices.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertEquals(2L, report.getDiagnostics().stream()
+         .filter(diagnostic -> diagnostic.getMessage().contains("non-negative finite number"))
+         .count());
+   }
+
+   @Test
+   void acceptsProviderSpecificPricesAndCurrencyOverride() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Prices'\n" +
+            "size: 9\n" +
+            "items:\n" +
+            "  stone:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: STONE\n" +
+            "    slot: 0\n" +
+            "    currency-provider: vault\n" +
+            "    vault-buy-price: 25\n" +
+            "    playerpoints-sell-price: 5\n"));
+
+      MenuValidationReport report = this.validator.validate("shops/prices.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("unknown key")));
    }
 }

@@ -48,4 +48,41 @@ class YamlLoadAssistantTest {
       assertTrue(result.hasConfiguration());
       assertEquals(-1, new String(Files.readAllBytes(file), StandardCharsets.UTF_8).indexOf('\ufeff'));
    }
+
+   @Test
+   void rejectsDuplicateKeysBeforeYamlSilentlyOverwritesThem() {
+      YamlLoadAssistant.Result result = YamlLoadAssistant.loadFromString(
+         "items:\n" +
+            "  diamond:\n" +
+            "    material: DIAMOND\n" +
+            "  diamond:\n" +
+            "    material: STONE\n");
+
+      assertFalse(result.hasConfiguration());
+      assertTrue(result.getError().contains("duplicate YAML key 'diamond'"));
+      assertTrue(result.getError().contains("first defined at line 2"));
+   }
+
+   @Test
+   void permitsTheSameChildKeyInDifferentSections() {
+      YamlLoadAssistant.Result result = YamlLoadAssistant.loadFromString(
+         "first:\n" +
+            "  material: DIAMOND\n" +
+            "second:\n" +
+            "  material: STONE\n");
+
+      assertTrue(result.hasConfiguration());
+   }
+
+   @Test
+   void permitsRepeatedKeysAcrossDifferentListEntries() {
+      YamlLoadAssistant.Result result = YamlLoadAssistant.loadFromString(
+         "requirements:\n" +
+            "  - permission: first.node\n" +
+            "    world: world\n" +
+            "  - permission: second.node\n" +
+            "    world: world_nether\n");
+
+      assertTrue(result.hasConfiguration());
+   }
 }

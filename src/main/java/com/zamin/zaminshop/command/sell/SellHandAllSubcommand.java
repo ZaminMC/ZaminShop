@@ -6,6 +6,7 @@ import com.zamin.zaminshop.data.Callback;
 import com.zamin.zaminshop.feature.shop.SellAllResults;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.InventoryUtils;
 import com.zamin.zaminshop.util.ItemUtils;
@@ -15,8 +16,7 @@ import org.bukkit.inventory.ItemStack;
 
 public class SellHandAllSubcommand extends SellSubcommand {
    public SellHandAllSubcommand() {
-      this.aliases.add("handall");
-      this.aliases.add("ha");
+      this.aliases.addAll(Settings.sellHandAllCommandAliases);
       this.correctUsage = "/sell handall";
       this.permission = "zaminshop.sell.hand.all";
       this.senderMustBePlayer = true;
@@ -40,9 +40,9 @@ public class SellHandAllSubcommand extends SellSubcommand {
 
    private void sellMatchingHeldItems(PlayerData playerData) {
       ItemStack heldItem = InventoryUtils.getItemInPlayersMainHand(this.player);
-      ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(this.player, playerData, heldItem, Settings.sellHandExcludeFreeItems);
+      ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(this.player, heldItem, Settings.sellHandExcludeFreeItems);
       if (shopItem == null) {
-         this.msg(Lang.MSG_SELLHAND_CANNOTSELL.toMsg());
+         this.notice(NotificationKey.ITEM_CANNOT_SELL, Lang.MSG_SELLHAND_CANNOTSELL.toMsg());
          return;
       }
 

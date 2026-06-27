@@ -59,7 +59,7 @@ class ShopOpenServiceTest {
    }
 
    private static Shop newShop(String id, String packId) {
-      Shop shop = new Shop(id, id, new HashMap<>(), 54, null, new ItemStack(Material.AIR), new GuiClickActions(), Collections.emptyList(), Collections.emptyList());
+      Shop shop = new Shop(id, id, 54, null, Collections.emptyList(), Collections.emptyList());
       shop.setPackId(packId);
       shop.setShopItems(Collections.<ShopItem>emptyList());
       return shop;

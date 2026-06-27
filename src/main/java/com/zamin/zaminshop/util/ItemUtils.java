@@ -72,6 +72,10 @@ public final class ItemUtils {
         );
     }
 
+    public static boolean compareItemStacksForStacking(ItemStack firstItem, ItemStack secondItem) {
+        return ItemComparisonService.compareForStacking(firstItem, secondItem);
+    }
+
     public static boolean compareItemStacks(
             ItemStack firstItem,
             ItemStack secondItem,

@@ -29,8 +29,13 @@ public class MenuSettings {
    private final Map<Integer, ItemStack> customItemsBySlot = new LinkedHashMap<>();
    private final Map<Integer, Map<String, List<String>>> customClickActionsBySlot = new LinkedHashMap<>();
    private final Map<Integer, Integer> customItemPrioritiesBySlot = new LinkedHashMap<>();
+   private final Map<Integer, ZMenuItemDefinition> customDefinitionsBySlot = new LinkedHashMap<>();
    private List<String> openActions = Collections.emptyList();
    private List<String> closeActions = Collections.emptyList();
+
+   public MenuSettings(String menuId) {
+      this.load(null, menuId);
+   }
 
    public MenuSettings(FileConfiguration config, String menuId) {
       this.load(config, menuId);
@@ -88,6 +93,10 @@ public class MenuSettings {
       return this.customItemPrioritiesBySlot.get(slot);
    }
 
+   public ZMenuItemDefinition getCustomDefinition(int slot) {
+      return this.customDefinitionsBySlot.get(slot);
+   }
+
    public boolean hasCustomItemAt(int slot) {
       return this.customItemsBySlot.containsKey(slot);
    }
@@ -105,6 +114,7 @@ public class MenuSettings {
       this.customItemsBySlot.clear();
       this.customClickActionsBySlot.clear();
       this.customItemPrioritiesBySlot.clear();
+      this.customDefinitionsBySlot.clear();
       this.openActions = Collections.emptyList();
       this.closeActions = Collections.emptyList();
       ZMenuDefinition definition = this.resolveMenuDefinition(menuId);
@@ -187,15 +197,47 @@ public class MenuSettings {
 
          this.customItemsBySlot.put(slot, stack.clone());
          this.customItemPrioritiesBySlot.put(slot, priority);
-         if (!definition.getClickActions().isEmpty()) {
-            this.customClickActionsBySlot.put(slot, new LinkedHashMap<>(definition.getClickActions()));
+         this.customDefinitionsBySlot.put(slot, definition);
+         Map<String, List<String>> clickActions = this.resolveCustomClickActions(definition);
+         if (!clickActions.isEmpty()) {
+            this.customClickActionsBySlot.put(slot, clickActions);
          } else {
             this.customClickActionsBySlot.remove(slot);
          }
       }
    }
 
+   private Map<String, List<String>> resolveCustomClickActions(ZMenuItemDefinition definition) {
+      if (definition == null) {
+         return Collections.emptyMap();
+      }
+
+      if (!definition.getClickActions().isEmpty()) {
+         return new LinkedHashMap<>(definition.getClickActions());
+      }
+
+      String type = definition.getType();
+      if (type == null || type.trim().isEmpty()) {
+         return Collections.emptyMap();
+      }
+
+      String normalized = type.trim().toUpperCase(java.util.Locale.ROOT);
+      Map<String, List<String>> actions = new LinkedHashMap<>();
+      if ("SEARCH".equals(normalized)) {
+         String configuredMode = definition.getStringMetadata("input-mode");
+         actions.put("left", Collections.singletonList("[search] " + (configuredMode == null ? "" : configuredMode.trim().toUpperCase(java.util.Locale.ROOT))));
+         return actions;
+      }
+
+      return Collections.emptyMap();
+   }
+
    private boolean isAmountControlItem(ZMenuItemDefinition definition) {
+      String type = definition.getType();
+      if (type != null && "AMOUNT_CONTROL".equalsIgnoreCase(type.trim())) {
+         return false;
+      }
+
       String id = definition.getId();
       if (id == null || id.trim().isEmpty()) {
          return false;
@@ -279,5 +321,3 @@ public class MenuSettings {
       return this.getButton(slot, this.getButtons(prefixes));
    }
 }
-
-

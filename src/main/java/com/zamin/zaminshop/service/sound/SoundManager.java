@@ -6,9 +6,11 @@ import java.util.Map;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.zamin.zaminshop.platform.sound.ResolvedSound;
+import com.zamin.zaminshop.platform.sound.SoundResolver;
 import org.bukkit.Sound;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
@@ -18,21 +20,18 @@ public class SoundManager {
    private Map<SoundAction, String> sounds;
    private Map<SoundAction, Sound> legacySounds;
    private ServerCapabilities capabilities;
-   private ConfiguredSoundSupport configuredSoundSupport;
 
    public SoundManager(ZaminShopPlugin plugin) {
       this.main = plugin;
       this.sounds = new HashMap<>();
       this.legacySounds = new HashMap<>();
       this.capabilities = (new ServerCapabilityDetector()).detect();
-      this.configuredSoundSupport = new ConfiguredSoundSupport(this.capabilities);
    }
 
    public void loadSounds() {
       this.sounds.clear();
       this.legacySounds.clear();
       this.capabilities = (new ServerCapabilityDetector()).detect();
-      this.configuredSoundSupport = new ConfiguredSoundSupport(this.capabilities);
       ConfigurationSection soundSection = Settings.getGuiSettingsConfig().isConfigurationSection("sounds") ? Settings.getGuiSettingsConfig().getConfigurationSection("sounds") : this.main.getConfigMain().getConfig().getConfigurationSection("sounds");
       if (soundSection == null) {
          ZaminShopPlugin.getInstance().warning(Lang.WARN_SOUND_CONFIG_MISSING.toString());
@@ -43,12 +42,12 @@ public class SoundManager {
    }
 
    private void loadSound(ConfigurationSection soundSection, SoundAction action) {
-      String configured = soundSection.getString(action.name());
-      ResolvedSound resolvedSound = this.configuredSoundSupport.resolve(configured);
+      SoundResolver resolver = new SoundResolver(this.capabilities);
+      ResolvedSound resolvedSound = resolver.resolve(new CanonicalSoundSpec(soundSection.getString(action.name())));
       if (resolvedSound == null) {
          this.main.warning(
             Lang.WARN_SOUND_COMPATIBILITY.format(
-               "%sound%", String.valueOf(configured),
+               "%sound%", String.valueOf(soundSection.getString(action.name())),
                "%action%", action.name(),
                "%version%", this.capabilities.getServerVersion()
             )
@@ -72,6 +71,28 @@ public class SoundManager {
          player.playSound(player.getLocation(), soundKey, 0.2F, 1.0F);
       }
 
+   }
+
+   /**
+    * Plays an optional configuration sound through the same version-aware
+    * resolver used by built-in GUI sounds.
+    *
+    * @param player sound recipient
+    * @param configuredSound legacy enum name or modern sound key
+    */
+   public void playConfiguredSound(Player player, String configuredSound) {
+      if (player == null || configuredSound == null || configuredSound.trim().isEmpty()) {
+         return;
+      }
+      ResolvedSound resolved = new SoundResolver(this.capabilities).resolve(new CanonicalSoundSpec(configuredSound));
+      if (resolved == null) {
+         return;
+      }
+      if (resolved.isModern()) {
+         player.playSound(player.getLocation(), resolved.getModernSoundKey(), 0.2F, 1.0F);
+      } else {
+         player.playSound(player.getLocation(), resolved.getLegacySound(), 0.2F, 1.0F);
+      }
    }
 
    public int getLoadedSoundCount() {

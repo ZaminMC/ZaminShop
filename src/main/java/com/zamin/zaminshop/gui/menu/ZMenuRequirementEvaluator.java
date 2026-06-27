@@ -188,7 +188,7 @@ public class ZMenuRequirementEvaluator {
          return false;
       }
 
-      if (rule.getOption("data") != null || rule.getOption("damage") != null) {
+      if (rule.getOption("damage") != null) {
          if (candidate.getDurability() != requiredItem.getDurability()) {
             return false;
          }
@@ -199,7 +199,7 @@ public class ZMenuRequirementEvaluator {
          return this.isStrictMatch(candidateMeta);
       }
 
-      String modelDataValue = firstNonBlank(rule.getOption("modeldata"), rule.getOption("model_data"), rule.getOption("custom-model-data"), rule.getOption("custom_model_data"));
+      String modelDataValue = rule.getOption("custom-model-data");
       if (modelDataValue != null && !this.matchesCustomModelData(candidateMeta, modelDataValue, player, context)) {
          return false;
       }
@@ -466,7 +466,7 @@ public class ZMenuRequirementEvaluator {
    }
 
    private ItemStack loadRequirementItem(ZRequirementRule rule, Player player, ZMenuContext context) {
-      String damage = firstNonBlank(rule.getOption("damage"), rule.getOption("data"));
+      String damage = rule.getOption("damage");
       try {
          short durability = 0;
          if (StringUtils.isNotBlank(damage)) {

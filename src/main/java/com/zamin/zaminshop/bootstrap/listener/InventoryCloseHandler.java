@@ -14,11 +14,13 @@ final class InventoryCloseHandler {
    private final ZaminShopPlugin plugin;
    private final Consumer<Player> escapedGuiItemCleaner;
    private final BiConsumer<Player, MenuSession> closeActionExecutor;
+   private final BiConsumer<Player, MenuSession> menuClosedHandler;
 
-   InventoryCloseHandler(ZaminShopPlugin plugin, Consumer<Player> escapedGuiItemCleaner, BiConsumer<Player, MenuSession> closeActionExecutor) {
+   InventoryCloseHandler(ZaminShopPlugin plugin, Consumer<Player> escapedGuiItemCleaner, BiConsumer<Player, MenuSession> closeActionExecutor, BiConsumer<Player, MenuSession> menuClosedHandler) {
       this.plugin = plugin;
       this.escapedGuiItemCleaner = escapedGuiItemCleaner;
       this.closeActionExecutor = closeActionExecutor;
+      this.menuClosedHandler = menuClosedHandler;
    }
 
    void handle(InventoryCloseEvent event) {
@@ -28,7 +30,6 @@ final class InventoryCloseHandler {
          this.escapedGuiItemCleaner.accept(player);
          return;
       }
-
       this.closeTrackedMenu(player);
       this.escapedGuiItemCleaner.accept(player);
    }
@@ -50,6 +51,7 @@ final class InventoryCloseHandler {
          session.markClosed();
          InventoryUtils.updateInventory(player, playerData);
          playerData.resetOpenMenu();
+         this.menuClosedHandler.accept(player, session);
          this.closeActionExecutor.accept(player, session);
       }
    }

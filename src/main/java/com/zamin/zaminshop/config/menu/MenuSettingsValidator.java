@@ -2,11 +2,10 @@ package com.zamin.zaminshop.config.menu;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BConfig;
-import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
-import com.zamin.zaminshop.gui.menu.MenuDiagnostics;
 import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -25,34 +24,29 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public class MenuSettingsValidator {
-   private static final String[] AMOUNT_SELECTION_GUI_REQUIRED_BUTTON_IDS = new String[]{"set1", "set16", "set64", "remove1", "remove10", "add1", "add10", "sellAll", "buyMore", "sellMore", "confirm", "cancel"};
+   private static final String[][] REQUIRED_AMOUNT_CONTROLS = new String[][]{
+      new String[]{"SET", "1"},
+      new String[]{"SET", "16"},
+      new String[]{"SET", "64"},
+      new String[]{"REMOVE", "1"},
+      new String[]{"REMOVE", "10"},
+      new String[]{"ADD", "1"},
+      new String[]{"ADD", "10"}
+   };
    private final ZaminShopPlugin main;
    private final MenuSchemaValidator schemaValidator = new MenuSchemaValidator();
-   private final MenuDiagnostics diagnostics;
    private MenuValidationReport lastReport = new MenuValidationReport();
 
    public MenuSettingsValidator(ZaminShopPlugin main) {
       this.main = main;
-      this.diagnostics = new MenuDiagnostics(main);
    }
 
    public boolean validateMenus() {
       MenuValidationReport report = this.buildReport();
       this.lastReport = report;
-      for(MenuValidationDiagnostic diagnostic : report.getDiagnostics()) {
-         String prefix = diagnostic.getSeverity() == MenuValidationDiagnostic.Severity.ERROR ? "Menu error: " : "Menu warning: ";
-         this.diagnostics.warning(prefix + diagnostic.format());
-      }
-
-      boolean missingRequiredButtons = false;
-      for(String buttonId : AMOUNT_SELECTION_GUI_REQUIRED_BUTTON_IDS) {
-         if (Settings.amountSelectionGUISettings.getButton(buttonId) == null) {
-            this.diagnostics.warning(Lang.WARN_GUI_REQUIRED_ITEM_MISSING.format("%menu%", "guis/amount-selector.yml", "%item%", "items." + buttonId, "%reason%", "required amount selector actions must exist; set slot to -1 to hide an item safely"));
-            missingRequiredButtons = true;
-         }
-      }
-
-      return !missingRequiredButtons;
+      this.validateAmountSelectorControls(report);
+      this.lastReport = report;
+      return !report.hasErrors();
    }
 
    public MenuValidationReport buildReport() {
@@ -68,43 +62,45 @@ public class MenuSettingsValidator {
          this.merge(report, this.schemaValidator.validate(source.getFileLabel(), source.getConfiguration()));
       }
 
-      File guiFolder = new File(this.main.getDataFolder(), "guis");
+      List<File> guiFolders = Arrays.asList(new File(this.main.getDataFolder(), "menus"));
+      for (File guiFolder : guiFolders) {
       if (!guiFolder.isDirectory()) {
-         this.lastReport = report;
-         return report;
+         continue;
       }
 
       try {
          Files.walk(guiFolder.toPath()).filter((path) -> path.toString().toLowerCase().endsWith(".yml")).forEach((path) -> {
             File file = path.toFile();
             String relativePath = guiFolder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
-            if ("gui-settings.yml".equalsIgnoreCase(relativePath) || builtInMenuConfigs.containsKey("guis/" + relativePath.replace('\\', '/'))) {
+            String fullPath = "menus/" + relativePath.replace('\\', '/');
+            if ("gui-settings.yml".equalsIgnoreCase(relativePath) || builtInMenuConfigs.containsKey(fullPath)) {
                return;
             }
 
             try {
                YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(file);
                if (!loadResult.hasConfiguration()) {
-                  report.addError("guis/" + relativePath, "", loadResult.getError());
+                  report.addError(fullPath, "", loadResult.getError());
                   return;
                }
 
                for(String warning : loadResult.getWarnings()) {
-                  report.addWarning("guis/" + relativePath, "", warning);
+                  report.addWarning(fullPath, "", warning);
                }
 
                FileConfiguration configuration = loadResult.getConfiguration();
-               sources.add(new ValidationSource("guis/" + relativePath, configuration, null));
-               this.merge(report, this.schemaValidator.validate("guis/" + relativePath, configuration));
+               sources.add(new ValidationSource(fullPath, configuration, null));
+               this.merge(report, this.schemaValidator.validate(fullPath, configuration));
             } catch (Exception exception) {
-               report.addError("guis/" + relativePath, "", exception.getMessage());
-               if (Settings.startupLogDebug) {
+               report.addError(fullPath, "", exception.getMessage());
+               if (Settings.debug) {
                   this.main.getLogger().log(Level.SEVERE, "Failed to validate menu " + relativePath, exception);
                }
             }
          });
       } catch (Exception exception) {
-         report.addError("guis", "", "failed to scan GUI directory: " + exception.getMessage());
+         report.addError(guiFolder.getPath().replace('\\', '/'), "", "failed to scan GUI directory: " + exception.getMessage());
+      }
       }
 
       this.validateConfiguredMenuCommands(report, sources);
@@ -127,8 +123,6 @@ public class MenuSettingsValidator {
       this.putBuiltInMenuConfig(configs, this.main.getConfigSearchMenu());
       this.putBuiltInMenuConfig(configs, this.main.getConfigSellGui());
       this.putBuiltInMenuConfig(configs, this.main.getConfigConfirmPurchaseMenu());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigPlayerSettingsMenu());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigAdminSettingsMenu());
       return configs;
    }
 
@@ -151,9 +145,13 @@ public class MenuSettingsValidator {
    private void validateConfiguredMenuCommands(MenuValidationReport report, List<ValidationSource> sources) {
       Map<String, String> ownerByCommand = new LinkedHashMap<>();
       for(ValidationSource source : sources) {
-         List<String> commands = this.readStringList(source.configuration, "open_command");
-         if (source.configuration.getBoolean("register_command", false) && commands.isEmpty()) {
-            report.addWarning(source.filePath, "register_command", "register_command has no effect without at least one open_command.");
+         if (MenuValidationSupport.hasOpenCommandConflict(source.configuration)) {
+            report.addError(source.filePath, "open_command", "Use either open_command or open_commands, not both.");
+         }
+
+         List<String> commands = MenuValidationSupport.readOpenCommands(source.configuration);
+         if (com.zamin.zaminshop.config.ConfigurationKeys.getBoolean(source.configuration, "register-command", false) && commands.isEmpty()) {
+            report.addWarning(source.filePath, "register_command", "register_command has no effect without at least one open command.");
          }
 
          for(String command : commands) {
@@ -215,6 +213,82 @@ public class MenuSettingsValidator {
             }
          }
       }
+   }
+
+   private void validateAmountSelectorControls(MenuValidationReport report) {
+      BConfig amountSelector = this.main.getConfigAmountSelector();
+      if (amountSelector == null || amountSelector.getConfig() == null) {
+         return;
+      }
+
+      ConfigurationSection items = amountSelector.getConfig().getConfigurationSection("items");
+      if (items == null) {
+         report.addError("shops/shared_menus/amount-selectors/default.yml", "items", "amount selector menu is missing its items section.");
+         return;
+      }
+
+      for(String[] required : REQUIRED_AMOUNT_CONTROLS) {
+         if (!this.hasAmountControl(items, required[0], required[1])) {
+            report.addError(
+               "shops/shared_menus/amount-selectors/default.yml",
+               "items",
+               "required amount selector action is missing for " + required[0].toLowerCase(Locale.ROOT) + ' ' + required[1] + "."
+            );
+         }
+      }
+   }
+
+   private boolean hasAmountControl(ConfigurationSection items, String action, String value) {
+      for(String itemId : items.getKeys(false)) {
+         ConfigurationSection item = items.getConfigurationSection(itemId);
+         if (item == null) {
+            continue;
+         }
+
+         String type = item.getString("type", "");
+         if (!"AMOUNT_CONTROL".equalsIgnoreCase(type) && !this.matchesLegacyAmountControl(itemId, action, value, type)) {
+            continue;
+         }
+
+         if (!"AMOUNT_CONTROL".equalsIgnoreCase(type) && this.matchesLegacyAmountControl(itemId, action, value, type)) {
+            return true;
+         }
+
+         if (!action.equalsIgnoreCase(item.getString("amount-action", ""))) {
+            continue;
+         }
+
+         String configuredValue = firstNonBlank(this.readConfiguredValue(item, "amount-value"), this.readConfiguredValue(item, "amount"));
+         if (configuredValue != null && configuredValue.trim().equals(value)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   private boolean matchesLegacyAmountControl(String itemId, String action, String value, String type) {
+      if (!"CUSTOM".equalsIgnoreCase(type) || itemId == null) {
+         return false;
+      }
+
+      String normalizedId = itemId.trim().toLowerCase(Locale.ROOT);
+      return ("SET".equalsIgnoreCase(action) && "1".equals(value) && "set1".equals(normalizedId))
+         || ("SET".equalsIgnoreCase(action) && "16".equals(value) && "set16".equals(normalizedId))
+         || ("SET".equalsIgnoreCase(action) && "64".equals(value) && "set64".equals(normalizedId))
+         || ("REMOVE".equalsIgnoreCase(action) && "1".equals(value) && "remove1".equals(normalizedId))
+         || ("REMOVE".equalsIgnoreCase(action) && "10".equals(value) && "remove10".equals(normalizedId))
+         || ("ADD".equalsIgnoreCase(action) && "1".equals(value) && "add1".equals(normalizedId))
+         || ("ADD".equalsIgnoreCase(action) && "10".equals(value) && "add10".equals(normalizedId));
+   }
+
+   private String readConfiguredValue(ConfigurationSection section, String key) {
+      if (section == null || key == null) {
+         return null;
+      }
+
+      Object value = ConfigurationKeys.get(section, key);
+      return value == null ? null : String.valueOf(value);
    }
 
    private boolean hasCategoryTarget(String shopPackId, String target, Map<String, Set<String>> shopsByPack, Set<String> scopedShopIds) {

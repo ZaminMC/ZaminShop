@@ -1,0 +1,277 @@
+# Shared GUI behavior and formatting settings.
+# Breaking change: only the current menu/input layout is supported here.
+# Old amount/search input item aliases are no longer bundled or documented.
+
+shared-menu-defaults:
+  # Shared menu file names used when a shop pack does not override them.
+  amount-selector: "default.yml"
+  bulk-buy: "default.yml"
+  bulk-sell: "default.yml"
+  purchase-confirmation: "default.yml"
+# Global GUI toggles
+enableBuyGUI: true
+enableSellGUI: true
+enableSellAll: true
+enableSellGUISellAll: true
+returnToShop: true
+quickBuySell: false
+
+# Price visibility and placeholders
+hideBuyPriceForUnbuyable: true
+buyPriceForUnsellablePlaceholder: "&cN/A"
+hideSellPriceForUnsellable: true
+sellPriceForUnsellablePlaceholder: "&cN/A"
+
+# Click behavior
+clickActions:
+  LEFT: BUY
+  RIGHT: SELL
+  SHIFT_RIGHT: SELL_ALL
+  MIDDLE: Favorite
+
+# Item lore formats
+shopItemLoreFormat:
+  item:
+    - "&r"
+    - "&r   &e? &fBuy Price: &e%buy%   &r"
+    - "&r   &c? &fSell Price: &e%sell%   &r"
+    - "&r"
+
+  itemBuyGUI:
+    - "&r"
+    - "&r   &e? &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+  itemSellGUI:
+    - "&r"
+    - "&r   &c? &fSell Price: &e%sell%   &r"
+    - "&r"
+
+  itemSellGUISellAll:
+    - "&r"
+    - "&r   &c? &fSell Price: &e%sell%   &r"
+    - "&r"
+
+  permission:
+    - "&r"
+    - "&r   &e? &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+  enchantment:
+    - "&r"
+    - "&r   &e? &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+  command:
+    - "&r"
+    - "&r   &e? &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+# Item stack-size caps
+itemStackSizeCappedAt:
+  1:
+    material: ENDER_PEARL
+    size: 16
+  2:
+    material: SNOWBALL
+    size: 16
+  3:
+    material: OAK_SIGN
+    size: 16
+  4:
+    material: EGG
+    size: 16
+  5:
+    material: BUCKET
+    size: 1
+
+# Shared GUI sounds
+sounds:
+  MAIN_MENU_OPEN: UI_BUTTON_CLICK
+  SHOP_OPEN: UI_BUTTON_CLICK
+  SHOP_SELECT_ITEM: UI_BUTTON_CLICK
+  SHOP_SWITCH_PAGE: UI_BUTTON_CLICK
+  BUY_ITEM: ENTITY_EXPERIENCE_ORB_PICKUP
+  SELL_ITEM: ENTITY_EXPERIENCE_ORB_PICKUP
+  SELL_ALL_ITEM: ENTITY_EXPERIENCE_ORB_PICKUP
+  FULL_INVENTORY: UI_BUTTON_CLICK
+  INSUFFICIENT_FUNDS: UI_BUTTON_CLICK
+  CANCEL: UI_BUTTON_CLICK
+
+# Temporary feedback shown in the clicked slot after a safe transaction refusal.
+# enabled + send-message=false: GUI feedback only
+# enabled + send-message=true: GUI feedback and chat message
+# enabled=false + send-message=true: chat message only
+transaction-failure-feedback:
+  enabled: true
+  send-message: false
+  duration-ticks: 40
+
+  failures:
+    insufficient-funds:
+      enabled: true
+      sound: UI_BUTTON_CLICK
+      item:
+        material: BARRIER
+        quantity: 1
+        name: "&c&lInsufficient funds"
+        lore:
+          - "&7You cannot afford this purchase."
+          - "&7Required: &f%price%"
+
+    insufficient-items:
+      enabled: true
+      sound: UI_BUTTON_CLICK
+      item:
+        material: BARRIER
+        quantity: 1
+        name: "&c&lNot enough items"
+        lore:
+          - "&7You need &f%amount%x %item%&7."
+
+    inventory-full:
+      enabled: true
+      sound: UI_BUTTON_CLICK
+      item:
+        material: BARRIER
+        quantity: 1
+        name: "&c&lInventory full"
+        lore:
+          - "&7Make room before buying this item."
+
+input:
+  search:
+    # Allowed values: CHAT, SIGN, ANVIL
+    default-mode: SIGN
+    # Allowed values: CHAT, SIGN, ANVIL
+    fallback-mode: ANVIL
+    # Default: 32
+    max-length: 32
+    empty-text: "&cNo search entered"
+    invalid-text: "&cInvalid input"
+    allow-provider-filter: true
+    allow-category-filter: true
+    cancel-words:
+      - cancel
+      - stop
+
+  amount:
+    # Allowed values: CHAT, SIGN, ANVIL
+    default-mode: SIGN
+    # Allowed values: CHAT, SIGN, ANVIL
+    fallback-mode: ANVIL
+    # Allowed values: BACK, CLOSE
+    after-purchase: BACK
+    min: 1
+    # Use AUTO to cap input to the real buyable/sellable amount.
+    max: AUTO
+    empty-text: "&7None"
+    invalid-text: "&c-1"
+    limit-exceeded-text: "&cLimit exceeded"
+    invalid-material: REDSTONE_BLOCK
+    limit-exceeded-material: REDSTONE_BLOCK
+    switch-to-shop-item-after-valid-input: true
+    cancel-words:
+      - cancel
+      - stop
+
+  sign:
+    # Requires Floodgate to detect Bedrock players safely.
+    # Allowed values: FALLBACK, ALLOW, CHAT
+    bedrock-policy: FALLBACK
+    # input-line must be 0-3. Ignored lines are prompt-only.
+    lines:
+      search:
+        - ""
+        - "^^^^^^^^^^^^^^^"
+        - "Type search"
+        - ""
+      amount:
+        - ""
+        - "^^^^^^^^^^^^^^^"
+        - "Type amount"
+        - ""
+    input-line: 0
+    ignored-lines:
+      - 1
+      - 2
+      - 3
+
+  chat:
+    # Timeout in seconds before the pending input is cancelled.
+    timeout-seconds: 30
+    # Clickable helper text used when the client supports chat suggestions.
+    initial-text:
+      search: ""
+
+  anvil:
+    # Titles shown in the native anvil UI when that backend is safe to use.
+    title:
+      search: "&8Search"
+      amount: "&8Amount"
+    initial-text:
+      search: "Search"
+    # Default: false. Closing should cancel, not submit, unless you opt in.
+    submit-on-close-with-text: false
+
+# Shared navigation buttons
+buttons:
+  goBack:
+    slot: 49
+    item:
+      material: BARRIER
+      amount: 1
+      damage: 0
+      name: "&c&lGo back to categories"
+      lore:
+        - "&7Click here to return"
+        - "&7to the shop directory"
+
+  previousPage:
+    slot: 48
+    item:
+      material: PAPER
+      quantity: 1
+      name: "&e&lPrevious page"
+
+  nextPage:
+    slot: 50
+    item:
+      material: PAPER
+      quantity: 1
+      name: "&e&lNext page"
+
+# Sell GUI
+sellGui:
+  enabled: true
+  permission: "zaminshop.player.sell-gui"
+  sellOnClose: true
+  returnInvalidItemsOnClose: true
+  allowShiftClick: true
+  allowDragIntoSellSlots: true
+
+  sounds:
+    open:
+      enabled: true
+      sound: "CHEST_OPEN"
+      volume: 1.0
+      pitch: 1.0
+
+    invalidItem:
+      enabled: true
+      sound: "ENDERMAN_TELEPORT"
+      volume: 1.0
+      pitch: 1.0
+
+    sold:
+      enabled: true
+      sound: "ORB_PICKUP"
+      volume: 1.0
+      pitch: 1.2
+
+    noItemsSold:
+      enabled: true
+      sound: "VILLAGER_NO"
+      volume: 1.0
+      pitch: 1.0
+

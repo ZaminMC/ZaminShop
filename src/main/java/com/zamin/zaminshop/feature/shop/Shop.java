@@ -2,21 +2,17 @@ package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
-import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
-import com.zamin.zaminshop.gui.click.GuiClickActions;
-import com.zamin.zaminshop.gui.element.button.GuiButton;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.hook.economy.EconomyProvider;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.economy.EconomyType;
-import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -26,7 +22,6 @@ public class Shop {
    private String packId;
    private String localId;
    private String name;
-   private Map<Integer, String> namePerPage;
    private int size;
    private int pages;
    private boolean enablePerItemPermissions;
@@ -41,26 +36,19 @@ public class Shop {
    private String messageSellAll;
    private String messageCannotAfford;
    private EconomyType economyType;
-   private ItemStack fillItem;
-   private GuiClickActions guiClickActions;
    private List<String> worldsWhitelist;
    private List<String> worldsBlacklist;
    private List<ShopItem> shopItems;
-   private GuiButton buttonGoBack;
-   private GuiButton buttonPreviousPage;
-   private GuiButton buttonNextPage;
    private ZMenuDefinition menuDefinition;
    private List<String> openSubCommands = Collections.emptyList();
    private List<String> requiredPermissions = Collections.emptyList();
+   private List<String> currencyProviderIds = Collections.emptyList();
 
-   public Shop(String id, String name, Map<Integer, String> namePerPage, int size, EconomyType economyType, ItemStack fillItem, GuiClickActions guiClickActions, List<String> worldsWhitelist, List<String> worldsBlacklist) {
+   public Shop(String id, String name, int size, EconomyType economyType, List<String> worldsWhitelist, List<String> worldsBlacklist) {
       this.id = id;
       this.name = name;
-      this.namePerPage = namePerPage;
       this.size = size;
       this.economyType = economyType;
-      this.fillItem = fillItem;
-      this.guiClickActions = guiClickActions;
       this.worldsWhitelist = worldsWhitelist;
       this.worldsBlacklist = worldsBlacklist;
       this.shopItems = new ArrayList<ShopItem>();
@@ -96,18 +84,6 @@ public class Shop {
 
    public void setName(String name) {
       this.name = name;
-   }
-
-   public Map<Integer, String> getNamePerPage() {
-      return this.namePerPage;
-   }
-
-   public void setNamePerPage(Map<Integer, String> namePerPage) {
-      this.namePerPage = namePerPage;
-   }
-
-   public String getName(int page) {
-      return this.namePerPage.containsKey(page) ? this.namePerPage.get(page) : this.name;
    }
 
    public int getSize() {
@@ -214,22 +190,6 @@ public class Shop {
       this.economyType = economyType;
    }
 
-   public ItemStack getFillItem() {
-      return this.fillItem;
-   }
-
-   public void setFillItem(ItemStack fillItem) {
-      this.fillItem = fillItem;
-   }
-
-   public GuiClickActions getGuiClickActions() {
-      return this.guiClickActions;
-   }
-
-   public void setGuiClickActions(GuiClickActions guiClickActions) {
-      this.guiClickActions = guiClickActions;
-   }
-
    public List<String> getWorldsWhitelist() {
       return this.worldsWhitelist;
    }
@@ -275,30 +235,6 @@ public class Shop {
       return null;
    }
 
-   public GuiButton getButtonGoBack() {
-      return this.resolveButton(this.buttonGoBack, Settings.buttonGoBack);
-   }
-
-   public void setButtonGoBack(GuiButton buttonGoBack) {
-      this.buttonGoBack = buttonGoBack;
-   }
-
-   public GuiButton getButtonPreviousPage() {
-      return this.resolveButton(this.buttonPreviousPage, Settings.buttonPreviousPage);
-   }
-
-   public void setButtonPreviousPage(GuiButton buttonPreviousPage) {
-      this.buttonPreviousPage = buttonPreviousPage;
-   }
-
-   public GuiButton getButtonNextPage() {
-      return this.resolveButton(this.buttonNextPage, Settings.buttonNextPage);
-   }
-
-   public void setButtonNextPage(GuiButton buttonNextPage) {
-      this.buttonNextPage = buttonNextPage;
-   }
-
    public ZMenuDefinition getMenuDefinition() {
       return this.menuDefinition;
    }
@@ -323,8 +259,12 @@ public class Shop {
       this.requiredPermissions = requiredPermissions == null ? Collections.emptyList() : new ArrayList<>(requiredPermissions);
    }
 
-   private GuiButton resolveButton(GuiButton shopButton, GuiButton defaultButton) {
-      return shopButton == null ? defaultButton : shopButton;
+   public List<String> getCurrencyProviderIds() {
+      return this.currencyProviderIds;
+   }
+
+   public void setCurrencyProviderIds(List<String> currencyProviderIds) {
+      this.currencyProviderIds = currencyProviderIds == null ? Collections.<String>emptyList() : new ArrayList<String>(currencyProviderIds);
    }
 
    public int getPages() {
@@ -332,7 +272,7 @@ public class Shop {
    }
 
    public boolean hasAccess(Player player) {
-      return PermissionManager.hasPermission(player, "zaminshop.shops." + this.id) && (this.requiredPermissions == null || this.requiredPermissions.stream().allMatch(player::hasPermission));
+      return PermissionManager.hasPermission(player, "zaminshop.player.shops." + this.id) && (this.requiredPermissions == null || this.requiredPermissions.stream().allMatch(player::hasPermission));
    }
 
    public boolean hasAccessToItem(Player player, ShopItem shopItem, boolean notifyPlayer) {
@@ -350,13 +290,17 @@ public class Shop {
    }
 
    private boolean hasPerItemPermission(Player player, ShopItem shopItem) {
-      return PermissionManager.hasPermission(player, "zaminshop.item." + this.id + "." + shopItem.getId())
-            || PermissionManager.hasPermission(player, "zaminshop.item." + this.id + ".*");
+      return PermissionManager.hasPermission(player, "zaminshop.player.items." + this.id + "." + shopItem.getId())
+            || PermissionManager.hasPermission(player, "zaminshop.player.items." + this.id + ".*");
    }
 
    private void sendNoItemAccessMessage(Player player, boolean notifyPlayer) {
       if (notifyPlayer) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOACCESS.toString());
+         ZaminShopPlugin.getInstance().getNotificationService().send(
+            player,
+            NotificationKey.ITEM_ACCESS_DENIED,
+            String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_NOACCESS.toString()
+         );
       }
    }
 
@@ -369,12 +313,6 @@ public class Shop {
       }
 
       return matchingItems;
-   }
-
-   /** @deprecated */
-   @Deprecated
-   public ShopItem findShopItem(Player player, PlayerData playerData, ItemStack itemStack, boolean requirePositiveSellPrice) {
-      return this.findShopItem(player, itemStack, requirePositiveSellPrice);
    }
 
    public ShopItem findShopItem(Player player, ItemStack itemStack, boolean requirePositiveSellPrice) {
@@ -406,6 +344,11 @@ public class Shop {
 
    public EconomyProvider getEconomyProvider() {
       return ZaminShopPlugin.getInstance().getEconomyManager().getEconomyProvider(this.economyType);
+   }
+
+   public EconomyProvider getEconomyProvider(String providerId) {
+      EconomyProvider provider = ZaminShopPlugin.getInstance().getEconomyManager().getEconomyProvider(providerId);
+      return provider == null ? this.getEconomyProvider() : provider;
    }
 
    @Override

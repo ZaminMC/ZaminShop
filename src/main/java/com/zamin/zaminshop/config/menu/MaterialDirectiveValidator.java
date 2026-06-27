@@ -2,6 +2,7 @@ package com.zamin.zaminshop.config.menu;
 
 import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import java.util.Locale;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -15,6 +16,13 @@ final class MaterialDirectiveValidator {
             String validationMessage = MaterialDirectiveParser.validationMessage(material);
             if (validationMessage != null) {
                report.addWarning(filePath, prefix + ".material", validationMessage + " This item will be skipped.");
+               return;
+            }
+
+            String providerName = MaterialDirectiveParser.requiredProvider(material);
+            ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+            if (providerName != null && plugin != null && plugin.getItemManager() != null && !plugin.getItemManager().hasProvider(providerName)) {
+               report.addWarning(filePath, prefix + ".material", providerName + " is not available. This item will be skipped.");
             }
             return;
          }

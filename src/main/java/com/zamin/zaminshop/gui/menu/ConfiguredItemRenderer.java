@@ -1,5 +1,6 @@
 package com.zamin.zaminshop.gui.menu;
 
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
@@ -87,7 +88,7 @@ public final class ConfiguredItemRenderer {
       }
 
       static StaticRenderKey forMaterial(ConfigurationSection section, String material) {
-         return new StaticRenderKey(System.identityHashCode(section.getRoot()), safePath(section), "material", material, section.getString("damage", section.getString("data", "0")), section.getInt("amount", section.getInt("quantity", 1)), section.getString("name", section.getString("display-name", section.getString("display_name"))), section.getString("custom-model-data", section.getString("custom_model_data", section.getString("model"))));
+         return new StaticRenderKey(System.identityHashCode(section.getRoot()), safePath(section), "material", material, section.getString("damage", "0"), section.getInt("amount", section.getInt("quantity", 1)), section.getString("name", ConfigurationKeys.getString(section, "display-name")), ConfigurationKeys.getString(section, "custom-model-data", section.getString("model")));
       }
 
       private static String safePath(ConfigurationSection section) {

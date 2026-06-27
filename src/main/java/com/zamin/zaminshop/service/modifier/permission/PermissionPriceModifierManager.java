@@ -83,7 +83,7 @@ public class PermissionPriceModifierManager {
    public List<PermissionPriceModifier> getPlayerPermissionPriceModifiers(Player player) {
       List<PermissionPriceModifier> playerModifiers = new ArrayList<PermissionPriceModifier>();
       for(PermissionPriceModifier modifier : this.permissionPriceModifiers) {
-         if (PermissionManager.hasPermission(player, "zaminshop.pricemodifiers." + modifier.getId())) {
+         if (this.hasModifierPermission(player, modifier)) {
             playerModifiers.add(modifier);
          }
       }
@@ -96,7 +96,7 @@ public class PermissionPriceModifierManager {
       for(PermissionPriceModifier modifier : this.getPermissionPriceModifiers(PriceModifierScope.ITEM)) {
          boolean sameItem = modifier.getShopItemId().equalsIgnoreCase(shopItem.getId()) && modifier.getShopId().equalsIgnoreCase(shop.getId());
          boolean appliesToAction = modifier.getType() == actionType || modifier.getType() == PriceModifierActionType.BOTH;
-         if (sameItem && appliesToAction && PermissionManager.hasPermission(player, "zaminshop.pricemodifiers." + modifier.getId()) && this.isAlternativeBetterForPlayer(bestModifier, modifier, actionType)) {
+         if (sameItem && appliesToAction && this.hasModifierPermission(player, modifier) && this.isAlternativeBetterForPlayer(bestModifier, modifier, actionType)) {
             bestModifier = modifier;
          }
       }
@@ -113,7 +113,7 @@ public class PermissionPriceModifierManager {
       for(PermissionPriceModifier modifier : this.getPermissionPriceModifiers(PriceModifierScope.SHOP)) {
          boolean sameShop = modifier.getShopId().equalsIgnoreCase(shop.getId());
          boolean appliesToAction = modifier.getType() == actionType || modifier.getType() == PriceModifierActionType.BOTH;
-         if (sameShop && appliesToAction && PermissionManager.hasPermission(player, "zaminshop.pricemodifiers." + modifier.getId()) && this.isAlternativeBetterForPlayer(bestModifier, modifier, actionType)) {
+         if (sameShop && appliesToAction && this.hasModifierPermission(player, modifier) && this.isAlternativeBetterForPlayer(bestModifier, modifier, actionType)) {
             bestModifier = modifier;
          }
       }
@@ -129,11 +129,15 @@ public class PermissionPriceModifierManager {
       PermissionPriceModifier bestModifier = null;
       for(PermissionPriceModifier modifier : this.getPermissionPriceModifiers(PriceModifierScope.GLOBAL)) {
          boolean appliesToAction = modifier.getType() == actionType || modifier.getType() == PriceModifierActionType.BOTH;
-         if (appliesToAction && PermissionManager.hasPermission(player, "zaminshop.pricemodifiers." + modifier.getId()) && this.isAlternativeBetterForPlayer(bestModifier, modifier, actionType)) {
+         if (appliesToAction && this.hasModifierPermission(player, modifier) && this.isAlternativeBetterForPlayer(bestModifier, modifier, actionType)) {
             bestModifier = modifier;
          }
       }
       return bestModifier;
+   }
+
+   private boolean hasModifierPermission(Player player, PermissionPriceModifier modifier) {
+      return PermissionManager.hasPermission(player, "zaminshop.player.price-modifiers." + modifier.getId());
    }
 
    private List<PermissionPriceModifier> getPermissionPriceModifiers(PriceModifierScope... scopes) {

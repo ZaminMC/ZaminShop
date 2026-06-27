@@ -42,6 +42,10 @@ final class PlayerConnectionHandler {
          this.plugin.getPlaceholderContextService().clearPlayer(player.getUniqueId());
       }
 
+      if (this.plugin.getNotificationService() != null) {
+         this.plugin.getNotificationService().clear(player.getUniqueId());
+      }
+
       if (this.plugin.getSuspiciousTransactionService() != null) {
          this.plugin.getSuspiciousTransactionService().clear(player.getUniqueId());
       }

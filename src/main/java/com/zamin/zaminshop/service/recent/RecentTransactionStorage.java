@@ -1,32 +1,34 @@
 package com.zamin.zaminshop.service.recent;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.data.DataManager;
-import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.configuration.file.YamlConfiguration;
 
+/**
+ * Stores bounded recent transaction history and coalesces repeated writes.
+ *
+ * <p>A purchase burst may update the same player's history several times in a
+ * few ticks. Persisting every intermediate state creates unnecessary database
+ * pressure, so only the latest state in each short burst is written.</p>
+ */
 public class RecentTransactionStorage {
    private final ZaminShopPlugin main;
-   private final File legacyFile;
    private final Map<UUID, Deque<RecentTransactionEntry>> entriesByPlayer = new HashMap<>();
+   private final Set<UUID> dirtyPlayers = new HashSet<>();
+   private boolean flushScheduled;
    private boolean initialized;
 
    public RecentTransactionStorage(ZaminShopPlugin main) {
       this.main = main;
-      this.legacyFile = new File(main.getDataFolder(), "recent-transactions.yml");
    }
 
    public synchronized List<RecentTransactionEntry> get(UUID playerId) {
@@ -36,25 +38,58 @@ public class RecentTransactionStorage {
    }
 
    public synchronized void add(UUID playerId, RecentTransactionEntry entry, int maxRecords) {
+      this.add(playerId, entry, maxRecords, false);
+   }
+
+   /**
+    * Adds a recent transaction and optionally replaces an older entry for the same item and action.
+    * Replacement happens before the history limit is applied so repeated purchases cannot push
+    * unrelated items out of a player's recent menu.
+    *
+    * @param playerId player identity used by the configured storage backend
+    * @param entry transaction to place at the front of the history
+    * @param maxRecords maximum number of entries retained for the player
+    * @param mergeDuplicates whether an older matching item/action entry should be removed
+    */
+   public synchronized void add(UUID playerId, RecentTransactionEntry entry, int maxRecords, boolean mergeDuplicates) {
       this.ensureInitialized();
       Deque<RecentTransactionEntry> entries = (Deque)this.entriesByPlayer.computeIfAbsent(playerId, (ignored) -> new ArrayDeque<>());
+      if (mergeDuplicates) {
+         entries.removeIf(existing -> hasSameIdentity(existing, entry));
+      }
       entries.addFirst(entry);
 
       while(entries.size() > maxRecords) {
          entries.removeLast();
       }
 
-      this.replaceEntries(playerId, entries);
+      this.queueReplaceEntries(playerId);
+   }
+
+   private static boolean hasSameIdentity(RecentTransactionEntry first, RecentTransactionEntry second) {
+      return first != null
+         && second != null
+         && first.getAction() == second.getAction()
+         && first.getShopId().equalsIgnoreCase(second.getShopId())
+         && first.getItemId().equalsIgnoreCase(second.getItemId());
    }
 
    public synchronized void clear(UUID playerId) {
       this.ensureInitialized();
       if (this.entriesByPlayer.remove(playerId) != null) {
-         this.replaceEntries(playerId, new ArrayDeque<>());
+         this.queueReplaceEntries(playerId);
       }
    }
 
-   public synchronized void shutdown() {
+   public void shutdown() {
+      DataManager dataManager = this.main.getDataManager();
+      boolean needsFlush;
+      synchronized(this) {
+         needsFlush = !this.dirtyPlayers.isEmpty() || this.flushScheduled;
+      }
+      if (dataManager != null && needsFlush) {
+         dataManager.executeAndWait(this::flushDirtyPlayers);
+      }
    }
 
    public synchronized void initialize() {
@@ -63,7 +98,6 @@ public class RecentTransactionStorage {
       }
 
       this.loadFromDatabase();
-      this.migrateLegacyFile();
       this.initialized = true;
    }
 
@@ -102,113 +136,92 @@ public class RecentTransactionStorage {
       }
    }
 
-   private void migrateLegacyFile() {
-      if (!this.legacyFile.exists()) {
-         return;
-      }
-
-      YamlConfiguration config = YamlConfiguration.loadConfiguration(this.legacyFile);
-      ConfigurationSection players = config.getConfigurationSection("players");
-      if (players == null) {
-         this.archiveLegacyFile();
-         return;
-      }
-
-      boolean migrated = false;
-      for(String uuidText : players.getKeys(false)) {
-         try {
-            UUID playerId = UUID.fromString(uuidText);
-            ConfigurationSection playerSection = players.getConfigurationSection(uuidText);
-            if (playerSection == null) {
-               continue;
-            }
-
-            Deque<RecentTransactionEntry> entries = new ArrayDeque<>();
-            for(String key : playerSection.getKeys(false)) {
-               ConfigurationSection entrySection = playerSection.getConfigurationSection(key);
-               if (entrySection != null) {
-                  try {
-                     entries.addLast(new RecentTransactionEntry(entrySection.getString("shopId", ""), entrySection.getString("itemId", ""), RecentTransactionAction.valueOf(entrySection.getString("action", "BUY")), Math.max(1, entrySection.getInt("amount", 1)), entrySection.getDouble("price", 0.0D), entrySection.getLong("timestamp", 0L)));
-                  } catch (IllegalArgumentException ignored) {
-                  }
-               }
-            }
-
-            if (!entries.isEmpty()) {
-               Deque<RecentTransactionEntry> cachedEntries = this.entriesByPlayer.computeIfAbsent(playerId, ignored -> new ArrayDeque<>());
-               if (cachedEntries.isEmpty()) {
-                  cachedEntries.addAll(entries);
-                  this.replaceEntries(playerId, cachedEntries);
-                  migrated = true;
-               }
-            }
-         } catch (IllegalArgumentException exception) {
-            this.main.warning(Lang.WARN_RECENT_INVALID_PLAYER_KEY.format("%playerKey%", uuidText));
-         }
-      }
-
-      if (migrated) {
-         this.main.info("Migrated legacy recent-transactions.yml data into the configured database backend.");
-      }
-
-      this.archiveLegacyFile();
-   }
-
-   private void archiveLegacyFile() {
-      File archivedFile = new File(this.legacyFile.getParentFile(), this.legacyFile.getName() + ".migrated");
-      try {
-         Files.move(this.legacyFile.toPath(), archivedFile.toPath(), StandardCopyOption.REPLACE_EXISTING);
-      } catch (IOException exception) {
-         this.main.getLogger().log(Level.WARNING, "Failed to archive migrated recent-transactions.yml file", exception);
-      }
-   }
-
-   private void replaceEntries(UUID playerId, Deque<RecentTransactionEntry> entries) {
+   private synchronized void queueReplaceEntries(UUID playerId) {
       DataManager dataManager = this.main.getDataManager();
       if (dataManager == null || playerId == null) {
          return;
       }
 
-      List<RecentTransactionEntry> snapshot = entries == null ? new ArrayList<>() : new ArrayList<>(entries);
-      dataManager.executeAsync(() -> {
-         try {
-            dataManager.getConnection().setAutoCommit(false);
-            try (java.sql.PreparedStatement delete = dataManager.getConnection().prepareStatement("DELETE FROM " + dataManager.getRecentTransactionsTableName() + " WHERE player_uuid=?")) {
-               delete.setString(1, playerId.toString());
-               delete.executeUpdate();
-            }
+      this.dirtyPlayers.add(playerId);
+      if (this.flushScheduled) {
+         return;
+      }
 
-            if (!snapshot.isEmpty()) {
-               try (java.sql.PreparedStatement insert = dataManager.getConnection().prepareStatement("INSERT INTO " + dataManager.getRecentTransactionsTableName() + " (player_uuid, entry_index, shop_id, item_id, action, amount, price, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
-                  int index = 0;
-                  for(RecentTransactionEntry transactionEntry : snapshot) {
-                     insert.setString(1, playerId.toString());
-                     insert.setInt(2, index++);
-                     insert.setString(3, transactionEntry.getShopId());
-                     insert.setString(4, transactionEntry.getItemId());
-                     insert.setString(5, transactionEntry.getAction().name());
-                     insert.setInt(6, transactionEntry.getAmount());
-                     insert.setDouble(7, transactionEntry.getPrice());
-                     insert.setLong(8, transactionEntry.getTimestamp());
-                     insert.addBatch();
-                  }
-                  insert.executeBatch();
-               }
-            }
-            dataManager.getConnection().commit();
-         } catch (Exception exception) {
-            try {
-               dataManager.getConnection().rollback();
-            } catch (Exception rollbackException) {
-               this.main.getLogger().log(Level.SEVERE, "Failed to rollback recent transaction storage transaction", rollbackException);
-            }
-            this.main.getLogger().log(Level.SEVERE, "Failed to persist recent transactions", exception);
-         } finally {
-            try {
-               dataManager.getConnection().setAutoCommit(true);
-            } catch (Exception ignored) {
+      this.flushScheduled = true;
+      dataManager.scheduleAsync(this::flushDirtyPlayers, 100L);
+   }
+
+   private void flushDirtyPlayers() {
+      Map<UUID, List<RecentTransactionEntry>> snapshots = new HashMap<>();
+      synchronized(this) {
+         for(UUID playerId : this.dirtyPlayers) {
+            Deque<RecentTransactionEntry> entries = this.entriesByPlayer.get(playerId);
+            snapshots.put(playerId, entries == null ? new ArrayList<>() : new ArrayList<>(entries));
+         }
+         this.dirtyPlayers.clear();
+         this.flushScheduled = false;
+      }
+
+      for(Map.Entry<UUID, List<RecentTransactionEntry>> snapshot : snapshots.entrySet()) {
+         this.replaceEntries(snapshot.getKey(), snapshot.getValue());
+      }
+
+      synchronized(this) {
+         if (!this.dirtyPlayers.isEmpty() && !this.flushScheduled) {
+            this.flushScheduled = true;
+            DataManager dataManager = this.main.getDataManager();
+            if (dataManager != null) {
+               dataManager.scheduleAsync(this::flushDirtyPlayers, 100L);
+            } else {
+               this.flushScheduled = false;
             }
          }
-      });
+      }
+   }
+
+   private void replaceEntries(UUID playerId, List<RecentTransactionEntry> snapshot) {
+      DataManager dataManager = this.main.getDataManager();
+      if (dataManager == null || playerId == null) {
+         return;
+      }
+
+      try {
+         dataManager.getConnection().setAutoCommit(false);
+         try (java.sql.PreparedStatement delete = dataManager.getConnection().prepareStatement("DELETE FROM " + dataManager.getRecentTransactionsTableName() + " WHERE player_uuid=?")) {
+            delete.setString(1, playerId.toString());
+            delete.executeUpdate();
+         }
+
+         if (!snapshot.isEmpty()) {
+            try (java.sql.PreparedStatement insert = dataManager.getConnection().prepareStatement("INSERT INTO " + dataManager.getRecentTransactionsTableName() + " (player_uuid, entry_index, shop_id, item_id, action, amount, price, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+               int index = 0;
+               for(RecentTransactionEntry transactionEntry : snapshot) {
+                  insert.setString(1, playerId.toString());
+                  insert.setInt(2, index++);
+                  insert.setString(3, transactionEntry.getShopId());
+                  insert.setString(4, transactionEntry.getItemId());
+                  insert.setString(5, transactionEntry.getAction().name());
+                  insert.setInt(6, transactionEntry.getAmount());
+                  insert.setDouble(7, transactionEntry.getPrice());
+                  insert.setLong(8, transactionEntry.getTimestamp());
+                  insert.addBatch();
+               }
+               insert.executeBatch();
+            }
+         }
+         dataManager.getConnection().commit();
+      } catch (Exception exception) {
+         try {
+            dataManager.getConnection().rollback();
+         } catch (Exception rollbackException) {
+            this.main.getLogger().log(Level.SEVERE, "Failed to rollback recent transaction storage transaction", rollbackException);
+         }
+         this.main.getLogger().log(Level.SEVERE, "Failed to persist recent transactions", exception);
+      } finally {
+         try {
+            dataManager.getConnection().setAutoCommit(true);
+         } catch (Exception ignored) {
+         }
+      }
    }
 }

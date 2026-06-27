@@ -50,8 +50,8 @@ class ConfiguredListMenuTest {
 
    @Test
    void bundledRecentAndFavoritesGuiYamlLoad() {
-      YamlConfiguration recent = this.loadBundledGui("guis/recent.yml");
-      YamlConfiguration favorites = this.loadBundledGui("guis/favorites.yml");
+      YamlConfiguration recent = this.loadBundledGui("shops/menus/recent.yml");
+      YamlConfiguration favorites = this.loadBundledGui("shops/menus/favorites.yml");
 
       assertEquals(45, recent.getInt("size"));
       assertEquals(45, favorites.getInt("size"));
@@ -71,7 +71,7 @@ class ConfiguredListMenuTest {
 
    @Test
    void bundledSearchGuiYamlUsesConfigurableSearchItems() {
-      YamlConfiguration search = this.loadBundledGui("guis/search.yml");
+      YamlConfiguration search = this.loadBundledGui("shops/menus/search.yml");
 
       assertEquals("dynamic", search.getString("size"));
       assertEquals("search", search.getString("open_command"));

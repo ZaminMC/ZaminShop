@@ -29,8 +29,7 @@ public class InventoryUtils {
          return false;
       }
 
-      return compareInventoriesInternal(firstInventory, secondInventory)
-            && compareInventoryContents(firstInventory, secondInventory);
+      return compareInventoriesInternal(firstInventory, secondInventory);
    }
 
    private static boolean compareInventoriesInternal(Inventory firstInventory, Inventory secondInventory) {
@@ -45,47 +44,25 @@ public class InventoryUtils {
       return firstInventory.getType() == secondInventory.getType()
             && firstInventory.getHolder() instanceof BInventoryHolder
             && secondInventory.getHolder() instanceof BInventoryHolder
-            && firstInventory.getHolder().getClass().equals(secondInventory.getHolder().getClass())
-            && org.apache.commons.lang.StringUtils.equals(
-                  ((BInventoryHolder) firstInventory.getHolder()).getTitle(),
-                  ((BInventoryHolder) secondInventory.getHolder()).getTitle());
-   }
-
-   private static boolean compareInventoryContents(Inventory firstInventory, Inventory secondInventory) {
-      if (firstInventory == secondInventory) {
-         return true;
-      }
-
-      if (firstInventory == null || secondInventory == null) {
-         return false;
-      }
-
-      ItemStack[] firstContents = firstInventory.getContents();
-      ItemStack[] secondContents = secondInventory.getContents();
-      if (firstContents.length != secondContents.length) {
-         return false;
-      }
-
-      for (int slot = 0; slot < firstContents.length; slot++) {
-         ItemStack firstItem = firstContents[slot];
-         ItemStack secondItem = secondContents[slot];
-         if ((firstItem != null || secondItem != null)
-               && (firstItem == null || secondItem == null || !firstItem.isSimilar(secondItem))) {
-            return false;
-         }
-      }
-
-      return true;
+            && firstInventory.getHolder() == secondInventory.getHolder();
    }
 
    public static void openInventory(Player player, PlayerData playerData, Inventory inventory, MenuSession session) {
       playerData.setSwitchingGui(true);
+      if (inventory != null && inventory.getHolder() instanceof com.zamin.zaminshop.common.support.BInventoryHolder) {
+         ((com.zamin.zaminshop.common.support.BInventoryHolder)inventory.getHolder())
+            .bindSession(player.getUniqueId(), session.getSessionId());
+      }
       if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getGuiOwnedItemService() != null) {
          ZaminShopPlugin.getInstance().getGuiOwnedItemService().markInventory(inventory);
       }
 
       runTaskSynchronously(player, () -> {
          player.openInventory(inventory);
+         // Keep the session live immediately. Modern Paper can expose a transient
+         // null top inventory or a swapped wrapper for a tick after openInventory.
+         session.setOpenInventory(inventory);
+         playerData.setOpenMenu(session);
          verifyOpenedInventory(player, playerData, inventory, session, OPEN_INVENTORY_VERIFICATION_RETRIES);
       });
    }
@@ -106,6 +83,20 @@ public class InventoryUtils {
    private static void verifyOpenedInventory(Player player, PlayerData playerData, Inventory inventory, MenuSession session, int retriesRemaining) {
       runTaskSynchronously(player, () -> {
          Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+         if (topInventory == null) {
+            if (retriesRemaining > 0) {
+               verifyOpenedInventory(player, playerData, inventory, session, retriesRemaining - 1);
+               return;
+            }
+
+            session.cancelRefreshTask();
+            playerData.resetOpenMenu();
+            playerData.setSwitchingGui(false);
+            player.closeInventory();
+            updateInventory(player, playerData);
+            return;
+         }
+
          if (compareInventories(inventory, topInventory)) {
             if (playerData.hasOpenMenu() && playerData.getOpenMenu() != null && playerData.getOpenMenu() != session) {
                playerData.getOpenMenu().cancelRefreshTask();
@@ -118,13 +109,9 @@ public class InventoryUtils {
             return;
          }
 
-         if (topInventory == null && retriesRemaining > 0) {
-            verifyOpenedInventory(player, playerData, inventory, session, retriesRemaining - 1);
-            return;
-         }
-
          session.cancelRefreshTask();
          playerData.resetOpenMenu();
+         playerData.setSwitchingGui(false);
          player.closeInventory();
          updateInventory(player, playerData);
       });
@@ -148,7 +135,13 @@ public class InventoryUtils {
 
       session.setRefreshTask(scheduler.runAtEntityTimer(player, () -> {
          Inventory topInventory = InventoryViewAccess.getTopInventory(player);
-         if (!player.isOnline() || session.isClosed() || !session.isSnapshotValid(ZaminShopPlugin.getInstance().getConfigSnapshotVersion()) || !playerData.hasOpenMenu() || playerData.getOpenMenu() != session || !session.matchesTopInventory(topInventory)) {
+         if (!player.isOnline()
+            || session.isClosed()
+            || !session.isMenuRuntimeValid(ZaminShopPlugin.getInstance().getMenuRuntimeGeneration())
+            || !session.isSnapshotValid(ZaminShopPlugin.getInstance().getConfigSnapshotVersion())
+            || !playerData.hasOpenMenu()
+            || playerData.getOpenMenu() != session
+            || !session.matchesTopInventory(topInventory)) {
             session.cancelRefreshTask();
             return;
          }
@@ -167,7 +160,7 @@ public class InventoryUtils {
 
          ItemStack inventoryItem = player.getInventory().getItem(slot);
          if (inventoryItem != null && inventoryItem.getType() != Material.AIR) {
-            if (ItemUtils.compareItemStacks(inventoryItem, itemStack, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments)) {
+            if (ItemUtils.compareItemStacksForStacking(inventoryItem, itemStack)) {
                remainingAmount -= Math.max(0, maxStackSize - inventoryItem.getAmount());
             }
          } else {
@@ -205,9 +198,16 @@ public class InventoryUtils {
    }
 
    public static int removeItemFromPlayerExact(Player player, ItemStack itemStack, int amount, boolean checkMaterial, boolean checkDurability, boolean checkName, boolean checkLore, boolean checkEnchantments) {
+      return removeItemFromPlayerExact(player, itemStack, amount, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments, false, false);
+   }
+
+   public static int removeItemFromPlayerExact(Player player, ItemStack itemStack, int amount, boolean checkMaterial, boolean checkDurability, boolean checkName, boolean checkLore, boolean checkEnchantments, boolean skipArmor, boolean skipOffhand) {
       int remainingAmount = amount;
 
       for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+         if ((skipArmor && slot >= ARMOR_START_SLOT && slot <= ARMOR_END_SLOT) || (skipOffhand && slot == OFFHAND_SLOT)) {
+            continue;
+         }
          ItemStack inventoryItem = player.getInventory().getItem(slot);
          if (ItemUtils.compareItemStacks(inventoryItem, itemStack, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments)) {
             if (remainingAmount >= inventoryItem.getAmount()) {
@@ -266,7 +266,7 @@ public class InventoryUtils {
 
          ItemStack inventoryItem = player.getInventory().getItem(slot);
          if (inventoryItem != null && inventoryItem.getType() != Material.AIR) {
-            if (ItemUtils.compareItemStacks(inventoryItem, itemStack, true, true, true, true, true)) {
+            if (ItemUtils.compareItemStacksForStacking(inventoryItem, itemStack)) {
                int transferableAmount = Math.min(Math.max(0, amountPerStack - inventoryItem.getAmount()), remainingAmount);
                if (transferableAmount > 0) {
                   ItemStack mergedItem = inventoryItem.clone();
@@ -336,5 +336,4 @@ public class InventoryUtils {
       return clonedContents;
    }
 }
-
 

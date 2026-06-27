@@ -145,15 +145,23 @@ final class PaginationValidator {
                continue;
             }
 
-            int start = Integer.parseInt(parts[0].trim());
-            int end = Integer.parseInt(parts[1].trim());
+            Integer start = this.parseSlot(parts[0].trim());
+            Integer end = this.parseSlot(parts[1].trim());
+            if (start == null || end == null) {
+               report.addWarning(filePath, prefix + ".slot", "invalid slot range '" + trimmed + "'. This item will be skipped.");
+               continue;
+            }
             if (start < 0 || end < 0 || start >= menuSize || end >= menuSize) {
                report.addWarning(filePath, prefix + ".slot", "invalid slot range '" + trimmed + "'. Menu size is " + menuSize + " slots. This item will be skipped.");
             }
          } else if (!StringUtils.isNumeric(trimmed)) {
             report.addWarning(filePath, prefix + ".slot", "invalid slot value '" + trimmed + "'. This item will be skipped.");
          } else {
-            int slot = Integer.parseInt(trimmed);
+            Integer slot = this.parseSlot(trimmed);
+            if (slot == null) {
+               report.addWarning(filePath, prefix + ".slot", "invalid slot value '" + trimmed + "'. This item will be skipped.");
+               continue;
+            }
             if (slot < 0 || slot >= menuSize) {
                report.addWarning(filePath, prefix + ".slot", "invalid slot '" + slot + "'. Menu size is " + menuSize + " slots. This item will be skipped.");
             }
@@ -193,6 +201,14 @@ final class PaginationValidator {
       }
 
       return this.isDynamicListType(type) && paginationFamilies.contains(this.dynamicPaginationKey(type));
+   }
+
+   private Integer parseSlot(String value) {
+      try {
+         return Integer.valueOf(value);
+      } catch (NumberFormatException ignored) {
+         return null;
+      }
    }
 
    private boolean isDynamicListType(String type) {

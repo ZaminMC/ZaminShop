@@ -56,18 +56,6 @@ public class GuiButton extends GuiElementInInventory {
       this.slots = slots;
    }
 
-   /** @deprecated */
-   @Deprecated
-   public int getValue() {
-      return this.values.get(GuiButtonValueType.VALUE);
-   }
-
-   /** @deprecated */
-   @Deprecated
-   public void setValue(int value) {
-      this.values.put(GuiButtonValueType.VALUE, value);
-   }
-
    public Integer getValue(GuiButtonValueType valueType) {
       return this.values.get(valueType);
    }

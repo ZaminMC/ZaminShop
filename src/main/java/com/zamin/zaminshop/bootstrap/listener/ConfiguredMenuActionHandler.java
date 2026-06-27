@@ -1,9 +1,12 @@
 package com.zamin.zaminshop.bootstrap.listener;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
+import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
 import com.zamin.zaminshop.gui.menu.ConfiguredListMenu;
 import com.zamin.zaminshop.gui.menu.CustomMenuSession;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
@@ -17,7 +20,6 @@ import com.zamin.zaminshop.gui.menu.ShopMenuSession;
 import com.zamin.zaminshop.gui.menu.AmountSelectorMenu;
 import com.zamin.zaminshop.gui.menu.BulkAmountSelectorMenu;
 import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
-import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.gui.menu.ZMenuRequirementEvaluator;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
@@ -26,9 +28,10 @@ import com.zamin.zaminshop.gui.menu.model.ZRequirement;
 import com.zamin.zaminshop.gui.menu.model.ZRequirementResult;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
 import com.tcoded.folialib.impl.PlatformScheduler;
+import com.zamin.zaminshop.platform.sound.ResolvedSound;
+import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.service.player.PlayerPreferences;
-import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.LinkedHashMap;
@@ -44,14 +47,14 @@ final class ConfiguredMenuActionHandler {
    private final PlatformScheduler scheduler;
    private final ZMenuRequirementEvaluator requirementEvaluator;
    private final MenuPlaceholderContextBuilder placeholderContextBuilder;
-   private final ConfiguredSoundSupport configuredSoundSupport;
+   private final GuiTransactionFailureFeedback transactionFailureFeedback;
 
-   ConfiguredMenuActionHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler) {
+   ConfiguredMenuActionHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler, GuiTransactionFailureFeedback transactionFailureFeedback) {
       this.plugin = plugin;
       this.scheduler = scheduler;
       this.requirementEvaluator = new ZMenuRequirementEvaluator(plugin);
       this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(plugin);
-      this.configuredSoundSupport = new ConfiguredSoundSupport((new ServerCapabilityDetector()).detect());
+      this.transactionFailureFeedback = transactionFailureFeedback;
    }
 
    boolean handle(Player player, int slot, ClickType clickType, PlayerData playerData, MenuSession session, ShopItem shopItem) {
@@ -161,8 +164,11 @@ final class ConfiguredMenuActionHandler {
          case TOGGLE_PLAYER_SETTING:
             this.togglePlayerSetting(player, session, parsed.getArgument());
             return;
-         case TOGGLE_CONFIG_SETTING:
-            this.toggleConfigSetting(player, parsed.getArgument());
+         case SEARCH:
+            this.openSearchInput(player, playerData, session, parsed.getArgument());
+            return;
+         case CHANGE_AMOUNT:
+            this.openAmountInput(player, playerData, session, parsed.getArgument());
             return;
          case MESSAGE:
             player.sendMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, parsed.getArgument())));
@@ -190,17 +196,22 @@ final class ConfiguredMenuActionHandler {
             return;
          case BUY:
             if (shopItem != null) {
-               this.executeConfiguredBuy(player, shopItem, parsed.getArgument());
+               this.executeConfiguredBuy(player, session, slot, shopItem, parsed.getArgument());
             }
             return;
          case SELL:
             if (shopItem != null) {
-               this.executeConfiguredSell(player, shopItem, parsed.getArgument());
+               this.executeConfiguredSell(player, session, slot, shopItem, parsed.getArgument());
             }
             return;
          case SELL_ALL:
             if (shopItem != null && shopItem.getType() == ShopItemType.ITEM) {
-               this.plugin.getShopManager().handleItemSellAll(player, shopItem, true);
+               if (this.transactionFailureFeedback.isActive(player, session, slot)) {
+                  return;
+               }
+               boolean notifyFailure = Settings.transactionFailureFeedback == null || Settings.transactionFailureFeedback.shouldSendMessage();
+               ShopTransactionResult result = this.plugin.getShopManager().handleItemSellAll(player, shopItem, true, notifyFailure);
+               this.transactionFailureFeedback.show(player, session, slot, result);
             }
             return;
          case SHOP:
@@ -309,7 +320,7 @@ final class ConfiguredMenuActionHandler {
 
       if (previousSession instanceof SearchResultsSession) {
          SearchResultsSession searchSession = (SearchResultsSession)previousSession;
-         this.plugin.getShopManager().openSearchResults(player, searchSession.getQuery(), searchSession.getSortMode(), searchSession.getPage(), searchSession.isCompactMode(), searchSession.getShopPackId(), searchSession.getPreviousMenuId());
+         this.plugin.getShopManager().openSearchResults(player, searchSession.getQuery(), searchSession.getSortMode(), searchSession.getPage(), searchSession.isCompactMode(), searchSession.getShopPackId(), searchSession.getPreviousMenuId(), searchSession.getScopeShopId());
          return true;
       }
 
@@ -381,7 +392,7 @@ final class ConfiguredMenuActionHandler {
             this.plugin.getShopManager().openRecentTransactions(player, sortMode, safePage, compactMode);
          } else if (session instanceof SearchResultsSession) {
             SearchResultsSession searchResultsSession = (SearchResultsSession)session;
-            this.plugin.getShopManager().openSearchResults(player, searchResultsSession.getQuery(), sortMode, safePage, compactMode, searchResultsSession.getShopPackId(), searchResultsSession.getPreviousMenuId());
+            this.plugin.getShopManager().openSearchResults(player, searchResultsSession.getQuery(), sortMode, safePage, compactMode, searchResultsSession.getShopPackId(), searchResultsSession.getPreviousMenuId(), searchResultsSession.getScopeShopId());
          } else if (session instanceof FavoritesSession) {
             this.plugin.getShopManager().openFavorites(player, sortMode, safePage, compactMode);
          } else if (session instanceof CustomMenuSession) {
@@ -400,11 +411,11 @@ final class ConfiguredMenuActionHandler {
 
    private ConfiguredListMenu createConfiguredListMenu(MenuSession session) {
       if (session instanceof RecentTransactionsSession) {
-         return new ConfiguredListMenu(this.plugin, ConfiguredListMenu.Kind.RECENT, this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get("recent") != null ? this.plugin.getMenuRegistry().get("recent") : (new ZMenuLoader()).load("recent", this.plugin.getConfigRecentMenu()));
+         return this.createConfiguredListMenu("recent", ConfiguredListMenu.Kind.RECENT);
       } else if (session instanceof SearchResultsSession) {
-         return new ConfiguredListMenu(this.plugin, ConfiguredListMenu.Kind.SEARCH, this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get("search") != null ? this.plugin.getMenuRegistry().get("search") : (new ZMenuLoader()).load("search", this.plugin.getConfigSearchMenu()));
+         return this.createConfiguredListMenu("search", ConfiguredListMenu.Kind.SEARCH);
       } else if (session instanceof FavoritesSession) {
-         return new ConfiguredListMenu(this.plugin, ConfiguredListMenu.Kind.FAVORITES, this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get("favorites") != null ? this.plugin.getMenuRegistry().get("favorites") : (new ZMenuLoader()).load("favorites", this.plugin.getConfigFavoritesMenu()));
+         return this.createConfiguredListMenu("favorites", ConfiguredListMenu.Kind.FAVORITES);
       } else if (session instanceof CustomMenuSession && this.plugin.getMenuRegistry() != null) {
          com.zamin.zaminshop.gui.menu.model.ZMenuDefinition definition = this.plugin.getMenuRegistry().get(session.getMenuId());
          ConfiguredListMenu.Kind kind = ConfiguredListMenu.detectKind(definition);
@@ -414,6 +425,21 @@ final class ConfiguredMenuActionHandler {
       }
 
       return null;
+   }
+
+   private ConfiguredListMenu createConfiguredListMenu(String menuId, ConfiguredListMenu.Kind kind) {
+      if (this.plugin.getMenuRegistry() == null) {
+         this.plugin.warning("Warning: configured menu '" + menuId + "' is unavailable because the menu registry is not active.");
+         return null;
+      }
+
+      com.zamin.zaminshop.gui.menu.model.ZMenuDefinition definition = this.plugin.getMenuRegistry().get(menuId);
+      if (definition == null) {
+         this.plugin.warning("Warning: configured menu '" + menuId + "' is missing from the active menu registry.");
+         return null;
+      }
+
+      return new ConfiguredListMenu(this.plugin, kind, definition);
    }
 
    private String getConfiguredSortMode(MenuSession session) {
@@ -440,38 +466,97 @@ final class ConfiguredMenuActionHandler {
    }
 
    private void playConfiguredSound(Player player, String soundName) {
-      this.configuredSoundSupport.play(player, soundName, 0.2F, 1.0F);
+      if (soundName == null || soundName.trim().isEmpty()) {
+         return;
+      }
+
+      String[] parts = soundName.trim().split("\\s+");
+      String token = parts[0];
+      float volume = this.parseFloat(parts, 1, 0.2F);
+      float pitch = this.parseFloat(parts, 2, 1.0F);
+      ResolvedSound resolvedSound = (new SoundResolver((new ServerCapabilityDetector()).detect())).resolve(new CanonicalSoundSpec(token));
+      if (resolvedSound == null) {
+         return;
+      }
+
+      if (resolvedSound.isModern()) {
+         player.playSound(player.getLocation(), resolvedSound.getModernSoundKey(), volume, pitch);
+      } else {
+         player.playSound(player.getLocation(), resolvedSound.getLegacySound(), volume, pitch);
+      }
    }
 
-   private void executeConfiguredBuy(Player player, ShopItem shopItem, String argument) {
-      int amount = this.parseConfiguredAmount(player, shopItem, argument, 1);
+   private float parseFloat(String[] parts, int index, float fallback) {
+      if (parts.length <= index) {
+         return fallback;
+      }
+
+      try {
+         return Float.parseFloat(parts[index]);
+      } catch (NumberFormatException ignored) {
+         return fallback;
+      }
+   }
+
+   private void executeConfiguredBuy(Player player, MenuSession session, int slot, ShopItem shopItem, String argument) {
+      if (this.transactionFailureFeedback.isActive(player, session, slot)) {
+         return;
+      }
+
+      Integer amount = this.parseConfiguredAmount(player, shopItem, argument, 1, session);
+      if (amount == null) {
+         this.openAmountInput(player, session == null ? null : session.getPlayerData(), session, null);
+         return;
+      }
+      boolean notifyFailure = Settings.transactionFailureFeedback == null || Settings.transactionFailureFeedback.shouldSendMessage();
+      ShopTransactionResult result = null;
       if (shopItem.getType() == ShopItemType.ITEM) {
-         this.plugin.getShopManager().handleItemBuy(player, shopItem, amount, true);
+         result = this.plugin.getShopManager().handleItemBuy(player, shopItem, amount.intValue(), true, notifyFailure);
       } else if (shopItem.getType() == ShopItemType.COMMAND) {
-         this.plugin.getShopManager().handleCommandBuy(player, shopItem, amount, true);
-      } else if (amount == 1) {
+         result = this.plugin.getShopManager().handleCommandBuy(player, shopItem, amount.intValue(), true, notifyFailure);
+      } else if (amount.intValue() == 1) {
          if (shopItem.getType() == ShopItemType.PERMISSION) {
-            this.plugin.getShopManager().handlePermissionBuy(player, (ShopMenuSession)null, shopItem);
+            result = this.plugin.getShopManager().handlePermissionBuy(player, (ShopMenuSession)null, shopItem);
          } else if (shopItem.getType() == ShopItemType.ENCHANTMENT) {
-            this.plugin.getShopManager().handleEnchantmentBuy(player, shopItem);
+            result = this.plugin.getShopManager().handleEnchantmentBuy(player, shopItem);
          }
       }
+
+      this.transactionFailureFeedback.show(player, session, slot, result);
    }
 
-   private void executeConfiguredSell(Player player, ShopItem shopItem, String argument) {
-      int amount = this.parseConfiguredAmount(player, shopItem, argument, 1);
+   private void executeConfiguredSell(Player player, MenuSession session, int slot, ShopItem shopItem, String argument) {
+      if (this.transactionFailureFeedback.isActive(player, session, slot)) {
+         return;
+      }
+
+      Integer amount = this.parseConfiguredAmount(player, shopItem, argument, 1, session);
+      if (amount == null) {
+         this.openAmountInput(player, session == null ? null : session.getPlayerData(), session, null);
+         return;
+      }
       if (shopItem.getType() == ShopItemType.ITEM) {
-         this.plugin.getShopManager().handleItemSell(player, shopItem, amount, true, true);
+         boolean notifyFailure = Settings.transactionFailureFeedback == null || Settings.transactionFailureFeedback.shouldSendMessage();
+         ShopTransactionResult result = this.plugin.getShopManager().handleItemSell(player, shopItem, amount.intValue(), true, notifyFailure, true);
+         this.transactionFailureFeedback.show(player, session, slot, result);
       }
    }
 
-   private int parseConfiguredAmount(Player player, ShopItem shopItem, String argument, int fallback) {
+   private Integer parseConfiguredAmount(Player player, ShopItem shopItem, String argument, int fallback, MenuSession session) {
+      boolean inputBacked = argument != null && (argument.contains("%input%") || argument.contains("%amount_input%"));
+      if (inputBacked && this.plugin.getMenuInputService() != null) {
+         Integer selected = this.plugin.getMenuInputService().getSelectedAmount(player, shopItem == null ? null : shopItem.getShop(), shopItem, session instanceof AmountSelectorMenu ? ((AmountSelectorMenu)session).getActionType() : com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY);
+         if (selected == null || selected.intValue() < 1) {
+            return null;
+         }
+      }
+
       String resolved = PlaceholderUtils.apply(player, argument == null ? "" : argument);
       if (resolved != null) {
          String trimmed = resolved.trim();
          if (!trimmed.isEmpty()) {
             try {
-               return Math.max(1, Integer.parseInt(trimmed));
+               return Integer.valueOf(Math.max(1, Integer.parseInt(trimmed)));
             } catch (NumberFormatException ignored) {
             }
          }
@@ -481,17 +566,33 @@ final class ConfiguredMenuActionHandler {
          String contextAmount = this.plugin.getPlaceholderContextService().getValue(player, "amount");
          if (contextAmount != null && !contextAmount.trim().isEmpty()) {
             try {
-               return Math.max(1, Integer.parseInt(contextAmount.trim()));
+               return Integer.valueOf(Math.max(1, Integer.parseInt(contextAmount.trim())));
             } catch (NumberFormatException ignored) {
             }
          }
       }
 
       try {
-         return Math.max(1, Integer.parseInt(argument.trim()));
+         return Integer.valueOf(Math.max(1, Integer.parseInt(argument.trim())));
       } catch (NumberFormatException ignored) {
-         return fallback;
+         return Integer.valueOf(fallback);
       }
+   }
+
+   private void openSearchInput(Player player, PlayerData playerData, MenuSession session, String forcedMode) {
+      if (player == null || playerData == null || session == null || this.plugin.getMenuInputService() == null) {
+         return;
+      }
+
+      this.plugin.getMenuInputService().requestSearch(player, playerData, session, forcedMode);
+   }
+
+   private void openAmountInput(Player player, PlayerData playerData, MenuSession session, String forcedMode) {
+      if (player == null || playerData == null || !(session instanceof AmountSelectorMenu) || this.plugin.getMenuInputService() == null) {
+         return;
+      }
+
+      this.plugin.getMenuInputService().requestAmount(player, playerData, (AmountSelectorMenu)session, forcedMode);
    }
 
    private void togglePlayerSetting(Player player, MenuSession session, String argument) {
@@ -503,18 +604,6 @@ final class ConfiguredMenuActionHandler {
       preferences.toggle(argument);
       this.plugin.getDataManager().savePlayerData(session.getPlayerData());
       this.refreshConfiguredMenu(player, session);
-   }
-
-   private void toggleConfigSetting(Player player, String argument) {
-      if (this.plugin.getConfigMain() == null || argument == null || argument.trim().isEmpty()) {
-         return;
-      }
-
-      String path = argument.trim();
-      boolean nextValue = !this.plugin.getConfigMain().getConfig().getBoolean(path, false);
-      this.plugin.getConfigMain().getConfig().set(path, nextValue);
-      this.plugin.getConfigMain().save();
-      this.plugin.reloadPluginState(false);
    }
 
    private static String stripLeadingSlash(String command) {

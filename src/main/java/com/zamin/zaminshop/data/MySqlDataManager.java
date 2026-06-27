@@ -1,12 +1,12 @@
 package com.zamin.zaminshop.data;
 
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Settings;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Map;
 import java.util.logging.Level;
-import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.config.Settings;
 import org.bukkit.Bukkit;
 
 public class MySqlDataManager extends DataManager {
@@ -15,13 +15,14 @@ public class MySqlDataManager extends DataManager {
    }
 
    public void setup() {
-      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` int(11) NOT NULL AUTO_INCREMENT, `uuid` char(36) CHARACTER SET utf8 NOT NULL, `name` varchar(16) CHARACTER SET utf8 NOT NULL, `priceModifiers` TEXT NOT NULL, `preferences` TEXT NOT NULL, PRIMARY KEY (`id`));")) {
+      try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` int(11) NOT NULL AUTO_INCREMENT, `uuid` char(36) CHARACTER SET utf8 NOT NULL, `name` varchar(64) CHARACTER SET utf8 NOT NULL, `priceModifiers` TEXT NOT NULL, `preferences` TEXT NOT NULL, PRIMARY KEY (`id`));")) {
          statement.executeUpdate();
       } catch (SQLException exception) {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize MySQL schema", exception);
       }
 
       this.ensurePreferencesColumn();
+      this.ensurePlayerNameCapacity();
 
       try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.favoritesTableName + " (`player_uuid` char(36) CHARACTER SET utf8 NOT NULL, `favorite_key` varchar(255) CHARACTER SET utf8 NOT NULL, `created_at` BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (`player_uuid`, `favorite_key`));")) {
          statement.executeUpdate();
@@ -35,6 +36,44 @@ public class MySqlDataManager extends DataManager {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize MySQL recent transaction schema", exception);
       }
 
+      this.setupCommerceSchema();
+   }
+
+   private void setupCommerceSchema() {
+      String[] statements = new String[] {
+         "CREATE TABLE IF NOT EXISTS " + this.commerceSchemaTableName + " (`version` int(11) NOT NULL);",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceBalancesTableName + " (`player_uuid` char(36) NOT NULL, `currency_id` varchar(64) NOT NULL, `last_known_name` varchar(64) NOT NULL DEFAULT '', `balance_minor` BIGINT NOT NULL DEFAULT 0, `updated_at` BIGINT NOT NULL, PRIMARY KEY (`player_uuid`, `currency_id`), CHECK (`balance_minor` >= 0));",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceLedgerTableName + " (`entry_id` char(36) NOT NULL, `transaction_id` char(36) NOT NULL, `player_uuid` char(36), `currency_id` varchar(64) NOT NULL, `amount_minor` BIGINT NOT NULL, `balance_after_minor` BIGINT, `entry_type` varchar(32) NOT NULL, `reference_type` varchar(32) NOT NULL, `reference_id` varchar(64), `created_at` BIGINT NOT NULL, PRIMARY KEY (`entry_id`), KEY `idx_commerce_ledger_transaction` (`transaction_id`));",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceTransactionsTableName + " (`transaction_id` char(36) NOT NULL, `module` varchar(32) NOT NULL, `operation` varchar(48) NOT NULL, `player_uuid` char(36), `reference_id` varchar(64), `state` varchar(32) NOT NULL, `detail` TEXT, `attempts` int(11) NOT NULL DEFAULT 0, `version` BIGINT NOT NULL DEFAULT 0, `created_at` BIGINT NOT NULL, `updated_at` BIGINT NOT NULL, PRIMARY KEY (`transaction_id`), KEY `idx_commerce_transactions_state` (`state`, `updated_at`));",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceWebhookOutboxTableName + " (`event_id` char(36) NOT NULL, `module` varchar(32) NOT NULL, `event_type` varchar(64) NOT NULL, `payload` MEDIUMTEXT NOT NULL, `state` varchar(32) NOT NULL, `attempts` int(11) NOT NULL DEFAULT 0, `next_attempt_at` BIGINT NOT NULL, `created_at` BIGINT NOT NULL, `updated_at` BIGINT NOT NULL, PRIMARY KEY (`event_id`), KEY `idx_webhook_outbox_due` (`state`, `next_attempt_at`));"
+      };
+
+      for (String sql : statements) {
+         try (PreparedStatement statement = this.getConnection().prepareStatement(sql)) {
+            statement.executeUpdate();
+         } catch (SQLException exception) {
+            this.main.getLogger().log(Level.SEVERE, "Failed to initialize MySQL commerce schema", exception);
+            return;
+         }
+      }
+
+      try (PreparedStatement statement = this.getConnection().prepareStatement("INSERT INTO " + this.commerceSchemaTableName + " (`version`) SELECT 2 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM " + this.commerceSchemaTableName + ");")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.SEVERE, "Failed to record MySQL commerce schema version", exception);
+      }
+      try (PreparedStatement statement = this.getConnection().prepareStatement("UPDATE " + this.commerceSchemaTableName + " SET `version`=2 WHERE `version`<2")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.SEVERE, "Failed to update MySQL commerce schema version", exception);
+      }
+   }
+
+   private void addColumnIfMissing(String sql) {
+      try (PreparedStatement statement = this.getConnection().prepareStatement(sql)) {
+         statement.executeUpdate();
+      } catch (SQLException ignored) {
+      }
    }
 
    private void ensurePreferencesColumn() {
@@ -44,9 +83,21 @@ public class MySqlDataManager extends DataManager {
       }
    }
 
+   /**
+    * Expands older schemas so Floodgate prefixes and future platform usernames
+    * cannot make player registration fail.
+    */
+   private void ensurePlayerNameCapacity() {
+      try (PreparedStatement statement = this.getConnection().prepareStatement("ALTER TABLE " + this.playersTableName + " MODIFY COLUMN `name` varchar(64) CHARACTER SET utf8 NOT NULL")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.WARNING, "Could not verify the player name column width. Bedrock names may be truncated by this MySQL schema.", exception);
+      }
+   }
+
    public void open() {
       try {
-         Class.forName("com.mysql.jdbc.Driver");
+         this.loadDriver();
          StringBuilder jdbcUrl = new StringBuilder("jdbc:mysql://" + Settings.databaseMySQLHost + ":" + Settings.databaseMySQLPort + "/" + Settings.databaseMySQLDatabase + "?characterEncoding=utf8&autoReconnect=true&useSSL=false");
 
          for(Map.Entry<String, String> parameter : Settings.databaseMySQLParameters.entrySet()) {
@@ -65,6 +116,12 @@ public class MySqlDataManager extends DataManager {
       }
 
    }
+
+   private void loadDriver() throws ClassNotFoundException {
+      try {
+         Class.forName("com.mysql.cj.jdbc.Driver");
+      } catch (ClassNotFoundException modernDriverMissing) {
+         Class.forName("com.mysql.jdbc.Driver");
+      }
+   }
 }
-
-

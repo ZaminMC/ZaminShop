@@ -63,6 +63,13 @@ public class ExecutableItemsItemProvider extends ItemProvider {
       this.ready = loadedManager != null;
    }
 
+   @Override
+   public void refresh() {
+      if (!this.ready && PluginUtils.isPluginEnabled(Constants.PLUGIN_EXECUTABLEITEMS)) {
+         this.hook();
+      }
+   }
+
    private Object manager() {
       if (this.executableItemsManager == null && PluginUtils.isPluginEnabled(Constants.PLUGIN_EXECUTABLEITEMS)) {
          this.hook();

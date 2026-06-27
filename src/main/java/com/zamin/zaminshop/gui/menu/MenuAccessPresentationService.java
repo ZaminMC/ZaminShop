@@ -40,7 +40,7 @@ public final class MenuAccessPresentationService {
       if (shopItem != null && shopItem.getPermissionDeniedLore() != null && !shopItem.getPermissionDeniedLore().isEmpty()) {
          return shopItem.getPermissionDeniedLore();
       } else if (this.plugin != null && this.plugin.getLanguageManager() != null) {
-         List<String> configuredLore = this.plugin.getLanguageManager().getStringList("SHOP.ITEM.NOACCESS.LORE");
+         List<String> configuredLore = this.plugin.getLanguageManager().getStringList("GUI.ACCESS.ITEM_NOACCESS.LORE");
          return configuredLore.isEmpty() ? Collections.singletonList(Lang.MSG_ITEM_NOACCESS.toString()) : configuredLore;
       } else {
          return Collections.singletonList(Lang.MSG_ITEM_NOACCESS.toString());

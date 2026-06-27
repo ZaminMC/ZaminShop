@@ -42,6 +42,23 @@ class MaterialDirectiveParserTest {
       MaterialDirectiveParser.apply(section, section.getString("material"));
       assertEquals("PLAYER_HEAD", section.getString("material"));
       assertEquals("abc123", section.getString("skin"));
+
+      section = this.createSection("material: potion_of_healing\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("POTION", section.getString("material"));
+      assertEquals("INSTANT_HEAL", section.getString("potion.type"));
+
+      section = this.createSection("material: splash_potion_of_strong_swiftness\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("SPLASH_POTION", section.getString("material"));
+      assertEquals("SPEED", section.getString("potion.type"));
+      assertEquals(2, section.getInt("potion.level"));
+
+      section = this.createSection("material: lingering_potion_of_long_fire_resistance\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("LINGERING_POTION", section.getString("material"));
+      assertEquals("FIRE_RESISTANCE", section.getString("potion.type"));
+      assertTrue(section.getBoolean("potion.extended"));
    }
 
    @Test
@@ -49,8 +66,14 @@ class MaterialDirectiveParserTest {
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("oraxen-item"));
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("SPAWNER-ZOMBIE"));
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("placeholder-%player_item_in_hand%"));
+      assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("potion_of_healing"));
+      assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("splash_potion_of_strong_swiftness"));
       assertEquals("MMOItems materials must use mmoitems-type:id.", MaterialDirectiveParser.validationMessage("mmoitems-broken"));
       assertEquals("ItemsAdder materials must use itemsadder-namespace:item.", MaterialDirectiveParser.validationMessage("itemsadder-broken"));
+      assertEquals("HeadDatabase", MaterialDirectiveParser.requiredProvider("hdb-1234"));
+      assertEquals("Oraxen", MaterialDirectiveParser.requiredProvider("oraxen-ruby"));
+      assertEquals("ItemsAdder", MaterialDirectiveParser.requiredProvider("itemsadder-zamin:ruby"));
+      assertEquals(null, MaterialDirectiveParser.requiredProvider("SPAWNER-ZOMBIE"));
    }
 
    private ConfigurationSection createSection(String yamlText) {

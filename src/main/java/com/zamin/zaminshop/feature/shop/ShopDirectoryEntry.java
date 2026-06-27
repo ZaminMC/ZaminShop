@@ -68,21 +68,8 @@ public class ShopDirectoryEntry {
       this.item = item;
    }
 
-   /** @deprecated */
-   @Deprecated
-   public int getSlot() {
-      return (Integer)this.slots.get(0);
-   }
-
    public List<Integer> getSlots() {
       return this.slots;
-   }
-
-   /** @deprecated */
-   @Deprecated
-   public void setSlot(int slot) {
-      this.slots.clear();
-      this.slots.add(slot);
    }
 
    public void setSlots(List<Integer> slots) {

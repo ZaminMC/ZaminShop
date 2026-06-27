@@ -4,6 +4,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.webhook.ShopWebhookEvent;
 import com.zamin.zaminshop.event.ShopPostTransactionEvent;
 import com.zamin.zaminshop.event.ShopPreTransactionEvent;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
@@ -12,6 +13,7 @@ import com.zamin.zaminshop.gui.menu.BulkAmountSelectorMenu;
 import com.zamin.zaminshop.gui.menu.AmountSelectorMenu;
 import com.zamin.zaminshop.gui.menu.ConfiguredListMenu;
 import com.zamin.zaminshop.gui.menu.CustomMenuSession;
+import com.zamin.zaminshop.gui.menu.CurrencySelectionMenu;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
@@ -28,7 +30,7 @@ import com.zamin.zaminshop.platform.sound.ResolvedSound;
 import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.player.PlayerData;
-import com.zamin.zaminshop.service.risk.RiskFinding;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.feature.shop.ShopDirectoryEntry;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.ShopManager;
@@ -39,13 +41,17 @@ import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.feature.shop.item.ShopLink;
 import com.zamin.zaminshop.service.recent.RecentTransactionAction;
 import com.zamin.zaminshop.service.sound.SoundAction;
+import com.zamin.zaminshop.service.blocklink.BlockLinkService;
+import com.zamin.zaminshop.service.blocklink.BlockPosition;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.InventoryUtils;
 import com.zamin.zaminshop.util.InventoryViewAccess;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
+import com.zamin.zaminshop.util.PluginUtils;
 import com.tcoded.folialib.impl.PlatformScheduler;
 import org.bukkit.Bukkit;
+import org.bukkit.Location;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -54,16 +60,26 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerPickupItemEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerKickEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-
+import java.util.Map;
 public class PlayerListener implements Listener {
    private ZaminShopPlugin main;
    private PlatformScheduler scheduler;
@@ -71,20 +87,28 @@ public class PlayerListener implements Listener {
    private InventoryClickHandler inventoryClickHandler;
    private AmountMenuClickHandler amountMenuClickHandler;
    private ConfiguredMenuActionHandler configuredMenuActionHandler;
+   private GuiTransactionFailureFeedback transactionFailureFeedback;
    private InventoryCloseHandler inventoryCloseHandler;
    private InventoryDragHandler inventoryDragHandler;
    private GuiOwnedItemEventHandler guiOwnedItemEventHandler;
+   private CommandPreprocessHandler commandPreprocessHandler;
+   private PlayerQuitHandler playerQuitHandler;
+   private BlockLinkInteractionHandler blockLinkInteractionHandler;
 
    public PlayerListener(ZaminShopPlugin plugin) {
       this.main = plugin;
       this.scheduler = ZaminShopPlugin.scheduler();
       this.connectionHandler = new PlayerConnectionHandler(plugin, this.scheduler, this::sanitizeEscapedGuiItems);
       this.inventoryClickHandler = new InventoryClickHandler(plugin, this.scheduler, this::dispatchMenuClick, this::clickBuyItem, this::clickSellItem);
-      this.configuredMenuActionHandler = new ConfiguredMenuActionHandler(plugin, this.scheduler);
-      this.amountMenuClickHandler = new AmountMenuClickHandler(plugin, this.configuredMenuActionHandler::handle, this::clickBuyItem, this::clickSellItem);
-      this.inventoryCloseHandler = new InventoryCloseHandler(plugin, this::sanitizeEscapedGuiItems, this.configuredMenuActionHandler::executeCloseActions);
+      this.transactionFailureFeedback = new GuiTransactionFailureFeedback(plugin, this.scheduler);
+      this.configuredMenuActionHandler = new ConfiguredMenuActionHandler(plugin, this.scheduler, this.transactionFailureFeedback);
+      this.amountMenuClickHandler = new AmountMenuClickHandler(plugin, this.transactionFailureFeedback, this.configuredMenuActionHandler::handle, this::clickBuyItem, this::clickSellItem);
+      this.inventoryCloseHandler = new InventoryCloseHandler(plugin, this::sanitizeEscapedGuiItems, this.configuredMenuActionHandler::executeCloseActions, this::handleMenuClosed);
       this.inventoryDragHandler = new InventoryDragHandler(plugin);
       this.guiOwnedItemEventHandler = new GuiOwnedItemEventHandler(plugin);
+      this.commandPreprocessHandler = new CommandPreprocessHandler(plugin);
+      this.playerQuitHandler = new PlayerQuitHandler(plugin, this.transactionFailureFeedback, this.connectionHandler::handleQuit);
+      this.blockLinkInteractionHandler = new BlockLinkInteractionHandler(plugin);
    }
 
    @EventHandler
@@ -94,7 +118,63 @@ public class PlayerListener implements Listener {
 
    @EventHandler
    public void onPlayerQuit(PlayerQuitEvent event) {
-      this.connectionHandler.handleQuit(event.getPlayer());
+      if (this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().clearPlayer(event.getPlayer());
+      }
+      this.playerQuitHandler.handle(event.getPlayer());
+   }
+
+   @EventHandler
+   public void onPlayerKick(PlayerKickEvent event) {
+      if (this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().clearPlayer(event.getPlayer());
+      }
+   }
+
+   @EventHandler
+   public void onPlayerTeleport(PlayerTeleportEvent event) {
+      if (this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().handlePlayerStateChange(event.getPlayer());
+      }
+   }
+
+   @EventHandler
+   public void onPlayerChangedWorld(PlayerChangedWorldEvent event) {
+      if (this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().handlePlayerStateChange(event.getPlayer());
+      }
+   }
+
+   @EventHandler
+   public void onPlayerDeath(PlayerDeathEvent event) {
+      if (event.getEntity() != null && this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().handlePlayerStateChange(event.getEntity());
+      }
+   }
+
+   @EventHandler(priority = EventPriority.HIGHEST)
+   public void onPlayerChat(AsyncPlayerChatEvent event) {
+      if (this.main.getMenuInputService() != null && this.main.getMenuInputService().handleChatMessage(event.getPlayer(), event.getMessage())) {
+         event.setCancelled(true);
+      }
+   }
+
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void onPlayerCommandPreprocess(PlayerCommandPreprocessEvent event) {
+      this.commandPreprocessHandler.handle(event);
+   }
+
+   @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = false)
+   public void onShopPostTransaction(ShopPostTransactionEvent event) {
+      if (this.main.getShopWebhookService() == null || event == null || event.getResult() == null) {
+         return;
+      }
+      ShopTransactionResult result = event.getResult();
+      String eventType = this.webhookEventType(result);
+      if (eventType == null) {
+         return;
+      }
+      this.main.getShopWebhookService().publish(new ShopWebhookEvent("shop", eventType, this.webhookPlaceholders(result)));
    }
 
    @EventHandler(
@@ -118,14 +198,109 @@ public class PlayerListener implements Listener {
       ignoreCancelled = true
    )
    public void onPlayerInteract(PlayerInteractEvent event) {
+      if (this.blockLinkInteractionHandler.handle(event)) {
+         return;
+      }
       this.guiOwnedItemEventHandler.handleInteract(event);
+   }
+
+   @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+   public void onBlockBreak(BlockBreakEvent event) {
+      BlockLinkService service = this.main.getBlockLinkService();
+      if (service == null || !service.isEnabled()) {
+         return;
+      }
+      BlockPosition position = BlockPosition.from(event.getBlock());
+      if (service.getTarget(position) == null) {
+         return;
+      }
+      if (service.shouldPreventBreaking()) {
+         event.setCancelled(true);
+         return;
+      }
+      if (service.shouldRemoveOnBreak()) {
+         service.remove(position);
+      }
+   }
+
+   private String webhookEventType(ShopTransactionResult result) {
+      if (result.getResult() == ShopTransactionResult.ShopTransactionResultType.SUCCESS) {
+         if (result.getShopAction() == ShopManager.ShopAction.BUY) {
+            return "purchase";
+         }
+         if (result.getShopAction() == ShopManager.ShopAction.SELL || result.getShopAction() == ShopManager.ShopAction.SELL_ALL) {
+            return "sell";
+         }
+         return null;
+      }
+      if (result.getResult() == ShopTransactionResult.ShopTransactionResultType.FAILURE_OVERWATCHER_BLOCKED
+         || result.getResult() == ShopTransactionResult.ShopTransactionResultType.FAILURE_LIMIT_REACHED
+         || result.getResult() == ShopTransactionResult.ShopTransactionResultType.FAILURE_LOCKED) {
+         return "blocked-transaction";
+      }
+      return null;
+   }
+
+   private Map<String, String> webhookPlaceholders(ShopTransactionResult result) {
+      Map<String, String> values = new LinkedHashMap<String, String>();
+      Player player = result.getPlayer();
+      ShopItem item = result.getShopItem();
+      Shop shop = item == null ? null : item.getShop();
+      ItemStack display = item == null ? null : item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder();
+      Location location = player == null ? null : player.getLocation();
+      String itemName = display == null ? (item == null ? "unknown" : item.getId()) : ItemUtils.formatItemName(display, player);
+      String material = display == null ? "unknown" : display.getType().name();
+      double unitPrice = result.getAmount() <= 0 ? result.getPrice() : result.getPrice() / (double)result.getAmount();
+      values.put("player", player == null ? "Console" : player.getName());
+      values.put("uuid", player == null ? "" : player.getUniqueId().toString());
+      values.put("item", itemName);
+      values.put("material", material);
+      values.put("amount", String.valueOf(result.getAmount()));
+      values.put("price", String.valueOf(result.getPrice()));
+      values.put("unit_price", String.valueOf(unitPrice));
+      values.put("currency", shop == null || shop.getEconomyProvider() == null ? "unknown" : shop.getEconomyProvider().getName());
+      values.put("shop", shop == null ? "unknown" : shop.getId());
+      values.put("category", shop == null || shop.getLocalId() == null ? "unknown" : shop.getLocalId());
+      values.put("reason", result.getResult().name().toLowerCase(Locale.ROOT).replace('_', '-'));
+      values.put("finding_id", this.priceSafetyFindingId(item));
+      values.put("transaction_id", result.getTransactionId() == null ? "" : result.getTransactionId());
+      values.put("server", Bukkit.getServer().getName());
+      values.put("world", location == null || location.getWorld() == null ? "" : location.getWorld().getName());
+      values.put("x", location == null ? "" : String.valueOf(location.getBlockX()));
+      values.put("y", location == null ? "" : String.valueOf(location.getBlockY()));
+      values.put("z", location == null ? "" : String.valueOf(location.getBlockZ()));
+      return values;
+   }
+
+   private String priceSafetyFindingId(ShopItem item) {
+      if (item == null || this.main.getOverwatcherService() == null) {
+         return "";
+      }
+      com.zamin.zaminshop.service.overwatcher.OverwatcherFinding finding = this.main.getOverwatcherService().getItemBlocker(item);
+      return finding == null ? "" : finding.getFindingId();
    }
 
    @EventHandler(
       priority = EventPriority.HIGHEST
    )
    public void onInventoryClose(InventoryCloseEvent event) {
+      if (this.main.getMenuInputService() != null && this.main.getMenuInputService().handleInventoryClose(event)) {
+         return;
+      }
       this.inventoryCloseHandler.handle(event);
+   }
+
+   @EventHandler(priority = EventPriority.HIGHEST)
+   public void onInventoryOpen(InventoryOpenEvent event) {
+      if (this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().handleInventoryOpen(event);
+      }
+   }
+
+   private void handleMenuClosed(Player player, MenuSession session) {
+      if (this.main.getMenuInputService() != null) {
+         this.main.getMenuInputService().handleMenuClosed(player, session);
+      }
    }
 
    @EventHandler(
@@ -167,6 +342,9 @@ public class PlayerListener implements Listener {
             break;
          case CUSTOM:
             this.clickCustomMenu(player, rawSlot, clickType, playerData, session);
+            break;
+         case CURRENCY_SELECTION:
+            this.clickCurrencySelection(player, rawSlot, playerData, (CurrencySelectionMenu)session);
             break;
          default:
             this.clickMainGui(player, rawSlot, playerData, session, clickType);
@@ -248,7 +426,7 @@ public class PlayerListener implements Listener {
          } else {
             if (directoryEntry.getType() == ShopManager.DirectoryEntryType.SHOP) {
                String shopId = directoryEntry.getShopId();
-               if (PermissionManager.hasPermission(player, "zaminshop.shops." + shopId)) {
+               if (PermissionManager.hasPermission(player, "zaminshop.player.shops." + shopId)) {
                   directoryEntry.executeAllCommands(player);
                }
 
@@ -283,10 +461,10 @@ public class PlayerListener implements Listener {
                this.clickBuyItem(player, playerData, shopItem, itemStack);
                break;
             case PERMISSION:
-               this.main.getShopManager().handlePermissionBuy(player, (ShopMenuSession)null, shopItem);
+               this.clickBuyPermission(player, playerData, null, shopItem);
                break;
             case ENCHANTMENT:
-               this.clickBuyEnchantment(player, shopItem);
+               this.clickBuyEnchantment(player, playerData, shopItem);
                break;
             case COMMAND:
                this.clickBuyCommand(player, playerData, shopItem, itemStack);
@@ -328,10 +506,10 @@ public class PlayerListener implements Listener {
                }
                break;
             case PERMISSION:
-               this.main.getShopManager().handlePermissionBuy(player, (ShopMenuSession)null, shopItem);
+               this.clickBuyPermission(player, playerData, null, shopItem);
                break;
             case ENCHANTMENT:
-               this.clickBuyEnchantment(player, shopItem);
+               this.clickBuyEnchantment(player, playerData, shopItem);
                break;
             case COMMAND:
                this.clickBuyCommand(player, playerData, shopItem, itemStack);
@@ -372,10 +550,10 @@ public class PlayerListener implements Listener {
                this.clickBuyItem(player, playerData, shopItem, itemStack);
                break;
             case PERMISSION:
-               this.main.getShopManager().handlePermissionBuy(player, (ShopMenuSession)null, shopItem);
+               this.clickBuyPermission(player, playerData, null, shopItem);
                break;
             case ENCHANTMENT:
-               this.clickBuyEnchantment(player, shopItem);
+               this.clickBuyEnchantment(player, playerData, shopItem);
                break;
             case COMMAND:
                this.clickBuyCommand(player, playerData, shopItem, itemStack);
@@ -427,10 +605,10 @@ public class PlayerListener implements Listener {
             this.clickBuyItem(player, playerData, shopItem, itemStack);
             break;
          case PERMISSION:
-            this.main.getShopManager().handlePermissionBuy(player, (ShopMenuSession)null, shopItem);
+            this.clickBuyPermission(player, playerData, null, shopItem);
             break;
          case ENCHANTMENT:
-            this.clickBuyEnchantment(player, shopItem);
+            this.clickBuyEnchantment(player, playerData, shopItem);
             break;
          case COMMAND:
             this.clickBuyCommand(player, playerData, shopItem, itemStack);
@@ -460,9 +638,7 @@ public class PlayerListener implements Listener {
    private void handleShopItemClick(Player player, ClickType clickType, PlayerData playerData, ShopMenuSession session, ShopItem shopItem, ItemStack itemStack) {
       Shop shop = shopItem.getShop();
       GuiClickAction action = null;
-      if (shop.getGuiClickActions().hasClickType(clickType)) {
-         action = shop.getGuiClickActions().getGuiClickAction(clickType);
-      } else if (Settings.clickActions.hasClickType(clickType)) {
+      if (Settings.clickActions.hasClickType(clickType)) {
          action = Settings.clickActions.getGuiClickAction(clickType);
       }
 
@@ -473,10 +649,10 @@ public class PlayerListener implements Listener {
                   this.clickBuyItem(player, playerData, shopItem, itemStack);
                   break;
                case PERMISSION:
-                  this.clickBuyPermission(player, session, shopItem);
+                  this.clickBuyPermission(player, playerData, session, shopItem);
                   break;
                case ENCHANTMENT:
-                  this.clickBuyEnchantment(player, shopItem);
+                  this.clickBuyEnchantment(player, playerData, shopItem);
                   break;
                case COMMAND:
                   this.clickBuyCommand(player, playerData, shopItem, itemStack);
@@ -491,36 +667,40 @@ public class PlayerListener implements Listener {
                return;
             }
 
-            if (shopItem.getSellPrice(player) <= (double)0.0F) {
-               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
+            if (!this.main.getCurrencySelectionService().canTransact(player, shopItem, ShopManager.ShopAction.SELL_ALL)) {
+               this.notice(player, NotificationKey.ITEM_CANNOT_SELL, String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
                return;
             }
 
-            this.clickSellAllItem(player, shopItem);
+            this.clickSellAllItem(player, playerData, shopItem);
          }
       }
    }
 
    private void clickBuyItem(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack) {
       Shop shop = shopItem.getShop();
-      if (this.handleRiskBlockedItem(player, shopItem, ShopManager.ShopAction.BUY)) {
+      if (this.handleOverwatcherBlockedItem(player, shopItem, ShopManager.ShopAction.BUY)) {
+         return;
+      } else if (Settings.currencySelectionBeforeAmountSelector
+            && this.main.getCurrencySelectionService().shouldSelect(player, shopItem, ShopManager.ShopAction.BUY)
+            && this.main.getCurrencySelectionService().open(player, playerData, shopItem, ShopManager.ShopAction.BUY, this.getConfiguredTransactionAmount(shopItem), playerData.getOpenMenu())) {
          return;
       } else if (this.shouldRequirePurchaseConfirmation(playerData, shopItem)) {
          if (this.main.getShopManager().openPurchaseConfirmation(player, playerData, shopItem, this.getConfiguredTransactionAmount(shopItem), ShopManager.ShopAction.BUY, playerData.getOpenMenu())) {
             return;
          }
-      } else if (shopItem.getBuyPrice(player) <= (double)0.0F) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTBUY.toString());
+      } else if (!this.main.getCurrencySelectionService().canTransact(player, shopItem, ShopManager.ShopAction.BUY)) {
+         this.notice(player, NotificationKey.ITEM_CANNOT_BUY, String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTBUY.toString());
       } else if (Settings.enableBuyGUI && shopItem.isEnableBuyGUI()) {
          if (Settings.openBulkGuiImmediately && Settings.enableBulkBuyGUI) {
-            if (PermissionManager.hasPermission(player, "zaminshop.buymore")) {
-               BulkAmountSelectorMenu bulkBuyMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_BUY, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, Settings.amountSelectionGUISettingsBulkBuy);
+            if (PermissionManager.hasPermission(player, "zaminshop.player.buy-more")) {
+               BulkAmountSelectorMenu bulkBuyMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_BUY, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, this.main.getShopManager().getBulkBuySettings(shop), this.main.getShopManager().getBulkBuyMenuId(shop));
                InventoryUtils.openInventory(player, playerData, bulkBuyMenu.getInventory(), bulkBuyMenu);
             } else {
-               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
+               this.notice(player, NotificationKey.NO_PERMISSION, String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
             }
          } else {
-            AmountSelectorMenu amountMenu = new AmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION, shop, ShopManager.ShopAction.BUY, shopItem, itemStack);
+            AmountSelectorMenu amountMenu = new AmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, this.main.getShopManager().getAmountSelectorSettings(shop));
             InventoryUtils.openInventory(player, playerData, amountMenu.getInventory(), amountMenu);
          }
 
@@ -531,20 +711,24 @@ public class PlayerListener implements Listener {
 
    private void clickSellItem(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack) {
       Shop shop = shopItem.getShop();
-      if (this.handleRiskBlockedItem(player, shopItem, ShopManager.ShopAction.SELL)) {
+      if (this.handleOverwatcherBlockedItem(player, shopItem, ShopManager.ShopAction.SELL)) {
          return;
-      } else if (shopItem.getSellPrice(player) <= (double)0.0F) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
+      } else if (Settings.currencySelectionBeforeAmountSelector
+            && this.main.getCurrencySelectionService().shouldSelect(player, shopItem, ShopManager.ShopAction.SELL)
+            && this.main.getCurrencySelectionService().open(player, playerData, shopItem, ShopManager.ShopAction.SELL, this.getConfiguredTransactionAmount(shopItem), playerData.getOpenMenu())) {
+         return;
+      } else if (!this.main.getCurrencySelectionService().canTransact(player, shopItem, ShopManager.ShopAction.SELL)) {
+         this.notice(player, NotificationKey.ITEM_CANNOT_SELL, String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
       } else if (Settings.enableSellGUI && shopItem.isEnableSellGUI()) {
          if (Settings.openBulkGuiImmediately && Settings.enableBulkSellGUI) {
-            if (PermissionManager.hasPermission(player, "zaminshop.sellmore")) {
-               BulkAmountSelectorMenu bulkSellMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_SELL, shop, ShopManager.ShopAction.SELL, shopItem, itemStack, Settings.amountSelectionGUISettingsBulkSell);
+            if (PermissionManager.hasPermission(player, "zaminshop.player.sell-more")) {
+               BulkAmountSelectorMenu bulkSellMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_SELL, shop, ShopManager.ShopAction.SELL, shopItem, itemStack, this.main.getShopManager().getBulkSellSettings(shop), this.main.getShopManager().getBulkSellMenuId(shop));
                InventoryUtils.openInventory(player, playerData, bulkSellMenu.getInventory(), bulkSellMenu);
             } else {
-               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
+               this.notice(player, NotificationKey.NO_PERMISSION, String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
             }
          } else {
-            AmountSelectorMenu amountMenu = new AmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION, shop, ShopManager.ShopAction.SELL, shopItem, itemStack);
+            AmountSelectorMenu amountMenu = new AmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION, shop, ShopManager.ShopAction.SELL, shopItem, itemStack, this.main.getShopManager().getAmountSelectorSettings(shop));
             InventoryUtils.openInventory(player, playerData, amountMenu.getInventory(), amountMenu);
          }
 
@@ -553,41 +737,108 @@ public class PlayerListener implements Listener {
       }
    }
 
-   private void clickSellAllItem(Player player, ShopItem shopItem) {
-      if (!this.handleRiskBlockedItem(player, shopItem, ShopManager.ShopAction.SELL)) {
-         this.main.getShopManager().handleItemSellAll(player, shopItem, true);
+   private void clickSellAllItem(Player player, PlayerData playerData, ShopItem shopItem) {
+      if (this.handleOverwatcherBlockedItem(player, shopItem, ShopManager.ShopAction.SELL)) {
+         return;
+      }
+      if (this.main.getCurrencySelectionService().shouldSelect(player, shopItem, ShopManager.ShopAction.SELL)
+            && this.main.getCurrencySelectionService().open(player, playerData, shopItem, ShopManager.ShopAction.SELL_ALL, 1, playerData.getOpenMenu())) {
+         return;
+      }
+      this.main.getShopManager().handleItemSellAll(player, shopItem, true);
+   }
+
+   private void clickCurrencySelection(Player player, int slot, PlayerData playerData, CurrencySelectionMenu session) {
+      String providerId = session.getProviderId(slot);
+      if (providerId == null) {
+         return;
+      }
+      ShopItem item = session.getShopItem();
+      this.main.getCurrencySelectionService().select(player, item, session.getAction(), providerId);
+      ItemStack display = item.getPlaceholder() == null ? item.getItem().clone() : item.getPlaceholder().clone();
+      if (Settings.currencySelectionBeforeAmountSelector) {
+         if (session.getAction() == ShopManager.ShopAction.BUY) {
+            switch (item.getType()) {
+               case COMMAND:
+                  this.clickBuyCommand(player, playerData, item, display);
+                  break;
+               case PERMISSION:
+                  this.clickBuyPermission(player, playerData, this.asShopSession(session.getPreviousRuntimeSession()), item);
+                  break;
+               case ENCHANTMENT:
+                  this.clickBuyEnchantment(player, playerData, item);
+                  break;
+               default:
+                  this.clickBuyItem(player, playerData, item, display);
+                  break;
+            }
+         } else {
+            this.clickSellItem(player, playerData, item, display);
+         }
+         return;
+      }
+
+      if (session.getAction() == ShopManager.ShopAction.BUY
+            && this.shouldRequirePurchaseConfirmation(playerData, item)
+            && this.main.getShopManager().openPurchaseConfirmation(player, playerData, item, session.getAmount(), ShopManager.ShopAction.BUY, session)) {
+         return;
+      }
+      if (session.getAction() == ShopManager.ShopAction.SELL_ALL) {
+         this.main.getShopManager().handleItemSellAll(player, item, true);
+      } else if (session.getAction() == ShopManager.ShopAction.SELL) {
+         this.main.getShopManager().handleItemSell(player, item, session.getAmount(), true, true, true);
+      } else if (item.getType() == ShopItemType.COMMAND) {
+         this.main.getShopManager().handleCommandBuy(player, item, session.getAmount(), true, true);
+      } else if (item.getType() == ShopItemType.PERMISSION) {
+         this.main.getShopManager().handlePermissionBuy(player, this.asShopSession(session.getPreviousRuntimeSession()), item);
+      } else if (item.getType() == ShopItemType.ENCHANTMENT) {
+         this.main.getShopManager().handleEnchantmentBuy(player, item);
+      } else {
+         this.main.getShopManager().handleItemBuy(player, item, session.getAmount(), true, true);
       }
    }
 
-   private boolean handleRiskBlockedItem(Player player, ShopItem shopItem, ShopManager.ShopAction action) {
-      if (this.main.getRiskGuardService() == null || !this.main.getRiskGuardService().isItemBlocked(shopItem)) {
+   private boolean handleOverwatcherBlockedItem(Player player, ShopItem shopItem, ShopManager.ShopAction action) {
+      if (this.main.getOverwatcherService() == null || !this.main.getOverwatcherService().isItemBlocked(shopItem)) {
          return false;
       }
 
-      RiskFinding finding = this.main.getRiskGuardService().getItemBlocker(shopItem);
-      if (player.hasPermission("zaminshop.admin")) {
-         String riskId = finding == null ? "unknown" : finding.getRiskId();
-         player.sendMessage(Lang.MSG_RISK_BLOCKED_ITEM.toMsg().replace("%riskId%", riskId));
+      com.zamin.zaminshop.service.overwatcher.OverwatcherFinding finding = this.main.getOverwatcherService().getItemBlocker(shopItem);
+      if (PermissionManager.hasPermission(player, "zaminshop.admin.*")) {
+      String findingId = finding == null ? "unknown" : finding.getFindingId();
+      this.notice(player, NotificationKey.OVERWATCHER_BLOCKED, Lang.MSG_OVERWATCHER_BLOCKED_ITEM.toMsg().replace("%findingId%", findingId));
       } else if (action == ShopManager.ShopAction.SELL) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
+         this.notice(player, NotificationKey.ITEM_CANNOT_SELL, String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTSELL.toString());
       } else {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTBUY.toString());
+         this.notice(player, NotificationKey.ITEM_CANNOT_BUY, String.valueOf(Lang.PREFIX) + Lang.MSG_ITEM_CANNOTBUY.toString());
       }
 
       return true;
    }
 
-   private void clickBuyEnchantment(Player player, ShopItem shopItem) {
+   private void clickBuyEnchantment(Player player, PlayerData playerData, ShopItem shopItem) {
+      if (this.main.getCurrencySelectionService().shouldSelect(player, shopItem, ShopManager.ShopAction.BUY)
+            && this.main.getCurrencySelectionService().open(player, playerData, shopItem, ShopManager.ShopAction.BUY, 1, playerData.getOpenMenu())) {
+         return;
+      }
       this.main.getShopManager().handleEnchantmentBuy(player, shopItem);
    }
 
-   private void clickBuyPermission(Player player, ShopMenuSession shopSession, ShopItem shopItem) {
+   private void clickBuyPermission(Player player, PlayerData playerData, ShopMenuSession shopSession, ShopItem shopItem) {
+      if (this.main.getCurrencySelectionService().shouldSelect(player, shopItem, ShopManager.ShopAction.BUY)
+            && this.main.getCurrencySelectionService().open(player, playerData, shopItem, ShopManager.ShopAction.BUY, 1, playerData.getOpenMenu())) {
+         return;
+      }
       this.main.getShopManager().handlePermissionBuy(player, shopSession, shopItem);
    }
 
    private void clickBuyCommand(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack) {
       Shop shop = shopItem.getShop();
-      if (this.shouldRequirePurchaseConfirmation(playerData, shopItem)) {
+      if (Settings.currencySelectionBeforeAmountSelector
+            && this.main.getCurrencySelectionService().shouldSelect(player, shopItem, ShopManager.ShopAction.BUY)
+            && this.main.getCurrencySelectionService().open(player, playerData, shopItem, ShopManager.ShopAction.BUY, this.getConfiguredTransactionAmount(shopItem), playerData.getOpenMenu())) {
+         return;
+      } else if (this.shouldRequirePurchaseConfirmation(playerData, shopItem)) {
          if (this.main.getShopManager().openPurchaseConfirmation(player, playerData, shopItem, this.getConfiguredTransactionAmount(shopItem), ShopManager.ShopAction.BUY, playerData.getOpenMenu())) {
             return;
          }
@@ -595,14 +846,14 @@ public class PlayerListener implements Listener {
 
       if (Settings.enableBuyGUI && shopItem.isEnableBuyGUI()) {
          if (Settings.openBulkGuiImmediately && Settings.enableBulkBuyGUI) {
-            if (PermissionManager.hasPermission(player, "zaminshop.buymore")) {
-               BulkAmountSelectorMenu bulkBuyMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_BUY, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, Settings.amountSelectionGUISettingsBulkBuy);
+            if (PermissionManager.hasPermission(player, "zaminshop.player.buy-more")) {
+               BulkAmountSelectorMenu bulkBuyMenu = new BulkAmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION_BULK_BUY, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, this.main.getShopManager().getBulkBuySettings(shop), this.main.getShopManager().getBulkBuyMenuId(shop));
                InventoryUtils.openInventory(player, playerData, bulkBuyMenu.getInventory(), bulkBuyMenu);
             } else {
-               player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
+               this.notice(player, NotificationKey.NO_PERMISSION, String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESS.toString());
             }
          } else {
-            AmountSelectorMenu amountMenu = new AmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION, shop, ShopManager.ShopAction.BUY, shopItem, itemStack);
+            AmountSelectorMenu amountMenu = new AmountSelectorMenu(player, playerData, MenuSession.MenuType.AMOUNT_SELECTION, shop, ShopManager.ShopAction.BUY, shopItem, itemStack, this.main.getShopManager().getAmountSelectorSettings(shop));
             InventoryUtils.openInventory(player, playerData, amountMenu.getInventory(), amountMenu);
          }
 
@@ -615,6 +866,14 @@ public class PlayerListener implements Listener {
       return Math.min(Math.max(1, shopItem.getOriginalStackSize()), shopItem.getMaxStackSize());
    }
 
+   private ShopMenuSession asShopSession(MenuSession session) {
+      return session instanceof ShopMenuSession ? (ShopMenuSession)session : null;
+   }
+
+   private void notice(Player player, NotificationKey key, String message) {
+      this.main.getNotificationService().send(player, key, message);
+   }
+
    private boolean shouldRequirePurchaseConfirmation(PlayerData playerData, ShopItem shopItem) {
       return playerData != null
             && playerData.getPreferences() != null
@@ -624,5 +883,4 @@ public class PlayerListener implements Listener {
    }
 
 }
-
 

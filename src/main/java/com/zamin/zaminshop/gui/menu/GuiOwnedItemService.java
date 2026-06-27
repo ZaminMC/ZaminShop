@@ -41,6 +41,7 @@ public class GuiOwnedItemService {
    private final Object roleKey;
    private final Object slotKey;
    private final Object signatureKey;
+   private final boolean persistentDataAvailable;
    private boolean markerFailureLogged;
 
    public GuiOwnedItemService(ZaminShopPlugin plugin) {
@@ -104,6 +105,16 @@ public class GuiOwnedItemService {
       this.roleKey = resolvedRoleKey;
       this.slotKey = resolvedSlotKey;
       this.signatureKey = resolvedSignatureKey;
+      this.persistentDataAvailable = resolvedRuntimeKey != null
+         && resolvedTypeKey != null
+         && resolvedMenuKey != null
+         && resolvedRoleKey != null
+         && resolvedSlotKey != null
+         && resolvedSignatureKey != null
+         && resolvedContainerGetter != null
+         && resolvedSet != null
+         && resolvedHas != null
+         && resolvedGet != null;
    }
 
    public ItemStack mark(ItemStack stack) {
@@ -118,10 +129,12 @@ public class GuiOwnedItemService {
       GuiItemContext safeContext = context == null ? GuiItemContext.generic() : context;
       ItemStack clone = stack.clone();
       boolean marked = this.markWithPersistentData(clone, safeContext);
-      ItemStack legacyMarked = this.markWithLegacyNbt(clone, safeContext);
-      if (legacyMarked != null) {
-         clone = legacyMarked;
-         marked = true;
+      if (!marked) {
+         ItemStack legacyMarked = this.markWithLegacyNbt(clone, safeContext);
+         if (legacyMarked != null) {
+            clone = legacyMarked;
+            marked = true;
+         }
       }
 
       if (!marked) {
@@ -137,7 +150,9 @@ public class GuiOwnedItemService {
          return false;
       }
 
-      return this.hasAnyPersistentDataTag(stack) || this.hasAnyLegacyNbtTag(stack);
+      return this.persistentDataAvailable
+         ? this.hasAnyPersistentDataTag(stack)
+         : this.hasAnyLegacyNbtTag(stack);
    }
 
    public boolean isMarked(ItemStack stack) {
@@ -398,12 +413,12 @@ public class GuiOwnedItemService {
          return null;
       }
 
-      String runtime = firstNonBlank(this.getPersistentString(stack, this.runtimeKey), this.getLegacyNbtString(stack, TAG_RUNTIME));
-      String type = firstNonBlank(this.getPersistentString(stack, this.typeKey), this.getLegacyNbtString(stack, TAG_TYPE));
-      String menu = firstNonBlank(this.getPersistentString(stack, this.menuKey), this.getLegacyNbtString(stack, TAG_MENU));
-      String role = firstNonBlank(this.getPersistentString(stack, this.roleKey), this.getLegacyNbtString(stack, TAG_ROLE));
-      String slotValue = firstNonBlank(this.getPersistentString(stack, this.slotKey), this.getLegacyNbtString(stack, TAG_SLOT));
-      String signature = firstNonBlank(this.getPersistentString(stack, this.signatureKey), this.getLegacyNbtString(stack, TAG_SIGNATURE));
+      String runtime = this.readMarkerValue(stack, this.runtimeKey, TAG_RUNTIME);
+      String type = this.readMarkerValue(stack, this.typeKey, TAG_TYPE);
+      String menu = this.readMarkerValue(stack, this.menuKey, TAG_MENU);
+      String role = this.readMarkerValue(stack, this.roleKey, TAG_ROLE);
+      String slotValue = this.readMarkerValue(stack, this.slotKey, TAG_SLOT);
+      String signature = this.readMarkerValue(stack, this.signatureKey, TAG_SIGNATURE);
       if (runtime == null && type == null && menu == null && role == null && slotValue == null && signature == null) {
          return null;
       }
@@ -414,6 +429,12 @@ public class GuiOwnedItemService {
       boolean currentRuntime = this.runtimeNonce.equals(runtime);
       boolean signatureValid = expected.equals(signature);
       return new GuiItemRecord(runtime, type, context, currentRuntime, signatureValid);
+   }
+
+   private String readMarkerValue(ItemStack stack, Object persistentKey, String legacyKey) {
+      return this.persistentDataAvailable
+         ? this.getPersistentString(stack, persistentKey)
+         : this.getLegacyNbtString(stack, legacyKey);
    }
 
    private String signature(GuiItemContext context) {
@@ -447,16 +468,6 @@ public class GuiOwnedItemService {
       byte[] bytes = new byte[24];
       (new SecureRandom()).nextBytes(bytes);
       return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-   }
-
-   private static String firstNonBlank(String... values) {
-      for(String value : values) {
-         if (value != null && !value.trim().isEmpty()) {
-            return value;
-         }
-      }
-
-      return null;
    }
 
    private void logMarkerFailure() {

@@ -20,10 +20,16 @@ import org.bukkit.command.CommandMap;
 
 public class DynamicShopCommandRegistrar {
    private final ZaminShopPlugin plugin;
+   private final CommandRegistrationBackend commandBackend;
    private final Map<String, Command> registeredCommands = new LinkedHashMap<>();
 
    public DynamicShopCommandRegistrar(ZaminShopPlugin plugin) {
+      this(plugin, new BukkitCommandRegistrationBackend(plugin));
+   }
+
+   DynamicShopCommandRegistrar(ZaminShopPlugin plugin, CommandRegistrationBackend commandBackend) {
       this.plugin = plugin;
+      this.commandBackend = commandBackend;
    }
 
    public void reload(Map<String, ShopPackDefinition> packsById, ZMenuRegistry menuRegistry, Set<Shop> shops, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
@@ -59,7 +65,7 @@ public class DynamicShopCommandRegistrar {
       }
    }
 
-   private void registerCommands(Iterable<String> commandTexts, boolean registerFallbackAlias, String owner, Map<String, String> resolvedRoots, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+   private void registerCommands(Iterable<String> commandTexts, boolean registerCommand, String owner, Map<String, String> resolvedRoots, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
       if (commandTexts == null) {
          return;
       }
@@ -76,13 +82,13 @@ public class DynamicShopCommandRegistrar {
             continue;
          }
 
-         if (PluginUtils.isCommandRegistered(rootLabel)) {
+         if (!registerCommand) {
+            continue;
+         }
+
+         if (this.commandBackend.isRegistered(rootLabel)) {
             if (!isHandledByBuiltInRoot(rootLabel)) {
-               if (registerFallbackAlias && this.registerFallbackCommand(rootLabel, executor, tabCompleter)) {
-                  this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_FALLBACK, rootLabel, "", owner));
-               } else {
-                  this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_CONFLICT, rootLabel, "", owner));
-               }
+               this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_ROOT_CONFLICT, rootLabel, "", owner));
             }
             continue;
          }
@@ -99,8 +105,8 @@ public class DynamicShopCommandRegistrar {
          return;
       }
 
-      for(String label : new ArrayList<>(this.registeredCommands.keySet())) {
-         PluginUtils.unregisterKnownCommand(label);
+      for(Map.Entry<String, Command> entry : new ArrayList<>(this.registeredCommands.entrySet())) {
+         this.commandBackend.unregister(entry.getKey(), entry.getValue());
       }
       this.registeredCommands.clear();
    }
@@ -111,24 +117,12 @@ public class DynamicShopCommandRegistrar {
 
    private boolean registerCommand(Command command) {
       try {
-         CommandMap commandMap = getCommandMap();
-         commandMap.register(this.plugin.getName().toLowerCase(Locale.ROOT), command);
+         this.commandBackend.register(command);
          return true;
       } catch (ReflectiveOperationException exception) {
          this.plugin.getLogger().warning(Lang.WARN_DYNAMIC_COMMAND_REGISTER_FAILED.format("%command%", command.getName(), "%reason%", exception.getMessage()));
          return false;
       }
-   }
-
-   private boolean registerFallbackCommand(String rootLabel, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
-      DynamicShopCommand command = new DynamicShopCommand(rootLabel, executor, tabCompleter);
-      return this.registerCommand(command);
-   }
-
-   private static CommandMap getCommandMap() throws ReflectiveOperationException {
-      Field commandMapField = Bukkit.getServer().getClass().getDeclaredField("commandMap");
-      commandMapField.setAccessible(true);
-      return (CommandMap)commandMapField.get(Bukkit.getServer());
    }
 
    private static String normalize(String value) {
@@ -156,5 +150,43 @@ public class DynamicShopCommandRegistrar {
 
    private String formatWarning(Lang template, String command, String existing, String target) {
       return template.toString().replace("%command%", command).replace("%existing%", existing).replace("%target%", target);
+   }
+
+   interface CommandRegistrationBackend {
+      boolean isRegistered(String label);
+
+      void register(Command command) throws ReflectiveOperationException;
+
+      void unregister(String label, Command command);
+   }
+
+   private static final class BukkitCommandRegistrationBackend implements CommandRegistrationBackend {
+      private final ZaminShopPlugin plugin;
+
+      private BukkitCommandRegistrationBackend(ZaminShopPlugin plugin) {
+         this.plugin = plugin;
+      }
+
+      @Override
+      public boolean isRegistered(String label) {
+         return PluginUtils.isCommandRegistered(label);
+      }
+
+      @Override
+      public void register(Command command) throws ReflectiveOperationException {
+         CommandMap commandMap = getCommandMap();
+         commandMap.register(this.plugin.getName().toLowerCase(Locale.ROOT), command);
+      }
+
+      @Override
+      public void unregister(String label, Command command) {
+         PluginUtils.unregisterKnownCommand(label, command);
+      }
+
+      private static CommandMap getCommandMap() throws ReflectiveOperationException {
+         Field commandMapField = Bukkit.getServer().getClass().getDeclaredField("commandMap");
+         commandMapField.setAccessible(true);
+         return (CommandMap)commandMapField.get(Bukkit.getServer());
+      }
    }
 }

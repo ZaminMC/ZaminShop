@@ -5,6 +5,7 @@ import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.data.Callback;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.InventoryUtils;
 import com.zamin.zaminshop.util.NumberUtils;
@@ -13,8 +14,7 @@ import org.bukkit.inventory.ItemStack;
 
 public class SellHandSubcommand extends SellSubcommand {
    public SellHandSubcommand() {
-      this.aliases.add("hand");
-      this.aliases.add("h");
+      this.aliases.addAll(Settings.sellHandCommandAliases);
       this.correctUsage = "/sell hand [quantity]";
       this.permission = "zaminshop.sell.hand";
       this.senderMustBePlayer = true;
@@ -45,7 +45,8 @@ public class SellHandSubcommand extends SellSubcommand {
          return false;
       }
 
-      Optional<BSubCommand> handAllCommand = this.main.getSellCommand().findSubcommand("handall");
+      String alias = Settings.sellHandAllCommandAliases.isEmpty() ? "handall" : Settings.sellHandAllCommandAliases.get(0);
+      Optional<BSubCommand> handAllCommand = this.main.getSellCommand().findSubcommand(alias);
       if (!handAllCommand.isPresent()) {
          return false;
       }
@@ -61,14 +62,14 @@ public class SellHandSubcommand extends SellSubcommand {
          return;
       }
 
-      ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(this.player, playerData, heldItem, Settings.sellHandExcludeFreeItems);
+      ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(this.player, heldItem, Settings.sellHandExcludeFreeItems);
       if (shopItem == null) {
-         this.msg(Lang.MSG_SELLHAND_CANNOTSELL.toMsg());
+         this.notice(NotificationKey.ITEM_CANNOT_SELL, Lang.MSG_SELLHAND_CANNOTSELL.toMsg());
          return;
       }
 
       if (!Settings.sellHandAllowAllQuantities && heldItem.getAmount() % amount > 0) {
-         this.msg(Lang.MSG_SELLHAND_MULTIPLEQUANTITYONLY.toMsg().replace("%quantity%", String.valueOf(heldItem.getAmount())));
+         this.notice(NotificationKey.INVALID_COMMAND, Lang.MSG_SELLHAND_MULTIPLEQUANTITYONLY.toMsg().replace("%quantity%", String.valueOf(heldItem.getAmount())));
          return;
       }
 
@@ -83,7 +84,7 @@ public class SellHandSubcommand extends SellSubcommand {
 
       String rawAmount = this.args[0];
       if (!NumberUtils.isPositiveInteger(rawAmount) || Integer.parseInt(rawAmount) < 1 || Integer.parseInt(rawAmount) > heldItem.getAmount()) {
-         this.msg(Lang.MSG_SELLHAND_INVALIDQUANTITY.toMsg().replace("%max%", String.valueOf(heldItem.getAmount())));
+         this.notice(NotificationKey.INVALID_COMMAND, Lang.MSG_SELLHAND_INVALIDQUANTITY.toMsg().replace("%max%", String.valueOf(heldItem.getAmount())));
          return -1;
       }
       return Integer.parseInt(rawAmount);

@@ -1,9 +1,9 @@
 package com.zamin.zaminshop.command;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.language.Language;
-import com.zamin.zaminshop.service.risk.RiskFinding;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,7 +25,7 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          return Collections.emptyList();
       }
 
-      return "shop".equalsIgnoreCase(alias) || this.main.getShopManager().isShopPackCommand(alias) ? this.completeShop(sender, args) : this.completeAdmin(sender, args);
+      return this.main.getShopManager().isShopPackCommand(alias) ? this.completeShop(sender, args) : this.completeAdmin(sender, args);
    }
 
    private List<String> completeShop(CommandSender sender, String[] args) {
@@ -46,27 +46,54 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          List<String> values = new ArrayList<>();
          this.addIfPermitted(values, sender, "help", "zaminshop.admin.help");
          this.addIfPermitted(values, sender, "reload", "zaminshop.admin.reload");
-         this.addIfPermitted(values, sender, "validate", "zaminshop.admin.validate");
-         this.addIfPermitted(values, sender, "risk", "zaminshop.admin.risk");
-         this.addIfPermitted(values, sender, "sanitize", "zaminshop.admin.sanitize");
+         this.addIfPermitted(values, sender, "dump", "zaminshop.admin.diagnostics");
+         if (!Settings.isHardcodedCommandDisabled("blocklink") && this.hasAnyBlockLinkPermission(sender)) {
+            values.add("blocklink");
+         }
          this.addIfPermitted(values, sender, "language", "zaminshop.admin.language");
          this.addIfPermitted(values, sender, "lang", "zaminshop.admin.language");
-         this.addIfPermitted(values, sender, "worth", "zaminshop.player.worth");
          return this.filter(values, args[0]);
       }
 
-      if ("risk".equalsIgnoreCase(args[0])) {
+      if ("dump".equalsIgnoreCase(args[0])) {
          if (args.length == 2) {
-            return this.filter(Arrays.asList("list", "confirm", "reset"), args[1]);
+            return this.filter(Arrays.asList("shop", "category"), args[1]);
          }
+         if (args.length == 3 && "shop".equalsIgnoreCase(args[1])) {
+            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
+         }
+         if (args.length == 3 && "category".equalsIgnoreCase(args[1])) {
+            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
+         }
+         if (args.length == 4 && "category".equalsIgnoreCase(args[1])) {
+            return this.filter(this.categoryIds(args[2]), args[3]);
+         }
+      }
 
-         if (args.length == 3 && "confirm".equalsIgnoreCase(args[1]) && this.main.getRiskGuardService() != null) {
-            List<String> values = new ArrayList<>();
-            for(RiskFinding finding : this.main.getRiskGuardService().getFindings()) {
-               values.add(finding.getRiskId());
-            }
+      if ("reload".equalsIgnoreCase(args[0])) {
+         if (args.length == 2) {
+            return this.filter(Arrays.asList("all", "shop", "category"), args[1]);
+         }
+         if (args.length == 3 && ("shop".equalsIgnoreCase(args[1]) || "category".equalsIgnoreCase(args[1]))) {
+            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
+         }
+         if (args.length == 4 && "category".equalsIgnoreCase(args[1])) {
+            return this.filter(this.categoryIds(args[2]), args[3]);
+         }
+      }
 
-            return this.filter(values, args[2]);
+      if ("blocklink".equalsIgnoreCase(args[0])) {
+         if (args.length == 2) {
+            List<String> values = new ArrayList<String>();
+            this.addIfPermitted(values, sender, "add", "zaminshop.admin.block-links.add");
+            this.addIfPermitted(values, sender, "remove", "zaminshop.admin.block-links.remove");
+            this.addIfPermitted(values, sender, "list", "zaminshop.admin.block-links.list");
+            this.addIfPermitted(values, sender, "clear", "zaminshop.admin.block-links.clear");
+            values.add("cancel");
+            return this.filter(values, args[1]);
+         }
+         if (args.length == 3 && ("add".equalsIgnoreCase(args[1]) || "list".equalsIgnoreCase(args[1]) || "clear".equalsIgnoreCase(args[1]))) {
+            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
          }
       }
 
@@ -81,12 +108,6 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          }
       }
 
-      if ("sanitize".equalsIgnoreCase(args[0]) && args.length == 2) {
-         List<String> values = new ArrayList<>();
-         org.bukkit.Bukkit.getOnlinePlayers().forEach((player) -> values.add(player.getName()));
-         return this.filter(values, args[1]);
-      }
-
       if ("help".equalsIgnoreCase(args[0]) || "?".equals(args[0])) {
          return this.filter(Arrays.asList("1", "2", "3"), args[args.length - 1]);
       }
@@ -95,9 +116,16 @@ public class ZaminShopTabCompleterService implements TabCompleter {
    }
 
    private void addIfPermitted(List<String> values, CommandSender sender, String value, String permission) {
-      if (PermissionManager.hasPermission(sender, permission)) {
+      if (!Settings.isHardcodedCommandDisabled(value) && PermissionManager.hasPermission(sender, permission)) {
          values.add(value);
       }
+   }
+
+   private boolean hasAnyBlockLinkPermission(CommandSender sender) {
+      return PermissionManager.hasPermission(sender, "zaminshop.admin.block-links.add")
+         || PermissionManager.hasPermission(sender, "zaminshop.admin.block-links.remove")
+         || PermissionManager.hasPermission(sender, "zaminshop.admin.block-links.list")
+         || PermissionManager.hasPermission(sender, "zaminshop.admin.block-links.clear");
    }
 
    private List<String> filter(List<String> values, String input) {
@@ -111,5 +139,19 @@ public class ZaminShopTabCompleterService implements TabCompleter {
 
       Collections.sort(output);
       return output;
+   }
+
+   private List<String> categoryIds(String packId) {
+      List<String> values = new ArrayList<String>();
+      if (packId == null || packId.trim().isEmpty()) {
+         return values;
+      }
+
+      for (com.zamin.zaminshop.feature.shop.Shop shop : this.main.getShopManager().shops) {
+         if (shop != null && packId.equalsIgnoreCase(shop.getPackId()) && shop.getLocalId() != null && !shop.getLocalId().trim().isEmpty()) {
+            values.add(shop.getLocalId());
+         }
+      }
+      return values;
    }
 }

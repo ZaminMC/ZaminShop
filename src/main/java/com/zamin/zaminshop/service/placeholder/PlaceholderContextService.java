@@ -125,7 +125,7 @@ public class PlaceholderContextService {
          if (shop != null) {
             this.setPlayerValue(player, "shop", shop.getId());
             this.setPlayerValue(player, "shop_id", shop.getId());
-            this.setPlayerValue(player, "shop_name", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
+            this.setPlayerValue(player, "shop_name", shop.getName().replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
             this.setPlayerValue(player, "category", this.resolveCategoryDisplayName(shop));
             this.setPlayerValue(player, "category_id", this.resolveCategoryId(shop));
             this.setPlayerValue(player, "category_name", this.resolveCategoryDisplayName(shop));
@@ -134,7 +134,7 @@ public class PlaceholderContextService {
             this.setPlayerValue(player, "current_category_name", this.resolveCategoryDisplayName(shop));
             this.setPlayerValue(player, "current_shop", shop.getId());
             this.setPlayerValue(player, "current_shop_id", shop.getId());
-            this.setPlayerValue(player, "current_shop_name", shop.getName(page <= 0 ? 1 : page).replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
+            this.setPlayerValue(player, "current_shop_name", shop.getName().replace("%page%", String.valueOf(page <= 0 ? 1 : page)));
          }
       }
    }
@@ -154,7 +154,7 @@ public class PlaceholderContextService {
          if (shop != null) {
             this.setPlayerValue(player, "shop", shop.getId());
             this.setPlayerValue(player, "shop_id", shop.getId());
-            this.setPlayerValue(player, "shop_name", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
+            this.setPlayerValue(player, "shop_name", shop.getName().replace("%page%", String.valueOf(item.getPage())));
             this.setPlayerValue(player, "category", this.resolveCategoryDisplayName(shop));
             this.setPlayerValue(player, "category_id", this.resolveCategoryId(shop));
             this.setPlayerValue(player, "category_name", this.resolveCategoryDisplayName(shop));
@@ -164,7 +164,7 @@ public class PlaceholderContextService {
             this.setPlayerValue(player, "current_category_name", this.resolveCategoryDisplayName(shop));
             this.setPlayerValue(player, "current_shop", shop.getId());
             this.setPlayerValue(player, "current_shop_id", shop.getId());
-            this.setPlayerValue(player, "current_shop_name", shop.getName(item.getPage()).replace("%page%", String.valueOf(item.getPage())));
+            this.setPlayerValue(player, "current_shop_name", shop.getName().replace("%page%", String.valueOf(item.getPage())));
          }
 
          if (reference != null) {

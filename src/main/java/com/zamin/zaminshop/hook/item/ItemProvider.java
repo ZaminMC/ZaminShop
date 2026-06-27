@@ -22,6 +22,13 @@ public abstract class ItemProvider {
       return this.ready;
    }
 
+   /**
+    * Gives providers backed by a late-loading API a chance to reconnect.
+    * Most providers are ready as soon as their plugin is enabled.
+    */
+   public void refresh() {
+   }
+
    public String getName() {
       return this.name;
    }

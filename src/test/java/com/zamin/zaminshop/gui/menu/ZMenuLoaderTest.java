@@ -243,7 +243,7 @@ class ZMenuLoaderTest {
             "    material: SHIELD\n" +
             "    slot: 0\n" +
             "    dynamic_amount: '%amount%'\n" +
-            "    model_data: 12\n" +
+            "    custom_model_data: 12\n" +
             "    base_color: WHITE\n" +
             "    rgb: '10, 20, 30'\n" +
             "    trim_material: iron\n" +
@@ -255,11 +255,55 @@ class ZMenuLoaderTest {
       ConfigurationSection source = definition.getItems().get("icon").getSourceSection();
 
       assertEquals("%amount%", source.getString("dynamic_amount"));
-      assertEquals(12, source.getInt("model_data"));
+      assertEquals(12, source.getInt("custom_model_data"));
       assertEquals("WHITE", source.getString("base_color"));
       assertEquals("10, 20, 30", source.getString("rgb"));
       assertEquals("iron", source.getString("trim_material"));
       assertEquals("sentry", source.getString("trim_pattern"));
       assertEquals(Arrays.asList("SPEED;200;1"), source.getStringList("potion_effects"));
+   }
+
+   @Test
+   void preservesExplicitAmountSelectorMetadata() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Amount'\n" +
+            "size: 27\n" +
+            "items:\n" +
+            "  add-ten:\n" +
+            "    type: AMOUNT_CONTROL\n" +
+            "    amount-action: ADD\n" +
+            "    amount-value: 10\n" +
+            "    material: LIME_STAINED_GLASS_PANE\n" +
+            "    slot: 10\n" +
+            "  custom:\n" +
+            "    type: AMOUNT_INPUT\n" +
+            "    input-mode: SIGN\n" +
+            "    material: OAK_SIGN\n" +
+            "    slot: 13\n"));
+
+      ZMenuDefinition definition = this.loader.load("amount-selector", yaml);
+      ZMenuItemDefinition addTen = definition.getItems().get("add-ten");
+      ZMenuItemDefinition custom = definition.getItems().get("custom");
+
+      assertEquals("ADD", addTen.getStringMetadata("amount-action"));
+      assertEquals("10", addTen.getStringMetadata("amount-value"));
+      assertEquals("SIGN", custom.getStringMetadata("input-mode"));
+   }
+
+   @Test
+   void normalizesLegacyAmountInputTypeAlias() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Amount'\n" +
+            "size: 27\n" +
+            "items:\n" +
+            "  custom:\n" +
+            "    type: AMOUNT\n" +
+            "    material: OAK_SIGN\n" +
+            "    slot: 13\n"));
+
+      ZMenuDefinition definition = this.loader.load("amount-selector", yaml);
+      ZMenuItemDefinition custom = definition.getItems().get("custom");
+
+      assertEquals("AMOUNT_INPUT", custom.getType());
    }
 }

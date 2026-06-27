@@ -58,8 +58,8 @@ public class ShopPriceService {
             itemStack.setItemMeta(itemMeta);
         }
 
-        if (isItemBlockedByRiskGuard(shopItem)) {
-            appendRiskGuardLore(itemStack);
+        if (isItemBlockedByOverwatcher(shopItem)) {
+            appendOverwatcherLore(itemStack);
         }
     }
 
@@ -133,18 +133,18 @@ public class ShopPriceService {
         }
     }
 
-    private boolean isItemBlockedByRiskGuard(ShopItem item) {
-        return plugin.getRiskGuardService() != null && plugin.getRiskGuardService().isItemBlocked(item);
+    private boolean isItemBlockedByOverwatcher(ShopItem item) {
+        return plugin.getOverwatcherService() != null && plugin.getOverwatcherService().isItemBlocked(item);
     }
 
-    private void appendRiskGuardLore(ItemStack itemStack) {
+    private void appendOverwatcherLore(ItemStack itemStack) {
         ItemMeta itemMeta = itemStack.getItemMeta();
         if (itemMeta == null) {
             return;
         }
 
         List<String> lore = itemMeta.hasLore() ? new ArrayList<>(itemMeta.getLore()) : new ArrayList<>();
-        lore.add(Lang.MSG_RISK_ITEM_DISABLED_LORE.toString());
+        lore.add(Lang.MSG_OVERWATCHER_ITEM_DISABLED_LORE.toString());
         itemMeta.setLore(lore);
         itemStack.setItemMeta(itemMeta);
     }

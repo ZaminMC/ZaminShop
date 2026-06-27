@@ -150,7 +150,7 @@ public final class NmsUtils {
 
    private static NmsVersion mapMinorVersion(int minorVersion) {
       int highestKnownMinor = NmsVersion.v1_21.extractVersionNumber();
-      int boundedMinor = Math.max(NmsVersion.v1_7.extractVersionNumber(), Math.min(minorVersion, highestKnownMinor));
+      int boundedMinor = Math.max(NmsVersion.v1_8.extractVersionNumber(), Math.min(minorVersion, highestKnownMinor));
       return parseShortNmsVersion("v1_" + boundedMinor);
    }
 
@@ -215,10 +215,6 @@ public final class NmsUtils {
    }
 
    private static String authLibClass(String simpleName) {
-      if (!isNmsVersionAtLeast(NmsVersion.v1_8)) {
-         throw new UnsupportedMinecraftVersionException();
-      }
-
       return "com.mojang.authlib." + simpleName;
    }
 

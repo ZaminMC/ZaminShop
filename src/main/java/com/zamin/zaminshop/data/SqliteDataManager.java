@@ -34,6 +34,47 @@ public class SqliteDataManager extends DataManager {
          this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite recent transaction schema", exception);
       }
 
+      this.setupCommerceSchema();
+   }
+
+   private void setupCommerceSchema() {
+      String[] statements = new String[] {
+         "CREATE TABLE IF NOT EXISTS " + this.commerceSchemaTableName + " (`version` INTEGER NOT NULL);",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceBalancesTableName + " (`player_uuid` TEXT NOT NULL, `currency_id` TEXT NOT NULL, `last_known_name` TEXT NOT NULL DEFAULT '', `balance_minor` INTEGER NOT NULL DEFAULT 0 CHECK (`balance_minor` >= 0), `updated_at` INTEGER NOT NULL, PRIMARY KEY (`player_uuid`, `currency_id`));",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceLedgerTableName + " (`entry_id` TEXT NOT NULL, `transaction_id` TEXT NOT NULL, `player_uuid` TEXT, `currency_id` TEXT NOT NULL, `amount_minor` INTEGER NOT NULL, `balance_after_minor` INTEGER, `entry_type` TEXT NOT NULL, `reference_type` TEXT NOT NULL, `reference_id` TEXT, `created_at` INTEGER NOT NULL, PRIMARY KEY (`entry_id`));",
+         "CREATE INDEX IF NOT EXISTS `idx_commerce_ledger_transaction` ON " + this.commerceLedgerTableName + " (`transaction_id`);",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceTransactionsTableName + " (`transaction_id` TEXT NOT NULL, `module` TEXT NOT NULL, `operation` TEXT NOT NULL, `player_uuid` TEXT, `reference_id` TEXT, `state` TEXT NOT NULL, `detail` TEXT, `attempts` INTEGER NOT NULL DEFAULT 0, `version` INTEGER NOT NULL DEFAULT 0, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY (`transaction_id`));",
+         "CREATE INDEX IF NOT EXISTS `idx_commerce_transactions_state` ON " + this.commerceTransactionsTableName + " (`state`, `updated_at`);",
+         "CREATE TABLE IF NOT EXISTS " + this.commerceWebhookOutboxTableName + " (`event_id` TEXT NOT NULL, `module` TEXT NOT NULL, `event_type` TEXT NOT NULL, `payload` TEXT NOT NULL, `state` TEXT NOT NULL, `attempts` INTEGER NOT NULL DEFAULT 0, `next_attempt_at` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY (`event_id`));",
+         "CREATE INDEX IF NOT EXISTS `idx_webhook_outbox_due` ON " + this.commerceWebhookOutboxTableName + " (`state`, `next_attempt_at`);"
+      };
+
+      for (String sql : statements) {
+         try (PreparedStatement statement = this.getConnection().prepareStatement(sql)) {
+            statement.executeUpdate();
+         } catch (SQLException exception) {
+            this.main.getLogger().log(Level.SEVERE, "Failed to initialize SQLite commerce schema", exception);
+            return;
+         }
+      }
+
+      try (PreparedStatement statement = this.getConnection().prepareStatement("INSERT INTO " + this.commerceSchemaTableName + " (`version`) SELECT 2 WHERE NOT EXISTS (SELECT 1 FROM " + this.commerceSchemaTableName + ");")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.SEVERE, "Failed to record SQLite commerce schema version", exception);
+      }
+      try (PreparedStatement statement = this.getConnection().prepareStatement("UPDATE " + this.commerceSchemaTableName + " SET `version`=2 WHERE `version`<2")) {
+         statement.executeUpdate();
+      } catch (SQLException exception) {
+         this.main.getLogger().log(Level.SEVERE, "Failed to update SQLite commerce schema version", exception);
+      }
+   }
+
+   private void addColumnIfMissing(String sql) {
+      try (PreparedStatement statement = this.getConnection().prepareStatement(sql)) {
+         statement.executeUpdate();
+      } catch (SQLException ignored) {
+      }
    }
 
    private void ensurePreferencesColumn() {
@@ -46,8 +87,15 @@ public class SqliteDataManager extends DataManager {
    public void open() {
       try {
          Class.forName("org.sqlite.JDBC");
-         String dataFolderPath = this.main.getDataFolder().getPath();
-         this.connection = DriverManager.getConnection("jdbc:sqlite:" + dataFolderPath + File.separator + this.fileBackendName + ".db");
+         if (!this.main.getDataFolder().exists() && !this.main.getDataFolder().mkdirs()) {
+            throw new SQLException("Could not create plugin data directory: " + this.main.getDataFolder());
+         }
+         File legacyDataDirectory = new File(this.main.getDataFolder(), "playerdata");
+         File playerDataDirectory = legacyDataDirectory.isDirectory() ? legacyDataDirectory : new File(this.main.getDataFolder(), "data");
+         if (!playerDataDirectory.exists() && !playerDataDirectory.mkdirs()) {
+            throw new SQLException("Could not create player data directory: " + playerDataDirectory);
+         }
+         this.connection = DriverManager.getConnection("jdbc:sqlite:" + playerDataDirectory.getPath() + File.separator + this.fileBackendName + ".db");
       } catch (SQLException exception) {
          this.main.severe("ZaminShop disabled because the SQLite connection failed.");
          Bukkit.getServer().getPluginManager().disablePlugin(this.main);
@@ -60,5 +108,4 @@ public class SqliteDataManager extends DataManager {
 
    }
 }
-
 

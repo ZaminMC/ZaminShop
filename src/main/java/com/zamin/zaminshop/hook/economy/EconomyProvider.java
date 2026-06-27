@@ -1,5 +1,6 @@
 package com.zamin.zaminshop.hook.economy;
 
+import java.util.concurrent.CompletableFuture;
 import org.bukkit.entity.Player;
 
 public abstract class EconomyProvider {
@@ -27,6 +28,20 @@ public abstract class EconomyProvider {
 
    public abstract double getBalance(Player player);
 
+   /**
+    * Resolves a balance for asynchronous commerce callers.
+    *
+    * <p>Legacy providers complete immediately and must be invoked from a thread
+    * accepted by their backing API. Database-backed providers override this
+    * method so callers never block a server thread.</p>
+    *
+    * @param player account owner
+    * @return future containing the current balance
+    */
+   public CompletableFuture<Double> getBalanceAsync(Player player) {
+      return CompletableFuture.completedFuture(this.getBalance(player));
+   }
+
    public EconomyTransactionResult deposit(Player player, double amount) {
       if (player == null) {
          return EconomyTransactionResult.failure(0.0D, 0.0D, amount, "player is null");
@@ -49,6 +64,17 @@ public abstract class EconomyProvider {
          return EconomyTransactionResult.failure(balanceBefore, balanceAfter, amount, "balance decreased after deposit");
       }
       return EconomyTransactionResult.success(balanceBefore, balanceAfter, amount);
+   }
+
+   /**
+    * Deposits money for asynchronous commerce callers.
+    *
+    * @param player account owner
+    * @param amount amount to deposit
+    * @return future containing the provider result
+    */
+   public CompletableFuture<EconomyTransactionResult> depositAsync(Player player, double amount) {
+      return CompletableFuture.completedFuture(this.deposit(player, amount));
    }
 
    public EconomyTransactionResult withdraw(Player player, double amount) {
@@ -77,6 +103,17 @@ public abstract class EconomyProvider {
          return EconomyTransactionResult.failure(balanceBefore, balanceAfter, amount, "balance increased after withdraw");
       }
       return EconomyTransactionResult.success(balanceBefore, balanceAfter, amount);
+   }
+
+   /**
+    * Withdraws money for asynchronous commerce callers.
+    *
+    * @param player account owner
+    * @param amount amount to withdraw
+    * @return future containing the provider result
+    */
+   public CompletableFuture<EconomyTransactionResult> withdrawAsync(Player player, double amount) {
+      return CompletableFuture.completedFuture(this.withdraw(player, amount));
    }
 
    public boolean has(Player player, double amount) {

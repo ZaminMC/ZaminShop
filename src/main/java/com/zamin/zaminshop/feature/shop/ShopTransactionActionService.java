@@ -16,8 +16,16 @@ final class ShopTransactionActionService {
       return this.plugin.getTransactionService().handleItemBuy(player, shopItem, amount, silent);
    }
 
+   ShopTransactionResult buyItem(Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure) {
+      return this.plugin.getTransactionService().handleItemBuy(player, shopItem, amount, notifySuccess, notifyFailure);
+   }
+
    ShopTransactionResult sellItem(Player player, ShopItem shopItem, int amount, boolean silent, boolean sellAll) {
       return this.plugin.getTransactionService().handleItemSell(player, shopItem, amount, silent, sellAll);
+   }
+
+   ShopTransactionResult sellItem(Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure, boolean sellAll) {
+      return this.plugin.getTransactionService().handleItemSell(player, shopItem, amount, notifySuccess, notifyFailure, sellAll);
    }
 
    ShopTransactionResult sellHand(Player player, ShopItem shopItem, int amount, boolean silent, boolean sellAll) {
@@ -28,8 +36,16 @@ final class ShopTransactionActionService {
       return this.plugin.getTransactionService().handleItemSellAll(player, shopItem, silent);
    }
 
+   ShopTransactionResult sellAll(Player player, ShopItem shopItem, boolean notifySuccess, boolean notifyFailure) {
+      return this.plugin.getTransactionService().handleItemSellAll(player, shopItem, notifySuccess, notifyFailure);
+   }
+
    ShopTransactionResult buyCommand(Player player, ShopItem shopItem, int amount, boolean silent) {
       return this.plugin.getTransactionService().handleCommandBuy(player, shopItem, amount, silent);
+   }
+
+   ShopTransactionResult buyCommand(Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure) {
+      return this.plugin.getTransactionService().handleCommandBuy(player, shopItem, amount, notifySuccess, notifyFailure);
    }
 
    ShopTransactionResult buyEnchantment(Player player, ShopItem shopItem) {

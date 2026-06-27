@@ -8,6 +8,8 @@ public class ConfigSnapshot {
    private final BConfig configMain;
    private final BConfig configLang;
    private final BConfig configPriceModifiers;
+   private final BConfig configCurrency;
+   private final BConfig configOverwatcher;
    private final BConfig configGuiSettings;
    private final BConfig configShopDirectory;
    private final BConfig configAmountSelector;
@@ -18,15 +20,16 @@ public class ConfigSnapshot {
    private final BConfig configSearchMenu;
    private final BConfig configSellGui;
    private final BConfig configConfirmPurchaseMenu;
-   private final BConfig configPlayerSettingsMenu;
-   private final BConfig configAdminSettingsMenu;
+   private final ShopConfigBundle shopConfigs;
 
-   public ConfigSnapshot(String bundledConfigProfile, String bundledGuiProfile, BConfig configMain, BConfig configLang, BConfig configPriceModifiers, BConfig configGuiSettings, BConfig configShopDirectory, BConfig configAmountSelector, BConfig configBulkBuy, BConfig configBulkSell, BConfig configRecentMenu, BConfig configFavoritesMenu, BConfig configSearchMenu, BConfig configSellGui, BConfig configConfirmPurchaseMenu, BConfig configPlayerSettingsMenu, BConfig configAdminSettingsMenu) {
+   public ConfigSnapshot(String bundledConfigProfile, String bundledGuiProfile, BConfig configMain, BConfig configLang, BConfig configPriceModifiers, BConfig configCurrency, BConfig configOverwatcher, BConfig configGuiSettings, BConfig configShopDirectory, BConfig configAmountSelector, BConfig configBulkBuy, BConfig configBulkSell, BConfig configRecentMenu, BConfig configFavoritesMenu, BConfig configSearchMenu, BConfig configSellGui, BConfig configConfirmPurchaseMenu, ShopConfigBundle shopConfigs) {
       this.bundledConfigProfile = bundledConfigProfile;
       this.bundledGuiProfile = bundledGuiProfile;
       this.configMain = configMain;
       this.configLang = configLang;
       this.configPriceModifiers = configPriceModifiers;
+      this.configCurrency = configCurrency;
+      this.configOverwatcher = configOverwatcher;
       this.configGuiSettings = configGuiSettings;
       this.configShopDirectory = configShopDirectory;
       this.configAmountSelector = configAmountSelector;
@@ -37,8 +40,7 @@ public class ConfigSnapshot {
       this.configSearchMenu = configSearchMenu;
       this.configSellGui = configSellGui;
       this.configConfirmPurchaseMenu = configConfirmPurchaseMenu;
-      this.configPlayerSettingsMenu = configPlayerSettingsMenu;
-      this.configAdminSettingsMenu = configAdminSettingsMenu;
+      this.shopConfigs = shopConfigs;
    }
 
    public String getBundledConfigProfile() {
@@ -59,6 +61,14 @@ public class ConfigSnapshot {
 
    public BConfig getConfigPriceModifiers() {
       return this.configPriceModifiers;
+   }
+
+   public BConfig getConfigCurrency() {
+      return this.configCurrency;
+   }
+
+   public BConfig getConfigOverwatcher() {
+      return this.configOverwatcher;
    }
 
    public BConfig getConfigGuiSettings() {
@@ -101,11 +111,8 @@ public class ConfigSnapshot {
       return this.configConfirmPurchaseMenu;
    }
 
-   public BConfig getConfigPlayerSettingsMenu() {
-      return this.configPlayerSettingsMenu;
-   }
-
-   public BConfig getConfigAdminSettingsMenu() {
-      return this.configAdminSettingsMenu;
+   public ShopConfigBundle getShopConfigs() {
+      return this.shopConfigs;
    }
 }
+

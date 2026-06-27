@@ -2,23 +2,50 @@ name: ZaminShop
 version: ${project.version}
 main: com.zamin.zaminshop.bootstrap.ZaminShopPlugin
 api-version: '1.13'
-description: Modern multi-version shop plugin for configurable server economies.
+folia-supported: true
+description: The All in one Shop plugin
 website: https://github.com/ZaminMC/ZaminShop
 softdepend:
   - Vault
   - PlaceholderAPI
+  - HeadDatabase
+  - Oraxen
+  - Nexo
+  - ItemsAdder
+  - MMOItems
+  - MythicMobs
+  - Slimefun
+  - CraftEngine
+  - CrackShot
+  - QualityArmory
+  - WeaponMechanics
+  - CustomItems
+  - BreweryX
+  - floodgate
+  - ExecutableItems
+  - ExecutableBlocks
+  - SCore
+  - ExcellentEconomy
+  - GemsEconomy
+  - MySQL-Tokens
+  - PlayerPoints
+  - TokenEnchant
+  - TokenManager
+  - VotingPlugin
+  - LangUtils
+  - MineableSpawners
+  - SilkSpawners
 commands:
   zaminshop:
     description: Main ZaminShop command
     usage: /<command> [shop|subcommand]
     aliases:
-      - shop
       - zshop
       - zhop
-  sell:
-    description: Sell items through ZaminShop
-    usage: /<command> <hand|all>
 permissions:
+  zaminshop.admin.diagnostics:
+    description: Create ZaminShop support dumps
+    default: op
   zaminshop.player.*:
     description: Grants all player ZaminShop permissions
     default: false
@@ -27,33 +54,49 @@ permissions:
       zaminshop.player.search: true
       zaminshop.player.favorite: true
       zaminshop.player.recent: true
-      zaminshop.sellgui: true
+      zaminshop.player.sell-gui: true
       zaminshop.player.worth: true
       zaminshop.player.buy-more: true
       zaminshop.player.sell-more: true
+      zaminshop.player.bypass.gamemode: true
+      zaminshop.player.bypass.world: true
+      zaminshop.player.block-links: true
   zaminshop.admin.*:
     description: Grants all admin ZaminShop permissions
     default: op
     children:
       zaminshop.player.*: true
       zaminshop.admin.help: true
+      zaminshop.admin.diagnostics: true
       zaminshop.admin.reload: true
-      zaminshop.admin.validate: true
-      zaminshop.admin.risk: true
+      zaminshop.admin.block-links.*: true
       zaminshop.admin.language: true
-      zaminshop.admin.sanitize: true
       zaminshop.admin.check: true
       zaminshop.admin.modifier: true
       zaminshop.admin.open-others: true
-  zaminshop.shop:
-    description: Legacy alias for zaminshop.player.shop
-    default: false
-  zaminshop.sellgui:
+  zaminshop.player.sell-gui:
     description: Allows opening the configurable sell GUI
     default: false
-  zaminshop.admin:
-    description: Legacy alias for zaminshop.admin.*
+  zaminshop.admin.block-links.*:
+    description: Grants all shop block link management permissions
     default: op
-  zaminshop.admin.sanitize:
-    description: Allows removing leaked ZaminShop GUI items from a player inventory
+    children:
+      zaminshop.admin.block-links.add: true
+      zaminshop.admin.block-links.remove: true
+      zaminshop.admin.block-links.list: true
+      zaminshop.admin.block-links.clear: true
+  zaminshop.admin.block-links.add:
+    description: Allows linking a block to a shop
     default: op
+  zaminshop.admin.block-links.remove:
+    description: Allows removing a shop block link
+    default: op
+  zaminshop.admin.block-links.list:
+    description: Allows listing shop block links
+    default: op
+  zaminshop.admin.block-links.clear:
+    description: Allows clearing shop block links
+    default: op
+  zaminshop.player.block-links:
+    description: Allows opening shops through linked blocks when permission checks are enabled
+    default: false

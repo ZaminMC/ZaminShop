@@ -1,5 +1,6 @@
 package com.zamin.zaminshop.gui.menu;
 
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.List;
 import java.util.Map;
@@ -13,24 +14,22 @@ public final class ConfiguredItemNormalizer {
 
    public static void normalizeInto(ConfigurationSection target, ConfigurationSection sourceSection, Player player, Map<String, String> placeholders) {
       ConfiguredStaticMenu.copyConfiguredSection(sourceSection, target);
-      String displayName = firstNonBlank(sourceSection.getString("display-name"), sourceSection.getString("display_name"), sourceSection.getString("name"));
+      String displayName = firstNonBlank(ConfigurationKeys.getString(sourceSection, "display-name"), sourceSection.getString("name"));
       if (displayName != null) {
          target.set("name", displayName);
       }
 
-      if (sourceSection.isList("item-flags")) {
-         target.set("flags", sourceSection.getStringList("item-flags"));
-      } else if (sourceSection.isList("item_flags")) {
-         target.set("flags", sourceSection.getStringList("item_flags"));
+      if (ConfigurationKeys.isList(sourceSection, "item-flags")) {
+         target.set("flags", ConfigurationKeys.getStringList(sourceSection, "item-flags"));
       }
 
-      Object modelData = firstNonNull(sourceSection.get("model_data"), sourceSection.get("custom-model-data"), sourceSection.get("custom_model_data"), sourceSection.get("model"));
+      Object modelData = firstNonNull(ConfigurationKeys.get(sourceSection, "custom-model-data"), sourceSection.get("model"));
       if (modelData != null) {
          target.set("custom-model-data", modelData);
          target.set("model", modelData);
       }
 
-      String baseColor = sourceSection.getString("base_color");
+      String baseColor = ConfigurationKeys.getString(sourceSection, "base-color");
       if (StringUtils.isNotBlank(baseColor) && !target.isSet("color")) {
          target.set("color", baseColor);
       }
@@ -46,9 +45,9 @@ public final class ConfiguredItemNormalizer {
          }
       }
 
-      if (sourceSection.isList("banner_meta") && !target.isConfigurationSection("patterns")) {
+      if (ConfigurationKeys.isList(sourceSection, "banner-meta") && !target.isConfigurationSection("patterns")) {
          ConfigurationSection patterns = target.createSection("patterns");
-         List<String> entries = sourceSection.getStringList("banner_meta");
+         List<String> entries = ConfigurationKeys.getStringList(sourceSection, "banner-meta");
 
          for(int index = 0; index < entries.size(); ++index) {
             String[] parts = entries.get(index).split(";");
@@ -59,13 +58,15 @@ public final class ConfiguredItemNormalizer {
          }
       }
 
-      if (StringUtils.isNotBlank(sourceSection.getString("trim_material")) || StringUtils.isNotBlank(sourceSection.getString("trim_pattern"))) {
-         if (StringUtils.isNotBlank(sourceSection.getString("trim_material")) && !target.isSet("armorTrim.material")) {
-            target.set("armorTrim.material", sourceSection.getString("trim_material"));
+      String trimMaterial = ConfigurationKeys.getString(sourceSection, "trim-material");
+      String trimPattern = ConfigurationKeys.getString(sourceSection, "trim-pattern");
+      if (StringUtils.isNotBlank(trimMaterial) || StringUtils.isNotBlank(trimPattern)) {
+         if (StringUtils.isNotBlank(trimMaterial) && !target.isSet("armorTrim.material")) {
+            target.set("armorTrim.material", trimMaterial);
          }
 
-         if (StringUtils.isNotBlank(sourceSection.getString("trim_pattern")) && !target.isSet("armorTrim.pattern")) {
-            target.set("armorTrim.pattern", sourceSection.getString("trim_pattern"));
+         if (StringUtils.isNotBlank(trimPattern) && !target.isSet("armorTrim.pattern")) {
+            target.set("armorTrim.pattern", trimPattern);
          }
       }
 
@@ -76,7 +77,7 @@ public final class ConfiguredItemNormalizer {
       if (sourceSection == null) {
          return Math.max(1, fallback);
       } else {
-         String dynamicAmount = firstNonBlank(sourceSection.getString("dynamic_amount"), sourceSection.getString("dynamic-amount"));
+         String dynamicAmount = ConfigurationKeys.getString(sourceSection, "dynamic-amount");
          if (dynamicAmount != null) {
             try {
                return Math.max(1, Integer.parseInt(PlaceholderUtils.apply(player, dynamicAmount, placeholders)));

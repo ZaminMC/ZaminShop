@@ -32,7 +32,7 @@ public class RecentTransactionService {
       if (Settings.recentMenuEnabled && player != null && item != null && item.getShop() != null) {
          UUID primaryId = this.identityService.resolvePrimaryId(player);
          if (primaryId != null) {
-            this.storage.add(primaryId, new RecentTransactionEntry(item.getShop().getId(), item.getId(), action, amount, price, System.currentTimeMillis()), Settings.recentMenuMaxRecordsPerPlayer);
+            this.storage.add(primaryId, new RecentTransactionEntry(item.getShop().getId(), item.getId(), action, amount, price, System.currentTimeMillis()), Settings.recentMenuMaxRecordsPerPlayer, Settings.recentMenuMergeDuplicates);
          }
       }
    }
@@ -50,11 +50,11 @@ public class RecentTransactionService {
          }
       }
 
-      return mergedEntries.values().stream().sorted(Comparator.comparingLong(RecentTransactionEntry::getTimestamp).reversed()).filter((entry) -> entry.getAction() != RecentTransactionAction.BUY || Settings.recentMenuShowBought).filter((entry) -> entry.getAction() != RecentTransactionAction.SELL || Settings.recentMenuShowSold).limit((long)Settings.recentMenuMaxRecordsPerPlayer).collect(Collectors.toList());
+      return this.prepareEntries(new ArrayList<>(mergedEntries.values()));
    }
 
    public List<RecentTransactionEntry> getEntries(UUID playerId) {
-      return this.storage.get(playerId).stream().filter((entry) -> entry.getAction() != RecentTransactionAction.BUY || Settings.recentMenuShowBought).filter((entry) -> entry.getAction() != RecentTransactionAction.SELL || Settings.recentMenuShowSold).limit((long)Settings.recentMenuMaxRecordsPerPlayer).collect(Collectors.toList());
+      return this.prepareEntries(this.storage.get(playerId));
    }
 
    public int getBoughtCount(Player player) {
@@ -62,7 +62,7 @@ public class RecentTransactionService {
    }
 
    public int getBoughtCount(UUID playerId) {
-      return (int)this.storage.get(playerId).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.BUY).count();
+      return (int)this.getEntries(playerId).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.BUY).count();
    }
 
    public int getSoldCount(Player player) {
@@ -70,7 +70,7 @@ public class RecentTransactionService {
    }
 
    public int getSoldCount(UUID playerId) {
-      return (int)this.storage.get(playerId).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.SELL).count();
+      return (int)this.getEntries(playerId).stream().filter((entry) -> entry.getAction() == RecentTransactionAction.SELL).count();
    }
 
    public RecentTransactionEntry getLatest(Player player) {
@@ -79,8 +79,32 @@ public class RecentTransactionService {
    }
 
    public RecentTransactionEntry getLatest(UUID playerId) {
-      List<RecentTransactionEntry> entries = this.storage.get(playerId);
+      List<RecentTransactionEntry> entries = this.getEntries(playerId);
       return entries.isEmpty() ? null : (RecentTransactionEntry)entries.get(0);
+   }
+
+   private List<RecentTransactionEntry> prepareEntries(List<RecentTransactionEntry> entries) {
+      List<RecentTransactionEntry> sortedEntries = new ArrayList<>(entries);
+      sortedEntries.sort(Comparator.comparingLong(RecentTransactionEntry::getTimestamp).reversed());
+      if (Settings.recentMenuMergeDuplicates) {
+         Map<String, RecentTransactionEntry> uniqueEntries = new LinkedHashMap<>();
+         for(RecentTransactionEntry entry : sortedEntries) {
+            uniqueEntries.putIfAbsent(this.identityKey(entry), entry);
+         }
+         sortedEntries = new ArrayList<>(uniqueEntries.values());
+      }
+
+      return sortedEntries.stream()
+         .filter((entry) -> entry.getAction() != RecentTransactionAction.BUY || Settings.recentMenuShowBought)
+         .filter((entry) -> entry.getAction() != RecentTransactionAction.SELL || Settings.recentMenuShowSold)
+         .limit((long)Settings.recentMenuMaxRecordsPerPlayer)
+         .collect(Collectors.toList());
+   }
+
+   private String identityKey(RecentTransactionEntry entry) {
+      return entry.getShopId().toLowerCase(java.util.Locale.ROOT)
+         + "|" + entry.getItemId().toLowerCase(java.util.Locale.ROOT)
+         + "|" + entry.getAction().name();
    }
 
    public void clear(UUID playerId) {

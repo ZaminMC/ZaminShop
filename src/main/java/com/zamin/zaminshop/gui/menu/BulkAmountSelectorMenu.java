@@ -26,16 +26,18 @@ public class BulkAmountSelectorMenu extends MenuSession {
    private ShopItem shopItem;
    private ItemStack itemStack;
    private MenuSettings menuSettings;
+   private final String resolvedMenuId;
 
-   public BulkAmountSelectorMenu(Player player, PlayerData playerData, MenuSession.MenuType type, Shop shop, ShopManager.ShopAction shopAction, ShopItem shopItem, ItemStack itemStack, MenuSettings menuSettings) {
+   public BulkAmountSelectorMenu(Player player, PlayerData playerData, MenuSession.MenuType type, Shop shop, ShopManager.ShopAction shopAction, ShopItem shopItem, ItemStack itemStack, MenuSettings menuSettings, String menuId) {
       super(player, playerData, type, shop);
       this.shopAction = shopAction;
       this.shopItem = shopItem;
       this.itemStack = itemStack == null ? null : itemStack.clone();
       this.menuSettings = menuSettings;
-      this.setMenuId(type == MenuSession.MenuType.AMOUNT_SELECTION_BULK_SELL ? "bulk-sell" : "bulk-buy");
+      this.resolvedMenuId = menuId == null || menuId.trim().isEmpty() ? (type == MenuSession.MenuType.AMOUNT_SELECTION_BULK_SELL ? "bulk-sell" : "bulk-buy") : menuId;
+      this.setMenuId(this.resolvedMenuId);
       if (com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance() != null && com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getMenuRegistry() != null) {
-         com.zamin.zaminshop.gui.menu.model.ZMenuDefinition definition = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getMenuRegistry().get(this.getMenuId());
+         com.zamin.zaminshop.gui.menu.model.ZMenuDefinition definition = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getMenuRegistry().get(this.resolvedMenuId);
          if (definition != null) {
             this.setCloseActions(definition.getCloseActions());
          }
@@ -174,5 +176,4 @@ public class BulkAmountSelectorMenu extends MenuSession {
       return ItemUtils.applyViewerPlaceholders(this.player, itemStack.clone());
    }
 }
-
 

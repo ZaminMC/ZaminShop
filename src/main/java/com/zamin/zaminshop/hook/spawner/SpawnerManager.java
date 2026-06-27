@@ -11,10 +11,17 @@ import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.PluginManager;
 
+/**
+ * Selects and owns the active spawner integration.
+ *
+ * <p>Setup is reload-safe: the built-in listener is registered at most once
+ * and is removed when an external provider becomes active.</p>
+ */
 public class SpawnerManager {
    private final ZaminShopPlugin plugin;
    private InternalSpawnerHandler internalHandler;
    private final ExternalSpawnerHandler externalHandler;
+   private String announcedProvider;
 
    public SpawnerManager(ZaminShopPlugin plugin) {
       this.plugin = plugin;
@@ -29,9 +36,24 @@ public class SpawnerManager {
       this.printMineableSpawnersBridgeInfo();
       this.printSilkSpawnersBridgeInfo();
       this.externalHandler.setupMainProvider();
-      if (!this.externalHandler.isProviderSetup()) {
+      if (this.externalHandler.isProviderSetup()) {
+         this.shutdownInternalHandler();
+         String providerName = this.externalHandler.getProvider().getName();
+         if (!providerName.equalsIgnoreCase(this.announcedProvider)) {
+            this.plugin.debug("Spawners | enabled provider " + providerName);
+            this.announcedProvider = providerName;
+         }
+      } else if (this.internalHandler == null) {
          this.internalHandler = new InternalSpawnerHandler(this.plugin);
+         this.announcedProvider = null;
       }
+   }
+
+   /**
+    * Releases listeners owned by the built-in spawner implementation.
+    */
+   public void shutdown() {
+      this.shutdownInternalHandler();
    }
 
    public ItemStack getSpawnerItem(EntityType entityType) {
@@ -56,6 +78,13 @@ public class SpawnerManager {
 
    public String getActiveProviderName() {
       return this.externalHandler.isProviderSetup() ? this.externalHandler.getProvider().getName() : "Built-in";
+   }
+
+   private void shutdownInternalHandler() {
+      if (this.internalHandler != null) {
+         this.internalHandler.shutdown();
+         this.internalHandler = null;
+      }
    }
 
    private void printMineableSpawnersBridgeInfo() {

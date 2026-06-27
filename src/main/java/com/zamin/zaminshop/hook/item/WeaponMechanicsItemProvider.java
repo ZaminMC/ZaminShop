@@ -9,6 +9,9 @@ public class WeaponMechanicsItemProvider extends ItemProvider {
 
    public WeaponMechanicsItemProvider() {
       super("WeaponMechanics");
+      if (!HookReflection.isClassAvailable(API_CLASS)) {
+         throw new IllegalStateException("WeaponMechanics API is not available");
+      }
    }
 
    public boolean isValidItem(ItemStack itemStack) {

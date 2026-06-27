@@ -2,6 +2,7 @@ package com.zamin.zaminshop.gui.sell;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.canonical.CanonicalSoundSpec;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult.ShopTransactionResultType;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
@@ -10,8 +11,10 @@ import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.model.ZAction;
 import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.platform.sound.ResolvedSound;
+import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.security.permission.PermissionManager;
-import com.zamin.zaminshop.service.sound.ConfiguredSoundSupport;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.InventoryUtils;
 import com.zamin.zaminshop.util.InventoryViewAccess;
@@ -21,9 +24,11 @@ import com.zamin.zaminshop.util.NmsVersion;
 import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Bukkit;
@@ -41,11 +46,9 @@ import org.bukkit.inventory.ItemStack;
 public class SellGuiManager {
    private final ZaminShopPlugin main;
    private final Map<UUID, SellGuiSession> sessions = new ConcurrentHashMap<>();
-   private final ConfiguredSoundSupport configuredSoundSupport;
 
    public SellGuiManager(ZaminShopPlugin main) {
       this.main = main;
-      this.configuredSoundSupport = new ConfiguredSoundSupport((new ServerCapabilityDetector()).detect());
    }
 
    public void open(Player player) {
@@ -57,15 +60,20 @@ public class SellGuiManager {
    }
 
    public void open(Player player, String sourceShopPackId, String sourceMenuId) {
-      SellGuiConfig config = SellGuiConfig.load(this.main);
+      SellGuiConfig config = this.getRuntimeConfig();
+      if (config == null) {
+         this.main.warning("Warning: sell GUI is unavailable because the active menu runtime does not contain 'sell'.");
+         this.main.getNotificationService().send(player, NotificationKey.SELL_GUI_DISABLED, Lang.MSG_SELLGUI_DISABLED.toMsg());
+         return;
+      }
       if (!config.isEnabled()) {
-         player.sendMessage(this.formatMessage(player, config, "disabled", "&cThe sell GUI is disabled.", null));
+         this.main.getNotificationService().send(player, NotificationKey.SELL_GUI_DISABLED, this.formatMessage(player, config, "disabled", Lang.MSG_SELLGUI_DISABLED.toMsg(), null));
          return;
       }
 
       String permission = config.getPermission();
       if (permission != null && !permission.trim().isEmpty() && !PermissionManager.hasPermission(player, permission)) {
-         player.sendMessage(Lang.MSG_NOACCESS.toMsg());
+         this.main.getNotificationService().send(player, NotificationKey.NO_PERMISSION, Lang.MSG_NOACCESS.toMsg());
          return;
       }
 
@@ -107,20 +115,31 @@ public class SellGuiManager {
          return;
       }
 
-      SellGuiConfig config = SellGuiConfig.load(this.main);
-      if (SellGuiClickRules.isBlockedClick(event)) {
+      SellGuiConfig config = this.getRuntimeConfig();
+      if (config == null) {
+         player.closeInventory();
+         return;
+      }
+      String permission = config.getPermission();
+      if (permission != null && !permission.trim().isEmpty()
+         && !PermissionManager.hasPermission(player, permission)) {
+         this.main.warningStatus("GUI security", player.getName() + " | sell GUI permission changed");
+         player.closeInventory();
+         return;
+      }
+      if (this.isBlockedClick(event, topInventory == null ? 0 : topInventory.getSize(), config)) {
          return;
       }
 
       int topSize = topInventory == null ? 0 : topInventory.getSize();
       int rawSlot = event.getRawSlot();
-      if (SellGuiClickRules.isTopInventorySlot(rawSlot, topSize)) {
+      if (rawSlot < topSize) {
          this.handleTopClick(event, player, session, config, rawSlot);
       } else {
          this.handlePlayerInventoryClick(event, player, session, config);
       }
 
-      this.main.getServer().getScheduler().runTask(this.main, () -> this.refreshSummaryItems(player, session, config));
+      ZaminShopPlugin.scheduler().runAtEntityLater(player, ignored -> this.refreshSummaryItems(player, session, config), 1L);
    }
 
    public void handleDrag(InventoryDragEvent event) {
@@ -137,15 +156,48 @@ public class SellGuiManager {
          return;
       }
 
-      SellGuiConfig config = SellGuiConfig.load(this.main);
+      SellGuiConfig config = this.getRuntimeConfig();
+      if (config == null) {
+         event.setCancelled(true);
+         return;
+      }
       int topSize = topInventory == null ? 0 : topInventory.getSize();
-      for(int rawSlot : event.getRawSlots()) {
-         if (rawSlot < topSize) {
+      Set<Integer> targetSlots = new LinkedHashSet<Integer>();
+      for (int rawSlot : event.getRawSlots()) {
+         if (rawSlot >= topSize) {
+            continue;
+         }
+         if (!config.isAllowDragIntoSellSlots() || !session.isSellSlot(rawSlot) || config.getCustomItem(rawSlot) != null) {
             event.setCancelled(true);
             this.rejectInvalidItem(player, config);
             return;
          }
+         targetSlots.add(rawSlot);
       }
+
+      if (targetSlots.isEmpty()) {
+         return;
+      }
+
+      ItemStack oldCursor = event.getOldCursor();
+      if (!this.isSellable(player, oldCursor)) {
+         event.setCancelled(true);
+         this.rejectInvalidItem(player, config);
+         return;
+      }
+
+      event.setCancelled(true);
+      for (Map.Entry<Integer, ItemStack> entry : event.getNewItems().entrySet()) {
+         int rawSlot = entry.getKey();
+         if (rawSlot < 0 || rawSlot >= topSize || !session.isSellSlot(rawSlot) || config.getCustomItem(rawSlot) != null) {
+            continue;
+         }
+         session.getInventory().setItem(rawSlot, entry.getValue() == null ? null : entry.getValue().clone());
+      }
+
+      player.setItemOnCursor(event.getCursor());
+      player.updateInventory();
+      ZaminShopPlugin.scheduler().runAtEntityLater(player, ignored -> this.refreshSummaryItems(player, session, config), 1L);
    }
 
    public void handleClose(InventoryCloseEvent event) {
@@ -160,7 +212,11 @@ public class SellGuiManager {
       }
 
       this.sessions.remove(player.getUniqueId());
-      SellGuiConfig config = SellGuiConfig.load(this.main);
+      SellGuiConfig config = this.getRuntimeConfig();
+      if (config == null) {
+         this.returnAllSellSlotItems(player, session);
+         return;
+      }
       if (config.isSellOnClose()) {
          this.processClose(player, session, config);
       } else {
@@ -171,7 +227,12 @@ public class SellGuiManager {
    public void handleQuit(Player player) {
       SellGuiSession session = this.sessions.remove(player.getUniqueId());
       if (session != null && session.beginProcessing()) {
-         this.processClose(player, session, SellGuiConfig.load(this.main));
+         SellGuiConfig config = this.getRuntimeConfig();
+         if (config == null) {
+            this.returnAllSellSlotItems(player, session);
+         } else {
+            this.processClose(player, session, config);
+         }
       }
 
       if (this.main.getGuiOwnedItemService() != null) {
@@ -180,7 +241,17 @@ public class SellGuiManager {
    }
 
    public void clearSessions() {
+      for (SellGuiSession session : this.sessions.values()) {
+         Player player = Bukkit.getPlayer(session.getPlayerId());
+         if (player != null && player.isOnline() && session.beginProcessing()) {
+            this.returnAllSellSlotItems(player, session);
+         }
+      }
       this.sessions.clear();
+   }
+
+   private SellGuiConfig getRuntimeConfig() {
+      return this.main.getSellGuiRuntimeConfig();
    }
 
    private void handleTopClick(InventoryClickEvent event, Player player, SellGuiSession session, SellGuiConfig config, int rawSlot) {
@@ -194,7 +265,8 @@ public class SellGuiManager {
          return;
       }
 
-      if (this.hasCursorItem(event)) {
+      if (this.tryPlaceCursorItem(event, player, session, config, rawSlot)) {
+         player.updateInventory();
          return;
       }
 
@@ -237,12 +309,12 @@ public class SellGuiManager {
          return;
       }
 
-      if (SellGuiClickRules.isShiftTransferDisabled(config, event)) {
+      if (!config.isAllowShiftClick() && event.isShiftClick()) {
          return;
       }
 
       ItemStack moving = current.clone();
-      int leftover = SellGuiItemMover.addToSellSlots(session.getInventory(), session, moving);
+      int leftover = this.addToSellSlots(session.getInventory(), session, moving);
       if (leftover == current.getAmount()) {
          return;
       }
@@ -256,6 +328,45 @@ public class SellGuiManager {
       }
 
       player.updateInventory();
+   }
+
+   private boolean tryPlaceCursorItem(InventoryClickEvent event, Player player, SellGuiSession session, SellGuiConfig config, int rawSlot) {
+      ItemStack cursor = event.getCursor();
+      if (cursor == null || cursor.getType() == Material.AIR) {
+         return false;
+      }
+
+      if (!this.isSellable(player, cursor)) {
+         this.rejectInvalidItem(player, config);
+         return true;
+      }
+
+      ItemStack existing = session.getInventory().getItem(rawSlot);
+      if (existing != null && existing.getType() != Material.AIR && !existing.isSimilar(cursor)) {
+         this.rejectInvalidItem(player, config);
+         return true;
+      }
+
+      int maxStack = Math.min(cursor.getMaxStackSize(), 64);
+      int currentAmount = existing == null || existing.getType() == Material.AIR ? 0 : existing.getAmount();
+      int movable = Math.min(cursor.getAmount(), Math.max(0, maxStack - currentAmount));
+      if (movable <= 0) {
+         return true;
+      }
+
+      ItemStack placed = existing == null || existing.getType() == Material.AIR ? cursor.clone() : existing.clone();
+      placed.setAmount(currentAmount + movable);
+      session.getInventory().setItem(rawSlot, placed);
+
+      int remaining = cursor.getAmount() - movable;
+      if (remaining <= 0) {
+         event.setCursor(null);
+      } else {
+         ItemStack cursorRemainder = cursor.clone();
+         cursorRemainder.setAmount(remaining);
+         event.setCursor(cursorRemainder);
+      }
+      return true;
    }
 
    private boolean hasCursorItem(InventoryClickEvent event) {
@@ -274,6 +385,51 @@ public class SellGuiManager {
       }
 
       player.updateInventory();
+   }
+
+   private boolean isBlockedClick(InventoryClickEvent event, int topSize, SellGuiConfig config) {
+      ClickType click = event.getClick();
+      if (click == ClickType.DOUBLE_CLICK
+            || click == ClickType.NUMBER_KEY
+            || click == ClickType.CREATIVE
+            || click == ClickType.MIDDLE
+            || click == ClickType.DROP
+            || click == ClickType.CONTROL_DROP
+            || click == ClickType.UNKNOWN
+            || "SWAP_OFFHAND".equalsIgnoreCase(click.name())) {
+         return true;
+      }
+
+      InventoryAction action = event.getAction();
+      if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY) {
+         return !(config.isAllowShiftClick() && event.getRawSlot() >= topSize && event.isShiftClick());
+      }
+      return action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD || action == InventoryAction.UNKNOWN;
+   }
+
+   private int addToSellSlots(Inventory inventory, SellGuiSession session, ItemStack item) {
+      int remaining = item.getAmount();
+      for(int slot : session.getSellSlots()) {
+         if (remaining <= 0) {
+            break;
+         }
+
+         ItemStack existing = inventory.getItem(slot);
+         int maxStack = Math.min(item.getMaxStackSize(), 64);
+         if (existing == null || existing.getType() == Material.AIR) {
+            int moved = Math.min(remaining, maxStack);
+            ItemStack placed = item.clone();
+            placed.setAmount(moved);
+            inventory.setItem(slot, placed);
+            remaining -= moved;
+         } else if (existing.isSimilar(item) && existing.getAmount() < maxStack) {
+            int moved = Math.min(remaining, maxStack - existing.getAmount());
+            existing.setAmount(existing.getAmount() + moved);
+            remaining -= moved;
+         }
+      }
+
+      return remaining;
    }
 
    private void processClose(Player player, SellGuiSession session, SellGuiConfig config) {
@@ -309,22 +465,17 @@ public class SellGuiManager {
       placeholders.put("%shop%", "global");
 
       if (soldAmount > 0) {
-         player.sendMessage(this.formatMessage(player, config, "sold", "&aSold &f%amount%x &aitems for &6%money%&a.", placeholders));
+         player.sendMessage(this.formatMessage(player, config, "sold", Lang.MSG_SELLGUI_SOLD.toMsg(), placeholders));
          this.sendSoldLineSummary(player, config, soldLines);
          this.playSound(player, config, "sold");
       }
 
       if (failedAmount > 0) {
-         this.sendMessageLines(player, config, "inventoryFullReturned", java.util.Collections.singletonList("&eSome items were returned because they could not be sold."), placeholders);
+         this.sendMessageLines(player, config, "inventoryFullReturned", this.main.getLanguageManager().getStringList("MSG.SELLGUI.RETURNED"), placeholders);
       }
    }
 
    private SellAttemptResult sellStack(Player player, ItemStack stack, SellGuiConfig config) {
-      if (!this.isSellable(player, stack)) {
-         this.returnItem(player, stack);
-         return new SellAttemptResult(0, 0.0D, stack.getAmount(), null);
-      }
-
       ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(player, stack, true);
       if (shopItem == null || shopItem.getSellPrice(player) <= 0.0D) {
          this.returnItem(player, stack);
@@ -400,8 +551,17 @@ public class SellGuiManager {
          return null;
       }
 
+      InventoryHolder holder = inventory.getHolder();
+      if (!(holder instanceof SellGuiHolder)) {
+         return null;
+      }
+
+      SellGuiHolder sellGuiHolder = (SellGuiHolder)holder;
       SellGuiSession session = this.sessions.get(player.getUniqueId());
-      if (session == null || !session.matches(new SellGuiSession.PlayerInventoryAccess(player.getUniqueId(), inventory))) {
+      if (session == null
+         || !player.getUniqueId().equals(sellGuiHolder.getPlayerId())
+         || !player.getUniqueId().equals(session.getPlayerId())
+         || !sellGuiHolder.getSessionId().equals(session.getSessionId())) {
          return null;
       }
 
@@ -466,7 +626,7 @@ public class SellGuiManager {
    }
 
    private void rejectInvalidItem(Player player, SellGuiConfig config) {
-      player.sendMessage(this.formatMessage(player, config, "invalidItem", "&cYou cannot sell this item here.", null));
+      this.main.getNotificationService().send(player, NotificationKey.SELL_GUI_INVALID_ITEM, this.formatMessage(player, config, "invalidItem", Lang.MSG_SELLGUI_INVALID_ITEM.toMsg(), null));
       this.playSound(player, config, "invalidItem");
    }
 
@@ -480,7 +640,7 @@ public class SellGuiManager {
 
          switch (parsed.getType()) {
             case CLOSE:
-               this.main.getServer().getScheduler().runTask(this.main, player::closeInventory);
+               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> player.closeInventory());
                break;
             case OPEN:
                this.openTarget(player, session, parsed.getArgument());
@@ -492,13 +652,13 @@ public class SellGuiManager {
                Bukkit.broadcastMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, parsed.getArgument())));
                break;
             case CONSOLE:
-               this.main.getServer().getScheduler().runTask(this.main, () -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), stripLeadingSlash(PlaceholderUtils.apply(player, parsed.getArgument()))));
+               ZaminShopPlugin.scheduler().runNextTick(ignored -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), stripLeadingSlash(PlaceholderUtils.apply(player, parsed.getArgument()))));
                break;
             case PLAYER:
-               this.main.getServer().getScheduler().runTask(this.main, () -> Bukkit.dispatchCommand(player, stripLeadingSlash(PlaceholderUtils.apply(player, parsed.getArgument()))));
+               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> Bukkit.dispatchCommand(player, stripLeadingSlash(PlaceholderUtils.apply(player, parsed.getArgument()))));
                break;
             case CHAT:
-               this.main.getServer().getScheduler().runTask(this.main, () -> player.chat(PlaceholderUtils.apply(player, parsed.getArgument())));
+               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> player.chat(PlaceholderUtils.apply(player, parsed.getArgument())));
                break;
             case SOUND:
             case RAWSOUND:
@@ -515,7 +675,7 @@ public class SellGuiManager {
          return;
       }
 
-      this.main.getServer().getScheduler().runTask(this.main, () -> {
+      ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> {
          String normalized = target.trim();
          if ("favorites".equalsIgnoreCase(normalized) || "favorite".equalsIgnoreCase(normalized) || "fav".equalsIgnoreCase(normalized)) {
             this.main.getShopManager().openFavorites(player);
@@ -583,7 +743,7 @@ public class SellGuiManager {
          return;
       }
 
-      List<String> template = java.util.Collections.singletonList("&8• &f%amount%x &7%item% &8→ &a%money%");
+      List<String> template = this.main.getLanguageManager().getStringList("MSG.SELLGUI.SOLD.LINES");
       for(SoldLineSummary summary : soldLines.values()) {
          Map<String, String> placeholders = new HashMap<>();
          placeholders.put("%amount%", String.valueOf(summary.amount));
@@ -606,7 +766,20 @@ public class SellGuiManager {
    }
 
    private void playSound(Player player, String soundName, float volume, float pitch) {
-      this.configuredSoundSupport.play(player, soundName, volume, pitch);
+      if (soundName == null || soundName.trim().isEmpty()) {
+         return;
+      }
+
+      ResolvedSound resolvedSound = (new SoundResolver((new ServerCapabilityDetector()).detect())).resolve(new CanonicalSoundSpec(soundName));
+      if (resolvedSound == null) {
+         return;
+      }
+
+      if (resolvedSound.isModern()) {
+         player.playSound(player.getLocation(), resolvedSound.getModernSoundKey(), volume, pitch);
+      } else {
+         player.playSound(player.getLocation(), resolvedSound.getLegacySound(), volume, pitch);
+      }
    }
 
    private static final class SellAttemptResult {

@@ -4,6 +4,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.webhook.ShopWebhookEvent;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.exception.shop.ShopsNotLoadedException;
 import com.zamin.zaminshop.feature.shop.Shop;
@@ -13,7 +14,6 @@ import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.tcoded.folialib.impl.PlatformScheduler;
 import com.zamin.zaminshop.service.player.PlayerData;
-import com.zamin.zaminshop.util.InventoryClickSafety;
 import com.zamin.zaminshop.util.InventoryViewAccess;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -22,6 +22,10 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType.SlotType;
 import org.bukkit.inventory.ItemStack;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.LinkedHashMap;
 
 final class InventoryClickHandler {
    private final ZaminShopPlugin plugin;
@@ -29,6 +33,7 @@ final class InventoryClickHandler {
    private final MenuClickDispatcher menuClickDispatcher;
    private final ShopItemClickHandler buyClickHandler;
    private final ShopItemClickHandler sellClickHandler;
+   private final Map<UUID, Long> lastSuspiciousLog = new ConcurrentHashMap<UUID, Long>();
 
    InventoryClickHandler(ZaminShopPlugin plugin, PlatformScheduler scheduler, MenuClickDispatcher menuClickDispatcher, ShopItemClickHandler buyClickHandler, ShopItemClickHandler sellClickHandler) {
       this.plugin = plugin;
@@ -39,6 +44,10 @@ final class InventoryClickHandler {
    }
 
    void handle(InventoryClickEvent event) {
+      if (this.plugin.getMenuInputService() != null && this.plugin.getMenuInputService().handleInventoryClick(event)) {
+         return;
+      }
+
       Player player = (Player)event.getWhoClicked();
       int rawSlot = event.getRawSlot();
       ClickType clickType = event.getClick();
@@ -68,7 +77,6 @@ final class InventoryClickHandler {
          this.plugin.getSellGuiManager().handleClick(event);
          return;
       }
-
       if (event.getInventory().getHolder() instanceof BInventoryHolder) {
          event.setCancelled(true);
       }
@@ -85,6 +93,9 @@ final class InventoryClickHandler {
       }
 
       if (!playerData.hasOpenMenu()) {
+         if (topInventory.getHolder() instanceof BInventoryHolder) {
+            this.suspicious(player, "holder-backed inventory has no active menu session");
+         }
          return;
       }
 
@@ -100,7 +111,8 @@ final class InventoryClickHandler {
          return;
       }
 
-      if (rawSlot >= topInventorySize && this.handleMenuInventoryShortcut(event, player, clickType, playerData, session)) {
+      if (rawSlot >= topInventorySize) {
+         this.handleMenuInventoryShortcut(event, player, clickType, playerData, session);
          return;
       }
 
@@ -144,43 +156,107 @@ final class InventoryClickHandler {
       if (session == null || session.isClosed()) {
          return false;
       }
-      if (!session.isSnapshotValid(this.plugin.getConfigSnapshotVersion())) {
+      if (!session.isMenuRuntimeValid(this.plugin.getMenuRuntimeGeneration())) {
+         this.suspicious(player, "stale menu generation " + session.getSessionId());
+         this.publishCancelledClick(player, event, session, "stale-menu-generation");
          this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
          return false;
       }
-      if (!session.matchesTopInventory(topInventory)) {
+      if (!session.isSnapshotValid(this.plugin.getConfigSnapshotVersion())) {
+         this.suspicious(player, "stale menu snapshot " + session.getSessionId());
+         this.publishCancelledClick(player, event, session, "stale-menu-snapshot");
          this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
          return false;
+      }
+      if (Settings.guiSecurityStrictInventoryReferenceValidation && !session.matchesTopInventory(topInventory)) {
+         this.suspicious(player, "top inventory did not match session " + session.getSessionId());
+         this.publishCancelledClick(player, event, session, "inventory-reference-mismatch");
+         this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
+         return false;
+      }
+      if (Settings.guiSecurityStrictHolderValidation) {
+         if (!(topInventory.getHolder() instanceof BInventoryHolder)
+            || !((BInventoryHolder)topInventory.getHolder()).matchesSession(player.getUniqueId(), session.getSessionId())) {
+            this.suspicious(player, "inventory holder did not match session " + session.getSessionId());
+            this.publishCancelledClick(player, event, session, "inventory-holder-mismatch");
+            this.expireSession(player, playerData, session, "Shop view expired. Reopen the menu.");
+            return false;
+         }
       }
       if (isUnsafeClick(event)) {
+         this.suspicious(player, "blocked unsafe click " + event.getClick() + "/" + event.getAction());
+         this.publishCancelledClick(player, event, session, "unsafe-click");
          return false;
       }
-      return rawSlot >= topInventorySize || session.hasAction(rawSlot);
+      boolean validSlot = rawSlot >= topInventorySize || session.hasAction(rawSlot);
+      if (!validSlot) {
+         this.suspicious(player, "top slot " + rawSlot + " has no registered action");
+         this.publishCancelledClick(player, event, session, "untracked-top-slot");
+      }
+      return validSlot;
    }
 
    static boolean isUnsafeClick(InventoryClickEvent event) {
       ClickType clickType = event.getClick();
-      if (InventoryClickSafety.isBlockedClickType(clickType)) {
+      if (clickType == ClickType.DOUBLE_CLICK
+            || clickType == ClickType.NUMBER_KEY
+            || clickType == ClickType.CREATIVE
+            || clickType == ClickType.DROP
+            || clickType == ClickType.CONTROL_DROP
+            || clickType == ClickType.UNKNOWN
+            || "SWAP_OFFHAND".equalsIgnoreCase(clickType.name())) {
          return true;
       }
 
       InventoryAction action = event.getAction();
-      if (InventoryClickSafety.isShiftMoveFromTopInventory(event)) {
+      org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(event);
+      int topSize = topInventory == null ? 0 : topInventory.getSize();
+      if (action == InventoryAction.MOVE_TO_OTHER_INVENTORY && (clickType == ClickType.SHIFT_LEFT || clickType == ClickType.SHIFT_RIGHT) && event.getRawSlot() >= 0 && event.getRawSlot() < topSize) {
          return false;
       }
 
-      return InventoryClickSafety.isBlockedInventoryAction(action) || action == InventoryAction.MOVE_TO_OTHER_INVENTORY;
+      return action == InventoryAction.COLLECT_TO_CURSOR || action == InventoryAction.HOTBAR_SWAP || action == InventoryAction.HOTBAR_MOVE_AND_READD || action == InventoryAction.MOVE_TO_OTHER_INVENTORY || action == InventoryAction.UNKNOWN;
    }
 
    private void expireSession(Player player, PlayerData playerData, MenuSession session, String message) {
       session.markClosed();
       playerData.resetOpenMenu();
+      if (!Settings.guiSecurityCloseOnInvalidSession) {
+         return;
+      }
       this.scheduler.runAtEntityLater(player, ignored -> {
          player.closeInventory();
          if (message != null && !message.isEmpty()) {
             player.sendMessage(String.valueOf(Lang.PREFIX) + message);
          }
       }, 1L);
+   }
+
+   private void suspicious(Player player, String reason) {
+      if (!Settings.debug) {
+         return;
+      }
+
+      long now = System.currentTimeMillis();
+      Long previous = this.lastSuspiciousLog.put(player.getUniqueId(), now);
+      if (previous != null && now - previous < 5000L) {
+         return;
+      }
+      this.plugin.debug("GUI security | " + player.getName() + " | " + reason);
+   }
+
+   private void publishCancelledClick(Player player, InventoryClickEvent event, MenuSession session, String reason) {
+      if (this.plugin.getShopWebhookService() == null) {
+         return;
+      }
+
+      Map<String, String> values = new LinkedHashMap<String, String>();
+      values.put("player", player == null ? "unknown" : player.getName());
+      values.put("click", event == null || event.getClick() == null ? "unknown" : event.getClick().name());
+      values.put("action", event == null || event.getAction() == null ? "unknown" : event.getAction().name());
+      values.put("menu", session == null || session.getMenuId() == null ? "unknown" : session.getMenuId());
+      values.put("reason", reason == null ? "unknown" : reason);
+      this.plugin.getShopWebhookService().publish(new ShopWebhookEvent("shop", "cancelled-click", values));
    }
 
    private boolean isInventoryShortcutEnabledFor(MenuSession session) {
@@ -260,3 +336,4 @@ final class InventoryClickHandler {
       void click(Player player, PlayerData playerData, ShopItem shopItem, ItemStack itemStack);
    }
 }
+

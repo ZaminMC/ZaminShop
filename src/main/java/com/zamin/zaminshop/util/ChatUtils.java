@@ -3,11 +3,8 @@ package com.zamin.zaminshop.util;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.text.NumberFormat;
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.zamin.zaminshop.config.Lang;
@@ -19,7 +16,6 @@ import org.bukkit.enchantments.Enchantment;
 
 public final class ChatUtils {
    private static final Pattern HEX_COLOR_CODE_PATTERN = Pattern.compile("#[a-fA-F0-9]{6}");
-   private static final Map<Integer, String> SHORT_SCALE_SUFFIXES = createShortScaleSuffixes();
 
    private ChatUtils() {
    }
@@ -57,11 +53,39 @@ public final class ChatUtils {
    }
 
    public static String formatCurrencyString(EconomyProvider economyProvider, double amount) {
+      if (economyProvider == null) {
+         return formatDoubleString(amount);
+      }
       return economyProvider.getCurrencyPrefix() + formatDoubleString(amount) + economyProvider.getCurrencySuffix();
    }
 
    public static String generateSuffix(int exponent) {
-      return SHORT_SCALE_SUFFIXES.get(exponent);
+      switch (exponent) {
+         case 3:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_THOUSAND.toString();
+         case 6:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_MILLION.toString();
+         case 9:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_BILLION.toString();
+         case 12:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_TRILLION.toString();
+         case 15:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_QUADRILLION.toString();
+         case 18:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_QUINTILLION.toString();
+         case 21:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_SEXTILLION.toString();
+         case 24:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_SEPTILLION.toString();
+         case 27:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_OCTILLION.toString();
+         case 30:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_NONILLION.toString();
+         case 33:
+            return Lang.MSG_NUMBERFORMAT_SHORTSCALE_DECILLION.toString();
+         default:
+            return "";
+      }
    }
 
    public static String formatDoubleString(double amount) {
@@ -133,22 +157,5 @@ public final class ChatUtils {
 
       return String.join(", ", values.subList(0, values.size() - 1)) + " and " + values.get(values.size() - 1);
    }
-
-   private static Map<Integer, String> createShortScaleSuffixes() {
-      Map<Integer, String> suffixes = new LinkedHashMap<Integer, String>();
-      suffixes.put(3, Lang.MSG_NUMBERFORMAT_SHORTSCALE_THOUSAND.toString());
-      suffixes.put(6, Lang.MSG_NUMBERFORMAT_SHORTSCALE_MILLION.toString());
-      suffixes.put(9, Lang.MSG_NUMBERFORMAT_SHORTSCALE_BILLION.toString());
-      suffixes.put(12, Lang.MSG_NUMBERFORMAT_SHORTSCALE_TRILLION.toString());
-      suffixes.put(15, Lang.MSG_NUMBERFORMAT_SHORTSCALE_QUADRILLION.toString());
-      suffixes.put(18, Lang.MSG_NUMBERFORMAT_SHORTSCALE_QUINTILLION.toString());
-      suffixes.put(21, Lang.MSG_NUMBERFORMAT_SHORTSCALE_SEXTILLION.toString());
-      suffixes.put(24, Lang.MSG_NUMBERFORMAT_SHORTSCALE_SEPTILLION.toString());
-      suffixes.put(27, Lang.MSG_NUMBERFORMAT_SHORTSCALE_OCTILLION.toString());
-      suffixes.put(30, Lang.MSG_NUMBERFORMAT_SHORTSCALE_NONILLION.toString());
-      suffixes.put(33, Lang.MSG_NUMBERFORMAT_SHORTSCALE_DECILLION.toString());
-      return Collections.unmodifiableMap(suffixes);
-   }
 }
-
 

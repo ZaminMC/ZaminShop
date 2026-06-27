@@ -10,6 +10,9 @@ public class CraftEngineItemProvider extends ItemProvider {
 
    public CraftEngineItemProvider() {
       super("CraftEngine");
+      if (!HookReflection.isClassAvailable(ITEMS_CLASS) || !HookReflection.isClassAvailable(KEY_CLASS)) {
+         throw new IllegalStateException("CraftEngine API is not available");
+      }
    }
 
    public boolean isValidItem(ItemStack itemStack) {

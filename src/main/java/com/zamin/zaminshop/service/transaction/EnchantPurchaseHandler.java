@@ -1,0 +1,112 @@
+package com.zamin.zaminshop.service.transaction;
+
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.event.ShopPreTransactionEvent;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
+import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.hook.economy.EconomyTransactionResult;
+import com.zamin.zaminshop.service.currency.CurrencyService;
+import com.zamin.zaminshop.service.notification.NotificationKey;
+import com.zamin.zaminshop.service.recent.RecentTransactionAction;
+import com.zamin.zaminshop.util.ChatUtils;
+import com.zamin.zaminshop.util.ItemUtils;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+final class EnchantPurchaseHandler {
+   private final ShopTransactionService transactionService;
+
+   EnchantPurchaseHandler(ShopTransactionService transactionService) {
+      this.transactionService = transactionService;
+   }
+
+   ShopTransactionResult handle(Player player, ShopItem shopItem) {
+      return this.transactionService.executeLocked(player, com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY, shopItem, 1, (context) -> this.executeDirect(context, player, shopItem));
+   }
+
+   ShopTransactionResult executeDirect(TransactionContext context, Player player, ShopItem shopItem) {
+      Shop shop = shopItem.getShop();
+      ItemStack heldItem = player.getItemInHand();
+      int amount = 1;
+      context.advanceTo(TransactionState.CALCULATING);
+      CurrencyService.CurrencyValue priceValue = this.transactionService.getPricingService().normalizePrice(this.transactionService.resolvePrice(context, player, 1), context, com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY);
+      if (!priceValue.isValid()) {
+         context.setAmount(amount);
+         context.setPrice(0.0D);
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_PRICE_INVALID, "invalid enchantment price");
+      }
+
+      double price = priceValue.getValue();
+      context.setAmount(amount);
+      context.setPrice(price);
+      ShopPreTransactionEvent event = this.transactionService.callPreTransactionEvent(com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY, player, shopItem, amount, price);
+      if (event.isCancelled()) {
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled enchantment buy");
+      }
+
+      priceValue = this.transactionService.getPricingService().normalizePrice(event.getPrice(), context, com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY);
+      if (!priceValue.isValid()) {
+         context.setPrice(0.0D);
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_PRICE_INVALID, "invalid enchantment price after pre-transaction adjustments");
+      }
+
+      price = priceValue.getValue();
+      context.setPrice(price);
+
+      try {
+         if (heldItem == null || heldItem.getType() == Material.AIR || !Settings.disableUnsafeEnchantmentCheck && !ItemUtils.canApplyEnchantment(heldItem, shopItem.getEnchantment(), Settings.allowEnchantmentLevelIncrease)) {
+            this.transactionService.notice(player, NotificationKey.ENCHANTMENT_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_CANNOTAPPLY.toString().replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
+            return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_INAPPLICABLE, "enchantment cannot be applied to held item");
+         }
+      } catch (NullPointerException exception) {
+         this.transactionService.notice(player, NotificationKey.ENCHANTMENT_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_CANNOTAPPLY.toString().replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_INAPPLICABLE, "enchantment applicability check failed");
+      }
+
+      if (heldItem.getEnchantmentLevel(shopItem.getEnchantment()) >= shopItem.getEnchantmentLevel()) {
+         this.transactionService.notice(player, NotificationKey.ENCHANTMENT_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_ALREADYAPPLIED.toString().replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_ALREADY_APPLIED, "enchantment already applied at same or higher level");
+      }
+      if (Settings.maxEnchantments >= 0 && heldItem.getEnchantments().size() >= Settings.maxEnchantments) {
+         this.transactionService.notice(player, NotificationKey.ENCHANTMENT_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_MAX.toString().replace("%amount%", String.valueOf(Settings.maxEnchantments)));
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_MAX_AMOUNT, "max enchantment count reached");
+      }
+      if (Settings.limitEnchantmentLevelDiff && shopItem.getEnchantmentLevel() - heldItem.getEnchantmentLevel(shopItem.getEnchantment()) > 1) {
+         this.transactionService.notice(player, NotificationKey.ENCHANTMENT_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_LEVELDIFF.toString().replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())).replace("%level%", String.valueOf(shopItem.getEnchantmentLevel() - 1)));
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_LEVEL_DIFF, "enchantment level difference exceeds allowed limit");
+      }
+      if (shopItem.getEnchantmentStackSizeLimit() > 0 && heldItem.getAmount() > shopItem.getEnchantmentStackSizeLimit()) {
+         this.transactionService.notice(player, NotificationKey.ENCHANTMENT_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_ENCHANT_TOOMANY.toString().replace("%amount%", String.valueOf(shopItem.getEnchantmentStackSizeLimit())));
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ENCHANTMENT_TOO_MANY_ITEMS, "held stack exceeds enchantment stack size limit");
+      }
+      if (!this.transactionService.hasEnoughBalance(context, player, price)) {
+         String message = shopItem.getMessageCannotAfford() != null ? ChatUtils.fixColors(shopItem.getMessageCannotAfford()) : Lang.MSG_ENCHANT_CANNOTAFFORD.toMsg();
+         this.transactionService.notice(player, NotificationKey.INSUFFICIENT_FUNDS, message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", this.transactionService.formatPrice(context, price)).replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_NO_MONEY, "insufficient balance for enchantment buy");
+      }
+
+      if (!Settings.returnToShop) {
+         player.closeInventory();
+      }
+
+      context.advanceTo(TransactionState.READY_TO_COMMIT);
+      context.advanceTo(TransactionState.COMMITTING);
+      EconomyTransactionResult withdrawResult = this.transactionService.safeWithdraw(context.getEconomyProvider(), player, price);
+      if (!withdrawResult.isSuccess()) {
+         this.transactionService.logEconomyFailure(context, withdrawResult, "withdraw failed before enchantment purchase");
+         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_ERROR.toString());
+         return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "withdraw failed before enchantment purchase");
+      }
+
+      heldItem.addUnsafeEnchantment(shopItem.getEnchantment(), shopItem.getEnchantmentLevel());
+      String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_ENCHANT_BOUGHTFREE.toMsg() : Lang.MSG_ENCHANT_BOUGHT.toMsg());
+      player.sendMessage(message.replace("%prefix%", Lang.PREFIX.toString()).replace("%price%", this.transactionService.formatPrice(context, price)).replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
+      this.transactionService.getPlugin().logTransaction(this.transactionService.transactionLogMessage("BUY_ENCHANTMENT", "%player%", player.getName(), "%price%", this.transactionService.formatPrice(context, price), "%shop%", shop.getId(), "%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
+      this.transactionService.runCommandsOnSuccess(player, shopItem.getCommandsOnBuyConsole(), shopItem.getCommandsOnBuy(), amount);
+      this.transactionService.getPlugin().getRecentTransactionService().record(player, shopItem, RecentTransactionAction.BUY, amount, price);
+      return this.transactionService.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.SUCCESS);
+   }
+}

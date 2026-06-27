@@ -56,7 +56,7 @@ public class ConfiguredShopMenuRenderer {
       int page = session == null ? 1 : Math.max(1, session.getCurrentPage());
       int size = this.definition == null ? (this.shop == null ? 54 : this.shop.getSize()) : this.definition.getSize();
       Map<String, String> placeholders = this.placeholderContextBuilder.createShop(player, this.shop, page);
-      String rawTitle = this.definition == null ? this.shop.getName(page) : firstNonBlank(this.definition.getTitle(), this.shop.getName(page));
+      String rawTitle = this.definition == null ? this.shop.getName() : firstNonBlank(this.definition.getTitle(), this.shop.getName());
       String title = (new InventoryTitleResolver((new ServerCapabilityDetector()).detect())).resolve(PlaceholderUtils.apply(player, rawTitle, placeholders));
       Inventory inventory = (new ConfiguredMenuInventoryHolder(size, ChatUtils.fixColors(title))).getInventory();
       session.resetActions();

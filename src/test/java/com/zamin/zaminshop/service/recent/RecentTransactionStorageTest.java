@@ -72,6 +72,63 @@ class RecentTransactionStorageTest {
       dataManager.shutdown();
    }
 
+   @Test
+   void mergeDuplicatesKeepsOnlyNewestMatchingEntry() throws Exception {
+      TestDataManager dataManager = null;
+      ZaminShopPlugin plugin = this.mockPlugin(dataManager);
+      dataManager = new TestDataManager(plugin);
+      when(plugin.getDataManager()).thenReturn(dataManager);
+      dataManager.open();
+      dataManager.setup();
+
+      RecentTransactionStorage storage = new RecentTransactionStorage(plugin);
+      UUID playerId = UUID.randomUUID();
+      storage.add(playerId, new RecentTransactionEntry("blocks", "diamond_block", RecentTransactionAction.BUY, 1, 50.0D, 100L), 20, true);
+      storage.add(playerId, new RecentTransactionEntry("blocks", "diamond_block", RecentTransactionAction.BUY, 9, 450.0D, 200L), 20, true);
+      storage.add(playerId, new RecentTransactionEntry("blocks", "diamond_block", RecentTransactionAction.SELL, 1, 25.0D, 300L), 20, true);
+      this.awaitRecentCount(dataManager, playerId, 2);
+
+      List<RecentTransactionEntry> entries = storage.get(playerId);
+      assertEquals(2, entries.size());
+      assertEquals(RecentTransactionAction.SELL, entries.get(0).getAction());
+      assertEquals(RecentTransactionAction.BUY, entries.get(1).getAction());
+      assertEquals(9, entries.get(1).getAmount());
+      storage.shutdown();
+      dataManager.shutdown();
+   }
+
+   @Test
+   void shutdownFlushesLatestStateFromLargeBurst() throws Exception {
+      TestDataManager dataManager = null;
+      ZaminShopPlugin plugin = this.mockPlugin(dataManager);
+      dataManager = new TestDataManager(plugin);
+      when(plugin.getDataManager()).thenReturn(dataManager);
+      dataManager.open();
+      dataManager.setup();
+
+      RecentTransactionStorage storage = new RecentTransactionStorage(plugin);
+      UUID playerId = UUID.randomUUID();
+      for (int index = 0; index < 1000; index++) {
+         storage.add(
+            playerId,
+            new RecentTransactionEntry("blocks", "item-" + index, RecentTransactionAction.BUY, 1, index, index),
+            20
+         );
+      }
+
+      storage.shutdown();
+      assertEquals(20, dataManager.countRecentEntries(playerId));
+
+      RecentTransactionStorage reloaded = new RecentTransactionStorage(plugin);
+      reloaded.initialize();
+      List<RecentTransactionEntry> entries = reloaded.get(playerId);
+      assertEquals(20, entries.size());
+      assertEquals("item-999", entries.get(0).getItemId());
+      assertEquals("item-980", entries.get(19).getItemId());
+      reloaded.shutdown();
+      dataManager.shutdown();
+   }
+
    private ZaminShopPlugin mockPlugin(DataManager dataManager) {
       Settings.databaseTableNamePlayers = "players";
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);

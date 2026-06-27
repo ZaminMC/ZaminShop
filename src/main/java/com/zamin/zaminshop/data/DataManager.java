@@ -8,9 +8,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
+import java.util.regex.Pattern;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.modifier.command.CommandPriceModifiers;
@@ -20,19 +24,32 @@ import com.zamin.zaminshop.util.BackgroundExecutors;
 import org.bukkit.entity.Player;
 
 public abstract class DataManager {
+   private static final Pattern SQL_IDENTIFIER = Pattern.compile("[A-Za-z0-9_]+");
    protected ZaminShopPlugin main;
    protected String playersTableName;
    protected String favoritesTableName = "favorite_entries";
    protected String recentTransactionsTableName = "recent_transactions";
+   protected String commerceBalancesTableName = "commerce_balances";
+   protected String commerceLedgerTableName = "commerce_ledger";
+   protected String commerceSchemaTableName = "commerce_schema_version";
+   protected String commerceTransactionsTableName = "commerce_transactions";
+   protected String commerceWebhookOutboxTableName = "commerce_webhook_outbox";
    protected String fileBackendName = "database";
    protected Connection connection = null;
-   protected ExecutorService executorService;
+   protected ScheduledExecutorService executorService;
    private long lastValidation;
 
    public DataManager(ZaminShopPlugin plugin) {
       this.main = plugin;
-      this.playersTableName = Settings.databaseTableNamePlayers;
-      this.executorService = BackgroundExecutors.newSingleThreadExecutor("ZaminShop-Database");
+      this.playersTableName = requireSafeSqlIdentifier(Settings.databaseTableNamePlayers, "database.tableNames.players");
+      this.favoritesTableName = requireSafeSqlIdentifier(this.favoritesTableName, "favorites table");
+      this.recentTransactionsTableName = requireSafeSqlIdentifier(this.recentTransactionsTableName, "recent transactions table");
+      this.commerceBalancesTableName = requireSafeSqlIdentifier(this.commerceBalancesTableName, "commerce balances table");
+      this.commerceLedgerTableName = requireSafeSqlIdentifier(this.commerceLedgerTableName, "commerce ledger table");
+      this.commerceSchemaTableName = requireSafeSqlIdentifier(this.commerceSchemaTableName, "commerce schema table");
+      this.commerceTransactionsTableName = requireSafeSqlIdentifier(this.commerceTransactionsTableName, "commerce transactions table");
+      this.commerceWebhookOutboxTableName = requireSafeSqlIdentifier(this.commerceWebhookOutboxTableName, "commerce webhook outbox table");
+      this.executorService = BackgroundExecutors.newSingleThreadScheduler("ZaminShop-Database");
       this.lastValidation = System.currentTimeMillis();
    }
 
@@ -107,12 +124,136 @@ public abstract class DataManager {
       this.executorService.submit(task);
    }
 
+   /**
+    * Runs a database operation on the serialized connection owner.
+    *
+    * <p>The returned future is completed on the database thread. Callers that
+    * interact with Bukkit after completion must explicitly return to the
+    * appropriate server or entity thread.</p>
+    *
+    * @param task database operation
+    * @param <T> result type
+    * @return future completed with the operation result
+    */
+   public <T> CompletableFuture<T> submit(DatabaseTask<T> task) {
+      CompletableFuture<T> future = new CompletableFuture<T>();
+      if (task == null || this.executorService.isShutdown()) {
+         future.completeExceptionally(new IllegalStateException("Database executor is unavailable"));
+         return future;
+      }
+
+      this.executorService.submit(() -> {
+         try {
+            future.complete(task.execute(this.getConnection()));
+         } catch (Throwable error) {
+            future.completeExceptionally(error);
+         }
+      });
+      return future;
+   }
+
+   /**
+    * Runs a database operation inside a JDBC transaction on the serialized
+    * connection owner.
+    *
+    * @param task transactional database operation
+    * @param <T> result type
+    * @return future completed after commit or rollback
+    */
+   public <T> CompletableFuture<T> submitTransaction(DatabaseTask<T> task) {
+      return this.submit(connection -> {
+         boolean previousAutoCommit = connection.getAutoCommit();
+         connection.setAutoCommit(false);
+
+         try {
+            T result = task.execute(connection);
+            connection.commit();
+            return result;
+         } catch (Exception error) {
+            try {
+               connection.rollback();
+            } catch (SQLException rollbackError) {
+               error.addSuppressed(rollbackError);
+            }
+            throw error;
+         } finally {
+            connection.setAutoCommit(previousAutoCommit);
+         }
+      });
+   }
+
+   /**
+    * Runs work on the serialized database executor and waits for completion.
+    * Shutdown paths use this to drain coalesced writes without accessing the
+    * shared JDBC connection from the server thread.
+    *
+    * @param task database work to complete
+    * @return {@code true} when the task completed successfully
+    */
+   public boolean executeAndWait(Runnable task) {
+      if (task == null || this.executorService.isShutdown()) {
+         return false;
+      }
+
+      Future<?> future = this.executorService.submit(task);
+      try {
+         future.get();
+         return true;
+      } catch (InterruptedException exception) {
+         Thread.currentThread().interrupt();
+         return false;
+      } catch (ExecutionException exception) {
+         this.main.getLogger().log(Level.SEVERE, "A serialized database task failed.", exception.getCause());
+         return false;
+      }
+   }
+
+   /**
+    * Schedules database work on the same serialized executor used by immediate queries.
+    * This allows write-heavy services to coalesce bursts without introducing concurrent
+    * access to the shared JDBC connection.
+    *
+    * @param task database work
+    * @param delayMillis delay before execution in milliseconds
+    */
+   public void scheduleAsync(Runnable task, long delayMillis) {
+      this.executorService.schedule(task, Math.max(0L, delayMillis), TimeUnit.MILLISECONDS);
+   }
+
    public String getFavoritesTableName() {
       return this.favoritesTableName;
    }
 
    public String getRecentTransactionsTableName() {
       return this.recentTransactionsTableName;
+   }
+
+   public String getCommerceBalancesTableName() {
+      return this.commerceBalancesTableName;
+   }
+
+   public String getCommerceLedgerTableName() {
+      return this.commerceLedgerTableName;
+   }
+
+   public String getCommerceSchemaTableName() {
+      return this.commerceSchemaTableName;
+   }
+
+   public String getCommerceTransactionsTableName() {
+      return this.commerceTransactionsTableName;
+   }
+
+   public String getWebhookOutboxTableName() {
+      return this.commerceWebhookOutboxTableName;
+   }
+
+   static String requireSafeSqlIdentifier(String identifier, String settingName) {
+      if (identifier == null || !SQL_IDENTIFIER.matcher(identifier).matches()) {
+         throw new IllegalArgumentException(settingName + " must contain only letters, numbers, and underscores.");
+      }
+
+      return identifier;
    }
 
    protected PlayerData getPlayerDataFromResult(ResultSet resultSet) throws SQLException {
@@ -134,7 +275,7 @@ public abstract class DataManager {
 
             try (ResultSet resultSet = statement.executeQuery()) {
                if (!resultSet.next()) {
-                  callback.onSuccess(this.main.getPlayerManager().registerPlayer(player));
+                  callback.onSuccess(null);
                } else {
                   callback.onSuccess(this.getPlayerDataFromResult(resultSet));
                }
@@ -194,6 +335,16 @@ public abstract class DataManager {
    @FunctionalInterface
    protected interface StatementBinder {
       void bind(PreparedStatement statement) throws SQLException;
+   }
+
+   /**
+    * Database work executed while the caller owns the serialized connection.
+    *
+    * @param <T> operation result
+    */
+   @FunctionalInterface
+   public interface DatabaseTask<T> {
+      T execute(Connection connection) throws Exception;
    }
 
    public static enum DatabaseType {

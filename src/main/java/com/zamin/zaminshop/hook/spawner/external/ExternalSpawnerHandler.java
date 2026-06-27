@@ -30,6 +30,9 @@ public class ExternalSpawnerHandler {
    }
 
    public void setupMainProvider() {
+      // Reloads may change or remove the selected provider. Always resolve from
+      // the current configuration instead of retaining the previous selection.
+      this.provider = null;
       if (this.registeredProviders.size() > 1) {
          if (StringUtils.isEmpty(Settings.spawnerProvider)) {
             this.plugin.warnWithDetails("multiple spawner providers were detected: " + this.buildRegisteredProvidersList() + ".", "no spawnerProvider value is set in config.yml.", "set spawnerProvider to one of the detected providers or keep using built-in spawner support.");

@@ -10,27 +10,34 @@ import java.util.Map;
 import org.bukkit.Sound;
 
 public class SoundResolver {
+   private static final Map<String, String> MODERN_ALIASES = new HashMap<>();
    private static final Map<String, String> LEGACY_ALIASES = new HashMap<>();
    private static final Map<String, List<String>> LEGACY_FALLBACK_CANDIDATES = new HashMap<>();
 
    static {
-      LEGACY_ALIASES.put("UI_BUTTON_CLICK", "CLICK");
-      LEGACY_ALIASES.put("BLOCK_NOTE_BLOCK_PLING", "NOTE_PLING");
-      LEGACY_ALIASES.put("ENTITY_EXPERIENCE_ORB_PICKUP", "ORB_PICKUP");
-      LEGACY_ALIASES.put("ENTITY_VILLAGER_NO", "VILLAGER_NO");
-      LEGACY_ALIASES.put("ENTITY_PLAYER_LEVELUP", "LEVEL_UP");
-
-      registerLegacyFallback("UI_BUTTON_CLICK", "CLICK", "UI_BUTTON_CLICK");
-      registerLegacyFallback("BLOCK_NOTE_BLOCK_PLING", "NOTE_PLING", "BLOCK_NOTE_BLOCK_PLING");
-      registerLegacyFallback("ENTITY_EXPERIENCE_ORB_PICKUP", "ORB_PICKUP", "ENTITY_EXPERIENCE_ORB_PICKUP");
-      registerLegacyFallback("ENTITY_VILLAGER_NO", "VILLAGER_NO", "ENTITY_VILLAGER_NO");
-      registerLegacyFallback("ENTITY_PLAYER_LEVELUP", "LEVEL_UP", "ENTITY_PLAYER_LEVELUP");
+      registerAliasGroup("UI_BUTTON_CLICK", "CLICK");
+      registerAliasGroup("BLOCK_NOTE_BLOCK_PLING", "NOTE_PLING");
+      registerAliasGroup("ENTITY_EXPERIENCE_ORB_PICKUP", "ORB_PICKUP");
+      registerAliasGroup("ENTITY_VILLAGER_NO", "VILLAGER_NO");
+      registerAliasGroup("ENTITY_PLAYER_LEVELUP", "LEVEL_UP");
+      registerAliasGroup("BLOCK_CHEST_OPEN", "CHEST_OPEN");
+      registerAliasGroup("BLOCK_CHEST_CLOSE", "CHEST_CLOSE");
+      registerAliasGroup("ENTITY_ENDERMAN_TELEPORT", "ENDERMAN_TELEPORT");
+      registerAliasGroup("ENTITY_ITEM_PICKUP", "ITEM_PICKUP");
+      registerAliasGroup("ENTITY_PLAYER_BURP", "BURP");
+      registerAliasGroup("ENTITY_ARROW_HIT_PLAYER", "SUCCESSFUL_HIT");
    }
 
    private final ServerCapabilities capabilities;
+   private final LegacySoundLookup legacySoundLookup;
 
    public SoundResolver(ServerCapabilities capabilities) {
+      this(capabilities, SoundResolver::resolveLegacySound);
+   }
+
+   SoundResolver(ServerCapabilities capabilities, LegacySoundLookup legacySoundLookup) {
       this.capabilities = capabilities;
+      this.legacySoundLookup = legacySoundLookup;
    }
 
    public ResolvedSound resolve(CanonicalSoundSpec spec) {
@@ -46,12 +53,12 @@ public class SoundResolver {
 
          // Modern Paper no longer guarantees that org.bukkit.Sound behaves like
          // an enum at runtime, so the modern branch must stay key-based.
-         return ResolvedSound.modern(toModernSoundKey(token));
+         return ResolvedSound.modern(toModernSoundKey(MODERN_ALIASES.getOrDefault(token, token)));
       }
 
       String legacyToken = LEGACY_ALIASES.getOrDefault(token, token);
       for(String candidate : LEGACY_FALLBACK_CANDIDATES.getOrDefault(token, Arrays.asList(legacyToken, token))) {
-         Sound legacySound = resolveLegacySound(candidate);
+         Sound legacySound = this.legacySoundLookup.resolve(candidate);
          if (legacySound != null) {
             return ResolvedSound.legacy(legacySound);
          }
@@ -71,8 +78,19 @@ public class SoundResolver {
       return normalized.toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
    }
 
-   private static void registerLegacyFallback(String token, String... candidates) {
-      LEGACY_FALLBACK_CANDIDATES.put(token, Arrays.asList(candidates));
+   private static void registerAliasGroup(String modernToken, String... legacyTokens) {
+      MODERN_ALIASES.put(modernToken, modernToken);
+      LEGACY_ALIASES.put(modernToken, legacyTokens[0]);
+      List<String> candidates = new java.util.ArrayList<String>();
+      candidates.addAll(Arrays.asList(legacyTokens));
+      candidates.add(modernToken);
+      LEGACY_FALLBACK_CANDIDATES.put(modernToken, candidates);
+
+      for(String legacyToken : legacyTokens) {
+         MODERN_ALIASES.put(legacyToken, modernToken);
+         LEGACY_ALIASES.put(legacyToken, legacyToken);
+         LEGACY_FALLBACK_CANDIDATES.put(legacyToken, candidates);
+      }
    }
 
    private static String toModernSoundKey(String token) {
@@ -90,5 +108,9 @@ public class SoundResolver {
       } catch (IllegalArgumentException ignored) {
          return null;
       }
+   }
+
+   interface LegacySoundLookup {
+      Sound resolve(String candidate);
    }
 }

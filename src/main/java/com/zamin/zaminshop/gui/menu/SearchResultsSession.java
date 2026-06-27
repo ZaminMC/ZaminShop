@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 public class SearchResultsSession extends PagedMenuSession {
    private final String query;
    private final Map<Integer, ShopItem> resultsBySlot = new HashMap<>();
+   private String scopeShopId;
 
    public SearchResultsSession(Player player, PlayerData playerData, String query) {
       super(player, playerData, MenuSession.MenuType.SEARCH_RESULTS, (Shop)null);
@@ -47,6 +48,14 @@ public class SearchResultsSession extends PagedMenuSession {
 
    public ShopItem getResult(int slot) {
       return (ShopItem)this.resultsBySlot.get(slot);
+   }
+
+   public String getScopeShopId() {
+      return this.scopeShopId;
+   }
+
+   public void setScopeShopId(String scopeShopId) {
+      this.scopeShopId = scopeShopId;
    }
 
 }

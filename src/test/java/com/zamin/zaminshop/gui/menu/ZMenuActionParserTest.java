@@ -30,4 +30,20 @@ class ZMenuActionParserTest {
       assertEquals(ZActionType.OPEN, action.getType());
       assertEquals("player/favorites", action.getArgument());
    }
+
+   @Test
+   void parsesSearchAction() {
+      ZAction action = ZMenuActionParser.parse("[search] chat");
+
+      assertEquals(ZActionType.SEARCH, action.getType());
+      assertEquals("chat", action.getArgument());
+   }
+
+   @Test
+   void parsesChangeAmountAction() {
+      ZAction action = ZMenuActionParser.parse("[change_amount] sign");
+
+      assertEquals(ZActionType.CHANGE_AMOUNT, action.getType());
+      assertEquals("sign", action.getArgument());
+   }
 }

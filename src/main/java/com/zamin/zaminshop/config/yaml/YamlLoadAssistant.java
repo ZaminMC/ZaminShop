@@ -7,7 +7,10 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -41,6 +44,15 @@ public final class YamlLoadAssistant {
    }
 
    private static Result loadSanitizedString(String sanitizedYaml, List<String> warnings) {
+      DuplicateKey duplicateKey = findDuplicateMappingKey(sanitizedYaml);
+      if (duplicateKey != null) {
+         return Result.failure(
+            "duplicate YAML key '" + duplicateKey.key + "' at line " + duplicateKey.line
+               + " (first defined at line " + duplicateKey.firstLine + "). Rename or remove one entry; YAML would otherwise silently keep only the last value.",
+            warnings
+         );
+      }
+
       LoadAttempt initialAttempt = tryLoad(sanitizedYaml);
       if (initialAttempt.configuration != null) {
          return Result.success(initialAttempt.configuration, warnings);
@@ -70,6 +82,124 @@ public final class YamlLoadAssistant {
       }
 
       return sanitizedYaml;
+   }
+
+   private static DuplicateKey findDuplicateMappingKey(String yamlContent) {
+      String[] lines = yamlContent.split("\\r?\\n", -1);
+      Map<Integer, String> sectionByIndent = new LinkedHashMap<Integer, String>();
+      Map<String, Integer> firstLineByPath = new LinkedHashMap<String, Integer>();
+      Map<String, Integer> sequenceIndexByPath = new LinkedHashMap<String, Integer>();
+
+      for(int index = 0; index < lines.length; ++index) {
+         String line = stripYamlComment(lines[index]);
+         String trimmed = line.trim();
+         if (trimmed.isEmpty()) {
+            continue;
+         }
+
+         int indent = countIndent(line);
+         if (trimmed.startsWith("-")) {
+            sectionByIndent.entrySet().removeIf(entry -> entry.getKey() >= indent);
+            String parentPath = buildMappingPath(sectionByIndent, indent);
+            String sequencePath = parentPath + "/[]@" + indent;
+            int sequenceIndex = sequenceIndexByPath.merge(sequencePath, 1, Integer::sum);
+            sectionByIndent.put(indent, "[" + sequenceIndex + "]");
+
+            String listValue = trimmed.substring(1).trim();
+            int listSeparator = findMappingSeparator(listValue);
+            if (listSeparator >= 0) {
+               String listKey = unquote(listValue.substring(0, listSeparator).trim());
+               String itemPath = buildMappingPath(sectionByIndent, indent + 1) + "/" + listKey.toLowerCase(Locale.ROOT);
+               Integer firstLine = firstLineByPath.putIfAbsent(itemPath, index + 1);
+               if (firstLine != null) {
+                  return new DuplicateKey(listKey, firstLine, index + 1);
+               }
+               if (listValue.substring(listSeparator + 1).trim().isEmpty()) {
+                  sectionByIndent.put(indent + 1, listKey);
+               }
+            }
+            continue;
+         }
+
+         int separator = findMappingSeparator(line);
+         if (separator < 0) {
+            continue;
+         }
+
+         String key = unquote(line.substring(indent, separator).trim());
+         if (key.isEmpty()) {
+            continue;
+         }
+
+         sectionByIndent.entrySet().removeIf(entry -> entry.getKey() >= indent);
+         String path = buildMappingPath(sectionByIndent, indent) + "/" + key.toLowerCase(Locale.ROOT);
+
+         Integer firstLine = firstLineByPath.putIfAbsent(path, index + 1);
+         if (firstLine != null) {
+            return new DuplicateKey(key, firstLine, index + 1);
+         }
+
+         String remainder = line.substring(separator + 1).trim();
+         if (remainder.isEmpty()) {
+            sectionByIndent.put(indent, key);
+         }
+      }
+      return null;
+   }
+
+   private static String buildMappingPath(Map<Integer, String> sectionByIndent, int indent) {
+      StringBuilder path = new StringBuilder();
+      for(Map.Entry<Integer, String> entry : sectionByIndent.entrySet()) {
+         if (entry.getKey() < indent) {
+            path.append('/').append(entry.getValue().toLowerCase(Locale.ROOT));
+         }
+      }
+      return path.toString();
+   }
+
+   private static String stripYamlComment(String line) {
+      boolean singleQuoted = false;
+      boolean doubleQuoted = false;
+      for(int index = 0; index < line.length(); ++index) {
+         char current = line.charAt(index);
+         if (current == '\'' && !doubleQuoted) {
+            singleQuoted = !singleQuoted;
+         } else if (current == '"' && !singleQuoted && (index == 0 || line.charAt(index - 1) != '\\')) {
+            doubleQuoted = !doubleQuoted;
+         } else if (current == '#' && !singleQuoted && !doubleQuoted) {
+            return line.substring(0, index);
+         }
+      }
+      return line;
+   }
+
+   private static int findMappingSeparator(String line) {
+      boolean singleQuoted = false;
+      boolean doubleQuoted = false;
+      for(int index = 0; index < line.length(); ++index) {
+         char current = line.charAt(index);
+         if (current == '\'' && !doubleQuoted) {
+            singleQuoted = !singleQuoted;
+         } else if (current == '"' && !singleQuoted && (index == 0 || line.charAt(index - 1) != '\\')) {
+            doubleQuoted = !doubleQuoted;
+         } else if (current == ':' && !singleQuoted && !doubleQuoted) {
+            if (index + 1 == line.length() || Character.isWhitespace(line.charAt(index + 1))) {
+               return index;
+            }
+         }
+      }
+      return -1;
+   }
+
+   private static String unquote(String value) {
+      if (value.length() >= 2) {
+         char first = value.charAt(0);
+         char last = value.charAt(value.length() - 1);
+         if ((first == '"' && last == '"') || (first == '\'' && last == '\'')) {
+            return value.substring(1, value.length() - 1);
+         }
+      }
+      return value;
    }
 
    private static void persistSanitizedContent(File file, String originalYaml, String sanitizedYaml) {
@@ -345,6 +475,18 @@ public final class YamlLoadAssistant {
       private IndentSection(String key, int indent) {
          this.key = key;
          this.indent = indent;
+      }
+   }
+
+   private static final class DuplicateKey {
+      private final String key;
+      private final int firstLine;
+      private final int line;
+
+      private DuplicateKey(String key, int firstLine, int line) {
+         this.key = key;
+         this.firstLine = firstLine;
+         this.line = line;
       }
    }
 }

@@ -17,7 +17,7 @@ class ConfiguredItemCompilerSupportTest {
       ConfigurationSection source = yaml.createSection("source");
       source.set("display-name", "&aExample");
       source.set("item-flags", Arrays.asList("HIDE_ATTRIBUTES"));
-      source.set("model_data", 12);
+      source.set("custom_model_data", 12);
       source.set("base_color", "WHITE");
       source.set("rgb", "10, 20, 30");
       source.set("banner_meta", Arrays.asList("BLACK;BASE", "WHITE;BORDER"));
@@ -38,5 +38,17 @@ class ConfiguredItemCompilerSupportTest {
       assertEquals("iron", target.getString("armorTrim.material"));
       assertEquals("sentry", target.getString("armorTrim.pattern"));
       assertEquals(7, ConfiguredItemCompilerSupport.resolveAmount(source, null, Collections.singletonMap("%amount%", "7"), 1));
+   }
+
+   @Test
+   void preservesFormattingOnlyDisplayNames() {
+      YamlConfiguration yaml = new YamlConfiguration();
+      ConfigurationSection source = yaml.createSection("source");
+      source.set("display-name", "&r");
+
+      YamlConfiguration targetYaml = new YamlConfiguration();
+      ConfigurationSection target = ConfiguredItemCompilerSupport.prepareSectionForLoading(targetYaml.createSection("item"), source, null, Collections.<String, String>emptyMap());
+
+      assertEquals("&r", target.getString("name"));
    }
 }

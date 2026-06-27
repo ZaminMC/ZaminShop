@@ -10,6 +10,11 @@ public class MenuWithItemSettings extends MenuSettings {
    private List<String> lore;
    private int itemSlot;
 
+   public MenuWithItemSettings(String menuId) {
+      super(menuId);
+      this.load(null, menuId);
+   }
+
    public MenuWithItemSettings(FileConfiguration config, String menuId) {
       super(config, menuId);
       this.load(config, menuId);
@@ -43,7 +48,7 @@ public class MenuWithItemSettings extends MenuSettings {
       ZMenuDefinition definition = this.resolveMenuDefinition(menuId);
       this.replaceLore = false;
       this.lore = java.util.Collections.emptyList();
-      this.itemSlot = config.getInt(menuId + ".itemSlot", 0);
+      this.itemSlot = config == null ? 0 : config.getInt(menuId + ".itemSlot", 0);
       if (definition != null) {
          ZMenuItemDefinition selectedItem = definition.getItems().get("selected-item");
          if (selectedItem != null && !selectedItem.getSlots().isEmpty()) {
@@ -52,5 +57,3 @@ public class MenuWithItemSettings extends MenuSettings {
       }
    }
 }
-
-

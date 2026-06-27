@@ -21,9 +21,10 @@ import com.zamin.zaminshop.util.Constants;
 import com.zamin.zaminshop.util.PluginUtils;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
-import java.util.ListIterator;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
@@ -34,10 +35,16 @@ import org.bukkit.plugin.PluginManager;
 public class ItemManager {
    private final ZaminShopPlugin main;
    private final List<ItemProvider> itemProviders;
+   private final Set<String> announcedProviders;
+   private final Set<String> pendingProviders;
+   private final Set<String> refreshedLateProviders;
 
    public ItemManager(ZaminShopPlugin plugin) {
       this.main = plugin;
       this.itemProviders = new ArrayList<ItemProvider>();
+      this.announcedProviders = new HashSet<String>();
+      this.pendingProviders = new HashSet<String>();
+      this.refreshedLateProviders = new HashSet<String>();
    }
 
    public void registerDefaultItemProviders() {
@@ -64,36 +71,69 @@ public class ItemManager {
    }
 
    public void registerItemProvider(ItemProvider itemProvider, boolean logRegistration) {
+      if (itemProvider == null || this.containsProvider(itemProvider.getName())) {
+         return;
+      }
       this.itemProviders.add(itemProvider);
       if (logRegistration) {
-         this.main.info("Registered item provider '" + itemProvider.getName() + "'.");
+         this.main.debug("Items | registered provider " + itemProvider.getName());
       }
    }
 
    public boolean areAllProvidersReady() {
+      this.refreshProviderStatuses();
+      return this.itemProviders.stream().allMatch(ItemProvider::isReady);
+   }
+
+   /**
+    * Refreshes optional provider state without delaying shop startup.
+    */
+   public void refreshProviderStatuses() {
       Iterator<ItemProvider> iterator = this.itemProviders.iterator();
       while(iterator.hasNext()) {
-         if (iterator.next() == null) {
+         ItemProvider provider = iterator.next();
+         if (provider == null) {
             this.main.warning("Removing NULL item provider!");
             iterator.remove();
+            continue;
          }
+         this.refreshProviderStatus(provider);
       }
-
-      return this.itemProviders.stream().allMatch(ItemProvider::isReady);
    }
 
    public ItemStack loadItem(ConfigurationSection section) {
       for(ItemProvider itemProvider : this.itemProviders) {
-         ItemStack itemStack = itemProvider.loadItem(section);
-         if (itemStack != null) {
-            return itemStack;
+         this.refreshProviderStatus(itemProvider);
+         if (!itemProvider.isReady()) {
+            continue;
+         }
+         try {
+            ItemStack itemStack = itemProvider.loadItem(section);
+            if (itemStack != null) {
+               return itemStack;
+            }
+         } catch (RuntimeException | LinkageError exception) {
+            this.main.warning("Item provider " + itemProvider.getName() + " failed while loading an item: " + exception.getClass().getSimpleName());
          }
       }
       return null;
    }
 
    public boolean compare(ItemStack firstItem, ItemStack secondItem) {
-      return this.itemProviders.stream().anyMatch(provider -> provider.compare(firstItem, secondItem));
+      for(ItemProvider provider : this.itemProviders) {
+         this.refreshProviderStatus(provider);
+         if (!provider.isReady()) {
+            continue;
+         }
+         try {
+            if (provider.compare(firstItem, secondItem)) {
+               return true;
+            }
+         } catch (RuntimeException | LinkageError exception) {
+            this.main.debug("Item provider " + provider.getName() + " failed during comparison: " + exception.getClass().getSimpleName());
+         }
+      }
+      return false;
    }
 
    public List<ItemProvider> getItemProviders() {
@@ -101,24 +141,76 @@ public class ItemManager {
    }
 
    public ItemProvider getCustomItemProvider(ItemStack itemStack) {
-      return this.itemProviders.stream().filter(provider -> provider.isValidItem(itemStack)).findFirst().orElse(null);
+      for(ItemProvider provider : this.itemProviders) {
+         this.refreshProviderStatus(provider);
+         if (!provider.isReady()) {
+            continue;
+         }
+         try {
+            if (provider.isValidItem(itemStack)) {
+               return provider;
+            }
+         } catch (RuntimeException | LinkageError exception) {
+            this.main.debug("Item provider " + provider.getName() + " failed while identifying an item: " + exception.getClass().getSimpleName());
+         }
+      }
+      return null;
+   }
+
+   /**
+    * Checks whether a ready custom-item provider is available for a material directive.
+    *
+    * @param providerName provider display name, matched case-insensitively
+    * @return {@code true} when the provider is registered and ready
+    */
+   public boolean hasProvider(String providerName) {
+      if (providerName == null || providerName.trim().isEmpty()) {
+         return false;
+      }
+      for(ItemProvider provider : this.itemProviders) {
+         this.refreshProviderStatus(provider);
+         if (provider != null && provider.isReady() && providerName.equalsIgnoreCase(provider.getName())) {
+            return true;
+         }
+      }
+      return false;
    }
 
    public void setup() {
-      ListIterator<ItemProvider> iterator = this.itemProviders.listIterator();
-      while(iterator.hasNext()) {
-         ItemProvider itemProvider = iterator.next();
-         if (itemProvider.isReady()) {
-            this.main.info("Enabled item provider for " + itemProvider.getName() + ".");
-         } else {
-            iterator.remove();
-            this.main.info("Failed to load item provider for " + itemProvider.getName() + " within the allowed time.");
-         }
+      for(ItemProvider itemProvider : this.itemProviders) {
+         this.refreshProviderStatus(itemProvider);
       }
    }
 
+   /**
+    * Completes activation when an external API reports that its data is ready.
+    * A single controlled reload is needed when shops were already compiled
+    * without items from that provider.
+    *
+    * @param provider provider whose external data finished loading
+    */
+   public void onProviderReady(ItemProvider provider) {
+      if (provider == null) {
+         return;
+      }
+
+      this.refreshProviderStatus(provider);
+      if (!provider.isReady()
+            || this.main.getConfigSnapshotVersion() <= 0L
+            || !this.refreshedLateProviders.add(provider.getName())) {
+         return;
+      }
+
+      ZaminShopPlugin.scheduler().runNextTick(task -> {
+         if (this.main.isEnabled()) {
+            this.main.information("Items", provider.getName() + " became ready; refreshing shop content");
+            this.main.reloadPluginState(false);
+         }
+      });
+   }
+
    private void registerHeadDatabaseProvider(PluginManager pluginManager) {
-      if (!PluginUtils.isPluginInstalled(Constants.PLUGIN_HEADDATABASE)) {
+      if (!PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_HEADDATABASE)) {
          return;
       }
 
@@ -131,13 +223,14 @@ public class ItemManager {
    }
 
    private void registerBreweryProvider() {
-      if (PluginUtils.isPluginInstalled(Constants.PLUGIN_BREWERY) || PluginUtils.isPluginInstalled(Constants.PLUGIN_BREWERYX)) {
-         this.registerIfAvailable(Constants.PLUGIN_BREWERY, BreweryItemProvider::new);
+      if (PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_BREWERYX)) {
+         this.registerIfAvailable(Constants.PLUGIN_BREWERYX, BreweryItemProvider::new);
       }
    }
 
    private void registerExecutableBlocksProvider(PluginManager pluginManager) {
-      if (!PluginUtils.isPluginInstalled(Constants.PLUGIN_EXECUTABLEBLOCKS) || !PluginUtils.isPluginInstalled(Constants.PLUGIN_SCORE)) {
+      if (!PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_EXECUTABLEBLOCKS)
+            || !PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_SCORE)) {
          return;
       }
 
@@ -149,7 +242,8 @@ public class ItemManager {
    }
 
    private void registerExecutableItemsProvider(PluginManager pluginManager) {
-      if (!PluginUtils.isPluginInstalled(Constants.PLUGIN_EXECUTABLEITEMS) || !PluginUtils.isPluginInstalled(Constants.PLUGIN_SCORE)) {
+      if (!PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_EXECUTABLEITEMS)
+            || !PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_SCORE)) {
          return;
       }
 
@@ -161,7 +255,7 @@ public class ItemManager {
    }
 
    private void registerItemsAdderProvider(PluginManager pluginManager) {
-      if (!PluginUtils.isPluginInstalled(Constants.PLUGIN_ITEMSADDER)) {
+      if (!PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_ITEMSADDER)) {
          return;
       }
 
@@ -176,7 +270,7 @@ public class ItemManager {
    }
 
    private void registerIfInstalled(String pluginName, Supplier<? extends ItemProvider> providerFactory) {
-      if (PluginUtils.isPluginInstalled(pluginName)) {
+      if (PluginUtils.isPluginInstalledAndEnabled(pluginName)) {
          this.registerIfAvailable(pluginName, providerFactory);
       }
    }
@@ -192,8 +286,38 @@ public class ItemManager {
       try {
          return providerFactory.get();
       } catch (RuntimeException | LinkageError exception) {
-         this.main.warning("Skipping item provider for " + pluginName + " because its API is not available: " + exception.getClass().getSimpleName());
+         String reason = exception.getMessage();
+         String suffix = reason == null || reason.trim().isEmpty() ? "" : ": " + reason;
+         this.main.warning("Could not hook into " + pluginName + ": item API initialization failed (" + exception.getClass().getSimpleName() + suffix + ").");
          return null;
       }
+   }
+
+   private void refreshProviderStatus(ItemProvider provider) {
+      if (provider == null) {
+         return;
+      }
+
+      if (!provider.isReady()) {
+         provider.refresh();
+      }
+      String providerName = provider.getName();
+      if (provider.isReady()) {
+         this.pendingProviders.remove(providerName);
+         if (this.announcedProviders.add(providerName)) {
+            this.main.debug("Items | enabled provider " + providerName);
+         }
+      } else if (this.pendingProviders.add(providerName)) {
+         this.main.warning("Could not enable " + providerName + " item support yet: its API is not ready. ZaminShop will retry automatically.");
+      }
+   }
+
+   private boolean containsProvider(String providerName) {
+      for(ItemProvider provider : this.itemProviders) {
+         if (provider != null && provider.getName().equalsIgnoreCase(providerName)) {
+            return true;
+         }
+      }
+      return false;
    }
 }

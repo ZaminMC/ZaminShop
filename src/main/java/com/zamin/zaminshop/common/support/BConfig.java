@@ -2,6 +2,9 @@ package com.zamin.zaminshop.common.support;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.util.FileUtils;
 import org.bukkit.configuration.file.FileConfiguration;
@@ -50,12 +53,37 @@ public class BConfig {
          throw new IllegalStateException("Failed to load configuration file '" + this.name + "'. " + result.getError());
       }
 
-      for(String warning : result.getWarnings()) {
+      for (String warning : result.getWarnings()) {
          this.main.getLogger().warning("Configuration notice for '" + this.name + "': " + warning);
       }
 
       this.fileConfiguration = result.getConfiguration();
+      this.applyBundledDefaults();
       this.fileConfiguration.options().copyDefaults(true);
+   }
+
+   private void applyBundledDefaults() {
+      InputStream resource = this.main.getResource(this.inJarPath);
+      if (resource == null) {
+         return;
+      }
+
+      try (InputStream stream = resource; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+         byte[] buffer = new byte[4096];
+         int read;
+         while ((read = stream.read(buffer)) != -1) {
+            output.write(buffer, 0, read);
+         }
+
+         YamlLoadAssistant.Result defaultsResult = YamlLoadAssistant.loadFromString(
+            new String(output.toByteArray(), StandardCharsets.UTF_8)
+         );
+         if (defaultsResult.hasConfiguration()) {
+            this.fileConfiguration.setDefaults(defaultsResult.getConfiguration());
+         }
+      } catch (IOException exception) {
+         this.main.getLogger().warning("Could not load bundled defaults for '" + this.name + "': " + exception.getMessage());
+      }
    }
 
    public void save() {
@@ -65,7 +93,6 @@ public class BConfig {
       } catch (IOException exception) {
          this.main.getLogger().severe("Failed to save configuration file '" + this.name + "': " + exception.getMessage());
       }
-
    }
 
    public FileConfiguration getConfig() {
@@ -76,5 +103,3 @@ public class BConfig {
       return this.name;
    }
 }
-
-

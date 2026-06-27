@@ -53,15 +53,18 @@ public class SellGuiConfig {
       this.definition = definition;
    }
 
-   public static SellGuiConfig load(ZaminShopPlugin main) {
+   public static SellGuiConfig load(ZaminShopPlugin main, ZMenuDefinition definition) {
       ConfigurationSection root = main.getConfigSellGui().getConfig();
       ConfigurationSection behavior = main.getConfigGuiSettings().getConfig().getConfigurationSection("sellGui");
       if (behavior == null) {
          behavior = new org.bukkit.configuration.file.YamlConfiguration();
       }
 
-      ZMenuDefinition definition = main.getMenuRegistry() != null && main.getMenuRegistry().get("sell") != null ? main.getMenuRegistry().get("sell") : (new ZMenuLoader()).load("sell", main.getConfigSellGui());
-      int size = resolveMenuSize(root, definition);
+      int size = definition == null ? Math.max(9, Math.min(54, root.getInt("size", root.getInt("rows", 54)))) : definition.getSize();
+      if (size % 9 != 0) {
+         size = ((size / 9) + 1) * 9;
+      }
+
       int rows = Math.max(1, size / 9);
       Set<Integer> sellSlots = new LinkedHashSet<>();
       Map<String, GuiSound> sounds = loadSounds(behavior.getConfigurationSection("sounds"));
@@ -102,71 +105,7 @@ public class SellGuiConfig {
          }
       }
 
-      return new SellGuiConfig(getBoolean(behavior, "enabled", true), getString(behavior, "permission", "zaminshop.sellgui"), definition == null ? root.getString("menu_title", "&8Sell Items") : definition.getTitle(), rows, Collections.unmodifiableSet(sellSlots), getBoolean(behavior, "sell-on-close", true), getBoolean(behavior, "return-invalid-items-on-close", true), getBoolean(behavior, "allow-shift-click", true), getBoolean(behavior, "allow-drag-into-sell-slots", true), Collections.unmodifiableMap(customItems), sounds, messages, messageLines, definition);
-   }
-
-   public static ValidationView createValidationView(ConfigurationSection root, ConfigurationSection behavior, ZMenuDefinition definition) {
-      ConfigurationSection normalizedBehavior = behavior == null ? new org.bukkit.configuration.file.YamlConfiguration() : behavior;
-      int size = resolveMenuSize(root, definition);
-      int rows = Math.max(1, size / 9);
-      Set<Integer> sellSlots = new LinkedHashSet<>();
-      Map<String, Set<Integer>> utilitySlots = new LinkedHashMap<>();
-      if (definition != null) {
-         for(ZMenuItemDefinition item : definition.getItems().values()) {
-            String type = item.getType().toUpperCase(Locale.ROOT);
-            if ("SELL_SLOT".equals(type) || "SELL_ITEM".equals(type)) {
-               sellSlots.addAll(item.getSlots());
-            } else if (!item.getSlots().isEmpty()) {
-               utilitySlots.put(item.getId(), new LinkedHashSet<>(item.getSlots()));
-            }
-         }
-      } else if (root != null) {
-         sellSlots.addAll(parseSlots(root.getList("sellSlots"), size));
-         ConfigurationSection filler = root.getConfigurationSection("filler");
-         if (filler != null && filler.isList("slots")) {
-            utilitySlots.put("filler", new LinkedHashSet<>(parseSlots(filler.getList("slots"), size)));
-         }
-
-         ConfigurationSection customItems = root.getConfigurationSection("customItems");
-         if (customItems != null) {
-            for(String key : customItems.getKeys(false)) {
-               ConfigurationSection item = customItems.getConfigurationSection(key);
-               if (item != null) {
-                  utilitySlots.put("customItems." + key, new LinkedHashSet<>(parseItemSlots(item, size)));
-               }
-            }
-         }
-      }
-
-      return new ValidationView(rows, size, Collections.unmodifiableSet(sellSlots), freezeSlotMap(utilitySlots), Collections.unmodifiableMap(loadValidationMessages(normalizedBehavior.getConfigurationSection("messages"))));
-   }
-
-   private static int resolveMenuSize(ConfigurationSection root, ZMenuDefinition definition) {
-      int size;
-      if (definition != null) {
-         size = definition.getSize();
-      } else if (root != null && root.isInt("size")) {
-         size = root.getInt("size");
-      } else if (root != null && root.isInt("rows")) {
-         size = root.getInt("rows") * 9;
-      } else {
-         size = 54;
-      }
-
-      if (size % 9 != 0) {
-         size = ((size / 9) + 1) * 9;
-      }
-
-      return Math.max(9, Math.min(54, size));
-   }
-
-   private static Map<String, Set<Integer>> freezeSlotMap(Map<String, Set<Integer>> source) {
-      Map<String, Set<Integer>> immutable = new LinkedHashMap<>();
-      for(Map.Entry<String, Set<Integer>> entry : source.entrySet()) {
-         immutable.put(entry.getKey(), Collections.unmodifiableSet(new LinkedHashSet<>(entry.getValue())));
-      }
-
-      return Collections.unmodifiableMap(immutable);
+      return new SellGuiConfig(getBoolean(behavior, "enabled", true), getString(behavior, "permission", "zaminshop.player.sell-gui"), definition == null ? root.getString("menu_title", "&8Sell Items") : definition.getTitle(), rows, Collections.unmodifiableSet(sellSlots), getBoolean(behavior, "sell-on-close", true), getBoolean(behavior, "return-invalid-items-on-close", true), getBoolean(behavior, "allow-shift-click", true), getBoolean(behavior, "allow-drag-into-sell-slots", true), Collections.unmodifiableMap(customItems), sounds, messages, messageLines, definition);
    }
 
    private static boolean getBoolean(ConfigurationSection section, String key, boolean fallback) {
@@ -326,24 +265,6 @@ public class SellGuiConfig {
       return messages;
    }
 
-   private static Map<String, String> loadValidationMessages(ConfigurationSection section) {
-      Map<String, String> messages = new LinkedHashMap<>();
-      if (section == null) {
-         return messages;
-      }
-
-      for(String key : section.getKeys(false)) {
-         if (section.isString(key)) {
-            messages.put(key, section.getString(key, ""));
-         } else if (section.isList(key)) {
-            List<String> lines = section.getStringList(key);
-            messages.put(key, lines.isEmpty() ? "" : String.valueOf(lines.get(0)));
-         }
-      }
-
-      return messages;
-   }
-
    private static Map<String, List<String>> loadMessageLines(ConfigurationSection section) {
       Map<String, List<String>> messageLines = new LinkedHashMap<>();
       if (section == null) {
@@ -425,43 +346,6 @@ public class SellGuiConfig {
 
    public ZMenuDefinition getDefinition() {
       return this.definition;
-   }
-
-   public static final class ValidationView {
-      private final int rows;
-      private final int size;
-      private final Set<Integer> sellSlots;
-      private final Map<String, Set<Integer>> utilitySlots;
-      private final Map<String, String> messages;
-
-      private ValidationView(int rows, int size, Set<Integer> sellSlots, Map<String, Set<Integer>> utilitySlots, Map<String, String> messages) {
-         this.rows = rows;
-         this.size = size;
-         this.sellSlots = sellSlots;
-         this.utilitySlots = utilitySlots;
-         this.messages = messages;
-      }
-
-      public int getRows() {
-         return this.rows;
-      }
-
-      public int getSize() {
-         return this.size;
-      }
-
-      public Set<Integer> getSellSlots() {
-         return this.sellSlots;
-      }
-
-      public Map<String, Set<Integer>> getUtilitySlots() {
-         return this.utilitySlots;
-      }
-
-      public boolean hasMessage(String key) {
-         String value = this.messages.get(key);
-         return value != null && !value.trim().isEmpty();
-      }
    }
 
    public static final class CustomItem {

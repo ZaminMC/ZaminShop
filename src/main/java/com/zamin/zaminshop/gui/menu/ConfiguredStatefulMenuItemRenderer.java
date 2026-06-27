@@ -4,6 +4,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
+import com.zamin.zaminshop.service.input.MenuInputService;
 import com.zamin.zaminshop.platform.text.InventoryTitleResolver;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
@@ -42,8 +43,8 @@ final class ConfiguredStatefulMenuItemRenderer {
          return this.renderToggleItem(player, session, item, placeholders, this.resolvePlayerMode(session, item));
       }
 
-      if ("CONFIG_SETTING".equals(type)) {
-         return this.renderToggleItem(player, session, item, placeholders, this.resolveConfigMode(item));
+      if ("AMOUNT_INPUT".equals(type)) {
+         return this.renderAmountInputItem(player, session, item, placeholders);
       }
 
       return null;
@@ -90,18 +91,64 @@ final class ConfiguredStatefulMenuItemRenderer {
       return ConfiguredItemRenderer.render(player, renderSection, material, merged);
    }
 
+   private ItemStack renderAmountInputItem(Player player, MenuSession session, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item, Map<String, String> placeholders) {
+      if (!(session instanceof AmountSelectorMenu) || player == null || item == null || item.getSourceSection() == null) {
+         return null;
+      }
+
+      AmountSelectorMenu amountMenu = (AmountSelectorMenu)session;
+      MenuInputService inputService = this.plugin.getMenuInputService();
+      if (inputService == null) {
+         return ConfiguredItemRenderer.render(player, item.getSourceSection(), item.getItemSpec(), placeholders);
+      }
+
+      MenuInputService.AmountInputView inputView = inputService.describeAmountInput(player, amountMenu.getShop(), amountMenu.getShopItem(), amountMenu.getActionType());
+      ConfigurationSection section = item.getSourceSection();
+      ConfigurationSection renderSection = this.resolveAmountInputSection(section, inputView);
+      Map<String, String> merged = new HashMap<String, String>(placeholders);
+      merged.put("%input%", inputView.getDisplayValue());
+      merged.put("%amount_input%", inputView.getDisplayValue());
+      merged.put("%currency%", amountMenu.resolveCurrencyDisplayName());
+      merged.put("%cost%", amountMenu.resolveActionPrice(amountMenu.resolveDisplayedAmount()));
+
+      String material = item.getItemSpec() == null ? renderSection.getString("material", section.getString("material", "PAPER")) : item.getItemSpec().getMaterial();
+      if (inputView.isInvalid()) {
+         material = inputView.getInvalidMaterial();
+      } else if (inputView.isLimitExceeded()) {
+         material = inputView.getLimitExceededMaterial();
+      } else if (inputView.isValid() && inputView.shouldUseShopItemMaterial() && amountMenu.getDisplayItem() != null && amountMenu.getDisplayItem().getType() != null) {
+         material = amountMenu.getDisplayItem().getType().name();
+      }
+
+      return ConfiguredItemRenderer.render(player, renderSection, material, merged);
+   }
+
+   private ConfigurationSection resolveAmountInputSection(ConfigurationSection rootSection, MenuInputService.AmountInputView inputView) {
+      if (rootSection == null || inputView == null) {
+         return rootSection;
+      }
+
+      String statePath;
+      if (inputView.isValid()) {
+         statePath = "current.valid";
+      } else if (inputView.isLimitExceeded()) {
+         statePath = "current.limit-exceeded";
+      } else if (inputView.isInvalid()) {
+         statePath = "current.invalid";
+      } else {
+         statePath = "current.empty";
+      }
+
+      ConfigurationSection stateSection = rootSection.getConfigurationSection(statePath);
+      return stateSection == null ? rootSection : stateSection;
+   }
+
    private Map<String, String> resolveSettingPlaceholders(MenuSession session, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
       Map<String, String> placeholders = new HashMap<>();
       String playerKey = resolvePlayerSettingKey(item);
       if (!playerKey.isEmpty()) {
          placeholders.put("%zaminshop_setting_key%", playerKey);
          placeholders.put("%setting_key%", playerKey);
-      }
-
-      String configPath = normalizeKey(item.getStringMetadata("config-path"));
-      if (!configPath.isEmpty()) {
-         placeholders.put("%zaminshop_config_path%", configPath);
-         placeholders.put("%config_path%", configPath);
       }
 
       if (session != null && session.getPlayerData() != null && session.getPlayerData().getPreferences() != null) {
@@ -117,19 +164,6 @@ final class ConfiguredStatefulMenuItemRenderer {
       }
 
       return session.getPlayerData().getPreferences().getMode(resolvePlayerSettingKey(item));
-   }
-
-   private String resolveConfigMode(com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
-      if (this.plugin == null || this.plugin.getConfigMain() == null) {
-         return "OFF";
-      }
-
-      String path = item.getStringMetadata("config-path");
-      if (path == null || path.trim().isEmpty()) {
-         return "OFF";
-      }
-
-      return this.plugin.getConfigMain().getConfig().getBoolean(path, false) ? "ON" : "OFF";
    }
 
    static String resolvePlayerSettingKey(com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
@@ -152,8 +186,8 @@ final class ConfiguredStatefulMenuItemRenderer {
 
       ItemMeta meta = itemStack.getItemMeta();
       String configuredName = firstNonBlank(section.getString("display-name"), section.getString("display_name"));
-      if (configuredName != null && !configuredName.trim().isEmpty()) {
-         meta.setDisplayName(ChatUtils.fixColors(PlaceholderUtils.apply(player, configuredName, placeholders)));
+      if (configuredName != null) {
+         meta.setDisplayName(resolveConfiguredDisplayName(player, configuredName, placeholders));
       }
 
       if (section.isList("lore")) {
@@ -176,5 +210,14 @@ final class ConfiguredStatefulMenuItemRenderer {
 
    private static String normalizeKey(String key) {
       return key == null ? "" : key.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+   }
+
+   private static String resolveConfiguredDisplayName(Player player, String configuredName, Map<String, String> placeholders) {
+      String resolved = ChatUtils.fixColors(PlaceholderUtils.apply(player, configuredName, placeholders));
+      String plain = resolved == null ? null : org.bukkit.ChatColor.stripColor(resolved);
+      if (resolved == null || resolved.isEmpty() || plain == null || plain.trim().isEmpty()) {
+         return " ";
+      }
+      return resolved;
    }
 }

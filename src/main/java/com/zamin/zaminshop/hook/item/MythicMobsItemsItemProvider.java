@@ -9,6 +9,9 @@ public class MythicMobsItemsItemProvider extends ItemProvider {
 
    public MythicMobsItemsItemProvider() {
       super("MythicMobs");
+      if (!HookReflection.isClassAvailable(MYTHIC_BUKKIT_CLASS)) {
+         throw new IllegalStateException("MythicMobs API is not available");
+      }
    }
 
    public boolean isValidItem(ItemStack itemStack) {

@@ -3,6 +3,7 @@ package com.zamin.zaminshop.bootstrap.listener;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.common.support.BInventoryHolder;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
+import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.InventoryViewAccess;
 import org.bukkit.entity.Player;
@@ -63,6 +64,18 @@ final class InventoryDragHandler {
       try {
          PlayerData playerData = this.plugin.getPlayerManager().getPlayerData(player);
          if (!playerData.hasOpenMenu()) {
+            return;
+         }
+
+         MenuSession session = playerData.getOpenMenu();
+         if (session == null || session.isClosed()) {
+            return;
+         }
+         if (!session.isMenuRuntimeValid(this.plugin.getMenuRuntimeGeneration()) || !session.isSnapshotValid(this.plugin.getConfigSnapshotVersion())) {
+            session.markClosed();
+            playerData.resetOpenMenu();
+            event.setCancelled(true);
+            player.closeInventory();
             return;
          }
 

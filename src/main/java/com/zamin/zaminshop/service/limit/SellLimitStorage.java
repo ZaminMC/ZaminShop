@@ -17,12 +17,14 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 public class SellLimitStorage {
+   private static final long SAVE_DELAY_SECONDS = 5L;
    private final ZaminShopPlugin main;
    private final File file;
    private final ScheduledExecutorService executor;
    private final Map<UUID, PlayerSellLimitState> stateByPlayer = new HashMap<>();
    private boolean dirty;
    private boolean saveScheduled;
+   private long revision;
 
    public SellLimitStorage(ZaminShopPlugin main) {
       this.main = main;
@@ -37,24 +39,30 @@ public class SellLimitStorage {
 
    public synchronized void markDirty() {
       this.dirty = true;
+      this.revision++;
       if (!this.saveScheduled) {
          this.saveScheduled = true;
-         this.executor.schedule(this::saveSafely, 1L, TimeUnit.SECONDS);
+         this.executor.schedule(this::saveSafely, SAVE_DELAY_SECONDS, TimeUnit.SECONDS);
       }
    }
 
-   public synchronized void flushNow() {
-      this.saveScheduled = false;
-      if (!this.dirty) {
+   public void flushNow() {
+      SaveSnapshot snapshot = this.captureSnapshot();
+      if (snapshot == null) {
          return;
       }
 
-      this.saveNow();
+      this.writeSnapshot(snapshot);
    }
 
-   public synchronized void shutdown() {
+   public void shutdown() {
+      this.executor.shutdownNow();
+      try {
+         this.executor.awaitTermination(5L, TimeUnit.SECONDS);
+      } catch (InterruptedException exception) {
+         Thread.currentThread().interrupt();
+      }
       this.flushNow();
-      this.executor.shutdown();
    }
 
    private synchronized void load() {
@@ -83,17 +91,18 @@ public class SellLimitStorage {
    }
 
    private void saveSafely() {
-      synchronized(this) {
-         this.saveScheduled = false;
-         if (!this.dirty) {
-            return;
-         }
-
-         this.saveNow();
+      SaveSnapshot snapshot = this.captureSnapshot();
+      if (snapshot != null) {
+         this.writeSnapshot(snapshot);
       }
    }
 
-   private void saveNow() {
+   private synchronized SaveSnapshot captureSnapshot() {
+      this.saveScheduled = false;
+      if (!this.dirty) {
+         return null;
+      }
+
       YamlConfiguration config = new YamlConfiguration();
       ConfigurationSection players = config.createSection("players");
 
@@ -102,19 +111,47 @@ public class SellLimitStorage {
          entry.getValue().serialize(playerSection);
       }
 
+      return new SaveSnapshot(config, this.revision);
+   }
+
+   private void writeSnapshot(SaveSnapshot snapshot) {
       File tempFile = new File(this.file.getParentFile(), this.file.getName() + ".tmp");
+      boolean saved = false;
 
       try {
-         config.save(tempFile);
+         snapshot.config.save(tempFile);
          Files.move(tempFile.toPath(), this.file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-         this.dirty = false;
+         saved = true;
       } catch (IOException exception) {
          try {
             Files.move(tempFile.toPath(), this.file.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            this.dirty = false;
+            saved = true;
          } catch (IOException fallbackException) {
             this.main.getLogger().log(Level.SEVERE, "Failed to save sell limits", fallbackException);
          }
+      }
+
+      this.completeSave(snapshot.revision, saved);
+   }
+
+   private synchronized void completeSave(long savedRevision, boolean saved) {
+      if (saved && this.revision == savedRevision) {
+         this.dirty = false;
+      }
+
+      if (this.dirty && !this.saveScheduled && !this.executor.isShutdown()) {
+         this.saveScheduled = true;
+         this.executor.schedule(this::saveSafely, SAVE_DELAY_SECONDS, TimeUnit.SECONDS);
+      }
+   }
+
+   private static final class SaveSnapshot {
+      private final YamlConfiguration config;
+      private final long revision;
+
+      private SaveSnapshot(YamlConfiguration config, long revision) {
+         this.config = config;
+         this.revision = revision;
       }
    }
 

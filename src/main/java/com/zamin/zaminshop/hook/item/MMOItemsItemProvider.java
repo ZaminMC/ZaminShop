@@ -13,6 +13,11 @@ public class MMOItemsItemProvider extends ItemProvider {
 
    public MMOItemsItemProvider() {
       super("MMOItems");
+      try {
+         Class.forName(MMOITEMS_CLASS);
+      } catch (ClassNotFoundException | LinkageError exception) {
+         throw new IllegalStateException("MMOItems API is not available", exception);
+      }
    }
 
    public boolean isValidItem(ItemStack itemStack) {

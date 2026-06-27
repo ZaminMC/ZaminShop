@@ -7,6 +7,7 @@ import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.ShopMenuSession;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.service.sound.SoundAction;
 import com.zamin.zaminshop.util.InventoryUtils;
 import java.util.Collections;
@@ -44,7 +45,7 @@ public class ShopOpenService {
     public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess, MenuSession sourceSession) {
         Shop shop = shopManager.resolveShop(shopId, shopPackId);
         if (shop == null) {
-            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopId));
+            this.notice(player, NotificationKey.INVALID_SHOP, String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopId));
             return;
         }
         openShopMenu(player, shop, page, directAccess, sourceSession);
@@ -60,19 +61,19 @@ public class ShopOpenService {
 
     public void openShopMenu(Player player, Shop shop, int page, boolean directAccess, MenuSession sourceSession) {
         if (!shopManager.areShopsLoaded()) {
-            player.sendMessage(plugin.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+            this.notice(player, NotificationKey.SHOP_UNAVAILABLE, plugin.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
             return;
         }
 
         if (directAccess && shop.isDenyDirectAccess()) {
-            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NODIRECTACCESSTOSHOP.toString()
-                    .replace("%shop%", shop.getName(page).replace("%page%", String.valueOf(page))));
+            this.notice(player, NotificationKey.SHOP_ACCESS_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_NODIRECTACCESSTOSHOP.toString()
+                    .replace("%shop%", shop.getName().replace("%page%", String.valueOf(page))));
             return;
         }
 
         if (page > shop.getPages()) {
-            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDPAGE.toString()
-                    .replace("%shop%", shop.getName(page).replace("%page%", String.valueOf(page)))
+            this.notice(player, NotificationKey.INVALID_PAGE, String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDPAGE.toString()
+                    .replace("%shop%", shop.getName().replace("%page%", String.valueOf(page)))
                     .replace("%page%", String.valueOf(page)));
             return;
         }
@@ -85,8 +86,8 @@ public class ShopOpenService {
         if (!playerData.canBypassShopAccessForCurrentMenu()
                 && (directAccess || !Settings.disableSudoShopPermissionCheck)
                 && !shop.hasAccess(player)) {
-            player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESSTOSHOP.toString()
-                    .replace("%shop%", shop.getName(page).replace("%page%", "1")));
+            this.notice(player, NotificationKey.SHOP_ACCESS_DENIED, String.valueOf(Lang.PREFIX) + Lang.MSG_NOACCESSTOSHOP.toString()
+                    .replace("%shop%", shop.getName().replace("%page%", "1")));
             return;
         }
 
@@ -95,7 +96,7 @@ public class ShopOpenService {
         }
 
         if (!permissionService.hasWorldBypass(player) && permissionService.isWorldBlocked(player, shop)) {
-            player.sendMessage(Lang.MSG_WORLDBLACKLISTED.toMsg().replace("%shop%", shop.getName()));
+            this.notice(player, NotificationKey.SHOP_WORLD_BLOCKED, Lang.MSG_WORLDBLACKLISTED.toMsg().replace("%shop%", shop.getName()));
             return;
         }
 
@@ -143,6 +144,10 @@ public class ShopOpenService {
         }
 
         return left.equalsIgnoreCase(right);
+    }
+
+    private void notice(Player player, NotificationKey key, String message) {
+        this.plugin.getNotificationService().send(player, key, message);
     }
 
     private PlayerData getPlayerData(Player player) {

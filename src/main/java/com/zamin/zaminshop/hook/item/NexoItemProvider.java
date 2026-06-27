@@ -9,6 +9,9 @@ public class NexoItemProvider extends ItemProvider {
 
    public NexoItemProvider() {
       super("Nexo");
+      if (!HookReflection.isClassAvailable(ITEMS_CLASS)) {
+         throw new IllegalStateException("Nexo API is not available");
+      }
    }
 
    public boolean isValidItem(ItemStack itemStack) {

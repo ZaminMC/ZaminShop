@@ -11,7 +11,6 @@ import de.tr7zw.changeme.nbtapi.NBTItem;
 
 public class InternalSpawnerProviderPostV1_8 implements InternalSpawnerProvider {
    private static final String ZAMINSHOP_NBT_KEY = "ZaminShop";
-   private static final String LEGACY_SHOPGUI_NBT_KEY = "ShopGui";
    private static final String ENTITY_ID_KEY = "EntityId";
 
    public ItemStack getSpawnerItem(EntityType entityType) {
@@ -49,13 +48,7 @@ public class InternalSpawnerProviderPostV1_8 implements InternalSpawnerProvider 
    }
 
    private NBTCompound getSpawnerData(NBTItem nbtItem) {
-      if (nbtItem.hasKey(ZAMINSHOP_NBT_KEY)) {
-         return nbtItem.getCompound(ZAMINSHOP_NBT_KEY);
-      }
-      if (nbtItem.hasKey(LEGACY_SHOPGUI_NBT_KEY)) {
-         return nbtItem.getCompound(LEGACY_SHOPGUI_NBT_KEY);
-      }
-      return null;
+      return nbtItem.hasKey(ZAMINSHOP_NBT_KEY) ? nbtItem.getCompound(ZAMINSHOP_NBT_KEY) : null;
    }
 }
 

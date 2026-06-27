@@ -17,8 +17,8 @@ class DeluxeStyleMenuCompatibilityTest {
 
    @Test
    void bundledMenusUseDeluxeStyleKeys() {
-      YamlConfiguration amountSelector = this.load("guis/amount-selector.yml");
-      YamlConfiguration favorites = this.load("guis/favorites.yml");
+      YamlConfiguration amountSelector = this.load("shops/amount-selectors/default.yml");
+      YamlConfiguration favorites = this.load("shops/menus/favorites.yml");
 
       assertNotNull(amountSelector.getConfigurationSection("items"));
       assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop_current_category%"));

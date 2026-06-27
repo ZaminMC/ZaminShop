@@ -8,6 +8,7 @@ import com.zamin.zaminshop.feature.shop.Shop;
 import com.zamin.zaminshop.feature.shop.ShopTransactionResult;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.util.NmsUtils;
 import com.zamin.zaminshop.util.NmsVersion;
 import org.bukkit.Bukkit;
@@ -17,8 +18,7 @@ import org.bukkit.inventory.ItemStack;
 
 public class SellAllSubcommand extends SellSubcommand {
    public SellAllSubcommand() {
-      this.aliases.add("all");
-      this.aliases.add("a");
+      this.aliases.addAll(Settings.sellAllCommandAliases);
       this.correctUsage = "/sell all [shop]";
       this.permission = "zaminshop.sell.all";
       this.senderMustBePlayer = false;
@@ -56,19 +56,19 @@ public class SellAllSubcommand extends SellSubcommand {
          targetPlayer = Bukkit.getPlayer(this.args[1]);
          sellingForOtherPlayer = true;
          if (targetPlayer == null) {
-            this.msg(Lang.MSG_INVALIDPLAYER.toMsg());
+            this.notice(NotificationKey.INVALID_COMMAND, Lang.MSG_INVALIDPLAYER.toMsg());
             return null;
          }
       } else if (this.player == null) {
-         this.msg(Lang.MSG_MISSINGPLAYER.toMsg().replace("%usage%", this.correctUsage + " [player]"));
+         this.notice(NotificationKey.INVALID_COMMAND, Lang.MSG_MISSINGPLAYER.toMsg().replace("%usage%", this.correctUsage + " [player]"));
          return null;
       }
 
       Shop selectedShop = null;
-      if (this.args.length >= 1 && !this.args[0].equalsIgnoreCase("all")) {
+      if (this.args.length >= 1 && !this.aliases.contains(this.args[0].toLowerCase(java.util.Locale.ROOT))) {
          selectedShop = this.main.getShopManager().getShopById(this.args[0]);
          if (selectedShop == null) {
-            this.msg(Lang.MSG_SELLALL_INVALIDSHOP.toMsg());
+            this.notice(NotificationKey.INVALID_SHOP, Lang.MSG_SELLALL_INVALIDSHOP.toMsg());
             return null;
          }
       }
@@ -115,10 +115,10 @@ public class SellAllSubcommand extends SellSubcommand {
    private void sendResult(SellAllRequest request, int soldAmount, SellAllResults sellResults) {
       if (soldAmount == 0) {
          if (request.sellingForOtherPlayer) {
-            this.msg(Lang.MSG_SELLALL_NOITEMSOTHER.toMsg().replace("%player%", request.targetPlayer.getName()));
-            this.msgOther(request.targetPlayer, Lang.MSG_SELLALL_NOITEMS.toMsg());
+            this.notice(NotificationKey.INSUFFICIENT_ITEMS, Lang.MSG_SELLALL_NOITEMSOTHER.toMsg().replace("%player%", request.targetPlayer.getName()));
+            this.main.getNotificationService().send(request.targetPlayer, NotificationKey.INSUFFICIENT_ITEMS, Lang.MSG_SELLALL_NOITEMS.toMsg());
          } else {
-            this.msg(Lang.MSG_SELLALL_NOITEMS.toMsg());
+            this.notice(NotificationKey.INSUFFICIENT_ITEMS, Lang.MSG_SELLALL_NOITEMS.toMsg());
          }
          return;
       }

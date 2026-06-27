@@ -94,7 +94,7 @@ public class WorthSubcommand extends BSubCommand {
       details.purchasable = buyItem.getBuyPrice(this.player) >= 0.0D
          ? Lang.MSG_CMD_ZAMINSHOP_WORTH_FOUNDPURCHASEABLE.toString().replace("%buyprice%", ChatUtils.formatCurrencyString(buyItem.getShop(), buyItem.getBuyPrice()))
          : Lang.MSG_CMD_ZAMINSHOP_WORTH_FOUNDNOTPURCHASEABLE.toString();
-      details.buyShop = buyItem.getShop().getName(buyItem.getPage()).replace("%page%", String.valueOf(buyItem.getPage()));
+      details.buyShop = buyItem.getShop().getName().replace("%page%", String.valueOf(buyItem.getPage()));
       details.buyShopId = buyItem.getShop().getId();
       details.buyPage = String.valueOf(buyItem.getPage());
       details.buySlot = String.valueOf(buyItem.getSlot());
@@ -102,7 +102,7 @@ public class WorthSubcommand extends BSubCommand {
       details.sellable = sellItem.getSellPrice(this.player) >= 0.0D
          ? Lang.MSG_CMD_ZAMINSHOP_WORTH_FOUNDSELLABLE.toString().replace("%sellprice%", ChatUtils.formatCurrencyString(sellItem.getShop(), sellItem.getSellPrice()))
          : Lang.MSG_CMD_ZAMINSHOP_WORTH_FOUNDNOTSELLABLE.toString();
-      details.sellShop = sellItem.getShop().getName(sellItem.getPage()).replace("%page%", String.valueOf(sellItem.getPage()));
+      details.sellShop = sellItem.getShop().getName().replace("%page%", String.valueOf(sellItem.getPage()));
       details.sellShopId = sellItem.getShop().getId();
       details.sellPage = String.valueOf(sellItem.getPage());
       details.sellSlot = String.valueOf(sellItem.getSlot());

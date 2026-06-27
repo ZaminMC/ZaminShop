@@ -62,6 +62,9 @@ public final class MaterialDirectiveParser {
          case PLACEHOLDER:
             section.set("material", directive.value);
             return;
+         case POTION_VARIANT:
+            applyPotionVariant(section, directive);
+            return;
          default:
             section.set("material", normalizedMaterial);
       }
@@ -98,12 +101,37 @@ public final class MaterialDirectiveParser {
                return "Player head materials must use head-<owner>.";
             case PLAYER_HEAD_TEXTURE:
                return "Texture/basehead materials must include a value after the prefix.";
+            case POTION_VARIANT:
+               return "Potion materials must use potion_of-<effect>, splash_potion_of-<effect>, or lingering_potion_of-<effect>.";
             default:
                return "Unknown material directive.";
          }
       }
 
       return null;
+   }
+
+   /**
+    * Returns the optional item provider required by a structured material.
+    *
+    * @param material configured material directive
+    * @return provider name, or {@code null} for vanilla and built-in directives
+    */
+   public static String requiredProvider(String material) {
+      switch (parse(material).kind) {
+         case HEAD_DATABASE:
+            return "HeadDatabase";
+         case ORAXEN:
+            return "Oraxen";
+         case NEXO:
+            return "Nexo";
+         case ITEMS_ADDER:
+            return "ItemsAdder";
+         case MMOITEMS:
+            return "MMOItems";
+         default:
+            return null;
+      }
    }
 
    private static ParsedMaterialDirective parse(String material) {
@@ -150,8 +178,107 @@ public final class MaterialDirectiveParser {
       if (lowerCaseMaterial.startsWith("placeholder-")) {
          return new ParsedMaterialDirective(MaterialDirectiveKind.PLACEHOLDER, normalizedMaterial.substring(12), !normalizedMaterial.substring(12).trim().isEmpty());
       }
+      if (lowerCaseMaterial.startsWith("potion_of_")
+            || lowerCaseMaterial.startsWith("splash_potion_of_")
+            || lowerCaseMaterial.startsWith("lingering_potion_of_")) {
+         return parsePotionVariant(normalizedMaterial);
+      }
 
       return new ParsedMaterialDirective(MaterialDirectiveKind.PLAIN, normalizedMaterial, true);
+   }
+
+   private static void applyPotionVariant(ConfigurationSection section, ParsedMaterialDirective directive) {
+      if (section == null || directive == null) {
+         return;
+      }
+
+      section.set("material", directive.value);
+      ConfigurationSection potion = section.getConfigurationSection("potion");
+      if (potion == null) {
+         potion = section.createSection("potion");
+      }
+
+      if (potion.get("type") == null && directive.potionType != null) {
+         potion.set("type", directive.potionType);
+      }
+
+      if (directive.extended && !potion.isSet("extended")) {
+         potion.set("extended", true);
+      }
+
+      if (directive.level > 0 && !potion.isSet("level")) {
+         potion.set("level", directive.level);
+      }
+   }
+
+   private static ParsedMaterialDirective parsePotionVariant(String material) {
+      String normalizedMaterial = StringUtils.defaultString(material).trim().toUpperCase(Locale.ROOT).replace(' ', '_').replace('-', '_');
+      String prefix;
+      if (normalizedMaterial.startsWith("SPLASH_POTION_OF_")) {
+         prefix = "SPLASH_POTION";
+      } else if (normalizedMaterial.startsWith("LINGERING_POTION_OF_")) {
+         prefix = "LINGERING_POTION";
+      } else {
+         prefix = "POTION";
+      }
+
+      String potionToken = normalizedMaterial.substring(prefix.length() + 4);
+      boolean extended = false;
+      int level = 0;
+      if (potionToken.startsWith("LONG_")) {
+         extended = true;
+         potionToken = potionToken.substring(5);
+      } else if (potionToken.startsWith("STRONG_")) {
+         level = 2;
+         potionToken = potionToken.substring(7);
+      }
+
+      String potionType = resolvePotionType(potionToken);
+      boolean valid = StringUtils.isNotBlank(potionType);
+      return new ParsedMaterialDirective(MaterialDirectiveKind.POTION_VARIANT, prefix, valid, potionType, extended, level);
+   }
+
+   private static String resolvePotionType(String potionToken) {
+      if (potionToken == null || potionToken.trim().isEmpty()) {
+         return null;
+      }
+
+      String token = potionToken.trim().toUpperCase(Locale.ROOT);
+      if ("HEALING".equals(token)) {
+         return "INSTANT_HEAL";
+      }
+      if ("HARMING".equals(token)) {
+         return "INSTANT_DAMAGE";
+      }
+      if ("LEAPING".equals(token)) {
+         return "JUMP";
+      }
+      if ("SWIFTNESS".equals(token)) {
+         return "SPEED";
+      }
+      if ("SLOWNESS".equals(token)) {
+         return "SLOW";
+      }
+      if ("REGENERATION".equals(token)) {
+         return "REGEN";
+      }
+      if ("FIRE_RESISTANCE".equals(token)
+            || "NIGHT_VISION".equals(token)
+            || "INVISIBILITY".equals(token)
+            || "WATER_BREATHING".equals(token)
+            || "POISON".equals(token)
+            || "WEAKNESS".equals(token)
+            || "STRENGTH".equals(token)
+            || "LUCK".equals(token)
+            || "SLOW_FALLING".equals(token)
+            || "TURTLE_MASTER".equals(token)
+            || "AWKWARD".equals(token)
+            || "THICK".equals(token)
+            || "MUNDANE".equals(token)) {
+         return token;
+      }
+
+      return null;
    }
 
    private enum MaterialDirectiveKind {
@@ -164,18 +291,29 @@ public final class MaterialDirectiveParser {
       ITEMS_ADDER,
       MMOITEMS,
       SPAWNER,
-      PLACEHOLDER
+      PLACEHOLDER,
+      POTION_VARIANT
    }
 
    private static final class ParsedMaterialDirective {
       private final MaterialDirectiveKind kind;
       private final String value;
       private final boolean valid;
+      private final String potionType;
+      private final boolean extended;
+      private final int level;
 
       private ParsedMaterialDirective(MaterialDirectiveKind kind, String value, boolean valid) {
+         this(kind, value, valid, null, false, 0);
+      }
+
+      private ParsedMaterialDirective(MaterialDirectiveKind kind, String value, boolean valid, String potionType, boolean extended, int level) {
          this.kind = kind;
          this.value = value;
          this.valid = valid;
+         this.potionType = potionType;
+         this.extended = extended;
+         this.level = level;
       }
    }
 }

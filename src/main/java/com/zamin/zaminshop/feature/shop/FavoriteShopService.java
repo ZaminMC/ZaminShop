@@ -39,7 +39,7 @@ public class FavoriteShopService {
         }
 
         return new ConfiguredListMenu(plugin, ConfiguredListMenu.Kind.FAVORITES,
-                shopManager.resolveListMenuDefinition("favorites", plugin.getConfigFavoritesMenu()))
+                shopManager.resolveListMenuDefinition("favorites"))
                 .render(player, session, results);
     }
 }

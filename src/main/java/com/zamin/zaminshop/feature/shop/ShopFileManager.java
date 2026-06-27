@@ -1,14 +1,12 @@
 package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.util.FileUtils;
 import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -19,7 +17,10 @@ import org.bukkit.configuration.file.YamlConfiguration;
 
 public class ShopFileManager {
    private static final String DEFAULT_PACK_FOLDER = "survival_shop";
-   private static final String BUNDLED_PACK_MAIN = "survival_shop/main.yml";
+   private static final String PACKS_DIRECTORY = "packs";
+   private static final String SHOPS_DIRECTORY = "shops";
+   private static final String BUNDLED_PACK_MAIN = "shops/packs/survival_shop/main.yml";
+   private static final String SHARED_MENUS_DIRECTORY = "shared_menus";
    private static final String[] DEFAULT_CATEGORY_FILES = new String[]{"building_blocks.yml", "colorful_blocks.yml", "food.yml", "minerals.yml", "miscellaneous.yml", "mob_drops.yml", "redstone_items.yml", "spawners.yml"};
    private static final String PACK_MAIN_FILE = "main.yml";
    private final ZaminShopPlugin main;
@@ -34,13 +35,16 @@ public class ShopFileManager {
          FileUtils.mkdir(shopsDirectory);
       }
 
+      File packsDirectory = new File(shopsDirectory, PACKS_DIRECTORY);
+      if (!packsDirectory.exists()) {
+         FileUtils.mkdir(packsDirectory);
+      }
+      this.ensureSharedMenuDefaults(shopsDirectory);
+
       if (!this.hasPackFolder(shopsDirectory)) {
-         this.copyDefaultShopPack(new File(shopsDirectory, DEFAULT_PACK_FOLDER), PACK_MAIN_FILE);
+         this.copyDefaultShopPack(new File(packsDirectory, DEFAULT_PACK_FOLDER), PACK_MAIN_FILE);
       }
 
-      for(ShopPackDefinition pack : this.getShopPacks(new ShopLoadReport())) {
-         this.sanitizeBundledCategoryDefaults(pack.getCategoriesDirectory());
-      }
    }
 
    public List<ShopPackDefinition> getShopPacks() {
@@ -50,16 +54,17 @@ public class ShopFileManager {
    public List<ShopPackDefinition> getShopPacks(ShopLoadReport report) {
       List<ShopPackDefinition> packs = new ArrayList<>();
       File shopsDirectory = this.getShopsDirectory();
-      File[] packFolders = shopsDirectory.listFiles(File::isDirectory);
+      File packsRoot = this.getPacksRoot(shopsDirectory);
+      File[] packFolders = packsRoot.listFiles(File::isDirectory);
       if (packFolders == null || packFolders.length == 0) {
-         report.warn("shops", "no shop packs were found under plugins/ZaminShop/shops.");
+         report.warn(this.directoryLabel() + "/packs", "no shop packs were found under plugins/ZaminShop/" + this.directoryLabel() + "/packs.");
          return Collections.emptyList();
       }
 
       Arrays.sort(packFolders, (left, right) -> left.getName().compareToIgnoreCase(right.getName()));
       for(File packFolder : packFolders) {
          File mainFile = new File(packFolder, PACK_MAIN_FILE);
-         String fileLabel = "shops/" + packFolder.getName() + "/" + PACK_MAIN_FILE;
+         String fileLabel = this.describePackMain(packFolder, mainFile);
          if (!mainFile.isFile()) {
             report.warn(fileLabel, "shop pack folder is missing main.yml. Skipping pack.");
             continue;
@@ -82,7 +87,13 @@ public class ShopFileManager {
 
          String packId = packFolder.getName();
          String packName = this.readPackDisplayName(packSection, packId);
-         packs.add(new ShopPackDefinition(packId, packName, packFolder.getName(), PACK_MAIN_FILE, packFolder));
+         ShopPackDefinition definition = new ShopPackDefinition(packId, packName, packFolder.getName(), PACK_MAIN_FILE, packFolder);
+         definition.replaceCurrencyProviderIds(this.readCurrencyProviderIds(packSection, fileLabel, report));
+         definition.setAmountSelectorFileName(this.readSharedMenuFileName(packSection, ShopPackDefinition.AMOUNT_SELECTOR, fileLabel, report));
+         definition.setBulkBuyFileName(this.readSharedMenuFileName(packSection, ShopPackDefinition.BULK_BUY, fileLabel, report));
+         definition.setBulkSellFileName(this.readSharedMenuFileName(packSection, ShopPackDefinition.BULK_SELL, fileLabel, report));
+         definition.setPurchaseConfirmationFileName(this.readSharedMenuFileName(packSection, ShopPackDefinition.PURCHASE_CONFIRMATION, fileLabel, report));
+         packs.add(definition);
       }
 
       return packs;
@@ -95,24 +106,7 @@ public class ShopFileManager {
    public List<ShopConfigSource> getShopSources(ShopLoadReport report) {
       List<ShopConfigSource> sources = new ArrayList<>();
       for(ShopPackDefinition pack : this.getShopPacks(report)) {
-         File categoriesDirectory = pack.getCategoriesDirectory();
-         if (!categoriesDirectory.isDirectory()) {
-            report.warn(this.describePack(pack), "missing categories directory '" + categoriesDirectory.getPath().replace('\\', '/') + "'.");
-            continue;
-         }
-
-         File[] categoryFiles = categoriesDirectory.listFiles((directory, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
-         if (categoryFiles == null) {
-            continue;
-         }
-
-         Arrays.sort(categoryFiles, (left, right) -> left.getName().compareToIgnoreCase(right.getName()));
-         for(File categoryFile : categoryFiles) {
-            ShopConfigSource source = this.loadCategorySource(pack, categoryFile, report);
-            if (source != null) {
-               sources.add(source);
-            }
-         }
+         sources.addAll(this.getCategorySources(pack, report));
       }
 
       return sources;
@@ -146,6 +140,75 @@ public class ShopFileManager {
       }
 
       return sources;
+   }
+
+   public ShopPackDefinition getShopPack(String packId, ShopLoadReport report) {
+      if (packId == null || packId.trim().isEmpty()) {
+         return null;
+      }
+      for(ShopPackDefinition pack : this.getShopPacks(report)) {
+         if (pack.getId().equalsIgnoreCase(packId)) {
+            return pack;
+         }
+      }
+      return null;
+   }
+
+   public ShopMenuSource getShopMenuSource(String packId, ShopLoadReport report) {
+      ShopPackDefinition pack = this.getShopPack(packId, report);
+      if (pack == null) {
+         return null;
+      }
+      String fileLabel = pack.getFileLabel();
+      YamlConfiguration configuration = this.loadYamlConfiguration(pack.getMainFile(), fileLabel, report);
+      if (configuration == null) {
+         return null;
+      }
+      if (!configuration.isSet("menu_title") && !configuration.isSet("items")) {
+         report.warn(fileLabel, "ignored shop pack main menu because it does not use the menu format.");
+         return null;
+      }
+      return new ShopMenuSource(pack, fileLabel, configuration);
+   }
+
+   public List<ShopConfigSource> getCategorySources(ShopPackDefinition pack, ShopLoadReport report) {
+      List<ShopConfigSource> sources = new ArrayList<>();
+      if (pack == null) {
+         return sources;
+      }
+
+      File categoriesDirectory = pack.getCategoriesDirectory();
+      if (!categoriesDirectory.isDirectory()) {
+         report.warn(this.describePack(pack), "missing categories directory '" + categoriesDirectory.getPath().replace('\\', '/') + "'.");
+         return sources;
+      }
+
+      File[] categoryFiles = categoriesDirectory.listFiles((directory, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
+      if (categoryFiles == null) {
+         return sources;
+      }
+
+      Arrays.sort(categoryFiles, (left, right) -> left.getName().compareToIgnoreCase(right.getName()));
+      for(File categoryFile : categoryFiles) {
+         ShopConfigSource source = this.loadCategorySource(pack, categoryFile, report);
+         if (source != null) {
+            sources.add(source);
+         }
+      }
+      return sources;
+   }
+
+   public ShopConfigSource getCategorySource(String packId, String categoryId, ShopLoadReport report) {
+      ShopPackDefinition pack = this.getShopPack(packId, report);
+      if (pack == null || categoryId == null || categoryId.trim().isEmpty()) {
+         return null;
+      }
+
+      File categoryFile = new File(pack.getCategoriesDirectory(), categoryId.trim() + ".yml");
+      if (!categoryFile.isFile()) {
+         return null;
+      }
+      return this.loadCategorySource(pack, categoryFile, report);
    }
 
    public YamlConfiguration loadYamlConfiguration(File file, String fileLabel, ShopLoadReport report) {
@@ -191,77 +254,17 @@ public class ShopFileManager {
 
       this.copyBundledResource(BUNDLED_PACK_MAIN, new File(packDirectory, mainFileName));
       for(String categoryFileName : DEFAULT_CATEGORY_FILES) {
-         this.copyBundledResource("shops/" + categoryFileName, new File(categoriesDirectory, categoryFileName));
+         this.copyBundledResource("shops/packs/survival_shop/categories/" + categoryFileName, new File(categoriesDirectory, categoryFileName));
       }
    }
 
-   private void sanitizeBundledCategoryDefaults(File categoriesDirectory) {
-      if (!categoriesDirectory.isDirectory()) {
-         return;
-      }
-
-      File[] categoryFiles = categoriesDirectory.listFiles((directory, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
-      if (categoryFiles == null) {
-         return;
-      }
-
-      for(File categoryFile : categoryFiles) {
-         try {
-            String fileLabel = categoryFile.getPath().replace('\\', '/');
-            boolean updated = this.applyBundledCategoryTextFixes(categoryFile);
-            YamlLoadAssistant.Result result = YamlLoadAssistant.load(categoryFile);
-            for(String warning : result.getWarnings()) {
-               this.main.warning("Warning: category file '" + fileLabel + "' " + warning);
-            }
-            if (!result.hasConfiguration()) {
-               this.main.warning("Warning: category file '" + fileLabel + "' could not be sanitized. " + result.getError());
-               continue;
-            }
-
-            YamlConfiguration configuration = result.getConfiguration();
-            ConfigurationSection balanceSection = configuration.getConfigurationSection("items.balance");
-            if (this.isBundledCategoryBalanceItem(balanceSection)) {
-               configuration.set("items.balance", null);
-               updated = true;
-            }
-
-            if (updated) {
-               configuration.save(categoryFile);
-            }
-         } catch (IOException | RuntimeException exception) {
-            this.main.warning("Warning: failed to sanitize bundled category defaults in " + categoryFile.getPath().replace('\\', '/') + ".");
-         }
-      }
-   }
-
-   private boolean applyBundledCategoryTextFixes(File categoryFile) throws IOException {
-      String originalContent = new String(Files.readAllBytes(categoryFile.toPath()), StandardCharsets.UTF_8);
-      String updatedContent = originalContent
-         .replace("  ZOMBIE_SPAWNER:\r\n    type: SHOP_ITEM\r\n    material: SPAWNER-\r\n", "  ZOMBIE_SPAWNER:\r\n    type: SHOP_ITEM\r\n    material: SPAWNER-ZOMBIE\r\n")
-         .replace("  ZOMBIE_SPAWNER:\n    type: SHOP_ITEM\n    material: SPAWNER-\n", "  ZOMBIE_SPAWNER:\n    type: SHOP_ITEM\n    material: SPAWNER-ZOMBIE\n");
-      if (originalContent.equals(updatedContent)) {
-         return false;
-      }
-
-      Files.write(categoryFile.toPath(), updatedContent.getBytes(StandardCharsets.UTF_8));
-      return true;
-   }
-
-   private boolean isBundledCategoryBalanceItem(ConfigurationSection balanceSection) {
-      if (balanceSection == null) {
-         return false;
-      }
-
-      String type = balanceSection.getString("type", "");
-      String material = balanceSection.getString("material", "");
-      String displayName = balanceSection.getString("display-name", "");
-      List<String> lore = balanceSection.getStringList("lore");
-      return "CUSTOM".equalsIgnoreCase(type)
-         && "EMERALD".equalsIgnoreCase(material)
-         && balanceSection.getInt("slot", -1) == 53
-         && "&aBalance".equals(displayName)
-         && lore.size() == 1
-         && "&7Balance: &a%zaminshop_balance%".equals(lore.get(0));
+   private void ensureSharedMenuDefaults(File shopsDirectory) {
+      File sharedMenusDirectory = new File(shopsDirectory, SHARED_MENUS_DIRECTORY);
+      FileUtils.mkdir(sharedMenusDirectory);
+      this.copyBundledResource("shops/shared_menus/amount-selectors/default.yml", new File(sharedMenusDirectory, "amount-selectors/default.yml"));
+      this.copyBundledResource("shops/shared_menus/bulk-buy/default.yml", new File(sharedMenusDirectory, "bulk-buy/default.yml"));
+      this.copyBundledResource("shops/shared_menus/bulk-sell/default.yml", new File(sharedMenusDirectory, "bulk-sell/default.yml"));
+      this.copyBundledResource("shops/shared_menus/purchase-confirmation/default.yml", new File(sharedMenusDirectory, "purchase-confirmation/default.yml"));
    }
 
    private void copyBundledResource(String resourcePath, File targetFile) {
@@ -283,19 +286,34 @@ public class ShopFileManager {
    }
 
    private File getShopsDirectory() {
-      return new File(this.main.getDataFolder(), "shops");
+      return new File(this.main.getDataFolder(), SHOPS_DIRECTORY);
+   }
+
+   private File getPacksRoot(File shopsDirectory) {
+      return new File(shopsDirectory, PACKS_DIRECTORY);
+   }
+
+   private String describePackMain(File packFolder, File mainFile) {
+      String normalized = this.getShopsDirectory().toPath().relativize(mainFile.toPath()).toString().replace('\\', '/');
+      return this.directoryLabel() + "/" + normalized;
    }
 
    private String describePack(ShopPackDefinition pack) {
-      return "shops/" + pack.getFolderName();
+      File parent = pack.getFolder().getParentFile();
+      return (parent != null && PACKS_DIRECTORY.equalsIgnoreCase(parent.getName()) ? this.directoryLabel() + "/packs/" : this.directoryLabel() + "/")
+         + pack.getFolderName();
    }
 
    private String describePackMain(ShopPackDefinition pack) {
-      return "shops/" + pack.getFolderName() + "/" + pack.getMainFileName();
+      return this.describePack(pack) + "/" + pack.getMainFileName();
    }
 
    private String describeCategoryFile(ShopPackDefinition pack, File categoryFile) {
-      return "shops/" + pack.getFolderName() + "/categories/" + categoryFile.getName();
+      return this.describePack(pack) + "/categories/" + categoryFile.getName();
+   }
+
+   private String directoryLabel() {
+      return this.getShopsDirectory().getName();
    }
 
    public static final class ShopMenuSource {
@@ -323,7 +341,7 @@ public class ShopFileManager {
    }
 
    private boolean hasPackFolder(File shopsDirectory) {
-      File[] packFolders = shopsDirectory.listFiles(File::isDirectory);
+      File[] packFolders = this.getPacksRoot(shopsDirectory).listFiles(File::isDirectory);
       return packFolders != null && packFolders.length > 0;
    }
 
@@ -356,6 +374,54 @@ public class ShopFileManager {
       }
 
       return builder.toString();
+   }
+
+   private List<String> readCurrencyProviderIds(ConfigurationSection packSection, String fileLabel, ShopLoadReport report) {
+      List<String> configured = packSection.getStringList("currencies");
+      List<String> result = new ArrayList<String>();
+      for(String providerId : configured) {
+         if (providerId != null && !providerId.trim().isEmpty()) {
+            String normalized = providerId.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+            if (!Settings.currencyProviderTypes.containsKey(normalized)) {
+               report.warn(fileLabel + " -> currencies", "currency provider '" + providerId + "' is not enabled in currency.yml and will be ignored.");
+            } else if (result.contains(normalized)) {
+               report.warn(fileLabel + " -> currencies", "duplicate currency provider '" + providerId + "' was ignored.");
+            } else {
+               result.add(normalized);
+            }
+         }
+      }
+      return result;
+   }
+
+   private String readSharedMenuFileName(ConfigurationSection packSection, String key, String fileLabel, ShopLoadReport report) {
+      String configured = firstNonBlank(packSection.getString(key), packSection.getString(key.replace('-', '_')));
+      if (configured != null) {
+         String trimmed = configured.trim();
+         if (!isSharedMenuFileName(trimmed)) {
+            report.error(fileLabel + " -> " + key, "shared menu selection must be a single .yml file name.");
+            return "default.yml";
+         }
+         return trimmed;
+      }
+      if (this.main.getConfigGuiSettings() == null) {
+         return "default.yml";
+      }
+      ConfigurationSection defaults = this.main.getConfigGuiSettings().getConfig().getConfigurationSection("shared-menu-defaults");
+      if (defaults == null) {
+         return "default.yml";
+      }
+      String fallback = firstNonBlank(defaults.getString(key), defaults.getString(key.replace('-', '_')));
+      return fallback == null || fallback.trim().isEmpty() ? "default.yml" : fallback.trim();
+   }
+
+   private static boolean isSharedMenuFileName(String value) {
+      if (value == null || value.trim().isEmpty()) {
+         return false;
+      }
+
+      String normalized = value.trim();
+      return !normalized.contains("/") && !normalized.contains("\\") && normalized.toLowerCase(Locale.ROOT).endsWith(".yml");
    }
 
    private static String firstNonBlank(String... values) {

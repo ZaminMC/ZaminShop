@@ -9,6 +9,7 @@ public class OraxenItemProvider extends ItemProvider {
 
    public OraxenItemProvider() {
       super("Oraxen");
+      requireApi();
    }
 
    public boolean isValidItem(ItemStack itemStack) {
@@ -38,5 +39,11 @@ public class OraxenItemProvider extends ItemProvider {
       Object firstId = HookReflection.invokeStatic(ITEMS_CLASS, "getIdByItem", new Class[]{ItemStack.class}, firstItem);
       Object secondId = HookReflection.invokeStatic(ITEMS_CLASS, "getIdByItem", new Class[]{ItemStack.class}, secondItem);
       return firstId != null && firstId.equals(secondId);
+   }
+
+   private static void requireApi() {
+      if (!HookReflection.isClassAvailable(ITEMS_CLASS)) {
+         throw new IllegalStateException("Oraxen API is not available");
+      }
    }
 }

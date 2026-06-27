@@ -66,11 +66,10 @@ final class ConfiguredMenuActionResolver {
          return actions;
       }
 
-      if ("CONFIG_SETTING".equals(type)) {
-         String configPath = item.getStringMetadata("config-path");
-         if (configPath != null && !configPath.trim().isEmpty()) {
-            actions.put("left", Collections.singletonList("[toggle_config_setting] " + configPath.trim()));
-         }
+      if ("SEARCH".equals(type)) {
+         String configuredMode = item.getStringMetadata("input-mode");
+         actions.put("left", Collections.singletonList("[search] " + (configuredMode == null ? "" : configuredMode.trim().toUpperCase(Locale.ROOT))));
+         return actions;
       }
 
       return actions;

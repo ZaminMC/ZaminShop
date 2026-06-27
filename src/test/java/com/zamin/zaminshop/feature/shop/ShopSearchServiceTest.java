@@ -17,7 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ShopSearchServiceTest {
-   private final ShopSearchService service = new ShopSearchService(new ShopPermissionService());
+   private final ShopSearchService service = new ShopSearchService(null, new ShopPermissionService());
 
    @AfterEach
    void resetSearchMode() {

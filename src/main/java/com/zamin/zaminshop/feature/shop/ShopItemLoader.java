@@ -1,6 +1,7 @@
 package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.exception.item.ItemLoadException;
@@ -17,8 +18,10 @@ import com.zamin.zaminshop.gui.menu.ZMenuLoader;
 import com.zamin.zaminshop.gui.pagination.PaginationLayout;
 import com.zamin.zaminshop.model.enchantment.EnchantmentNames;
 import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
+import com.zamin.zaminshop.service.currency.ProviderPrice;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
@@ -39,16 +42,16 @@ import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-final class ShopItemLoader {
+public final class ShopItemLoader {
    private final ZaminShopPlugin plugin;
    private final VersionedItemFeatureSupport itemFeatureSupport;
 
-   ShopItemLoader(ZaminShopPlugin plugin) {
+   public ShopItemLoader(ZaminShopPlugin plugin) {
       this.plugin = plugin;
       this.itemFeatureSupport = new VersionedItemFeatureSupport((new ServerCapabilityDetector()).detect());
    }
 
-   ShopLoadStats loadShopItems(Shop shop, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
+   public ShopLoadStats loadShopItems(Shop shop, ShopConfigSource source, ShopLoadReport report, Set<Shop> availableShops) {
       ConfigurationSection itemsSection = source.getSection().getConfigurationSection("items");
       ShopLoadStats stats = new ShopLoadStats();
       if (itemsSection == null) {
@@ -231,7 +234,55 @@ final class ShopItemLoader {
       }
 
       int transactionQuantity = Math.max(1, readInt(itemSection, "quantity", 1));
-      return new ShopItem(shop, itemId, itemType, itemStack, unstack, stacked, firstPage, buyPrice, sellPrice, transactionQuantity);
+      ShopItem shopItem = new ShopItem(shop, itemId, itemType, itemStack, unstack, stacked, firstPage, buyPrice, sellPrice, transactionQuantity);
+      shopItem.setSourceProviderId(normalizeSourceProviderId(MaterialDirectiveParser.requiredProvider(readString(itemSection, "material", ""))));
+      String providerOverride = readString(itemSection, "currency-provider", "").trim().toLowerCase(Locale.ROOT).replace('_', '-');
+      if (!providerOverride.isEmpty() && !Settings.currencyProviderTypes.containsKey(providerOverride)) {
+         report.warn(source.describe("items." + itemId + ".currency-provider"), "currency provider '" + providerOverride + "' is not enabled in currency.yml.");
+      }
+      shopItem.setCurrencyProviderId(providerOverride);
+      shopItem.setProviderPrices(this.readProviderPrices(itemSection, source, itemId, report));
+      return shopItem;
+   }
+
+   private String normalizeSourceProviderId(String providerName) {
+      if (providerName == null || providerName.trim().isEmpty()) {
+         return null;
+      }
+      String normalized = providerName.trim().toLowerCase(Locale.ROOT);
+      if ("headdatabase".equals(normalized)) {
+         return "headdatabase";
+      }
+      return normalized;
+   }
+
+   private Map<String, ProviderPrice> readProviderPrices(ConfigurationSection section, ShopConfigSource source, String itemId, ShopLoadReport report) {
+      Map<String, ProviderPrice> prices = new LinkedHashMap<String, ProviderPrice>();
+      for(String key : section.getKeys(false)) {
+         String normalized = key.toLowerCase(Locale.ROOT).replace('_', '-');
+         String suffix = normalized.endsWith("-buy-price") ? "-buy-price" : normalized.endsWith("-sell-price") ? "-sell-price" : null;
+         if (suffix == null || "buy-price".equals(normalized) || "sell-price".equals(normalized)) {
+            continue;
+         }
+         String providerId = normalized.substring(0, normalized.length() - suffix.length());
+         if (!Settings.currencyProviderTypes.containsKey(providerId)) {
+            report.warn(source.describe("items." + itemId + "." + key), "price uses unknown or disabled currency provider '" + providerId + "'.");
+         }
+      }
+      for(String providerId : Settings.currencyProviderTypes.keySet()) {
+         String buyPath = providerId + "-buy-price";
+         String sellPath = providerId + "-sell-price";
+         boolean configured = ConfigurationKeys.isSet(section, buyPath) || ConfigurationKeys.isSet(section, sellPath);
+         if (!configured) {
+            continue;
+         }
+         Double buy = this.readOptionalPrice(section, buyPath, source.describe("items." + itemId + "." + buyPath), report);
+         Double sell = this.readOptionalPrice(section, sellPath, source.describe("items." + itemId + "." + sellPath), report);
+         if (buy != null && sell != null) {
+            prices.put(providerId, new ProviderPrice(buy, sell));
+         }
+      }
+      return prices;
    }
 
    private boolean configureShopItemByType(Shop shop, ShopItem shopItem, ShopItemType itemType, ConfigurationSection itemSection, String itemId, Set<Shop> availableShops) {
@@ -274,7 +325,7 @@ final class ShopItemLoader {
          return true;
       }
 
-      String materialName = readString(itemSection, "material", "item.material");
+      String materialName = readString(itemSection, "material", null);
       String legacyAlias = materialName == null ? null : MaterialNameResolver.describeLegacyAlias(materialName);
       if (legacyAlias != null && legacyAlias.contains(":")) {
          return true;
@@ -344,8 +395,8 @@ final class ShopItemLoader {
       int stackSizeLimit;
       try {
          enchantment = EnchantmentNames.getEnchantment(itemSection.getString("enchantment"));
-         enchantmentLevel = itemSection.getInt("enchantmentLevel");
-         stackSizeLimit = itemSection.getInt("enchantmentStackSizeLimit");
+         enchantmentLevel = readInt(itemSection, "enchantment-level", 0);
+         stackSizeLimit = readInt(itemSection, "enchantment-stack-size-limit", 0);
       } catch (IllegalArgumentException | NullPointerException exception) {
          this.plugin.warning(Lang.WARN_SHOP_ITEM_INVALID_ENCHANT.format("%shop%", shop.getId(), "%item%", itemId));
          return false;
@@ -371,11 +422,11 @@ final class ShopItemLoader {
          return false;
       }
 
-      shopItem.setRequireInventorySpace(itemSection.getBoolean("requireInventorySpace"));
+      shopItem.setRequireInventorySpace(readBoolean(itemSection, "require-inventory-space", false));
       shopItem.setCommands(commands);
-      shopItem.setRunSingleCommand(itemSection.getBoolean("runSingleCommand"));
-      shopItem.setRunCommandsAsBuyer(itemSection.getBoolean("runAsBuyer"));
-      shopItem.setCommandsLimit(itemSection.getInt("commandsLimit", shopItem.getItem().getAmount()));
+      shopItem.setRunSingleCommand(readBoolean(itemSection, "run-single-command", false));
+      shopItem.setRunCommandsAsBuyer(readBoolean(itemSection, "run-as-buyer", false));
+      shopItem.setCommandsLimit(readInt(itemSection, "commands-limit", shopItem.getItem().getAmount()));
       return true;
    }
 
@@ -455,7 +506,7 @@ final class ShopItemLoader {
       shopItem.setSellLimitMoney(itemSection.getDouble("maximum.money.by.selling.player.can.make", -1.0D));
       shopItem.setSellLimitItems(itemSection.getInt("maximum.items.player.can.sell", -1));
       shopItem.setRequiredPermissions(this.readRequiredPermissions(shopItem.getType(), itemSection));
-      shopItem.setPermissionDeniedLore(this.readStringListValue(itemSection, "permission-deny-lore", "permission_deny_lore", "no-access-lore", "no_access_lore", "permission-lore", "permission_lore"));
+      shopItem.setPermissionDeniedLore(this.readStringListValue(itemSection, "permission-denied-lore"));
       this.applyOptionalStringList(itemSection, "commands-on-click", shopItem::setCommandsOnClick);
       this.applyOptionalStringList(itemSection, "commands-on-buy", shopItem::setCommandsOnBuy);
       this.applyOptionalStringList(itemSection, "commands-on-sell", shopItem::setCommandsOnSell);
@@ -478,14 +529,14 @@ final class ShopItemLoader {
    }
 
    private void applyOptionalStringList(ConfigurationSection section, String path, Consumer<List<String>> consumer) {
-      List<String> values = this.readStringListValue(section, path, path.replace('-', '_'));
+      List<String> values = this.readStringListValue(section, path);
       if (!values.isEmpty()) {
          consumer.accept(values);
       }
    }
 
    private List<String> readRequiredPermissions(ShopItemType itemType, ConfigurationSection section) {
-      List<String> permissions = this.readStringListValue(section, "required-permissions", "required_permissions");
+      List<String> permissions = this.readStringListValue(section, "required-permissions");
       if (!permissions.isEmpty()) {
          return permissions;
       }
@@ -499,12 +550,12 @@ final class ShopItemLoader {
 
    private List<String> readStringListValue(ConfigurationSection section, String... keys) {
       for(String key : keys) {
-         if (section.isList(key)) {
-            return new ArrayList<>(section.getStringList(key));
+         if (ConfigurationKeys.isList(section, key)) {
+            return new ArrayList<>(ConfigurationKeys.getStringList(section, key));
          }
 
-         if (section.isString(key)) {
-            return Collections.singletonList(section.getString(key));
+         if (ConfigurationKeys.isString(section, key)) {
+            return Collections.singletonList(ConfigurationKeys.getString(section, key));
          }
       }
 
@@ -512,32 +563,29 @@ final class ShopItemLoader {
    }
 
    private boolean hasConfiguredItemMeta(ConfigurationSection section) {
-      return section.isString("display-name")
-         || section.isString("display_name")
+      return ConfigurationKeys.isString(section, "display-name")
          || section.isString("name")
          || section.isList("lore")
          || section.isList("enchantments")
          || section.isList("flags")
-         || section.isList("item-flags")
-         || section.isList("item_flags")
+         || ConfigurationKeys.isList(section, "item-flags")
          || section.isString("color")
          || section.isConfigurationSection("patterns")
          || section.isConfigurationSection("potion")
          || section.isBoolean("unbreakable")
-         || section.isString("musicInstrument")
-         || section.isConfigurationSection("armorTrim")
+         || ConfigurationKeys.isString(section, "music-instrument")
+         || ConfigurationKeys.getSection(section, "armor-trim") != null
          || section.isString("skin")
          || section.isString("owner")
-         || section.isString("skullOwner")
-         || section.isString("headOwner")
-         || section.isString("skullowner")
-         || section.isConfigurationSection("fireworkEffects")
-         || section.isString("fireworkColor")
-         || section.isString("fireworkFadeColor");
+         || ConfigurationKeys.isString(section, "skull-owner")
+         || ConfigurationKeys.isString(section, "head-owner")
+         || ConfigurationKeys.getSection(section, "firework-effects") != null
+         || ConfigurationKeys.isString(section, "firework-color")
+         || ConfigurationKeys.isString(section, "firework-fade-color");
    }
 
    private boolean hasConfiguredDamage(ConfigurationSection section) {
-      return section.isSet("damage") || section.isSet("data");
+      return section.isSet("damage");
    }
 
    private boolean hasConfiguredNbt(ConfigurationSection section) {
@@ -661,14 +709,10 @@ final class ShopItemLoader {
    }
 
    private static String resolvePath(ConfigurationSection section, String path) {
-      if (section == null || path == null) {
+      if (section == null || path == null || !ConfigurationKeys.isSet(section, path)) {
          return null;
       }
-      if (section.isSet(path)) {
-         return path;
-      }
-      String underscorePath = path.replace('-', '_');
-      return section.isSet(underscorePath) ? underscorePath : null;
+      return ConfigurationKeys.find(section, path);
    }
 
    private static boolean isNumericItemId(String itemId) {
@@ -681,7 +725,7 @@ final class ShopItemLoader {
       }
 
       String normalized = rawType.trim().toUpperCase(Locale.ROOT).replace('-', '_');
-      return "CUSTOM".equals(normalized) || "SHOP_CATEGORY".equals(normalized) || "PREVIOUS_PAGE".equals(normalized) || "NEXT_PAGE".equals(normalized) || "BACK".equals(normalized) || "SORT_CYCLE".equals(normalized) || "FAVORITE_ITEM".equals(normalized) || "RECENT_ITEM".equals(normalized) || "SEARCH_ITEM".equals(normalized) || "SELL_SLOT".equals(normalized) || "SELL_ITEM".equals(normalized) || "SELL_SUMMARY".equals(normalized);
+      return "CUSTOM".equals(normalized) || "SHOP_CATEGORY".equals(normalized) || "PREVIOUS_PAGE".equals(normalized) || "NEXT_PAGE".equals(normalized) || "BACK".equals(normalized) || "SORT_CYCLE".equals(normalized) || "FAVORITE_ITEM".equals(normalized) || "RECENT_ITEM".equals(normalized) || "SEARCH_ITEM".equals(normalized) || "SELL_SLOT".equals(normalized) || "SELL_ITEM".equals(normalized) || "SELL_SUMMARY".equals(normalized) || "SEARCH".equals(normalized) || "AMOUNT_INPUT".equals(normalized) || "AMOUNT_CONTROL".equals(normalized);
    }
 
    private void collectCompatibilityWarnings(ConfigurationSection itemSection, String path, ShopLoadReport report) {

@@ -1,0 +1,83 @@
+# Currency providers are registered here. Shop packs decide which registered
+# providers they expose through their own main.yml.
+# Breaking change: only the current provider layout is documented here.
+default-provider: vault
+
+providers:
+  vault:
+    # Allowed values: VAULT, INTERNAL, PLAYER_POINTS, ITEM
+    type: VAULT
+    enabled: true
+    display-name: Vault
+    icon:
+      material: EMERALD
+    prefix: "$"
+    suffix: ""
+
+  # Auto enables only when no configured external economy provider is available.
+  # New accounts always start at zero. This SQL-backed provider is reserved for
+  # asynchronous shop transactions; traditional shop purchases continue to
+  # require an external provider.
+  internal:
+    # Allowed values for enabled: true, false, auto
+    type: INTERNAL
+    enabled: auto
+    display-name: ZaminShop
+    icon:
+      material: GOLD_INGOT
+    prefix: "$"
+    suffix: ""
+
+  playerpoints:
+    type: PLAYER_POINTS
+    enabled: false
+    display-name: PlayerPoints
+    icon:
+      material: NETHER_STAR
+    prefix: ""
+    suffix: " points"
+
+  item:
+    type: ITEM
+    enabled: false
+    display-name: Coins
+    icon:
+      material: EMERALD
+    prefix: ""
+    suffix: " Coins"
+    decimal-places: 0
+    denominations:
+      emerald:
+        value: 1
+        item:
+          material: EMERALD
+      emerald-block:
+        value: 9
+        item:
+          material: EMERALD_BLOCK
+
+currency-selection:
+  enabled: true
+  open-before-amount-selector: true
+  remember-last-provider: true
+  menu:
+    title: "&8Choose Currency"
+    # Default: 3
+    rows: 3
+    open-sound: UI_BUTTON_CLICK
+    slots:
+      - 11
+      - 13
+      - 15
+    filler:
+      material: GRAY_STAINED_GLASS_PANE
+      display-name: "&r"
+
+safety:
+  enabled: true
+  decimal-places: 2
+  reject-prices-with-too-many-decimals: true
+  minimum-transaction-value: 0.01
+  normalize-player-balances-for-checks: true
+  block-nan-infinity: true
+  max-transaction-value: 1000000000000

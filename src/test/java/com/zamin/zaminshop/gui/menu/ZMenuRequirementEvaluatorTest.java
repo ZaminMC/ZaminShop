@@ -72,8 +72,6 @@ class ZMenuRequirementEvaluatorTest {
 
    @Test
    void supportsPermissionSetsAndExperienceChecks() {
-      boolean previousPermissionCacheState = Settings.disablePermissionCache;
-      Settings.disablePermissionCache = true;
 
       Player player = mock(Player.class);
       World world = mock(World.class);
@@ -102,11 +100,7 @@ class ZMenuRequirementEvaluatorTest {
       rules.put("experience", new ZRequirementRule("experience", "has exp", experienceOptions, false, Collections.emptyList(), Collections.emptyList()));
 
       ZRequirement requirement = new ZRequirement(rules, 0, false, Collections.emptyList(), Collections.emptyList());
-      try {
-         assertTrue(evaluator.evaluate(player, requirement, new ZMenuContext(null, player, null, null, null, Collections.emptyMap())).passed());
-      } finally {
-         Settings.disablePermissionCache = previousPermissionCacheState;
-      }
+      assertTrue(evaluator.evaluate(player, requirement, new ZMenuContext(null, player, null, null, null, Collections.emptyMap())).passed());
    }
 
    @Test
@@ -190,6 +184,9 @@ class ZMenuRequirementEvaluatorTest {
       MenuJavascriptExpressionEvaluator evaluator = new MenuJavascriptExpressionEvaluator();
       assertTrue(evaluator.evaluate("(5 >= 4) && ('abc' != 'xyz')"));
       assertFalse(evaluator.evaluate("(5 < 4) || false"));
+      assertTrue(evaluator.evaluate("true || false"));
+      assertFalse(evaluator.evaluate("false && true"));
+      assertFalse(evaluator.evaluate("Java.type('java.lang.Runtime')"));
    }
 
    @Test

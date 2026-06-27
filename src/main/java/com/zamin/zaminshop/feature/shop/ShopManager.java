@@ -14,6 +14,8 @@ import java.util.Locale;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.bootstrap.lifecycle.ReloadResult;
+import com.zamin.zaminshop.bootstrap.lifecycle.ReloadScope;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.data.Callback;
@@ -45,16 +47,21 @@ import com.zamin.zaminshop.inventory.FavoritesInventoryHolder;
 import com.zamin.zaminshop.inventory.RecentTransactionsInventoryHolder;
 import com.zamin.zaminshop.inventory.SearchResultsInventoryHolder;
 import com.zamin.zaminshop.inventory.ShopMenuSessionInventoryHolder;
+import com.zamin.zaminshop.config.menu.MenuSettings;
+import com.zamin.zaminshop.config.menu.MenuWithItemSettings;
 import com.zamin.zaminshop.service.favorite.FavoriteEntry;
 import com.zamin.zaminshop.service.recent.RecentTransactionAction;
 import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
 import com.zamin.zaminshop.service.player.PlayerData;
+import com.zamin.zaminshop.service.notification.NotificationKey;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemPermission;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.feature.shop.item.ShopLink;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
+import com.zamin.zaminshop.feature.shop.runtime.ShopRegistry;
+import com.zamin.zaminshop.feature.shop.runtime.ShopRuntime;
 import com.zamin.zaminshop.service.sound.SoundAction;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.InventoryUtils;
@@ -77,8 +84,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 public class ShopManager {
-   public Set<Shop> shops = new HashSet<>();
-   private boolean shopsLoaded = false;
+   public Set<Shop> shops;
    private ZaminShopPlugin main;
    private PlatformScheduler scheduler;
    private ShopNavigationService navigationService;
@@ -93,19 +99,20 @@ public class ShopManager {
    private ShopMenuOpenActionService menuOpenActionService;
    private ShopTransactionActionService transactionActionService;
    private ShopReloadService reloadService;
-   private ShopLoadReport lastLoadReport = new ShopLoadReport();
-   private final Map<String, ShopPackDefinition> shopPacksById = new LinkedHashMap<>();
-   private final Map<String, String> shopPackByCommand = new LinkedHashMap<>();
-   private final Map<String, String> shopByCommand = new LinkedHashMap<>();
+   private final ShopRuntime runtime;
+   private final ShopRegistry registry;
 
    public ShopManager(ZaminShopPlugin plugin) {
       this.main = plugin;
+      this.runtime = new ShopRuntime();
+      this.registry = new ShopRegistry(plugin);
+      this.shops = this.runtime.getShops();
       this.scheduler = ZaminShopPlugin.scheduler();
       this.navigationService = new ShopNavigationService(new ShopDirectoryMenu());
       this.permissionService = new ShopPermissionService();
       this.priceService = new ShopPriceService(plugin);
       this.openService = new ShopOpenService(plugin, this, this.permissionService);
-      this.searchService = new ShopSearchService(this.permissionService);
+      this.searchService = new ShopSearchService(plugin, this.permissionService);
       this.favoriteShopService = new FavoriteShopService(plugin, this);
       this.recentPurchaseService = new RecentPurchaseService(plugin, this);
       this.itemLookupService = new ShopItemLookupService();
@@ -124,98 +131,65 @@ public class ShopManager {
    }
 
    public boolean areShopsLoaded() {
-      return this.shopsLoaded;
+      return this.runtime.isShopsLoaded();
    }
 
    public ShopLoadReport getLastLoadReport() {
-      return this.lastLoadReport;
+      return this.runtime.getLastLoadReport();
+   }
+
+   public ShopReloadService getReloadService() {
+      return this.reloadService;
+   }
+
+   public ShopLoadReport reloadShopPack(String packId) {
+      ReloadResult result = this.main.getLifecycle().reloadScoped(ReloadScope.shopPack(packId));
+      return result == null ? new ShopLoadReport() : result.getShopLoadReport();
+   }
+
+   public ShopLoadReport reloadCategory(String packId, String categoryId) {
+      ReloadResult result = this.main.getLifecycle().reloadScoped(ReloadScope.category(packId, categoryId));
+      return result == null ? new ShopLoadReport() : result.getShopLoadReport();
+   }
+
+   void updateLastLoadReport(ShopLoadReport report) {
+      if (report != null) {
+         this.runtime.setLastLoadReport(report);
+      }
    }
 
    public void setShopPacks(List<ShopPackDefinition> shopPacks) {
-      this.shopPacksById.clear();
-      if (shopPacks != null) {
-         for(ShopPackDefinition shopPack : shopPacks) {
-            this.shopPacksById.put(shopPack.getId().toLowerCase(Locale.ROOT), shopPack);
-         }
-      }
+      this.runtime.replaceShopPacks(shopPacks);
       this.refreshShopPackCommands();
    }
 
+   void applyPreparedRuntime(List<ShopPackDefinition> shopPacks, Set<Shop> shops, ShopLoadReport report) {
+      this.runtime.replaceAll(shopPacks, shops, report);
+      this.setShopPacks(shopPacks);
+   }
+
    private void refreshShopPackCommands() {
-      this.shopPackByCommand.clear();
-      this.shopByCommand.clear();
-      for(ShopPackDefinition shopPack : this.shopPacksById.values()) {
-         if (this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get(shopPack.getMenuId()) != null) {
-            shopPack.replaceCommandLabels(new java.util.LinkedHashSet<>(this.main.getMenuRegistry().get(shopPack.getMenuId()).getOpenCommands()));
-         }
-
-         if (shopPack.getCommandLabels() == null) {
-            continue;
-         }
-
-         for(String commandLabel : shopPack.getCommandLabels()) {
-            if (commandLabel == null || commandLabel.trim().isEmpty()) {
-               continue;
-            }
-
-              String normalizedLabel = commandLabel.trim().toLowerCase(Locale.ROOT);
-              String existingPackId = this.shopPackByCommand.putIfAbsent(normalizedLabel, shopPack.getId());
-              if (existingPackId != null && !existingPackId.equalsIgnoreCase(shopPack.getId())) {
-                this.main.warning(this.formatWarning(Lang.WARN_COMMAND_PACK_DUPLICATE, normalizedLabel, existingPackId, shopPack.getId()));
-              }
-         }
-      }
-
-      for(Shop shop : this.shops) {
-         if (shop == null || shop.getMenuDefinition() == null) {
-            continue;
-         }
-
-         for(String openCommand : shop.getMenuDefinition().getOpenCommands()) {
-            String normalizedCommand = normalizeOpenCommand(openCommand);
-            if (normalizedCommand.isEmpty()) {
-               continue;
-            }
-
-             String existingShopId = this.shopByCommand.putIfAbsent(normalizedCommand, shop.getId());
-             if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
-                this.main.warning(this.formatWarning(Lang.WARN_COMMAND_SHOP_DUPLICATE, normalizedCommand, existingShopId, shop.getId()));
-              }
-         }
-
-         ShopPackDefinition shopPack = shop.getPackId() == null ? null : this.getShopPack(shop.getPackId());
-         if (shopPack == null || shopPack.getCommandLabels().isEmpty() || shop.getOpenSubCommands().isEmpty()) {
-            continue;
-         }
-
-         for(String packCommand : shopPack.getCommandLabels()) {
-            String normalizedPackCommand = normalizeOpenCommand(packCommand);
-            if (normalizedPackCommand.isEmpty()) {
-               continue;
-            }
-
-            for(String openSubCommand : shop.getOpenSubCommands()) {
-               String normalizedSubCommand = normalizeOpenCommand(openSubCommand);
-               if (normalizedSubCommand.isEmpty()) {
-                  continue;
-               }
-
-                String fullCommand = normalizedPackCommand + " " + normalizedSubCommand;
-                String existingShopId = this.shopByCommand.putIfAbsent(fullCommand, shop.getId());
-                if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
-                  this.main.warning(this.formatWarning(Lang.WARN_COMMAND_SHOP_SUB_DUPLICATE, fullCommand, existingShopId, shop.getId()));
-                }
-            }
-         }
-      }
+      this.registry.refreshCommandMappings(this.runtime);
    }
 
    public Map<String, ShopPackDefinition> getShopPacksById() {
-      return Collections.unmodifiableMap(this.shopPacksById);
+      return Collections.unmodifiableMap(this.runtime.getShopPacksById());
+   }
+
+   void replaceShopPack(ShopPackDefinition shopPack) {
+      if (shopPack == null || shopPack.getId() == null) {
+         return;
+      }
+
+      this.runtime.getShopPacksById().put(shopPack.getId().toLowerCase(Locale.ROOT), shopPack);
    }
 
    public Map<String, String> getShopCommands() {
-      return Collections.unmodifiableMap(this.shopByCommand);
+      return Collections.unmodifiableMap(this.runtime.getShopByCommand());
+   }
+
+   void refreshCommandMappings() {
+      this.refreshShopPackCommands();
    }
 
    public boolean isShopPackCommand(String label) {
@@ -227,7 +201,7 @@ public class ShopManager {
          return null;
       }
 
-      return this.shopPackByCommand.get(label.trim().toLowerCase(Locale.ROOT));
+      return this.runtime.getShopPackByCommand().get(label.trim().toLowerCase(Locale.ROOT));
    }
 
    public Shop resolveShopByCommand(String label, String[] args) {
@@ -236,17 +210,17 @@ public class ShopManager {
          return null;
       }
 
-      String shopId = this.shopByCommand.get(normalizedCommand);
+      String shopId = this.runtime.getShopByCommand().get(normalizedCommand);
       return shopId == null ? null : this.resolveShop(shopId, null);
    }
 
    public String getDefaultShopPackId() {
-      String direct = this.shopPackByCommand.get("shop");
+      String direct = this.runtime.getShopPackByCommand().get("shop");
       if (direct != null && !direct.isEmpty()) {
          return direct;
       }
 
-      return this.shopPacksById.isEmpty() ? null : this.shopPacksById.values().iterator().next().getId();
+      return this.runtime.getShopPacksById().isEmpty() ? null : this.runtime.getShopPacksById().values().iterator().next().getId();
    }
 
    public ShopPackDefinition getShopPack(String packId) {
@@ -254,7 +228,7 @@ public class ShopManager {
          return null;
       }
 
-      return this.shopPacksById.get(packId.toLowerCase(Locale.ROOT));
+      return this.runtime.getShopPacksById().get(packId.toLowerCase(Locale.ROOT));
    }
 
    public String getShopPackMenuId(String packId) {
@@ -279,7 +253,7 @@ public class ShopManager {
    }
 
    public void refreshConfiguredMenu(Player player, MenuSession session) {
-      if (!this.shopsLoaded || player == null || session == null || session.getOpenInventory() == null) {
+      if (!this.runtime.isShopsLoaded() || player == null || session == null || session.getOpenInventory() == null) {
          return;
       }
 
@@ -294,7 +268,8 @@ public class ShopManager {
       } else if (session instanceof RecentTransactionsSession) {
          rendered = this.renderRecentTransactionsInventory(player, (RecentTransactionsSession)session);
       } else if (session instanceof SearchResultsSession) {
-         rendered = this.renderSearchResultsInventory(player, (SearchResultsSession)session, this.searchShopItems(player, ((SearchResultsSession)session).getQuery(), session.getShopPackId()));
+         SearchResultsSession searchSession = (SearchResultsSession)session;
+         rendered = this.renderSearchResultsInventory(player, searchSession, this.searchShopItems(player, searchSession.getQuery(), session.getShopPackId(), searchSession.getScopeShopId()).getResults());
       } else if (session instanceof FavoritesSession) {
          rendered = this.renderFavoritesInventory(player, (FavoritesSession)session);
       }
@@ -315,7 +290,8 @@ public class ShopManager {
    }
 
    public boolean openPurchaseConfirmation(final Player player, final PlayerData playerData, final ShopItem shopItem, final int amount, final ShopManager.ShopAction action, final MenuSession sourceSession) {
-      if (player == null || playerData == null || shopItem == null || this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get("confirm-purchase") == null) {
+      String menuId = this.resolveSharedMenuId(shopItem == null ? null : shopItem.getShop(), ShopPackDefinition.PURCHASE_CONFIRMATION, "confirm-purchase");
+      if (player == null || playerData == null || shopItem == null || this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get(menuId) == null) {
          return false;
       }
 
@@ -326,14 +302,14 @@ public class ShopManager {
          this.main.getPlaceholderContextService().updateItemContext(player, shopItem, amount, price, null, null);
       }
 
-      CustomMenuSession seedSession = new CustomMenuSession(player, playerData, "confirm-purchase", sourceSession == null ? null : sourceSession.getMenuId());
+      CustomMenuSession seedSession = new CustomMenuSession(player, playerData, menuId, sourceSession == null ? null : sourceSession.getMenuId());
       seedSession.setShop(shopItem.getShop());
       seedSession.setShopPackId(shopItem.getShop() == null ? null : shopItem.getShop().getPackId());
       seedSession.setPrimaryContextShopItem(shopItem);
       seedSession.setPrimaryContextAmount(amount);
       seedSession.setPrimaryContextAction(action);
       seedSession.setPreviousRuntimeSession(sourceSession);
-      this.openConfiguredMenu(player, "confirm-purchase", sourceSession == null ? null : sourceSession.getMenuId(), seedSession);
+      this.openConfiguredMenu(player, menuId, sourceSession == null ? null : sourceSession.getMenuId(), seedSession);
       return true;
    }
 
@@ -372,17 +348,55 @@ public class ShopManager {
    }
 
    public void load() {
-      this.lastLoadReport = this.reloadService.loadInto(this.shops);
+      this.runtime.setLastLoadReport(this.reloadService.loadInto(this.shops));
       this.refreshShopPackCommands();
-      this.shopsLoaded = true;
+      this.runtime.setShopsLoaded(true);
+   }
+
+   public MenuWithItemSettings getAmountSelectorSettings(Shop shop) {
+      return new MenuWithItemSettings(this.resolveSharedMenuId(shop, ShopPackDefinition.AMOUNT_SELECTOR, "amount-selector"));
+   }
+
+   public MenuSettings getBulkBuySettings(Shop shop) {
+      return new MenuSettings(this.resolveSharedMenuId(shop, ShopPackDefinition.BULK_BUY, "bulk-buy"));
+   }
+
+   public MenuSettings getBulkSellSettings(Shop shop) {
+      return new MenuSettings(this.resolveSharedMenuId(shop, ShopPackDefinition.BULK_SELL, "bulk-sell"));
+   }
+
+   public String getConfirmPurchaseMenuId(Shop shop) {
+      return this.resolveSharedMenuId(shop, ShopPackDefinition.PURCHASE_CONFIRMATION, "confirm-purchase");
+   }
+
+   public String getAmountSelectorMenuId(Shop shop) {
+      return this.resolveSharedMenuId(shop, ShopPackDefinition.AMOUNT_SELECTOR, "amount-selector");
+   }
+
+   public String getBulkBuyMenuId(Shop shop) {
+      return this.resolveSharedMenuId(shop, ShopPackDefinition.BULK_BUY, "bulk-buy");
+   }
+
+   public String getBulkSellMenuId(Shop shop) {
+      return this.resolveSharedMenuId(shop, ShopPackDefinition.BULK_SELL, "bulk-sell");
+   }
+
+   private String resolveSharedMenuId(Shop shop, String family, String fallbackMenuId) {
+      if (shop == null || shop.getPackId() == null || this.main.getMenuRegistry() == null) {
+         return fallbackMenuId;
+      }
+
+      ShopPackDefinition pack = this.getShopPack(shop.getPackId());
+      if (pack == null) {
+         return fallbackMenuId;
+      }
+
+      String scopedMenuId = pack.getScopedMenuId(family);
+      return this.main.getMenuRegistry().get(scopedMenuId) == null ? fallbackMenuId : scopedMenuId;
    }
 
    private String formatWarning(Lang template, String command, String existing, String target) {
       return template.toString().replace("%command%", command).replace("%existing%", existing).replace("%target%", target);
-   }
-
-   public ShopLoadReport validateConfiguredShops() {
-      return this.reloadService.validateOnly(this.shops);
    }
 
    public void openShopDirectory(Player player) {
@@ -396,8 +410,8 @@ public class ShopManager {
          return;
       }
 
-      if (!this.shopsLoaded) {
-         player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else {
          if (this.main.getPlaceholderContextService() != null) {
             this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.MAIN.name(), (Shop)null, 0, (String)null, (String)null);
@@ -421,15 +435,15 @@ public class ShopManager {
    }
 
    public void openShopPackMain(final Player player, final String shopPackId, final boolean bypassShopAccess, final String previousMenuId) {
-      if (!this.shopsLoaded) {
-         player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
          return;
       }
 
       final ShopPackDefinition shopPack = this.getShopPack(shopPackId);
       final String menuId = shopPack == null ? null : shopPack.getMenuId();
       if (shopPack == null || menuId == null || this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get(menuId) == null) {
-         player.sendMessage(String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopPackId));
+         this.notice(player, NotificationKey.INVALID_SHOP, String.valueOf(Lang.PREFIX) + Lang.MSG_INVALIDSHOP.toString().replace("%shop%", shopPackId));
          return;
       }
 
@@ -455,34 +469,72 @@ public class ShopManager {
       this.openSearchResults(player, query, null, 0, false, null, null);
    }
 
+   public void requestSearchInput(final Player player, final String shopPackId, final String previousMenuId, final String forcedMode) {
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+         return;
+      }
+      if (!Settings.searchEnabled) {
+         this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
+         return;
+      }
+      if (this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get("search") == null) {
+         this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
+         return;
+      }
+
+      this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
+         @Override
+         public void onSuccess(PlayerData playerData) {
+            CustomMenuSession session = new CustomMenuSession(player, playerData, "search", previousMenuId);
+            session.setShopPackId(shopPackId);
+            session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("search").getCloseActions());
+            if (ShopManager.this.main.getMenuInputService() != null) {
+               ShopManager.this.main.getMenuInputService().requestSearch(player, playerData, session, forcedMode);
+            }
+         }
+
+         @Override
+         public void onFailure(PlayerData playerData) {
+            player.sendMessage(Lang.MSG_ERROR.toMsg());
+         }
+      });
+   }
+
    public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage) {
       this.openSearchResults(player, query, requestedSortMode, requestedPage, false, null, null);
    }
 
    public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage, final String shopPackId, final String previousMenuId) {
-      this.openSearchResults(player, query, requestedSortMode, requestedPage, false, shopPackId, previousMenuId);
+      this.openSearchResults(player, query, requestedSortMode, requestedPage, false, shopPackId, previousMenuId, null);
    }
 
    public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage, final boolean compactMode, final String shopPackId, final String previousMenuId) {
-      if (!this.shopsLoaded) {
-         player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
-      } else if (!Settings.searchEnabled) {
-         player.sendMessage(Lang.MSG_SEARCH_DISABLED.toMsg());
-      } else {
-         if (this.main.getPlaceholderContextService() != null) {
-            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SEARCH_RESULTS.name(), (Shop)null, 0, query, shopPackId);
-         }
+      this.openSearchResults(player, query, requestedSortMode, requestedPage, compactMode, shopPackId, previousMenuId, null);
+   }
 
+   public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage, final boolean compactMode, final String shopPackId, final String previousMenuId, final String scopeShopId) {
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+      } else if (!Settings.searchEnabled) {
+         this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
+      } else {
          this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
             public void onSuccess(PlayerData playerData) {
-               List<ShopItem> results = ShopManager.this.searchShopItems(player, query, shopPackId);
+               ShopSearchService.SearchResponse response = ShopManager.this.searchShopItems(player, query, shopPackId, scopeShopId);
+               List<ShopItem> results = response.getResults();
+               if (ShopManager.this.main.getPlaceholderContextService() != null) {
+                  ShopManager.this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SEARCH_RESULTS.name(), (Shop)null, 0, response.getQuery(), shopPackId);
+                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search_input", response.getQuery());
+               }
                if (results.isEmpty()) {
-                  player.sendMessage(Lang.MSG_SEARCH_NO_RESULTS.toMsg().replace("%query%", query));
+                  ShopManager.this.notice(player, NotificationKey.SEARCH_NO_RESULTS, response.getMessage(ShopManager.this.main));
                } else {
-                  SearchResultsSession session = new SearchResultsSession(player, playerData, query);
-                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, query);
+                  SearchResultsSession session = new SearchResultsSession(player, playerData, response.getQuery());
+                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, response.getQuery());
                   session.setMenuId("search");
                   session.setShopPackId(shopPackId);
+                  session.setScopeShopId(scopeShopId);
                   session.setPreviousMenuId(previousMenuId);
                   if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("search") != null) {
                      session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("search").getCloseActions());
@@ -505,7 +557,7 @@ public class ShopManager {
          entries.add(new ConfiguredListMenu.Entry(result, null));
       }
 
-      return (new ConfiguredListMenu(this.main, ConfiguredListMenu.Kind.SEARCH, this.resolveListMenuDefinition("search", this.main.getConfigSearchMenu()))).render(player, session, entries);
+      return (new ConfiguredListMenu(this.main, ConfiguredListMenu.Kind.SEARCH, this.resolveListMenuDefinition("search"))).render(player, session, entries);
    }
 
    private Inventory renderCustomMenu(Player player, CustomMenuSession session) {
@@ -535,10 +587,10 @@ public class ShopManager {
    }
 
    public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
-      if (!this.shopsLoaded) {
-         player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else if (!Settings.recentMenuEnabled) {
-         player.sendMessage(Lang.MSG_RECENT_DISABLED.toMsg());
+         this.notice(player, NotificationKey.RECENT_DISABLED, Lang.MSG_RECENT_DISABLED.toMsg());
       } else {
          if (this.main.getPlaceholderContextService() != null) {
             this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.RECENT_TRANSACTIONS.name(), (Shop)null, 0, (String)null);
@@ -572,8 +624,8 @@ public class ShopManager {
    }
 
    public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
-      if (!this.shopsLoaded) {
-         player.sendMessage(this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
       } else {
          if (this.main.getPlaceholderContextService() != null) {
             this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.FAVORITES.name(), (Shop)null, 0, (String)null);
@@ -606,7 +658,7 @@ public class ShopManager {
       return this.favoriteShopService.renderFavorites(player, session);
    }
 
-   com.zamin.zaminshop.gui.menu.model.ZMenuDefinition resolveListMenuDefinition(String id, com.zamin.zaminshop.common.support.BConfig config) {
+   com.zamin.zaminshop.gui.menu.model.ZMenuDefinition resolveListMenuDefinition(String id) {
       if (this.main.getMenuRegistry() != null) {
          com.zamin.zaminshop.gui.menu.model.ZMenuDefinition definition = this.main.getMenuRegistry().get(id);
          if (definition != null) {
@@ -614,7 +666,8 @@ public class ShopManager {
          }
       }
 
-      return (new com.zamin.zaminshop.gui.menu.ZMenuLoader()).load(id, config);
+      this.main.warning("Warning: configured menu '" + id + "' is missing from the active menu registry.");
+      return null;
    }
 
    private void copyCustomMenuState(CustomMenuSession target, MenuSession source) {
@@ -667,11 +720,15 @@ public class ShopManager {
    }
 
    public List<ShopItem> searchShopItems(Player player, String query) {
-      return this.searchShopItems(player, query, null);
+      return this.searchShopItems(player, query, null, null).getResults();
    }
 
    public List<ShopItem> searchShopItems(Player player, String query, String shopPackId) {
-      return this.searchService.search(player, this.filterShopsByPack(shopPackId), query);
+      return this.searchShopItems(player, query, shopPackId, null).getResults();
+   }
+
+   public ShopSearchService.SearchResponse searchShopItems(Player player, String query, String shopPackId, String scopeShopId) {
+      return this.searchService.search(player, this.filterShopsByPack(shopPackId), query, scopeShopId);
    }
 
    private Set<Shop> filterShopsByPack(String shopPackId) {
@@ -804,12 +861,6 @@ public class ShopManager {
       return (new ConfiguredShopMenuRenderer(this.main, session.getShop())).render(player, session);
    }
 
-   /** @deprecated */
-   @Deprecated
-   public ShopItem findShopItemByItemStack(Player player, PlayerData playerData, ItemStack itemStack, boolean compareStackSize) {
-      return this.findShopItemByItemStack(player, itemStack, compareStackSize);
-   }
-
    public List<ShopItem> findShopItemsByItemStack(Player player, ItemStack itemStack) {
       return this.itemLookupService.findAll(player, this.shops, itemStack);
    }
@@ -834,8 +885,37 @@ public class ShopManager {
       return this.transactionActionService.buyItem(player, shopItem, amount, silent);
    }
 
+   /**
+    * Buys an item with independent success and routine failure notifications.
+    *
+    * @param player transaction owner
+    * @param shopItem item definition
+    * @param amount requested quantity
+    * @param notifySuccess whether successful purchase feedback is sent
+    * @param notifyFailure whether routine failure feedback is sent
+    * @return completed transaction result
+    */
+   public ShopTransactionResult handleItemBuy(Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure) {
+      return this.transactionActionService.buyItem(player, shopItem, amount, notifySuccess, notifyFailure);
+   }
+
    public ShopTransactionResult handleItemSell(Player player, ShopItem shopItem, int amount, boolean silent, boolean sellAll) {
       return this.transactionActionService.sellItem(player, shopItem, amount, silent, sellAll);
+   }
+
+   /**
+    * Sells an item with independent success and routine failure notifications.
+    *
+    * @param player transaction owner
+    * @param shopItem item definition
+    * @param amount requested quantity
+    * @param notifySuccess whether successful sale feedback is sent
+    * @param notifyFailure whether routine failure feedback is sent
+    * @param sellAll whether the transaction should use sell-all logging behavior
+    * @return completed transaction result
+    */
+   public ShopTransactionResult handleItemSell(Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure, boolean sellAll) {
+      return this.transactionActionService.sellItem(player, shopItem, amount, notifySuccess, notifyFailure, sellAll);
    }
 
    public ShopTransactionResult handleItemSellHand(Player player, ShopItem shopItem, int amount, boolean silent, boolean sellAll) {
@@ -846,8 +926,36 @@ public class ShopManager {
       return this.transactionActionService.sellAll(player, shopItem, silent);
    }
 
+   /**
+    * Sells every matching item while allowing GUI callers to control routine
+    * failure messages independently from success messages.
+    *
+    * @param player transaction owner
+    * @param shopItem item definition
+    * @param notifySuccess whether successful sale feedback is sent
+    * @param notifyFailure whether routine failure feedback is sent
+    * @return completed transaction result
+    */
+   public ShopTransactionResult handleItemSellAll(Player player, ShopItem shopItem, boolean notifySuccess, boolean notifyFailure) {
+      return this.transactionActionService.sellAll(player, shopItem, notifySuccess, notifyFailure);
+   }
+
    public ShopTransactionResult handleCommandBuy(Player player, ShopItem shopItem, int amount, boolean silent) {
       return this.transactionActionService.buyCommand(player, shopItem, amount, silent);
+   }
+
+   /**
+    * Buys a command item with independent success and failure notifications.
+    *
+    * @param player transaction owner
+    * @param shopItem command item definition
+    * @param amount requested quantity
+    * @param notifySuccess whether successful purchase feedback is sent
+    * @param notifyFailure whether routine failure feedback is sent
+    * @return completed transaction result
+    */
+   public ShopTransactionResult handleCommandBuy(Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure) {
+      return this.transactionActionService.buyCommand(player, shopItem, amount, notifySuccess, notifyFailure);
    }
 
    public ShopTransactionResult handleEnchantmentBuy(Player player, ShopItem shopItem) {
@@ -856,6 +964,10 @@ public class ShopManager {
 
    public ShopTransactionResult handlePermissionBuy(Player player, ShopMenuSession session, ShopItem shopItem) {
       return this.transactionActionService.buyPermission(player, session, shopItem);
+   }
+
+   private void notice(Player player, NotificationKey key, String message) {
+      this.main.getNotificationService().send(player, key, message);
    }
 
    public enum DirectoryEntryType {
@@ -891,5 +1003,3 @@ public class ShopManager {
       return String.join(" ", parts);
    }
 }
-
-

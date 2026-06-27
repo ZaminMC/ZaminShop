@@ -68,9 +68,9 @@ class ShopFileManagerTest {
 
    @Test
    void deluxeStyleShopFileUsesFilenameAsShopId() throws Exception {
-      File categoriesDirectory = new File(this.dataFolder, "shops/default/categories");
+      File categoriesDirectory = new File(this.dataFolder, "shops/packs/default/categories");
       Files.createDirectories(categoriesDirectory.toPath());
-      this.writePackMain(new File(this.dataFolder, "shops/default"),
+      this.writePackMain(new File(this.dataFolder, "shops/packs/default"),
          "enabled: true\n" +
             "shop_name: 'Default'\n" +
             "menu_title: '&8Default'\n" +
@@ -94,14 +94,14 @@ class ShopFileManagerTest {
 
    @Test
    void disabledPackIsIgnored() throws Exception {
-      File enabledFolder = new File(this.dataFolder, "shops/enabled-pack");
+      File enabledFolder = new File(this.dataFolder, "shops/packs/enabled-pack");
       Files.createDirectories(new File(enabledFolder, "categories").toPath());
       this.writePackMain(enabledFolder,
          "enabled: true\n" +
             "shop_name: 'Enabled Pack'\n" +
             "menu_title: '&8Enabled'\n" +
             "items: {}\n");
-      File disabledFolder = new File(this.dataFolder, "shops/disabled-pack");
+      File disabledFolder = new File(this.dataFolder, "shops/packs/disabled-pack");
       Files.createDirectories(new File(disabledFolder, "categories").toPath());
       this.writePackMain(disabledFolder,
          "enabled: false\n" +
@@ -118,7 +118,7 @@ class ShopFileManagerTest {
 
    @Test
    void packMissingMainFileIsSkippedWithWarning() throws Exception {
-      File missingMainFolder = new File(this.dataFolder, "shops/broken-pack/categories");
+      File missingMainFolder = new File(this.dataFolder, "shops/packs/broken-pack/categories");
       Files.createDirectories(missingMainFolder.toPath());
 
       ShopLoadReport report = new ShopLoadReport();
@@ -143,15 +143,15 @@ class ShopFileManagerTest {
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       fileManager.loadDefaultShopConfigs();
 
-      assertTrue(new File(this.dataFolder, "shops/survival_shop/main.yml").isFile());
-      assertTrue(new File(this.dataFolder, "shops/survival_shop/categories/building_blocks.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/packs/survival_shop/main.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/packs/survival_shop/categories/building_blocks.yml").isFile());
    }
 
    @Test
-   void bundledCategoryBalanceItemIsRemovedFromPackFolder() throws Exception {
-      File categoriesDirectory = new File(this.dataFolder, "shops/survival_shop/categories");
+   void existingCategoryFilesAreNotRewritten() throws Exception {
+      File categoriesDirectory = new File(this.dataFolder, "shops/packs/survival_shop/categories");
       Files.createDirectories(categoriesDirectory.toPath());
-      this.writePackMain(new File(this.dataFolder, "shops/survival_shop"),
+      this.writePackMain(new File(this.dataFolder, "shops/packs/survival_shop"),
          "enabled: true\n" +
             "shop_name: 'Survival Shop'\n" +
             "menu_title: '&8Survival'\n" +
@@ -170,15 +170,15 @@ class ShopFileManagerTest {
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       fileManager.loadDefaultShopConfigs();
 
-      YamlConfiguration sanitizedConfiguration = YamlConfiguration.loadConfiguration(new File(categoriesDirectory, "blocks.yml"));
-      assertTrue(!sanitizedConfiguration.isConfigurationSection("items.balance"));
+      YamlConfiguration installedConfiguration = YamlConfiguration.loadConfiguration(new File(categoriesDirectory, "blocks.yml"));
+      assertTrue(installedConfiguration.isConfigurationSection("items.balance"));
    }
 
    @Test
    void invalidCategoryYamlDoesNotCrashBundledItemSanitizer() throws Exception {
-      File categoriesDirectory = new File(this.dataFolder, "shops/broken_pack/categories");
+      File categoriesDirectory = new File(this.dataFolder, "shops/packs/broken_pack/categories");
       Files.createDirectories(categoriesDirectory.toPath());
-      this.writePackMain(new File(this.dataFolder, "shops/broken_pack"),
+      this.writePackMain(new File(this.dataFolder, "shops/packs/broken_pack"),
          "enabled: true\n" +
             "shop_name: 'Broken Pack'\n" +
             "menu_title: '&8Broken'\n" +
@@ -194,5 +194,30 @@ class ShopFileManagerTest {
 
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       assertDoesNotThrow(fileManager::loadDefaultShopConfigs);
+   }
+
+   @Test
+   void packSpecificSharedMenuSelectionsAreReadFromMainFile() throws Exception {
+      File packFolder = new File(this.dataFolder, "shops/packs/custom-pack");
+      Files.createDirectories(new File(packFolder, "categories").toPath());
+      this.writePackMain(
+         packFolder,
+         "enabled: true\n"
+            + "shop_name: 'Custom Pack'\n"
+            + "menu_title: '&8Custom'\n"
+            + "amount-selector: 'compact.yml'\n"
+            + "bulk-buy: 'bulk-buy-alt.yml'\n"
+            + "bulk-sell: 'bulk-sell-alt.yml'\n"
+            + "purchase-confirmation: 'confirm-alt.yml'\n"
+            + "items: {}\n"
+      );
+
+      List<ShopPackDefinition> packs = new ShopFileManager(this.plugin).getShopPacks(new ShopLoadReport());
+
+      assertEquals(1, packs.size());
+      assertEquals("compact.yml", packs.get(0).getAmountSelectorFileName());
+      assertEquals("bulk-buy-alt.yml", packs.get(0).getBulkBuyFileName());
+      assertEquals("bulk-sell-alt.yml", packs.get(0).getBulkSellFileName());
+      assertEquals("confirm-alt.yml", packs.get(0).getPurchaseConfirmationFileName());
    }
 }

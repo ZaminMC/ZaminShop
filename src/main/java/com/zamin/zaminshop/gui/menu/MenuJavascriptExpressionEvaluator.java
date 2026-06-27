@@ -2,9 +2,6 @@ package com.zamin.zaminshop.gui.menu;
 
 import java.util.ArrayList;
 import java.util.List;
-import javax.script.ScriptEngine;
-import javax.script.ScriptEngineManager;
-import javax.script.ScriptException;
 
 final class MenuJavascriptExpressionEvaluator {
    boolean evaluate(String expression) {
@@ -12,22 +9,10 @@ final class MenuJavascriptExpressionEvaluator {
          return false;
       }
 
-      Boolean scriptResult = this.tryScriptEngine(expression);
-      return scriptResult != null ? scriptResult : new Parser(expression).parse();
-   }
-
-   private Boolean tryScriptEngine(String expression) {
-      try {
-         ScriptEngine engine = new ScriptEngineManager().getEngineByName("JavaScript");
-         if (engine == null) {
-            return null;
-         }
-
-         Object value = engine.eval(expression);
-         return value instanceof Boolean ? (Boolean) value : null;
-      } catch (ScriptException | RuntimeException ignored) {
-         return null;
-      }
+      // Requirement expressions are configuration data, not executable code.
+      // The bounded parser keeps the supported boolean syntax consistent across
+      // Java versions without exposing a server-side scripting engine.
+      return new Parser(expression).parse();
    }
 
    private static final class Parser {
@@ -44,13 +29,14 @@ final class MenuJavascriptExpressionEvaluator {
          }
 
          boolean result = this.parseOr();
-         return result && this.current().type == TokenType.END || !result && this.current().type == TokenType.END ? result : false;
+         return this.current().type == TokenType.END && result;
       }
 
       private boolean parseOr() {
          boolean value = this.parseAnd();
          while (this.match(TokenType.OR)) {
-            value = value || this.parseAnd();
+            boolean right = this.parseAnd();
+            value = value || right;
          }
          return value;
       }
@@ -58,7 +44,8 @@ final class MenuJavascriptExpressionEvaluator {
       private boolean parseAnd() {
          boolean value = this.parseUnary();
          while (this.match(TokenType.AND)) {
-            value = value && this.parseUnary();
+            boolean right = this.parseUnary();
+            value = value && right;
          }
          return value;
       }

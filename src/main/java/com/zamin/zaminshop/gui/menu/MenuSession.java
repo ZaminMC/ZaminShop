@@ -24,6 +24,7 @@ public class MenuSession {
    protected Inventory openInventory;
    protected final String sessionId;
    protected final long configSnapshotVersion;
+   protected final long menuRuntimeGeneration;
    protected final long openedAt;
    protected final Map<Integer, String> slotActions;
    protected final Map<Integer, Map<String, List<String>>> configuredClickActions;
@@ -49,6 +50,7 @@ public class MenuSession {
       this.shop = shop;
       this.sessionId = UUID.randomUUID().toString();
       this.configSnapshotVersion = ZaminShopPlugin.getInstance() == null ? 0L : ZaminShopPlugin.getInstance().getConfigSnapshotVersion();
+      this.menuRuntimeGeneration = ZaminShopPlugin.getInstance() == null ? 0L : ZaminShopPlugin.getInstance().getMenuRuntimeGeneration();
       this.openedAt = System.currentTimeMillis();
       this.slotActions = new HashMap<>();
       this.configuredClickActions = new HashMap<>();
@@ -117,6 +119,10 @@ public class MenuSession {
 
    public long getConfigSnapshotVersion() {
       return this.configSnapshotVersion;
+   }
+
+   public long getMenuRuntimeGeneration() {
+      return this.menuRuntimeGeneration;
    }
 
    public long getOpenedAt() {
@@ -343,6 +349,10 @@ public class MenuSession {
       return this.configSnapshotVersion == configSnapshotVersion;
    }
 
+   public boolean isMenuRuntimeValid(long menuRuntimeGeneration) {
+      return this.menuRuntimeGeneration == menuRuntimeGeneration;
+   }
+
    public WrappedTask getRefreshTask() {
       return this.refreshTask;
    }
@@ -372,8 +382,8 @@ public class MenuSession {
       CUSTOM,
       SEARCH_RESULTS,
       FAVORITES,
-      RECENT_TRANSACTIONS
+      RECENT_TRANSACTIONS,
+      CURRENCY_SELECTION
    }
 }
-
 

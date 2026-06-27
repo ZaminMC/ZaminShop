@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.logging.Logger;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,7 @@ class LanguageManagerTest {
    Path dataFolder;
 
    @Test
-   void appendsMissingKeysAndFallsBackAfterMigration() throws Exception {
+   void fallsBackWithoutDirtyingOwnerLanguageFiles() throws Exception {
       ZaminShopPlugin plugin = this.mockPlugin();
       LanguageManager manager = new LanguageManager(plugin);
       this.writeLanguage("tr_TR.yml", "LANGUAGE:\n  CODE: \"tr_TR\"\n  NAME: \"Turkish\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"Yetki yok.\"\n");
@@ -33,9 +34,9 @@ class LanguageManagerTest {
       assertEquals("Yetki yok.", manager.get("MSG.NOACCESS"));
       assertEquals("Bought %item%.", manager.get("MSG.ITEM.BOUGHT"));
       assertEquals(1, manager.getStringList("HELP.PLAYER").size());
-      String migrated = new String(Files.readAllBytes(this.dataFolder.resolve("lang").resolve("tr_TR.yml")), StandardCharsets.UTF_8);
-      assertTrue(migrated.contains("MSG.ITEM.BOUGHT"));
-      assertTrue(migrated.contains("HELP.PLAYER"));
+      String original = new String(Files.readAllBytes(this.dataFolder.resolve("lang").resolve("tr_TR.yml")), StandardCharsets.UTF_8);
+      assertTrue(!original.contains("MSG.ITEM.BOUGHT"));
+      assertTrue(!original.contains("HELP.PLAYER"));
    }
 
    @Test
@@ -45,7 +46,7 @@ class LanguageManagerTest {
 
       manager.reload("en_US");
 
-      assertEquals("<MISSING MESSAGE: MSG.DOES.NOT.EXIST>", manager.get("MSG.DOES.NOT.EXIST"));
+      assertEquals("MSG.DOES.NOT.EXIST", manager.get("MSG.DOES.NOT.EXIST"));
    }
 
    @Test
@@ -62,16 +63,16 @@ class LanguageManagerTest {
    }
 
    @Test
-   void resolvesLegacyGuiKeysThroughCanonicalAliases() {
+   void resolvesCanonicalGuiKeysDirectly() {
       ZaminShopPlugin plugin = this.mockPluginWithCanonicalGuiKeys();
       LanguageManager manager = new LanguageManager(plugin);
 
       manager.reload("en_US");
 
-      assertEquals("&ePrevious Page", manager.getIfPresent("zaminshop_previous_page"));
-      assertEquals("&7Click here to return", manager.getIfPresent("zaminshop_button_go_back_lore_1"));
-      assertEquals(1, manager.getStringList("SHOP.ITEM.NOACCESS.LORE").size());
-      assertEquals("&cYou do not have permission to use this item.", manager.getStringList("SHOP.ITEM.NOACCESS.LORE").get(0));
+      assertEquals("&ePrevious Page", manager.getIfPresent("GUI.NAVIGATION.PREVIOUS"));
+      assertEquals("&7Click here to return", manager.getStringList("GUI.BUTTONS.GO_BACK.LORE").get(0));
+      assertEquals(1, manager.getStringList("GUI.ACCESS.ITEM_NOACCESS.LORE").size());
+      assertEquals("&cYou do not have permission to use this item.", manager.getStringList("GUI.ACCESS.ITEM_NOACCESS.LORE").get(0));
    }
 
    @Test
@@ -86,6 +87,17 @@ class LanguageManagerTest {
    }
 
    @Test
+   void sendsConfiguredMessageListsAsSeparateLines() {
+      ZaminShopPlugin plugin = this.mockPlugin();
+      LanguageManager manager = new LanguageManager(plugin);
+
+      manager.reload("en_US");
+      java.util.List<String> lines = manager.getFlexibleLines("MSG.MULTI", "%value%", "second");
+
+      assertEquals(Arrays.asList("First line", "The second line"), lines);
+   }
+
+   @Test
    void usesFallbackDuringReloadWithoutUnknownLocaleWarnings() throws Exception {
       ZaminShopPlugin plugin = this.mockPlugin();
       LanguageManager manager = new LanguageManager(plugin);
@@ -97,6 +109,17 @@ class LanguageManagerTest {
       verify(plugin, never()).warning(contains("in unknown.yml. Falling back to en_US.yml."));
    }
 
+   @Test
+   void resolvesShortScaleDefaultsWithoutMissingKeyWarnings() {
+      ZaminShopPlugin plugin = this.mockPlugin();
+      LanguageManager manager = new LanguageManager(plugin);
+
+      manager.reload("en_US");
+
+      assertEquals(" Thousand", manager.get("MSG.NUMBERFORMAT.SHORTSCALE.THOUSAND"));
+      verify(plugin, never()).warning(contains("MSG.NUMBERFORMAT.SHORTSCALE.THOUSAND"));
+   }
+
    private ZaminShopPlugin mockPlugin() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       when(plugin.getDataFolder()).thenReturn(this.dataFolder.toFile());
@@ -105,7 +128,7 @@ class LanguageManagerTest {
          String path = invocation.getArgument(0);
          String content;
          if ("lang/en_US.yml".equals(path)) {
-            content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\n  AUTHOR: \"Zamin\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\nMSG.ITEM.BOUGHT: \"Bought %item%.\"\nMSG.NUMBERFORMAT.SHORTSCALE.THOUSAND: \" Thousand\"\nHELP.PLAYER:\n  - \"/shop :: Open shop\"\n";
+            content = "LANGUAGE:\n  CODE: \"en_US\"\n  NAME: \"English\"\n  AUTHOR: \"Zamin\"\nPREFIX: \"ZaminShop > \"\nMSG.NOACCESS: \"No access.\"\nMSG.ITEM.BOUGHT: \"Bought %item%.\"\nMSG.MULTI:\n  - \"First line\"\n  - \"The %value% line\"\nMSG.NUMBERFORMAT.SHORTSCALE.THOUSAND: \" Thousand\"\nHELP.PLAYER:\n  - \"/shop :: Open shop\"\n";
          } else {
             return null;
          }

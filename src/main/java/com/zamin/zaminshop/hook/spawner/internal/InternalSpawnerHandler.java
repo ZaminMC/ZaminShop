@@ -3,9 +3,6 @@ package com.zamin.zaminshop.hook.spawner.internal;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.hook.spawner.internal.provider.InternalSpawnerProvider;
 import com.zamin.zaminshop.hook.spawner.internal.provider.InternalSpawnerProviderPostV1_8;
-import com.zamin.zaminshop.hook.spawner.internal.provider.InternalSpawnerProviderPreV1_8;
-import com.zamin.zaminshop.util.NmsUtils;
-import com.zamin.zaminshop.util.NmsVersion;
 import org.apache.commons.lang.WordUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
@@ -14,6 +11,7 @@ import org.bukkit.block.CreatureSpawner;
 import org.bukkit.entity.EntityType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
+import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.inventory.ItemStack;
@@ -32,9 +30,7 @@ public class InternalSpawnerHandler implements Listener {
    }
 
    private InternalSpawnerProvider createProviderForRuntime() {
-      return NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_8)
-            ? new InternalSpawnerProviderPostV1_8()
-            : new InternalSpawnerProviderPreV1_8();
+      return new InternalSpawnerProviderPostV1_8();
    }
 
    public ItemStack getSpawnerItem(EntityType entityType) {
@@ -54,6 +50,14 @@ public class InternalSpawnerHandler implements Listener {
       } catch (Exception exception) {
          return null;
       }
+   }
+
+   /**
+    * Unregisters the built-in placement listener when another spawner provider
+    * takes over or the plugin shuts down.
+    */
+   public void shutdown() {
+      HandlerList.unregisterAll(this);
    }
 
    @EventHandler(

@@ -6,6 +6,7 @@ import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.gui.menu.model.ZMenuContext;
 import com.zamin.zaminshop.hook.economy.EconomyProvider;
 import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
+import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import java.text.SimpleDateFormat;
@@ -30,6 +31,25 @@ public final class MenuPlaceholderContextBuilder {
          String balance = ChatUtils.formatCurrencyString(provider, provider.getBalance(player));
          placeholders.put("%balance%", balance);
          placeholders.put("%zaminshop_balance%", balance);
+      }
+      if (this.plugin != null && this.plugin.getPlayerManager() != null && player != null && this.plugin.getPlayerManager().isPlayerLoaded(player)) {
+         try {
+            PlayerData playerData = this.plugin.getPlayerManager().getPlayerData(player);
+            if (playerData != null && playerData.getPreferences() != null) {
+               placeholders.putAll(playerData.getPreferences().asPlaceholderValues());
+            }
+         } catch (RuntimeException ignored) {
+         }
+      }
+      if (this.plugin != null && this.plugin.getPlaceholderContextService() != null && player != null) {
+         this.copyContextValue(player, placeholders, "input");
+         this.copyContextValue(player, placeholders, "search_input");
+         this.copyContextValue(player, placeholders, "amount_input");
+         this.copyContextValue(player, placeholders, "max");
+         this.copyContextValue(player, placeholders, "max_buyable");
+         this.copyContextValue(player, placeholders, "amount_max");
+         this.copyContextValue(player, placeholders, "currency");
+         this.copyContextValue(player, placeholders, "cost");
       }
 
       return placeholders;
@@ -63,7 +83,7 @@ public final class MenuPlaceholderContextBuilder {
          Shop shop = item.getShop();
          String itemName = ItemUtils.formatItemName(item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder(), player);
          placeholders.put("%zaminshop_item%", itemName);
-         placeholders.put("%zaminshop_shop_name%", shop == null ? "" : ChatColor.stripColor(ChatUtils.fixColors(shop.getName(item.getPage()))));
+         placeholders.put("%zaminshop_shop_name%", shop == null ? "" : ChatColor.stripColor(ChatUtils.fixColors(shop.getName().replace("%page%", String.valueOf(item.getPage())))));
          placeholders.put("%zaminshop_buyprice%", shop == null ? String.valueOf(item.getBuyPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getBuyPrice(player)));
          placeholders.put("%zaminshop_sellprice%", shop == null ? String.valueOf(item.getSellPrice(player)) : ChatUtils.formatCurrencyString(shop, item.getSellPrice(player)));
          placeholders.put("%zaminshop_favorites%", String.valueOf(this.plugin.getFavoriteService().getCount(player)));
@@ -79,5 +99,12 @@ public final class MenuPlaceholderContextBuilder {
 
    public ZMenuContext createContext(Player player, MenuSession session, Shop shop, ShopItem shopItem, Map<String, String> placeholders) {
       return new ZMenuContext(this.plugin, player, session, shop, shopItem, placeholders == null ? Collections.emptyMap() : placeholders);
+   }
+
+   private void copyContextValue(Player player, Map<String, String> placeholders, String key) {
+      String value = this.plugin.getPlaceholderContextService().getValue(player, key);
+      if (value != null && !value.isEmpty()) {
+         placeholders.put("%" + key + "%", value);
+      }
    }
 }

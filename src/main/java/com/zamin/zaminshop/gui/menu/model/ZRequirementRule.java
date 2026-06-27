@@ -36,16 +36,16 @@ public class ZRequirementRule {
    }
 
    public String getOption(String key) {
-      Object value = this.options.get(key);
+      Object value = this.findOption(key);
       return value == null ? null : String.valueOf(value);
    }
 
    public Object getRawOption(String key) {
-      return this.options.get(key);
+      return this.findOption(key);
    }
 
    public List<String> getStringListOption(String key) {
-      Object value = this.options.get(key);
+      Object value = this.findOption(key);
       if (value instanceof List) {
          List<String> result = new ArrayList<>();
          for(Object entry : (List)value) {
@@ -62,6 +62,16 @@ public class ZRequirementRule {
       }
 
       return Collections.singletonList(String.valueOf(value));
+   }
+
+   private Object findOption(String key) {
+      Object value = this.options.get(key);
+      if (value != null || key == null) {
+         return value;
+      }
+
+      String alternate = key.indexOf('-') >= 0 ? key.replace('-', '_') : key.replace('_', '-');
+      return this.options.get(alternate);
    }
 
    public boolean isOptional() {

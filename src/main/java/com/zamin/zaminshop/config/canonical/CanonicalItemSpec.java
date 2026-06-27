@@ -1,5 +1,6 @@
 package com.zamin.zaminshop.config.canonical;
 
+import com.zamin.zaminshop.config.ConfigurationKeys;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -27,10 +28,10 @@ public class CanonicalItemSpec {
    }
 
    public static CanonicalItemSpec fromConfig(ConfigurationSection section) {
-      List<String> flags = section.isList("flags") ? section.getStringList("flags") : section.isList("item-flags") ? section.getStringList("item-flags") : section.getStringList("item_flags");
-      String model = section.isSet("model") ? section.getString("model") : section.isSet("custom-model-data") ? section.getString("custom-model-data") : section.getString("custom_model_data");
-      String damage = section.isSet("damage") ? section.getString("damage", "0") : section.getString("data", "0");
-      String name = section.isSet("name") ? section.getString("name") : section.isSet("display-name") ? section.getString("display-name") : section.getString("display_name");
+      List<String> flags = section.isList("flags") ? section.getStringList("flags") : ConfigurationKeys.getStringList(section, "item-flags");
+      String model = section.isSet("model") ? section.getString("model") : ConfigurationKeys.getString(section, "custom-model-data");
+      String damage = section.getString("damage", "0");
+      String name = section.isSet("name") ? section.getString("name") : ConfigurationKeys.getString(section, "display-name");
       return new CanonicalItemSpec(section.getString("material"), damage, section.getInt("quantity", section.getInt("amount", 1)), name, section.getStringList("lore"), section.getBoolean("glow", false), flags, model);
    }
 

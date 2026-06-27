@@ -7,7 +7,7 @@ import org.bukkit.entity.Player;
 public class ShopPermissionService {
 
     public boolean hasWorldBypass(Player player) {
-        return PermissionManager.hasPermission(player, "zaminshop.bypassworld");
+        return PermissionManager.hasPermission(player, "zaminshop.player.bypass.world");
     }
 
     public boolean isWorldBlocked(Player player, Shop shop) {

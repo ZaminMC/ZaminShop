@@ -43,7 +43,7 @@ public class RecentPurchaseService {
         }
 
         return new ConfiguredListMenu(plugin, ConfiguredListMenu.Kind.RECENT,
-                shopManager.resolveListMenuDefinition("recent", plugin.getConfigRecentMenu()))
+                shopManager.resolveListMenuDefinition("recent"))
                 .render(player, session, resolvedEntries);
     }
 }

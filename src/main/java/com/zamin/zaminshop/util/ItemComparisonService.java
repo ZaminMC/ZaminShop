@@ -8,6 +8,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.Repairable;
 import org.bukkit.inventory.meta.SkullMeta;
 import de.tr7zw.changeme.nbtapi.NBTItem;
@@ -28,13 +29,30 @@ public final class ItemComparisonService {
       if (firstItem == null || secondItem == null) {
          return false;
       }
+      return compareInternal(firstItem, secondItem, compareMeta, compareModel, compareDamage, compareNbt, compareRepairCost, comparePotion);
+   }
+
+   public static boolean compareForStacking(ItemStack firstItem, ItemStack secondItem) {
+      return compareInternal(firstItem, secondItem, true, true, true, true, true, true);
+   }
+
+   private static boolean compareInternal(ItemStack firstItem, ItemStack secondItem, boolean compareMeta, boolean compareModel, boolean compareDamage, boolean compareNbt, boolean compareRepairCost, boolean comparePotion) {
+      if (firstItem == null || secondItem == null) {
+         return false;
+      }
       if (firstItem.getType() != secondItem.getType()) {
          return false;
       }
       if (compareDamage && firstItem.getDurability() != secondItem.getDurability()) {
          return false;
       }
+      if (!compareMeta && firstItem.hasItemMeta() != secondItem.hasItemMeta()) {
+         return false;
+      }
       if (compareMeta && !compareItemMeta(firstItem.getItemMeta(), secondItem.getItemMeta(), compareRepairCost)) {
+         return false;
+      }
+      if (isInventoryBearingItem(firstItem) && !compareItemMeta(firstItem.getItemMeta(), secondItem.getItemMeta(), true)) {
          return false;
       }
       if (!compareUnbreakable(firstItem, secondItem)) {
@@ -52,7 +70,7 @@ public final class ItemComparisonService {
       if (compareModel && ItemRuntimeSupport.current().supportsCustomModelData() && !compareCustomModelData(firstItem, secondItem)) {
          return false;
       }
-      if (compareNbt && !(new NBTItem(firstItem)).equals(new NBTItem(secondItem))) {
+      if (compareNbt && !new NBTItem(firstItem).equals(new NBTItem(secondItem))) {
          return false;
       }
 
@@ -178,9 +196,34 @@ public final class ItemComparisonService {
 
       ItemProvider firstProvider = plugin.getItemManager().getCustomItemProvider(firstItem);
       ItemProvider secondProvider = plugin.getItemManager().getCustomItemProvider(secondItem);
-      if (firstProvider == null || secondProvider == null) {
+      if (firstProvider == null && secondProvider == null) {
          return true;
       }
-      return firstProvider.equals(secondProvider) && firstProvider.compare(firstItem, secondItem);
+      if (firstProvider == null || secondProvider == null || !firstProvider.equals(secondProvider)) {
+         return false;
+      }
+
+      try {
+         return firstProvider.compare(firstItem, secondItem);
+      } catch (RuntimeException | LinkageError exception) {
+         return false;
+      }
+   }
+
+   private static boolean isInventoryBearingItem(ItemStack itemStack) {
+      if (itemStack == null || !itemStack.hasItemMeta()) {
+         return false;
+      }
+
+      ItemMeta meta = itemStack.getItemMeta();
+      if (meta == null) {
+         return false;
+      }
+      if (meta instanceof BlockStateMeta) {
+         return true;
+      }
+
+      String simpleName = meta.getClass().getSimpleName();
+      return simpleName.contains("BlockStateMeta") || simpleName.contains("BundleMeta");
    }
 }

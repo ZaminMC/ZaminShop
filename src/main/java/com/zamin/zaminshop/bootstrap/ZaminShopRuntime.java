@@ -119,6 +119,10 @@ public final class ZaminShopRuntime {
       plugin.getEconomyManager().registerCustomEconomyProvider(economyProvider);
    }
 
+   public static void registerEconomyProvider(String providerId, EconomyProvider economyProvider) {
+      plugin.getEconomyManager().registerCustomEconomyProvider(providerId, economyProvider);
+   }
+
    public static void registerItemProvider(ItemProvider itemProvider) {
       plugin.getItemManager().registerItemProvider(itemProvider);
    }
