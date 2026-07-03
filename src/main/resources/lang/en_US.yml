@@ -1,0 +1,542 @@
+############################################################
+# +------------------------------------------------------+
+# |                 ZaminShop Language                   |
+# +------------------------------------------------------+
+############################################################
+
+# This is the bundled English language file used by ZaminShop.
+#
+# Notes:
+# - Use & color codes.
+# - Keep placeholders such as %item%, %price%, %amount%, and %player%.
+# - Set a message to "" if you intentionally want to disable it.
+# - Use "&r" if you want a visible blank line in chat or lore.
+
+############################################################
+# +------------------------------------------------------+
+# |                    Language Meta                     |
+# +------------------------------------------------------+
+############################################################
+
+language:
+  code: "en_US"
+  name: "English"
+  author: "Zamin"
+
+prefix: "&aZaminShop &8> &f"
+
+common:
+  console: "Console"
+
+############################################################
+# +------------------------------------------------------+
+# |                 Messages And Commands                |
+# +------------------------------------------------------+
+############################################################
+
+# Main player and admin-facing messages.
+messages:
+  and: " and "
+  error: "%prefix%An internal error occurred. Check the console."
+  ingameonly: "%prefix%Only players can use this command."
+  noaccess: "%prefix%You do not have permission to do that."
+  notloaded: "%prefix%ZaminShop is still starting up. Try again in a moment."
+  startupfailed: "%prefix%ZaminShop could not finish startup. Check the console and fix the reported issue."
+  reloaded: "%prefix%ZaminShop reloaded successfully."
+  reloadfailed: "%prefix%ZaminShop could not finish reloading. Check the console for details."
+  startup:
+    support-hint: "%prefix%If this was unexpected, check startup errors in the console: &ehttps://github.com/ZaminMC/ZaminShop"
+  reload:
+    denied-active-transactions: "%prefix%Reload denied while %count% transaction(s) are active."
+    usage-shop: "%prefix%Usage: /zaminshop reload shop <shop>"
+    usage-category: "%prefix%Usage: /zaminshop reload category <shop> <category>"
+
+  usage:
+    subcommand: "%prefix%Invalid command. Use %help%."
+
+  search:
+    disabled: "%prefix%Shop search is disabled."
+    no-results: "%prefix%No shop items matched &c%query%&f."
+    invalid-input: "%prefix%Search input is invalid. Try plain text, @provider text, or #category text."
+    invalid-provider: "%prefix%That search provider is not recognized."
+    unavailable-provider: "%prefix%That search provider is not available on this server."
+    invalid-category: "%prefix%That search category was not found."
+
+  recent:
+    disabled: "%prefix%Recent transactions are disabled."
+    empty: "%prefix%You do not have any recent transactions yet."
+
+  favorite:
+    added: "%prefix%Added &e%item%&f to favorites."
+    removed: "%prefix%Removed &e%item%&f from favorites."
+    limit-reached: "%prefix%You reached your favorite limit of &e%limit%&f."
+
+  favorites:
+    empty: "%prefix%You do not have any favorite items yet."
+
+  hooks:
+    debug-only: "%prefix%This debug command is only available when debug mode is enabled."
+
+  cmd:
+    zaminshop:
+      search:
+        usage: "/shop search <query>"
+      recent:
+        usage: "/shop recent"
+      favorites:
+        usage: "/shop favorites"
+      addmodifier:
+        item:
+          usage: "/zaminshop addmodifier item <player> <shop> <item> <value> [buy|sell]"
+          added: "%prefix%Set &e%player%&f's %type% modifier for %item% in %shop% to &e%modifier%&f."
+          addedby: "%prefix%%player% changed your %type% modifier for %item% in %shop% to &e%modifier%&f."
+        shop:
+          usage: "/zaminshop addmodifier shop <player> <shop> <value> [buy|sell]"
+          added: "%prefix%Set &e%player%&f's %type% modifier for every item in %shop% to &e%modifier%&f."
+          addedby: "%prefix%%player% changed your %type% modifier for every item in %shop% to &e%modifier%&f."
+        global:
+          usage: "/zaminshop addmodifier global <player> <value> [buy|sell]"
+          added: "%prefix%Set &e%player%&f's global %type% modifier to &e%modifier%&f."
+          addedby: "%prefix%%player% changed your global %type% modifier to &e%modifier%&f."
+      check:
+        item: "%prefix%Held item material: &e%material%&f, damage: &e%damage%&f."
+        noitem: "%prefix%Hold an item first, then run the check command again."
+      worth:
+        noitem: "%prefix%Hold an item first, then run the worth command again."
+        notfound: "%prefix%No shop entry matches the item in your hand."
+        found: "%prefix%This item is currently %purchasable%&f and %sellable%&f."
+        foundpurchasable: "buyable for &a%buyprice%&f in &a%buyShopId%"
+        foundsellable: "sellable for &a%sellprice%&f in &a%sellShopId%"
+        foundnotpurchasable: "not buyable"
+        foundnotsellable: "not accepted for selling"
+      checkmodifiers:
+        view:
+          - "%prefix%Command modifiers for &e%player%&f:"
+          - "Global modifiers:"
+          - "%global%"
+          - "Shop modifiers:"
+          - "%shop%"
+          - "Item modifiers:"
+          - "%item%"
+        permission:
+          view:
+            - "%prefix%Permission modifiers for &e%player%&f:"
+            - "Global modifiers:"
+            - "%global%"
+            - "Shop modifiers:"
+            - "%shop%"
+            - "Item modifiers:"
+            - "%item%"
+        entry:
+          item: "&7Item &e%item%&7 in &e%shop%&7: buy=&e%buy%&7, sell=&e%sell%"
+          shop: "&7Shop &e%shop%&7: buy=&e%buy%&7, sell=&e%sell%"
+          global: "&7Global: buy=&e%buy%&7, sell=&e%sell%"
+      resetmodifier:
+        item:
+          usage: "/zaminshop resetmodifier item <player> <shop> <item> [buy|sell]"
+          reset: "%prefix%Cleared &e%player%&f's %type% modifier for %item% in %shop%."
+          resetby: "%prefix%%player% cleared your %type% modifier for %item% in %shop%."
+        shop:
+          usage: "/zaminshop resetmodifier shop <player> <shop> [buy|sell]"
+          reset: "%prefix%Cleared &e%player%&f's %type% modifier for every item in %shop%."
+          resetby: "%prefix%%player% cleared your %type% modifier for every item in %shop%."
+        global:
+          usage: "/zaminshop resetmodifier global <player> [buy|sell]"
+          reset: "%prefix%Cleared &e%player%&f's global %type% modifier."
+          resetby: "%prefix%%player% cleared your global %type% modifier."
+
+  modifier:
+    invalidamount: "%prefix%Modifier value must be a decimal multiplier, such as 0.5 or 2.0."
+    invalidtype: "%prefix%Modifier type must be buy, sell, or both."
+    buy: "buy"
+    sell: "sell"
+    both: "buy & sell"
+
+  missingplayer: "%prefix%Missing player name. Usage: %usage%"
+  invalidplayer: "%prefix%That player could not be found."
+  invalidshop: "%prefix%No shop exists with ID &c%shop%&f."
+  invalidpage: "%prefix%Page &c%page%&f is not available for shop &c%shop%&f."
+  invaliditem: "%prefix%Shop &c%shop%&f does not contain item &c%item%&f."
+  noaccesstoshop: "%prefix%You are not allowed to open &c%shop%&f."
+  nodirectaccesstoshop: "%prefix%&c%shop%&f cannot be opened directly."
+  main:
+    menu:
+      disabled: "%prefix%The shop directory is disabled."
+  worldblacklisted: "%prefix%%shop% is not available in this world."
+  worldbanned: "%prefix%The shop is not available in this world."
+  worldbannedtarget: "%prefix%%player% cannot use the shop in that world."
+  gamemodebanned: "%prefix%The shop is not available while you are in %gamemode%."
+  gamemodebannedtarget: "%prefix%%player% cannot use the shop while in %gamemode%."
+
+  item:
+    fullinventory: "%prefix%Make more inventory space before buying this item."
+    cannotafford: "%prefix%You need &e%price%&f for &e%amount%x %item%&f."
+    cannotbuy: "%prefix%This item is not available for purchase."
+    cannotsell: "%prefix%This item is not accepted for selling."
+    bought: "%prefix%Bought &e%amount%x %item%&f for &e%price%&f."
+    boughtfree: "%prefix%Received &e%amount%x %item%&f."
+    notenough: "%prefix%You need &e%amount%x %item%&f to complete this sale."
+    sold: "%prefix%Sold &e%amount%x %item%&f for &e%price%&f."
+    soldfree: "%prefix%Removed &e%amount%x %item%&f."
+    soldall: "%prefix%Sold all matching &e%item%&f (&e%amount% total&f) for &e%price%&f."
+    soldallfree: "%prefix%Removed all matching &e%item%&f (&e%amount% total&f)."
+    noaccess: "%prefix%You are not allowed to use this item."
+
+  sellgui:
+    disabled: "%prefix%The sell menu is disabled."
+    invalid-item: "%prefix%You cannot sell this item here."
+    sold: "%prefix%Sold %amount%x items for %money%."
+    no-items: "%prefix%No sellable items were found."
+    returned: "%prefix%Some items were returned because they could not be sold."
+    sold-lines:
+      - "&8- &f%amount%x &7%item% &8-> &a%money%"
+
+  sell:
+    limit:
+      reached: "%prefix%You reached the %period% sell limit for this item. Remaining money: &c%remaining_money%&f, remaining items: &c%remaining_items%&f."
+    suspicious:
+      blocked: "%prefix%Selling is temporarily blocked by a safety check. Please wait and try again."
+  transaction:
+    low:
+      tps: "%prefix%Transactions are temporarily paused while server TPS is unstable (&c%tps%&f / minimum &c%minimum%&f). Please try again shortly."
+
+  enchant:
+    cannotapply: "%prefix%&e%enchantment%&f cannot be applied to the item in your hand."
+    alreadyapplied: "%prefix%The item already has &e%enchantment%&f."
+    leveldiff: "%prefix%The item must already have &e%enchantment% %level%&f or higher."
+    cannotafford: "%prefix%You need &e%price%&f for &e%enchantment%&f."
+    max: "%prefix%This item has reached its enchantment limit (%amount%)."
+    toomany: "%prefix%You may enchant at most %amount% items at once."
+    bought: "%prefix%Bought &e%enchantment%&f for &e%price%&f."
+    boughtfree: "%prefix%Received &e%enchantment%&f."
+
+  permission:
+    permissionsdisabled: "%prefix%Permission purchases are unavailable on this server."
+    alreadyhave: "%prefix%You already own &e%permission%&f."
+    cannotafford: "%prefix%You need &e%price%&f for &e%permission%&f."
+    bought: "%prefix%Bought &e%permission%&f for &e%price%&f."
+    boughtfree: "%prefix%Received &e%permission%&f."
+
+  command:
+    bought: "%prefix%Bought command &e%command%&f for &e%price%&f."
+    boughtfree: "%prefix%Received command &e%command%&f."
+    cannotafford: "%prefix%You need &e%price%&f for command &e%command%&f."
+
+  sellhand:
+    noitem: "%prefix%Hold the item you want to sell, then try again."
+    invalidquantity: "%prefix%Quantity must be between 1 and %max%."
+    cannotsell: "%prefix%The item in your hand cannot be sold."
+    multiplequantityonly: "%prefix%This item can only be sold in multiples of %quantity%."
+
+  sellhandall:
+    sold: "%prefix%Sold &e%quantity%x %item%&f for &e%price%&f total."
+
+  sellall:
+    noitems: "%prefix%No sellable items were found in your inventory."
+    noitemsother: "%prefix%No sellable items were found for %player%."
+    sold: "%prefix%Sold &e%quantity% items&f for &e%price%&f total."
+    soldother: "%prefix%%player% sold &e%quantity% items&f for &e%price%&f total."
+    invalidshop: "%prefix%That shop cannot be used for sell-all."
+
+  block-link:
+    disabled: "%prefix%Shop block links are disabled."
+    shop-missing: "%prefix%Shop or shop pack '%shop%' was not found."
+    waiting-add: "%prefix%Right-click a block to link it to '%shop%'."
+    waiting-remove: "%prefix%Right-click a linked block to remove its link."
+    added: "%prefix%This block now opens '%shop%'."
+    removed: "%prefix%The shop link was removed from this block."
+    already-exists: "%prefix%That block is already linked to a shop."
+    not-found: "%prefix%That block is not linked to a shop."
+    no-permission: "%prefix%You cannot use this shop block."
+    protected: "%prefix%This block is linked to a shop and cannot be broken."
+    info: "%prefix%This block opens &f%shop%&7."
+    list-header: "%prefix%Linked blocks for %shop% &7(%count%):"
+    list-header-all: "%prefix%Linked shop blocks &7(%count%):"
+    list-empty: "%prefix%No matching shop block links were found."
+    list-entry: "&8- &f%position%"
+    cleared: "%prefix%Removed %count% block link(s) for '%shop%'."
+    cancelled: "%prefix%Block link mode cancelled."
+    not-pending: "%prefix%You do not have an active block link operation."
+
+  language:
+    header: "Available languages:"
+    reloaded: "%prefix%Language files reloaded."
+    changed: "%prefix%Language changed to &e%language%&f."
+    unknown: "%prefix%Language &e%language%&f is not available."
+    already:
+      active: "%prefix%Language &e%language%&f is already active."
+    list:
+      header:
+        - "&8&m--------------------"
+        - "&a&lZaminShop &fLanguages"
+        - "&8&m--------------------"
+      entry: "&a%name% &8(%code%) &7by %author%%current%"
+      current: " &a(Current)"
+      button: "&e[Use]"
+      hover: "&7Switch language to &f%name% &8(%code%)"
+      footer:
+        - "&8&m--------------------"
+
+admin:
+  price-safety:
+    blocked:
+      shop: "%prefix%This shop is temporarily blocked by a price safety check. Review finding %findingId% before opening it."
+      item: "%prefix%This item is temporarily blocked by a price safety check. Review finding %findingId% before using it."
+    item:
+      disabled:
+        lore: "&cTemporarily disabled."
+    list:
+      empty: "%prefix%No unsafe price findings are active."
+      header:
+        - "&8&m--------------------------------------------------"
+        - "&a&lZaminShop Price Safety &7(%count% active)"
+        - "&7Review each unsafe price before confirming it."
+        - "&8&m--------------------------------------------------"
+      entry: "&8• &f%findingId% &7[%level%] &8| &f%shop%/%item% &8| &7%material% &8| &7buy=&f%buy% &7sell=&f%sell% &8| &7%reason%"
+      confirm:
+        button: "&a[Confirm]"
+        hover: "&7Click to confirm finding &f%findingId%&7 for &f%shop%/%item%"
+      footer:
+        - "&8&m--------------------------------------------------"
+    notify:
+      admins: "&cZaminShop detected %count% unsafe price configuration(s). Use /zaminshop dump."
+    confirm:
+      ok: "%prefix%Price safety approval saved for %findingId%."
+      unknown: "%prefix%Finding %findingId% was not found."
+    reset:
+      ok: "%prefix%Price safety approvals were cleared."
+
+input:
+  search:
+    prompt: "%prefix%Type your search in chat. Type 'cancel' to stop."
+    cancelled: "%prefix%Search input cancelled."
+  amount:
+    prompt: "%prefix%Type the amount in chat. Type 'cancel' to stop."
+    cancelled: "%prefix%Amount input cancelled."
+    invalid: "%prefix%That amount is invalid for this item."
+    limit-exceeded: "%prefix%That amount is higher than the allowed limit for this item. Maximum: &c%max%&f."
+  stale: "%prefix%That menu changed. Reopen it and try again."
+
+debug:
+  hooks:
+    header:
+      - "&8&m--------------------------------------------------"
+      - "&a&lZaminShop &fHooks"
+      - "&8&m--------------------------------------------------"
+    footer:
+      - "&8&m--------------------------------------------------"
+
+############################################################
+# +------------------------------------------------------+
+# |                    Help And GUI                      |
+# +------------------------------------------------------+
+############################################################
+
+help:
+  commands:
+    per:
+      page: "5"
+  next:
+    button: "&a[Next]"
+  previous:
+    button: "&c[Previous]"
+  header:
+    - "&a━━━━━━━━━━━━━━━━━━━━"
+    - "&a&lZaminShop &fHelp &7(%page%/%max_page%)"
+    - "&a━━━━━━━━━━━━━━━━━━━━"
+  footer:
+    - "&a━━━━━━━━━━━━━━━━━━━━"
+  player:
+    - "/shop :: Open shop menu"
+    - "/shop help :: Show player help"
+    - "/shop favorite :: Open favorites"
+    - "/shop recent :: Open recent transactions"
+    - "/shop search <item> :: Search shop items"
+    - "/shop sell :: Open the sell menu"
+  admin:
+    - "/zaminshop help :: Show admin help"
+    - "/zaminshop reload :: Reload plugin"
+    - "/zaminshop dump :: Create a support paste"
+    - "/zaminshop blocklink add <shop> :: Link a block to a shop or pack"
+    - "/zaminshop blocklink remove :: Remove a block link"
+    - "/zaminshop blocklink list [shop] :: List linked blocks"
+    - "/zaminshop blocklink clear <shop> :: Clear links for a shop"
+    - "/zaminshop language :: Manage languages"
+
+gui:
+  access:
+    item-noaccess:
+      lore:
+        - "&cYou do not have permission to use this item."
+  navigation:
+    previous: "&ePrevious Page"
+    next: "&eNext Page"
+    back: "&aBack"
+  buttons:
+    previous-page: "&e&lPrevious page"
+    next-page: "&e&lNext page"
+    go-back:
+      name: "&c&lGo back to categories"
+      lore:
+        - "&7Click here to return"
+        - "&7to the shop directory"
+  lore:
+    item:
+      buy-price: "&7Buy price: &c%buy%"
+      sell-price: "&7Sell price: &a%sell%"
+    buy-menu:
+      price: "&7Buy price: &c%buy%"
+    sell-menu:
+      price: "&7Sell price: &a%sell%"
+      sell-all-price: "&7Sell all for: &a%sell%"
+
+titles:
+  favorites:
+    name: "&8Favorite items"
+  recent:
+    name: "&8Recent transactions"
+  search:
+    results:
+      name: "&8Search: %query%"
+  amountselection:
+    buy:
+      name: "&2Buy %item%"
+    sell:
+      name: "&cSell %item%"
+    bulkbuy:
+      name: "&cBulk buy %item%"
+    bulksell:
+      name: "&cBulk sell %item%"
+
+shop:
+  permission:
+    alreadyowned: "&4(Owned)"
+    notowned: "&a(Available)"
+
+formatting:
+  number:
+    short-scale:
+      thousand: " Thousand"
+      million: " Million"
+      billion: " Billion"
+      trillion: " Trillion"
+      quadrillion: " Quadrillion"
+      quintillion: " Quintillion"
+      sextillion: " Sextillion"
+      septillion: " Septillion"
+      octillion: " Octillion"
+      nonillion: " Nonillion"
+      decillion: " Decillion"
+
+############################################################
+# +------------------------------------------------------+
+# |                 Transaction Log Text                 |
+# +------------------------------------------------------+
+############################################################
+
+logs:
+  transactions:
+    buy-command: "%player% bought %amount% x %command% command for %price% from %shop% shop"
+    buy-enchantment: "%player% bought %enchantment% enchantment for %price% from %shop% shop"
+    buy-permission: "%player% bought %permission% permission for %price% from %shop% shop"
+    buy-item: "%player% bought %amount% x %item% for %price% from %shop% shop"
+    sell-item: "%player% sold %amount% x %item% for %price% to %shop% shop"
+    sell-all: "%player% sold all %amount% x %item% for %price% to %shop% shop"
+
+# Menu placeholder strings resolved through PlaceholderAPI.
+menus:
+  placeholders:
+    bulk_buy: "Bulk Buy"
+    bulk_buy_1: "&aBuy 1 stack"
+    bulk_buy_2: "&aBuy 2 stacks"
+    bulk_buy_3: "&aBuy 3 stacks"
+    bulk_buy_price: "&7Price: &c%buy%"
+    bulk_sell: "Bulk Sell"
+    bulk_sell_1: "&aSell 1 stack"
+    bulk_sell_2: "&aSell 2 stacks"
+    bulk_sell_3: "&aSell 3 stacks"
+    bulk_sell_4: "&aSell 4 stacks"
+    bulk_sell_5: "&aSell 5 stacks"
+    bulk_sell_6: "&aSell 6 stacks"
+    bulk_sell_7: "&aSell 7 stacks"
+    bulk_sell_8: "&aSell 8 stacks"
+    bulk_sell_9: "&aSell 9 stacks"
+    bulk_sell_price: "&7Price: &c%sell%"
+    shop_armor_title: "&4&lArmor (page %page%)"
+    shop_blocks_title: "&9&lBlocks (page %page%)"
+    shop_drops_title: "&9&lMob drops (page %page%)"
+    shop_dyes_title: "&2&lDyes (page %page%)"
+    shop_farming_title: "&5&lFarming (page %page%)"
+    shop_food_title: "&2&lFood (page %page%)"
+    shop_miscellaneous_title: "&3&lMiscellaneous (page %page%)"
+    shop_ores_title: "&3&lOres (page %page%)"
+    shop_tools_title: "&8&lTools (page %page%)"
+    favorites_title: "&8Favorite Items"
+    favorites_profile: "&b&lProfile"
+    favorites_profile_player: "&7Player: &f%player_name%"
+    favorites_profile_count: "&7Favorites: &e%zaminshop_favorites%"
+    favorites_profile_limit: "&7Favorite Limit: &e%zaminshop_favorite_limit%"
+    favorites_profile_balance: "&7Balance: &a%zaminshop_balance%"
+    favorite_item_name: "&e%zaminshop_item%"
+    favorite_item_shop: "&7Shop: &f%zaminshop_shop_name%"
+    favorite_item_buy: "&7Buy: &a%zaminshop_buyprice%"
+    favorite_item_sell: "&7Sell: &c%zaminshop_sellprice%"
+    favorite_item_bought: "&7Bought: &f%zaminshop_buy_count%x"
+    favorite_item_since: "&7Favorited: &f%zaminshop_favorited_since%"
+    favorite_item_left_click: "&eLeft-click &7Buy"
+    favorite_item_right_click: "&eRight-click &7Sell"
+    favorite_item_shift_click: "&cShift-click &7Remove Favorite"
+    favorites_empty_name: "&cNo Favorite Items"
+    favorites_empty_lore_1: "&7Shift-click items in shops"
+    favorites_empty_lore_2: "&7to add them to favorites."
+    favorites_button: "&bFavorites"
+    favorites_button_lore: "&7Open your favorite items."
+    recent_items: "&eRecent Items"
+    recent_items_lore: "&7Open your recent items."
+    recent_title: "&8Recent Items"
+    recent_profile: "&b&lProfile"
+    recent_profile_player: "&7Player: &f%player_name%"
+    recent_profile_balance: "&7Balance: &a%zaminshop_balance%"
+    recent_profile_favorites: "&7Favorites: &e%zaminshop_favorites%"
+    recent_profile_count: "&7Recent Items: &e%zaminshop_recent_count%"
+    recent_item_name: "&e%zaminshop_item%"
+    recent_item_shop: "&7Shop: &f%zaminshop_shop_name%"
+    recent_item_buy: "&7Buy: &a%zaminshop_buyprice%"
+    recent_item_sell: "&7Sell: &c%zaminshop_sellprice%"
+    recent_item_bought: "&7Bought: &f%zaminshop_buy_count%x"
+    recent_item_last_used: "&7Last Used: &f%zaminshop_last_used%"
+    recent_item_left_click: "&eLeft-click &7Buy"
+    recent_item_right_click: "&eRight-click &7Sell"
+    recent_item_shift_click: "&bShift-click &7Favorite"
+    recent_empty_name: "&cNo Recent Items"
+    recent_empty_lore_1: "&7Items you recently interact with"
+    recent_empty_lore_2: "&7will appear here."
+    sort_recent: "&eSort: Recently Favorited"
+    sort_recent_lore_1: "&7Newest favorite items first."
+    sort_most_bought: "&aSort: Most Bought"
+    sort_most_bought_lore_1: "&7Items bought most often."
+    sort_cheapest: "&6Sort: Cheapest"
+    sort_cheapest_lore_1: "&7Cheapest favorite items first."
+    sort_expensive: "&bSort: Most Expensive"
+    sort_expensive_lore_1: "&7Most expensive favorites first."
+    sort_shop_order: "&dSort: Shop Order"
+    sort_shop_order_lore_1: "&7Uses original shop arrangement."
+    sort_alphabetical: "&fSort: A -> Z"
+    sort_alphabetical_lore_1: "&7Sort favorites alphabetically."
+    sort_next: "&eLeft-click &7Next mode"
+    sort_previous: "&eRight-click &7Previous mode"
+    sort_recent_first: "&eSort: Recent First"
+    sort_recent_first_lore_1: "&7Newest viewed or bought items first."
+    sort_oldest_first: "&6Sort: Oldest First"
+    sort_oldest_first_lore_1: "&7Oldest recent items first."
+    sort_useful: "&bSort: Useful"
+    sort_useful_lore_1: "&7Prioritizes useful or common items."
+    lore_item_mmb_sell_all: "&9Click with MMB to sell all"
+    lore_permission_buy_price: "&7Buy price: &c%buy%"
+    lore_enchantment_buy_price: "&7Buy price: &c%buy%"
+    lore_command_buy_price: "&7Buy price: &c%buy%"
+    sell_summary_name: "&fSell Summary: &2$&a%money%"
+    sell_summary_lore: "&7Close inventory to sell items"
+    sell_info_name: "&eSell Items"
+    sell_info_lore_1: "&7Place sellable items below."
+    sell_info_lore_2: "&7Close the menu to sell them."

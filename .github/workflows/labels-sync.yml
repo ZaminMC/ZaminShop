@@ -1,0 +1,25 @@
+name: Sync labels
+
+"on":
+  workflow_dispatch: {}
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/labels.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      # Keep the repository label set in sync with the declarative labels file.
+      - uses: actions/checkout@v4
+      - name: Sync configured labels
+        uses: crazy-max/ghaction-github-labeler@v6
+        with:
+          yaml-file: .github/labels.yml
+          skip-delete: false

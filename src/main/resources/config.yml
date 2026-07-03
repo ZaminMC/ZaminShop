@@ -1,0 +1,775 @@
+############################################################
+# +------------------------------------------------------+
+# |                      ZaminShop                       |
+# +------------------------------------------------------+
+############################################################
+
+# This is the main configuration file for ZaminShop.
+#
+# Notes:
+# - YAML uses spaces, not tabs.
+# - Indentation matters.
+# - Wrap strings in quotes when they contain colors, symbols, or placeholders.
+# - Most changes in this file can be applied with /zaminshop reload.
+# - Database changes and some integration changes are safer with a full restart.
+# - Shop packs are stored in plugins/ZaminShop/shops/packs.
+# - Language files are stored in plugins/ZaminShop/lang.
+# - Shared GUI files are stored in plugins/ZaminShop/shops/shared_menus and plugins/ZaminShop/menus.
+
+############################################################
+# +------------------------------------------------------+
+# |                       General                        |
+# +------------------------------------------------------+
+############################################################
+
+# Language file to load from the lang folder.
+#
+# Example: en_US
+language: "en_US"
+
+# Enables extra diagnostic logging for troubleshooting.
+#
+# Keep this disabled unless you are debugging a problem or support asks for it.
+debug: false
+
+############################################################
+# +------------------------------------------------------+
+# |                      Database                        |
+# +------------------------------------------------------+
+############################################################
+
+database:
+  # Storage backend used by ZaminShop.
+  #
+  # sqlite:
+  # Stores data in a local file. Best for most single-server setups.
+  #
+  # mysql:
+  # Stores data in MySQL. Use this when you want shared data across servers.
+  #
+  # Allowed values: 
+  # - sqlite
+  # - mysql
+  type: sqlite
+
+  mysql:
+    # MySQL connection settings.
+    #
+    # These values are ignored while database.type is set to sqlite.
+    host: localhost
+    port: 3306
+    name: db
+    user: root
+    password: ""
+
+    # Extra JDBC connection parameters.
+    #
+    # Most owners should leave this empty.
+    # Only use this when your host or network setup requires custom connection options.
+    parameters: {}
+
+  tables:
+    # Table names used by ZaminShop inside the selected database.
+    #
+    # Change these only if you have a specific reason, such as sharing one database
+    # with multiple test installs.
+    players: "players"
+
+############################################################
+# +------------------------------------------------------+
+# |                       Startup                        |
+# +------------------------------------------------------+
+############################################################
+
+startup:
+  # Hides the extra support hint printed while shop packs are loading.
+  #
+  # Leave this disabled unless you intentionally want a quieter startup log.
+  hide-shop-loading-support-message: false
+
+  logging:
+    # Shows the startup banner in console.
+    banner: true
+
+    # Shows per-pack shop and item counts during startup.
+    #
+    # Helpful when checking what loaded, but usually not needed on normal servers.
+    show-shop-breakdown: false
+
+############################################################
+# +------------------------------------------------------+
+# |                      Commands                        |
+# +------------------------------------------------------+
+############################################################
+
+commands:
+  # Built-in /zaminshop subcommands you do not want registered.
+  #
+  # Example:
+  # disabled-hardcoded:
+  #   - lang
+  #   - diagnostics
+  #
+  # Leave this empty unless you are intentionally hiding built-in admin tools.
+  disabled-hardcoded: []
+
+  worth:
+    # Enables the worth command labels below.
+    enabled: true
+
+    # Labels that open the worth command.
+    #
+    # These are command roots, not subcommands.
+    labels:
+      - worth
+
+  sell:
+    # Enables the sell command labels below.
+    enabled: true
+
+    # Main command labels for selling.
+    #
+    # Example: sell, vendor, cashout
+    labels:
+      - sell
+
+    subcommands:
+      all:
+        # Aliases for selling every sellable item in the inventory.
+        aliases:
+          - all
+          - a
+
+      hand:
+        # Aliases for selling the held stack or typed amount from hand.
+        aliases:
+          - hand
+          - h
+
+      hand-all:
+        # Aliases for selling every matching item based on the held item.
+        aliases:
+          - handall
+          - ha
+
+############################################################
+# +------------------------------------------------------+
+# |                        Shops                         |
+# +------------------------------------------------------+
+############################################################
+
+shops:
+  search:
+    # Enables /shop search and search menu actions.
+    enabled: true
+
+    # Search mode used before any optional fuzzy fallback.
+    #
+    # EXACT:
+    # Only exact matches.
+    #
+    # SIMPLE:
+    # Straightforward partial text matching.
+    #
+    # FUZZY:
+    # More forgiving matching for rough player input.
+    #
+    # SMART:
+    # Starts with cleaner matching and falls back more intelligently.
+    #
+    # Allowed values: EXACT, SIMPLE, FUZZY, SMART
+    mode: SMART
+
+    # Allows fuzzy fallback when the selected search mode supports it.
+    #
+    # Leave this enabled if you want player searches to be more forgiving.
+    fuzzy: true
+
+    # Maximum results collected before pagination takes over.
+    #
+    # Higher values can make searches broader but heavier.
+    max-results: 45
+
+    # When enabled, unknown /shop subcommands may be treated as search input.
+    #
+    # Leave this disabled unless you explicitly want that shorthand behavior.
+    on-unknown-shop-command: false
+
+  recent:
+    # Enables the recent items menu and recent transaction tracking.
+    enabled: true
+
+    # Maximum stored recent entries per player.
+    max-records-per-player: 20
+
+    # Includes bought items in recent history.
+    show-bought: true
+
+    # Includes sold items in recent history.
+    show-sold: true
+
+    # Combines duplicate recent entries instead of showing repeated copies.
+    merge-duplicate-items: true
+
+  bulk:
+    # Enables bulk buy menus when a shop pack uses them.
+    enabled: true
+
+  sell-more:
+    # Enables "sell more" style flows where supported by menus and items.
+    enabled: true
+
+############################################################
+# +------------------------------------------------------+
+# |                        Buying                        |
+# +------------------------------------------------------+
+############################################################
+
+buying:
+  gui:
+    # Enables buy GUI flows such as amount selectors and confirmations.
+    enabled: true
+
+  bulk:
+    # Enables bulk buy menus.
+    enabled: true
+
+  buy-more:
+    # Enables quick repeat buy flows after a purchase.
+    enabled: true
+
+############################################################
+# +------------------------------------------------------+
+# |                       Selling                        |
+# +------------------------------------------------------+
+############################################################
+
+selling:
+  gui:
+    # Enables the sell menu.
+    enabled: true
+
+    # Shows a sell-all shortcut inside supported GUI flows.
+    sell-all-button: true
+
+    # Closes the amount or helper GUI after a successful sell-all action.
+    close-after-sell-all: false
+
+  commands:
+    sell-hand:
+      # Allows selling the full held stack even when its amount is not a shop stack multiple.
+      allow-all-quantities: true
+
+      # Sells every matching item based on the held item, not just the current stack.
+      sell-all-items: false
+
+      # Skips items that would sell for free.
+      exclude-free-items: true
+
+      # Ignores armor slots while scanning inventory.
+      exclude-armor-slots: true
+
+      # Ignores off-hand while scanning inventory on versions that support it.
+      exclude-off-hand: false
+
+    sell-all:
+      # Enables /sell all style inventory selling.
+      enabled: true
+
+      # Allows selling stacks even when the amount is not the normal default stack size.
+      allow-any-stack-size: false
+
+      # Sends a more detailed summary after sell-all finishes.
+      detailed-summary: false
+
+      # Chooses the best sell match when more than one shop item could sell the same stack.
+      find-best-price: true
+
+      # Skips items that would sell for free.
+      exclude-free-items: true
+
+      # Ignores armor slots while scanning inventory.
+      exclude-armor-slots: true
+
+      # Ignores off-hand while scanning inventory on versions that support it.
+      exclude-off-hand: false
+
+############################################################
+# +------------------------------------------------------+
+# |                       Pricing                        |
+# +------------------------------------------------------+
+############################################################
+
+pricing:
+  # Rounds displayed and processed prices.
+  #
+  # NONE:
+  # Keeps the original value.
+  #
+  # DOWN:
+  # Always rounds down.
+  #
+  # NEAREST:
+  # Rounds to the nearest whole number.
+  #
+  # UP:
+  # Always rounds up.
+  #
+  # Allowed options: 
+  # - NONE
+  # - DOWN
+  # - NEAREST
+  # - UP
+  rounding: NONE
+
+  # Uses dedicated messages for free items instead of normal paid messages.
+  use-different-messages-for-free-items: true
+
+  modifiers:
+    # Controls which prices player/shop modifiers affect.
+    #
+    # BUY:
+    # Only buy prices.
+    #
+    # SELL:
+    # Only sell prices.
+    #
+    # BOTH:
+    # Buy and sell prices.
+    #
+    # Allowed values: BUY, SELL, BOTH
+    type: BOTH
+
+############################################################
+# +------------------------------------------------------+
+# |                   Item Matching                      |
+# +------------------------------------------------------+
+############################################################
+
+item-matching:
+  # Normalizes legacy default stack-size differences before matching items.
+  #
+  # Leave this enabled unless you are debugging unusual legacy stack behavior.
+  enforce-default-stack-size: true
+
+  defaults:
+    # Compare item meta by default when a shop item does not override it.
+    #
+    # Stricter matching is safer, but may reject custom items if your packs are inconsistent.
+    compare-meta: false
+
+    # Strips extra meta before matching.
+    #
+    # Useful when you want broader matching, but it can make custom items less exact.
+    strip-item-meta: false
+
+    # Compares custom model data where supported.
+    compare-model: true
+
+    # Compares durability or legacy damage values.
+    compare-damage: false
+
+    # Compares raw NBT data.
+    #
+    # Use this only when you need exact custom-item matching.
+    compare-nbt: false
+
+    # Compares repair-cost data from anvils and related mechanics.
+    compare-repair-cost: false
+
+############################################################
+# +------------------------------------------------------+
+# |                    Enchantments                      |
+# +------------------------------------------------------+
+############################################################
+
+enchantments:
+  # Maximum number of items that can be enchanted in one purchase.
+  max-enchantments: 3
+
+  # Requires players to already have the previous enchant level before buying the next one.
+  limit-level-difference: false
+
+  # Allows enchantment purchases that would normally be considered unsafe by Bukkit rules.
+  #
+  # Leave this disabled unless your server intentionally sells unsafe enchants.
+  disable-unsafe-check: false
+
+  # Allows enchantment level increases on already enchanted items.
+  allow-level-increase: true
+
+############################################################
+# +------------------------------------------------------+
+# |                        Access                        |
+# +------------------------------------------------------+
+############################################################
+
+access:
+  open-other:
+    # Allows admin-style open commands to ignore shop-specific access limits.
+    allow-all-shops: false
+
+    # Ignores disabled world checks for admin open-other actions.
+    bypass-world-permission: false
+
+    # Ignores shop permission checks for admin open-other actions.
+    bypass-shop-permission: false
+
+  # Players in these gamemodes cannot use shops.
+  disabled-gamemodes:
+    - ADVENTURE
+    - CREATIVE
+    - SPECTATOR
+
+  # Worlds where shops are disabled entirely.
+  disabled-worlds: []
+
+############################################################
+# +------------------------------------------------------+
+# |                    Menu Safety                       |
+# +------------------------------------------------------+
+############################################################
+
+safety:
+  gui:
+    # Closes invalid or stale menus instead of trusting them.
+    #
+    # Leave this enabled on production servers.
+    close-on-invalid-session: true
+
+  transactions:
+    # Enables transaction safety checks.
+    enabled: true
+
+    # Locks one player's transaction flow so they cannot trigger overlapping buys or sells.
+    per-player-lock: true
+
+    # How long a player transaction lock may stay active before timing out.
+    lock-timeout-ms: 5000
+
+    # Minimum delay between repeated GUI transaction clicks.
+    #
+    # Helps against accidental double-clicks and packet spam.
+    click-cooldown-ms: 150
+
+    # Blocks transactions while another inventory flow is still open.
+    #
+    # Most servers should leave this disabled unless they are testing a specific issue.
+    block-while-inventory-open: false
+
+    # Prints extra transaction failure diagnostics when debug mode is enabled.
+    debug-failures: false
+
+    low-tps:
+      # Pauses transactions when TPS drops too low.
+      enabled: false
+
+      # Minimum TPS allowed before transactions pause.
+      minimum-tps: 17.0
+
+      # TPS level required before transactions resume normally.
+      recovery-tps: 18.5
+
+      # Smoothing factor used for TPS checks.
+      #
+      # Higher values react faster. Lower values react more gently.
+      smoothing-factor: 0.35
+
+  price-protection:
+    # Enables unsafe price detection.
+    enabled: true
+
+    # Prevents flagged shop items from being used until reviewed.
+    block-unsafe-shop-items: true
+
+    # Sends warnings to admins when unsafe prices are found.
+    notify-admins: true
+
+    # Requires explicit approval before flagged prices are treated as trusted again.
+    require-confirmation: true
+
+    # Maximum allowed sell-to-buy ratio before a price can be flagged.
+    max-sell-buy-ratio: 0.8
+
+    # Allows sell prices higher than buy prices.
+    #
+    # Leave this disabled unless your economy design intentionally allows arbitrage.
+    allow-sell-higher-than-buy: false
+
+  suspicious-transactions:
+    # Enables suspicious sell activity alerts.
+    enabled: false
+
+    # Sends suspicious activity warnings to admins.
+    notify-admins: true
+
+    # Logs suspicious activity to console.
+    log-console: true
+
+    # Minimum time between repeated alert messages for the same player pattern.
+    cooldown-between-alerts-seconds: 60
+
+    thresholds:
+      # Number of transactions allowed within 10 seconds before the activity is flagged.
+      transactions-per-10-seconds: 20
+
+      # Money earned within one minute before the activity is flagged.
+      money-earned-per-minute: 1000000
+
+      # Items sold within one minute before the activity is flagged.
+      items-sold-per-minute: 50000
+
+      # Repeated sales of the same item within 10 seconds before the activity is flagged.
+      same-item-sales-per-10-seconds: 15
+
+    actions:
+      # Warns admins when a suspicious pattern is detected.
+      warn-admins: true
+
+      # Temporarily blocks selling when a suspicious pattern is detected.
+      temporarily-block-selling: false
+
+      # How long the temporary sell block lasts.
+      block-duration-seconds: 30
+
+############################################################
+# +------------------------------------------------------+
+# |                     Sell Limits                      |
+# +------------------------------------------------------+
+############################################################
+
+limits:
+  sell:
+    # Enables sell limits.
+    enabled: false
+
+    # Timezone used to reset daily and weekly sell limits.
+    #
+    # Use "server" to follow the server machine timezone.
+    reset-timezone: "server"
+
+    daily:
+      # Enables daily sell limits.
+      enabled: false
+
+      # Maximum money a player can earn from selling each day.
+      max-money: 50000
+
+      # Maximum number of items a player can sell each day.
+      max-items: 50000
+
+    weekly:
+      # Enables weekly sell limits.
+      enabled: false
+
+      # Maximum money a player can earn from selling each week.
+      max-money: 500000
+
+      # Maximum number of items a player can sell each week.
+      max-items: 500000
+
+############################################################
+# +------------------------------------------------------+
+# |                     Block Links                      |
+# +------------------------------------------------------+
+############################################################
+
+block-links:
+  # Enables linked physical blocks that open shop menus.
+  enabled: true
+
+  # Cancels the normal block interaction when a linked block is used.
+  cancel-vanilla-interaction: true
+
+  # Click types that open a linked block.
+  #
+  # Allowed values: LEFT_CLICK, RIGHT_CLICK
+  open-actions:
+    - RIGHT_CLICK
+
+  # Requires the permission below to use linked blocks.
+  require-permission-to-use: false
+
+  # Permission checked when require-permission-to-use is enabled.
+  permission: "zaminshop.player.block-links"
+
+  # Allows left-click information messages for admins when supported by the current setup.
+  allow-left-click-info: true
+
+  # Prevents linked blocks from being broken until their link is removed.
+  prevent-breaking-linked-blocks: true
+
+  # Removes the saved link if the block is somehow broken anyway.
+  remove-link-if-block-breaks: false
+
+  # How long a pending block-link tool action stays active.
+  link-tool-timeout-seconds: 60
+
+############################################################
+# +------------------------------------------------------+
+# |                    Integrations                      |
+# +------------------------------------------------------+
+############################################################
+
+integrations:
+  # Preferred spawner provider ID.
+  #
+  # Leave this blank to let ZaminShop choose from supported providers automatically.
+  spawner-provider: ""
+
+############################################################
+# +------------------------------------------------------+
+# |                     Formatting                       |
+# +------------------------------------------------------+
+############################################################
+
+formatting:
+  messages:
+    # Adds the configured prefix automatically when a message does not place %prefix% itself.
+    #
+    # Leave this enabled unless you want full manual control in your language file.
+    auto-prefix: true
+
+  item-names:
+    # Capitalizes plain material names when ZaminShop has to generate them.
+    capitalize: true
+
+  number:
+    # Decimal separator used in formatted numbers.
+    decimal-separator: "."
+
+    # Grouping separator used in formatted numbers.
+    grouping-separator: ","
+
+    minimum-integer-digits: 1
+    maximum-integer-digits: 32
+    minimum-fraction-digits: 0
+    maximum-fraction-digits: 8
+
+    # Hides the decimal part when the value is a clean whole number.
+    hide-fraction: true
+
+    short-scale:
+      # Shortens large numbers such as 1,000,000 into language-based scale text.
+      enabled: false
+
+      # Number at which short-scale formatting starts.
+      start-at: 1000000
+
+      # Decimal precision used while a number is shown in short scale.
+      decimal-limit: 2
+
+      # Maximum digits kept before rounding the shortened number.
+      number-limit: 32
+
+############################################################
+# +------------------------------------------------------+
+# |                       Logging                        |
+# +------------------------------------------------------+
+############################################################
+
+logging:
+  transactions:
+    # Logs transaction summaries to console.
+    to-console: true
+
+    # Logs transaction summaries to file.
+    to-file: false
+
+  transaction-audit:
+    # Enables detailed audit logging for transaction outcomes.
+    enabled: false
+
+    # Logs successful transactions to the audit log.
+    log-success: false
+
+    # Logs failed transactions to the audit log.
+    log-failures: true
+
+    # Includes inventory details in the audit log when available.
+    include-inventory-summary: false
+
+  # Date format used in transaction logs and exported diagnostics.
+  date-format: "yyyy/MM/dd HH:mm:ss"
+
+############################################################
+# +------------------------------------------------------+
+# |                     Diagnostics                      |
+# +------------------------------------------------------+
+############################################################
+
+diagnostics:
+  yaml-errors:
+    # How YAML loading errors are shown in console.
+    #
+    # detailed:
+    # Shows nearby lines and more context.
+    #
+    # simple:
+    # Shows a shorter, easier-to-scan message.
+    #
+    # Allowed values: detailed, simple
+    style: detailed
+
+    # Number of nearby lines to include around a YAML error in detailed mode.
+    show-context-lines: 2
+
+    # Shows a suggested fixed line when indentation mistakes are obvious.
+    show-fixed-preview: true
+
+    # Replaces spaces with visible dots in detailed YAML diagnostics.
+    show-visible-spaces: true
+
+############################################################
+# +------------------------------------------------------+
+# |                       Advanced                       |
+# +------------------------------------------------------+
+############################################################
+
+advanced:
+  # Most owners should not change this section unless they are troubleshooting
+  # or support asks for a specific change.
+
+  paste:
+    # Timeout used when creating support dumps through the built-in paste uploader.
+    timeout-ms: 15000
+
+    # Maximum dump size allowed before the text is trimmed for upload safety.
+    max-chars: 100000
+
+  notifications:
+    throttling:
+      # Cooldown used for routine repeated notices sent to the same player.
+      #
+      # This does not affect critical transaction failures or other forced messages.
+      default-cooldown-ms: 2500
+
+  inventory-click-shortcuts:
+    # Allows quick click shortcuts inside supported menus.
+    enabled: true
+
+    # Allows shortcuts in the main shop directory.
+    main-menu: false
+
+    # Allows shortcuts in category or shop item menus.
+    shop-menu: true
+
+    # Allows shortcuts in the amount selector.
+    amount-selector: false
+
+    # Allows shortcuts in bulk-buy menus.
+    bulk-buy: false
+
+    # Allows shortcuts in bulk-sell menus.
+    bulk-sell: false
+
+############################################################
+# +------------------------------------------------------+
+# |                   Config Version                     |
+# +------------------------------------------------------+
+############################################################
+
+# Internal config layout version used by ZaminShop.
+#
+# Do not change this unless an update guide explicitly tells you to.
+config-version: 3

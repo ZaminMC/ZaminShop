@@ -1,0 +1,163 @@
+package com.zamin.zaminshop.config.canonical;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.platform.capability.ServerCapabilities;
+import java.io.StringReader;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class ConfigCompatibilityValidatorTest {
+   @Test
+   void acceptsStructuredHeadsAndPriorityOverlays() {
+      ConfigCompatibilityReport report = this.validate(
+         "config-version: 2\n"
+            + "size: 18\n"
+            + "items:\n"
+            + "  profile:\n"
+            + "    material: head-%player_name%\n"
+            + "    slot: 0\n"
+            + "  filler:\n"
+            + "    material: DIRT\n"
+            + "    slots: [9]\n"
+            + "    priority: 999\n"
+            + "  action:\n"
+            + "    material: STONE\n"
+            + "    slot: 9\n"
+            + "    priority: 1\n"
+      );
+
+      assertTrue(report.getErrors().isEmpty());
+      assertTrue(report.getWarnings().isEmpty());
+   }
+
+   @Test
+   void reportsAmbiguousSamePrioritySlots() {
+      ConfigCompatibilityReport report = this.validate(
+         "config-version: 2\n"
+            + "size: 9\n"
+            + "items:\n"
+            + "  first:\n"
+            + "    material: DIRT\n"
+            + "    slot: 0\n"
+            + "    priority: 1\n"
+            + "  second:\n"
+            + "    material: STONE\n"
+            + "    slot: 0\n"
+            + "    priority: 1\n"
+      );
+
+      assertEquals(1, report.getWarnings().size());
+      assertTrue(report.getWarnings().get(0).getMessage().contains("conflicts"));
+   }
+
+   @Test
+   void acceptsMutuallyExclusiveAmountSelectorControls() {
+      ConfigCompatibilityReport report = this.validate(
+         "shops/amount-selectors/default.yml",
+         "config-version: 2\n"
+            + "size: 36\n"
+            + "items:\n"
+            + "  set16:\n"
+            + "    material: STONE\n"
+            + "    slot: 17\n"
+            + "    priority: 1\n"
+            + "  set64:\n"
+            + "    material: STONE\n"
+            + "    slot: 17\n"
+            + "    priority: 1\n"
+            + "  buyMore:\n"
+            + "    material: CHEST\n"
+            + "    slot: 31\n"
+            + "  sellMore:\n"
+            + "    material: CHEST\n"
+            + "    slot: 31\n"
+      );
+
+      assertTrue(report.getWarnings().isEmpty());
+   }
+
+   @Test
+   void reportsUnsafeItemCurrencyDefinition() {
+      ConfigCompatibilityReport report = this.validate(
+         "providers:\n"
+            + "  item:\n"
+            + "    type: ITEM\n"
+            + "    enabled: true\n"
+            + "    decimal-places: 0\n"
+            + "    denominations:\n"
+            + "      block:\n"
+            + "        value: 9\n"
+            + "        item:\n"
+            + "          material: EMERALD_BLOCK\n"
+      );
+
+      assertEquals(1, report.getErrors().size());
+      assertTrue(report.getErrors().get(0).getMessage().contains("atomic unit"));
+   }
+
+   @Test
+   void acceptsPreviousAndNextGuiActionAliases() {
+      ConfigCompatibilityReport report = this.validate(
+         "config-version: 2\n"
+            + "size: 9\n"
+            + "items:\n"
+            + "  previous:\n"
+            + "    material: ARROW\n"
+            + "    slot: 0\n"
+            + "    click_actions:\n"
+            + "      - \"[PREVIOUS]\"\n"
+            + "  next:\n"
+            + "    material: ARROW\n"
+            + "    slot: 1\n"
+            + "    click_actions:\n"
+            + "      - \"[NEXT]\"\n"
+      );
+
+      assertTrue(report.getWarnings().isEmpty());
+   }
+
+   @Test
+   void ignoresDisabledNullSoundTokens() {
+      ConfigCompatibilityReport report = this.validate(
+         "config-version: 2\n"
+            + "sounds:\n"
+            + "  main-menu-open: \"null\"\n"
+            + "  shop-open: \"\"\n"
+            + "  buy-item: disabled\n"
+      );
+
+      assertTrue(report.getWarnings().isEmpty());
+   }
+
+   private ConfigCompatibilityReport validate(String yaml) {
+      return this.validate("config.yml", yaml);
+   }
+
+   private ConfigCompatibilityReport validate(String name, String yaml) {
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      BConfig config = mock(BConfig.class);
+      when(config.getName()).thenReturn(name);
+      when(config.getConfig()).thenReturn(YamlConfiguration.loadConfiguration(new StringReader(yaml)));
+      when(plugin.getConfigMain()).thenReturn(config);
+
+      ServerCapabilities capabilities = new ServerCapabilities(
+         "test",
+         false,
+         true,
+         false,
+         true,
+         true,
+         true,
+         true,
+         true,
+         true
+      );
+      return new ConfigCompatibilityValidator(plugin, capabilities).validate();
+   }
+}

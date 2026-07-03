@@ -1,0 +1,96 @@
+package com.zamin.zaminshop.hook.placeholder;
+
+import java.util.UUID;
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.service.favorite.FavoriteService;
+import com.zamin.zaminshop.service.limit.SellLimitService;
+import com.zamin.zaminshop.service.placeholder.PlaceholderContextService;
+import com.zamin.zaminshop.service.recent.RecentTransactionAction;
+import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
+import com.zamin.zaminshop.service.recent.RecentTransactionService;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.PluginDescriptionFile;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class ZaminShopPlaceholderExpansionTest {
+   @Test
+   void resolvesFavoritesRecentAndLimitPlaceholders() {
+      Settings.favoriteMenuMaxRecordsPerPlayer = 25;
+      Settings.favoritesLimitBypassPermission = "";
+
+      UUID playerId = UUID.randomUUID();
+      Player player = mock(Player.class);
+      when(player.getUniqueId()).thenReturn(playerId);
+      when(player.getName()).thenReturn("Abasing");
+
+      FavoriteService favoriteService = mock(FavoriteService.class);
+      when(favoriteService.getCount(playerId)).thenReturn(3);
+      when(favoriteService.getCount(player)).thenReturn(3);
+
+      RecentTransactionService recentTransactionService = mock(RecentTransactionService.class);
+      when(recentTransactionService.getBoughtCount(playerId)).thenReturn(5);
+      when(recentTransactionService.getBoughtCount(player)).thenReturn(5);
+      when(recentTransactionService.getSoldCount(playerId)).thenReturn(2);
+      when(recentTransactionService.getSoldCount(player)).thenReturn(2);
+      when(recentTransactionService.getEntries(player)).thenReturn(java.util.Collections.emptyList());
+      when(recentTransactionService.getLatest(playerId)).thenReturn(new RecentTransactionEntry("blocks", "stone", RecentTransactionAction.SELL, 64, 3200.0D, 123L));
+      when(recentTransactionService.getLatest(player)).thenReturn(new RecentTransactionEntry("blocks", "stone", RecentTransactionAction.SELL, 64, 3200.0D, 123L));
+
+      SellLimitService sellLimitService = mock(SellLimitService.class);
+      when(sellLimitService.getPlayerSnapshot(playerId)).thenReturn(new SellLimitService.PlayerSellLimitSnapshot(100.0D, 20, 250.0D, 40, 500.0D, 100, 1000.0D, 200));
+
+      PlaceholderContextService placeholderContextService = mock(PlaceholderContextService.class);
+      when(placeholderContextService.getValue(player, "query")).thenReturn("diamond blocks");
+      when(placeholderContextService.getValue(player, "searchquery")).thenReturn("diamond blocks");
+      when(placeholderContextService.getValue(player, "searchcount")).thenReturn("0");
+      when(placeholderContextService.getValue(player, "shop")).thenReturn("blocks");
+      when(placeholderContextService.getValue(player, "currentcategory")).thenReturn("Building Blocks");
+      when(placeholderContextService.getValue(player, "currentcategoryid")).thenReturn("building_blocks");
+      when(placeholderContextService.getValue(player, "currentitem")).thenReturn("Melon Seeds");
+      when(placeholderContextService.getValue(player, "currentitemid")).thenReturn("melon_seeds");
+      when(placeholderContextService.getValue(player, "currentshoppack")).thenReturn("survival");
+      when(placeholderContextService.getValue(player, "currentshoppackid")).thenReturn("survival_shop");
+      when(placeholderContextService.getValue(player, "transactionid")).thenReturn("A1B2C3D4");
+      when(placeholderContextService.getValue(player, "playername")).thenReturn("Abasing");
+      when(placeholderContextService.getValue(player, "prefix")).thenReturn("&aZaminShop > &f");
+
+      PluginDescriptionFile description = new PluginDescriptionFile("ZaminShop", "1.6.0", "com.zamin.zaminshop.bootstrap.ZaminShopPlugin");
+
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      when(plugin.getDescription()).thenReturn(description);
+      when(plugin.getFavoriteService()).thenReturn(favoriteService);
+      when(plugin.getRecentTransactionService()).thenReturn(recentTransactionService);
+      when(plugin.getSellLimitService()).thenReturn(sellLimitService);
+      when(plugin.getPlaceholderContextService()).thenReturn(placeholderContextService);
+
+      ZaminShopPlaceholderExpansion expansion = new ZaminShopPlaceholderExpansion(plugin);
+      assertEquals("3", expansion.onPlaceholderRequest(player, "favorites_count"));
+      assertEquals("25", expansion.onPlaceholderRequest(player, "favorite_limit"));
+      assertEquals("5", expansion.onPlaceholderRequest(player, "recent_bought_count"));
+      assertEquals("2", expansion.onPlaceholderRequest(player, "recent_sold_count"));
+      assertEquals("64", expansion.onPlaceholderRequest(player, "last_transaction_amount"));
+      assertEquals("3200.0", expansion.onPlaceholderRequest(player, "last_transaction_price"));
+      assertEquals("SELL", expansion.onPlaceholderRequest(player, "last_transaction_type"));
+      assertEquals("100.0", expansion.onPlaceholderRequest(player, "daily_sell_money"));
+      assertEquals("400.0", expansion.onPlaceholderRequest(player, "daily_sell_money_remaining"));
+      assertEquals("160", expansion.onPlaceholderRequest(player, "weekly_items_sold_remaining"));
+      assertEquals("diamond blocks", expansion.onPlaceholderRequest(player, "query"));
+      assertEquals("diamond blocks", expansion.onPlaceholderRequest(player, "search_query"));
+      assertEquals("0", expansion.onPlaceholderRequest(player, "search_count"));
+      assertEquals("blocks", expansion.onPlaceholderRequest(player, "shop"));
+      assertEquals("Building Blocks", expansion.onPlaceholderRequest(player, "current_category"));
+      assertEquals("building_blocks", expansion.onPlaceholderRequest(player, "current_category_id"));
+      assertEquals("Melon Seeds", expansion.onPlaceholderRequest(player, "current_item"));
+      assertEquals("melon_seeds", expansion.onPlaceholderRequest(player, "current_item_id"));
+      assertEquals("survival", expansion.onPlaceholderRequest(player, "current_shop_pack"));
+      assertEquals("survival_shop", expansion.onPlaceholderRequest(player, "current_shop_pack_id"));
+      assertEquals("A1B2C3D4", expansion.onPlaceholderRequest(player, "transaction_id"));
+      assertEquals("Abasing", expansion.onPlaceholderRequest(player, "player_name"));
+      assertEquals("&aZaminShop > &f", expansion.onPlaceholderRequest(player, "prefix"));
+   }
+}

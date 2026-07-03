@@ -1,0 +1,15 @@
+target/
+build/
+dist/
+docs/
+libs/
+*.jar
+*.zip
+*.log
+*.tmp
+.idea/
+.vscode/
+*.iml
+.DS_Store
+rules.txt
+imports.txt

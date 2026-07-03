@@ -1,0 +1,163 @@
+menu_title: "ZaminShop ➜ %zaminshop_current_category%"
+rows: 6
+
+pagination:
+  shop-item-slots:
+    - 10-16
+    - 19-25
+    - 28-34
+    - 37-43
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: "&r"
+    priority: 100
+    
+  'PIG_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-PIG
+    display-name: "&ePig &fSpawner"
+    buy-price: 20000
+    
+  'WOLF_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-WOLF
+    display-name: "&eWolf &fSpawner"
+    buy-price: 25000
+    
+  'OCELOT_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-OCELOT
+    display-name: "&eOcelot &fSpawner"
+    buy-price: 30000
+    
+  'RABBIT_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-RABBIT
+    display-name: "&eRabbit &fSpawner45000"
+    buy-price: 45000
+    
+  'CHICKEN_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-CHICKEN
+    display-name: "&eChicken &fSpawner"
+    buy-price: 60000
+    
+  'SPAWNER_SHEEP':
+    type: SHOP_ITEM
+    material: SPAWNER-SHEEP
+    display-name: "&eSheep &fSpawner"
+    buy-price: 80000
+    
+  'COW_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-COW
+    display-name: "&eCow &fSpawner"
+    buy-price: 120000
+    
+  'MUSHROOM_COW_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-MUSHROOM_COW
+    display-name: "&eMushroom Cow &fSpawner"
+    buy-price: 20000
+    
+  'ZOMBIE_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-ZOMBIE
+    display-name: "&eZombie &fSpawner"
+    buy-price: 33000
+    
+  'SKELETON_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-SKELETON
+    display-name: "&eSkeleton &fSpawner"
+    buy-price: 350000
+
+  'CREEPER_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-CREEPER
+    display-name: "&eCreeper &fSpawner"
+    buy-price: 450000
+    
+  'SLIME_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-SLIME
+    display-name: "&eSlime &fSpawner"
+    buy-price: 650000
+    
+  'BLAZE_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-BLAZE
+    display-name: "&eBlaze &fSpawner"
+    buy-price: 800000
+    
+  'GUARDIAN_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-GUARDIAN
+    display-name: "&eGuadian &fSpawner"
+    buy-price: 1000000
+
+  'ENDERMAN_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-ENDERMAN
+    display-name: "&eEnderman &fSpawner"
+    buy-price: 1500000
+    
+  'IRON_GOLEM_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-IRON_GOLEM
+    display-name: "&eIron Golem &fSpawner"
+    buy-price: 2500000
+    
+  'ZOMBIFIED_PIGLIN_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-ZOMBIFIED_PIGLIN
+    display-name: "&eZombified Piglin &fSpawner"
+    buy-price: 4000000
+    
+  'SILVERFISH_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-SILVERFISH
+    display-name: "&eSilvefish &fSpawner"
+    buy-price: 8000000
+    
+  'VILLAGER_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-VILLAGER
+    display-name: "&eVillager &fSpawner"
+    buy-price: 10000000
+    
+  'GHAST_SPAWNER':
+    type: SHOP_ITEM
+    material: SPAWNER-GHAST
+    display-name: "&eGhast &fSpawner"
+    buy-price: 13000000
+    
+  'previous-page':
+    material: ARROW
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    slot: 48
+    click_actions:
+      - "[PREVIOUS]"
+    priority: 50
+    
+  'back':
+    material: BARRIER
+    display-name: "&cBack"
+    slot: 49
+    click_actions:
+      - "[BACK]"
+    priority: 50
+    
+  'next-page':
+    material: ARROW
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    slot: 50
+    click_actions:
+      - "[NEXT]"
+    priority: 50

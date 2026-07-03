@@ -1,0 +1,1471 @@
+package com.zamin.zaminshop.bootstrap;
+
+import com.google.gson.Gson;
+import java.io.File;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.logging.FileHandler;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import com.zamin.zaminshop.bootstrap.metrics.ZaminShopMetrics;
+import com.zamin.zaminshop.bootstrap.lifecycle.ReloadResult;
+import com.zamin.zaminshop.bootstrap.lifecycle.RuntimePreparationException;
+import com.zamin.zaminshop.bootstrap.lifecycle.RuntimeState;
+import com.zamin.zaminshop.bootstrap.lifecycle.ZaminShopLifecycle;
+import com.zamin.zaminshop.command.ConfigurableRootCommandRegistrar;
+import com.zamin.zaminshop.command.DynamicShopCommandRegistrar;
+import com.zamin.zaminshop.command.SellItemsCommand;
+import com.zamin.zaminshop.command.WorthCommand;
+import com.zamin.zaminshop.command.ZaminShopCommand;
+import com.zamin.zaminshop.command.ZaminShopTabCompleterService;
+import com.zamin.zaminshop.webhook.ShopWebhookRepository;
+import com.zamin.zaminshop.webhook.ShopWebhookService;
+import com.zamin.zaminshop.webhook.HttpWebhookTransport;
+import com.zamin.zaminshop.config.Lang;
+import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.config.ConfigSnapshot;
+import com.zamin.zaminshop.config.ShopConfigBundle;
+import com.zamin.zaminshop.config.canonical.ConfigCompatibilityReport;
+import com.zamin.zaminshop.config.canonical.ConfigCompatibilityValidator;
+import com.zamin.zaminshop.config.settings.CommandSettings;
+import com.zamin.zaminshop.config.settings.SettingsSnapshot;
+import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
+import com.zamin.zaminshop.data.DataManager;
+import com.zamin.zaminshop.data.MySqlDataManager;
+import com.zamin.zaminshop.data.SqliteDataManager;
+import com.zamin.zaminshop.service.economy.EconomyManager;
+import com.zamin.zaminshop.event.ZaminShopPostEnableEvent;
+import com.zamin.zaminshop.service.favorite.FavoriteService;
+import com.zamin.zaminshop.service.item.ItemManager;
+import com.zamin.zaminshop.bootstrap.listener.EconomyServiceListener;
+import com.zamin.zaminshop.bootstrap.listener.PlayerListener;
+import com.zamin.zaminshop.service.modifier.PriceModifierManager;
+import com.zamin.zaminshop.service.language.LanguageManager;
+import com.zamin.zaminshop.service.notification.NotificationService;
+import com.zamin.zaminshop.service.placeholder.PlaceholderContextService;
+import com.zamin.zaminshop.service.player.PlayerManager;
+import com.zamin.zaminshop.service.permission.PermissionProviderBridge;
+import com.zamin.zaminshop.service.paste.HelpChatPasteService;
+import com.zamin.zaminshop.service.transaction.ShopTransactionService;
+import com.zamin.zaminshop.service.transaction.ServerLoadMonitor;
+import com.zamin.zaminshop.service.overwatcher.OverwatcherService;
+import com.zamin.zaminshop.service.blocklink.BlockLinkService;
+import com.zamin.zaminshop.service.currency.CurrencySelectionService;
+import com.zamin.zaminshop.service.currency.CurrencySelectionTemplate;
+import com.zamin.zaminshop.service.input.MenuInputService;
+import com.zamin.zaminshop.service.limit.SellLimitService;
+import com.zamin.zaminshop.service.recent.RecentTransactionService;
+import com.zamin.zaminshop.service.suspicious.SuspiciousTransactionService;
+import com.zamin.zaminshop.gui.sell.SellGuiConfig;
+import com.zamin.zaminshop.gui.sell.SellGuiManager;
+import com.zamin.zaminshop.gui.menu.GuiOwnedItemService;
+import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
+import com.zamin.zaminshop.hook.placeholder.ZaminShopPlaceholderExpansion;
+import com.zamin.zaminshop.hook.language.LanguageLanguageUtilsProvider;
+import com.zamin.zaminshop.hook.language.LanguageProvider;
+import com.zamin.zaminshop.libs.metrics.bukkit.Metrics;
+import com.zamin.zaminshop.config.menu.MenuSettingsValidator;
+import com.zamin.zaminshop.config.menu.MenuValidationReport;
+import com.zamin.zaminshop.feature.shop.ShopFileManager;
+import com.zamin.zaminshop.feature.shop.ShopManager;
+import com.zamin.zaminshop.feature.shop.ShopReloadService;
+import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
+import com.zamin.zaminshop.platform.capability.ServerCapabilities;
+import com.zamin.zaminshop.platform.capability.ServerCapabilityDetector;
+import com.zamin.zaminshop.service.sound.SoundManager;
+import com.zamin.zaminshop.hook.spawner.SpawnerManager;
+import com.zamin.zaminshop.bootstrap.task.LoadShopsTask;
+import com.zamin.zaminshop.util.Constants;
+import com.zamin.zaminshop.util.FileUtils;
+import com.zamin.zaminshop.util.InventoryViewAccess;
+import com.zamin.zaminshop.util.LogFormatter;
+import com.zamin.zaminshop.util.PluginUtils;
+import com.tcoded.folialib.FoliaLib;
+import com.tcoded.folialib.impl.PlatformScheduler;
+import com.tcoded.folialib.wrapper.task.WrappedTask;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+public class ZaminShopPlugin extends JavaPlugin {
+   private static final int BSTATS_PLUGIN_ID = 31326;
+   private static ZaminShopPlugin instance;
+   private static FoliaLib foliaLib;
+   private static PlatformScheduler scheduler;
+   private BConfig configMain;
+   private BConfig configLang;
+   private BConfig configPriceModifiers;
+   private BConfig configCurrency;
+   private BConfig configOverwatcher;
+   private BConfig configGuiSettings;
+   private BConfig configShopDirectory;
+   private BConfig configAmountSelector;
+   private BConfig configBulkBuy;
+   private BConfig configBulkSell;
+   private BConfig configRecentMenu;
+   private BConfig configFavoritesMenu;
+   private BConfig configSearchMenu;
+   private BConfig configSellGui;
+   private BConfig configConfirmPurchaseMenu;
+   private SellItemsCommand sellCommand;
+   private WorthCommand worthCommand;
+   private ZaminShopCommand shopCommand;
+   private ZaminShopTabCompleterService shopTabCompleter;
+   private DynamicShopCommandRegistrar dynamicShopCommandRegistrar;
+   private ConfigurableRootCommandRegistrar configurableRootCommandRegistrar;
+   private DataManager dataManager;
+   private EconomyManager economyManager;
+   private ItemManager itemManager;
+   private PlayerManager playerManager;
+   private PriceModifierManager priceModifierManager;
+   private ShopFileManager shopFileManager;
+   private ShopManager shopManager;
+   private SpawnerManager spawnerManager;
+   private SoundManager soundManager;
+   private ShopTransactionService transactionService;
+   private ServerLoadMonitor serverLoadMonitor;
+   private OverwatcherService overwatcherService;
+   private BlockLinkService blockLinkService;
+   private CurrencySelectionService currencySelectionService;
+   private SellLimitService sellLimitService;
+   private FavoriteService favoriteService;
+   private RecentTransactionService recentTransactionService;
+   private SellGuiManager sellGuiManager;
+   private SuspiciousTransactionService suspiciousTransactionService;
+   private PlaceholderContextService placeholderContextService;
+   private LanguageManager languageManager;
+   private NotificationService notificationService;
+   private MenuSettingsValidator menuSettingsValidator;
+   private LanguageProvider languageProvider;
+   private WrappedTask webhookDrainTask;
+   private PermissionProviderBridge permissions;
+   private Logger logger;
+   private Logger fileLogger;
+   private FileHandler handler;
+   private Gson gson;
+   private String bundledConfigProfile = "config.yml";
+   private String bundledGuiProfile = "guis";
+   private boolean startupFailed;
+   private Metrics metrics;
+   private ZaminShopPlaceholderExpansion placeholderExpansion;
+   private boolean startupLogActive;
+   private long startupStartedAtNanos;
+   private int startupWarningCount;
+   private int startupErrorCount;
+   private long configSnapshotVersion;
+   private long menuRuntimeGeneration;
+   private boolean startupPhaseMode;
+   private ConfigSnapshot activeConfigSnapshot;
+   private ZMenuRegistry menuRegistry;
+   private SellGuiConfig sellGuiRuntimeConfig;
+   private CurrencySelectionTemplate currencySelectionTemplate;
+   private ZaminShopLifecycle lifecycle;
+   private GuiOwnedItemService guiOwnedItemService;
+   private MenuInputService menuInputService;
+   private LifecycleAuditReporter lifecycleAuditReporter;
+   private ZaminShopStartupReporter startupReporter;
+   private ZaminShopTaskManager taskManager;
+   private ShopConfigBundle shopConfigs;
+   private ShopWebhookService webhookService;
+   private HelpChatPasteService pasteService;
+   private EconomyManager.State economyStateBeforeReload;
+   private final Set<String> announcedHooks = new HashSet<String>();
+   private final ThreadLocal<ConfigSnapshot> preparationConfigSnapshot = new ThreadLocal<ConfigSnapshot>();
+   private final ThreadLocal<ZMenuRegistry> preparationMenuRegistry = new ThreadLocal<ZMenuRegistry>();
+
+   public static ZaminShopPlugin getInstance() {
+      return instance;
+   }
+
+   public static FoliaLib foliaLib() {
+      return foliaLib;
+   }
+
+   public static PlatformScheduler scheduler() {
+      return scheduler;
+   }
+
+   public BConfig getConfigMain() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configMain : override.getConfigMain();
+   }
+
+   public BConfig getConfigLang() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configLang : override.getConfigLang();
+   }
+
+   public BConfig getConfigPriceModifiers() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configPriceModifiers : override.getConfigPriceModifiers();
+   }
+
+   public BConfig getConfigCurrency() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configCurrency : override.getConfigCurrency();
+   }
+
+   public BConfig getConfigOverwatcher() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configOverwatcher : override.getConfigOverwatcher();
+   }
+
+   public BConfig getConfigGuiSettings() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configGuiSettings : override.getConfigGuiSettings();
+   }
+
+   public BConfig getConfigShopDirectory() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configShopDirectory : override.getConfigShopDirectory();
+   }
+
+   public BConfig getConfigAmountSelector() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configAmountSelector : override.getConfigAmountSelector();
+   }
+
+   public BConfig getConfigBulkBuy() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configBulkBuy : override.getConfigBulkBuy();
+   }
+
+   public BConfig getConfigBulkSell() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configBulkSell : override.getConfigBulkSell();
+   }
+
+   public BConfig getConfigRecentMenu() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configRecentMenu : override.getConfigRecentMenu();
+   }
+
+   public BConfig getConfigFavoritesMenu() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configFavoritesMenu : override.getConfigFavoritesMenu();
+   }
+
+   public BConfig getConfigSearchMenu() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configSearchMenu : override.getConfigSearchMenu();
+   }
+
+   public BConfig getConfigSellGui() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configSellGui : override.getConfigSellGui();
+   }
+
+   public BConfig getConfigConfirmPurchaseMenu() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.configConfirmPurchaseMenu : override.getConfigConfirmPurchaseMenu();
+   }
+
+   public SellItemsCommand getSellCommand() {
+      return this.sellCommand;
+   }
+
+   public ZaminShopCommand getShopCommand() {
+      return this.shopCommand;
+   }
+
+   public DataManager getDataManager() {
+      return this.dataManager;
+   }
+
+   public ShopConfigBundle getShopConfigs() {
+      ConfigSnapshot override = this.preparationConfigSnapshot.get();
+      return override == null ? this.shopConfigs : override.getShopConfigs();
+   }
+
+   public ShopWebhookService getShopWebhookService() {
+      return this.webhookService;
+   }
+
+   public HelpChatPasteService getPasteService() {
+      return this.pasteService;
+   }
+
+   public EconomyManager getEconomyManager() {
+      return this.economyManager;
+   }
+
+   public ItemManager getItemManager() {
+      return this.itemManager;
+   }
+
+   public PlayerManager getPlayerManager() {
+      return this.playerManager;
+   }
+
+   public PriceModifierManager getPriceModifierManager() {
+      return this.priceModifierManager;
+   }
+
+   public ShopFileManager getShopFileManager() {
+      return this.shopFileManager;
+   }
+
+   public ShopManager getShopManager() {
+      return this.shopManager;
+   }
+
+   public SpawnerManager getSpawnerManager() {
+      return this.spawnerManager;
+   }
+
+   public SoundManager getSoundManager() {
+      return this.soundManager;
+   }
+
+    public ShopTransactionService getTransactionService() {
+      return this.transactionService;
+   }
+
+   /**
+    * Returns the server load monitor used to gate new transactions during sustained lag.
+    *
+    * @return the active load monitor
+    */
+   public ServerLoadMonitor getServerLoadMonitor() {
+      return this.serverLoadMonitor;
+   }
+
+   public OverwatcherService getOverwatcherService() {
+      return this.overwatcherService;
+   }
+
+   public BlockLinkService getBlockLinkService() {
+      return this.blockLinkService;
+   }
+
+   public CurrencySelectionService getCurrencySelectionService() {
+      return this.currencySelectionService;
+   }
+
+   public SellLimitService getSellLimitService() {
+      return this.sellLimitService;
+   }
+
+   public SuspiciousTransactionService getSuspiciousTransactionService() {
+      return this.suspiciousTransactionService;
+   }
+
+   public RecentTransactionService getRecentTransactionService() {
+      return this.recentTransactionService;
+   }
+
+   public SellGuiManager getSellGuiManager() {
+      return this.sellGuiManager;
+   }
+
+   public FavoriteService getFavoriteService() {
+      return this.favoriteService;
+   }
+
+   public PlaceholderContextService getPlaceholderContextService() {
+      return this.placeholderContextService;
+   }
+
+   public LanguageManager getLanguageManager() {
+      return this.languageManager;
+   }
+
+   /**
+    * Returns the central player notification service.
+    *
+    * @return notification service used by commands, menus, and transactions
+    */
+   public NotificationService getNotificationService() {
+      return this.notificationService;
+   }
+
+   public LanguageProvider getLanguageProvider() {
+      return this.languageProvider;
+   }
+
+   public PermissionProviderBridge getPermissions() {
+      return this.permissions;
+   }
+
+   public boolean hasPlaceholderExpansion() {
+      return this.placeholderExpansion != null;
+   }
+
+   public Gson getGson() {
+      return this.gson;
+   }
+
+   public Metrics getMetrics() {
+      return this.metrics;
+   }
+
+   public long getConfigSnapshotVersion() {
+      return this.configSnapshotVersion;
+   }
+
+   public long getMenuRuntimeGeneration() {
+      return this.menuRuntimeGeneration;
+   }
+
+   public ZMenuRegistry getMenuRegistry() {
+      ZMenuRegistry override = this.preparationMenuRegistry.get();
+      return override == null ? this.menuRegistry : override;
+   }
+
+   public void setMenuRegistry(ZMenuRegistry menuRegistry) {
+      this.menuRegistry = menuRegistry;
+   }
+
+   public void replaceMenuRuntime(ZMenuRegistry menuRegistry) {
+      SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this, menuRegistry == null ? null : menuRegistry.get("sell"));
+      CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.configCurrency == null ? null : this.configCurrency.getConfig());
+      this.activateMenuRuntime(menuRegistry, preparedSellGuiConfig, preparedCurrencySelectionTemplate, false);
+   }
+
+   public void bumpMenuRuntimeGeneration() {
+      ++this.menuRuntimeGeneration;
+   }
+
+   public SellGuiConfig getSellGuiRuntimeConfig() {
+      return this.sellGuiRuntimeConfig;
+   }
+
+   public CurrencySelectionTemplate getCurrencySelectionTemplate() {
+      return this.currencySelectionTemplate;
+   }
+
+   public ZaminShopLifecycle getLifecycle() {
+      return this.lifecycle;
+   }
+
+   public GuiOwnedItemService getGuiOwnedItemService() {
+      return this.guiOwnedItemService;
+   }
+
+   public MenuInputService getMenuInputService() {
+      return this.menuInputService;
+   }
+
+   public MenuSettingsValidator getMenuSettingsValidator() {
+      return this.menuSettingsValidator;
+   }
+
+   public String getBundledConfigProfile() {
+      return this.bundledConfigProfile;
+   }
+
+   public boolean hasStartupFailed() {
+      return this.startupFailed;
+   }
+
+   private void bootstrapPlugin() {
+      instance = this;
+      ZaminShopRuntime.setPlugin(this);
+      foliaLib = new FoliaLib(this);
+      scheduler = foliaLib.getScheduler();
+      this.logger = this.getLogger();
+      this.fileLogger = Logger.getLogger(Constants.LOGGER_FILE_NAME);
+      this.gson = new Gson();
+      this.metrics = new Metrics(this, BSTATS_PLUGIN_ID);
+      ZaminShopMetrics.registerCharts(this.metrics, this);
+      this.beginStartupLogCycle();
+      this.init();
+      this.load();
+      this.initLogger();
+      switch (Settings.databaseType) {
+         case MYSQL:
+            this.dataManager = new MySqlDataManager(this);
+            break;
+         case SQLITE:
+            this.dataManager = new SqliteDataManager(this);
+            break;
+         default:
+            throw new IllegalStateException("Unsupported database type: " + Settings.databaseType);
+      }
+
+      this.dataManager.open();
+      this.dataManager.setup();
+      this.webhookService = new ShopWebhookService(
+         this,
+         new ShopWebhookRepository(this.dataManager),
+         new HttpWebhookTransport(),
+         this.gson
+      );
+      this.webhookDrainTask = scheduler.runTimer(() -> {
+         if (this.webhookService != null) {
+            this.webhookService.drain();
+         }
+      }, 100L, 100L);
+      this.favoriteService.initialize();
+      this.recentTransactionService.initialize();
+      this.itemManager.registerDefaultItemProviders();
+      Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
+      Bukkit.getPluginManager().registerEvents(new EconomyServiceListener(this), this);
+      this.shopCommand = new ZaminShopCommand(this);
+      this.shopTabCompleter = new ZaminShopTabCompleterService(this);
+      scheduler.runNextTick((task) -> {
+         if (this.getCommand("zaminshop") != null) {
+            this.getCommand("zaminshop").setExecutor(this.shopCommand);
+            this.getCommand("zaminshop").setTabCompleter(this.shopTabCompleter);
+         }
+
+      });
+      this.reloadSellCommandRegistration();
+      this.reloadWorthCommand();
+   }
+
+   private void init() {
+      this.shopFileManager = new ShopFileManager(this);
+      this.shopManager = new ShopManager(this);
+      this.dynamicShopCommandRegistrar = new DynamicShopCommandRegistrar(this);
+      this.configurableRootCommandRegistrar = new ConfigurableRootCommandRegistrar(this);
+      this.economyManager = new EconomyManager(this);
+      this.itemManager = new ItemManager(this);
+      this.playerManager = new PlayerManager(this);
+      this.pasteService = new HelpChatPasteService(this);
+      this.priceModifierManager = new PriceModifierManager(this);
+      this.spawnerManager = new SpawnerManager(this);
+      this.soundManager = new SoundManager(this);
+      this.serverLoadMonitor = new ServerLoadMonitor(this);
+      this.transactionService = new ShopTransactionService(this);
+      this.overwatcherService = new OverwatcherService(this);
+      this.blockLinkService = new BlockLinkService(this);
+      this.currencySelectionService = new CurrencySelectionService(this);
+      this.sellLimitService = new SellLimitService(this);
+      this.favoriteService = new FavoriteService(this);
+      this.recentTransactionService = new RecentTransactionService(this);
+      this.sellGuiManager = new SellGuiManager(this);
+      this.suspiciousTransactionService = new SuspiciousTransactionService(this);
+      this.placeholderContextService = new PlaceholderContextService(this);
+      this.notificationService = new NotificationService();
+      this.languageManager = new LanguageManager(this);
+      this.guiOwnedItemService = new GuiOwnedItemService(this);
+      this.menuInputService = new MenuInputService(this);
+      this.lifecycleAuditReporter = new LifecycleAuditReporter(this);
+      this.startupReporter = new ZaminShopStartupReporter(this);
+      this.taskManager = new ZaminShopTaskManager(this);
+      this.lifecycle = new ZaminShopLifecycle(this);
+      Lang.setLanguageManager(this.languageManager);
+      this.menuSettingsValidator = new MenuSettingsValidator(this);
+   }
+
+   public void load() {
+      ItemRuntimeSupport.refresh();
+      ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
+      this.activateConfigSnapshot(snapshot);
+      this.shopFileManager.loadDefaultShopConfigs();
+      ZMenuRegistry preparedMenuRegistry = ZMenuRegistry.load(this, this.menuRegistry);
+      SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this, preparedMenuRegistry == null ? null : preparedMenuRegistry.get("sell"));
+      CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.configCurrency == null ? null : this.configCurrency.getConfig());
+      this.activateMenuRuntime(preparedMenuRegistry, preparedSellGuiConfig, preparedCurrencySelectionTemplate, true);
+      Settings.load();
+      this.languageManager.reload(Settings.language);
+      this.startupFailed = false;
+      this.taskManager.scheduleInitialShopsLoad();
+   }
+
+   public void loadAfterServerLoaded() {
+      if (!this.isEnabled()) {
+         return;
+      }
+
+      Bukkit.getPluginManager().callEvent(new ZaminShopPostEnableEvent());
+      this.taskManager.cancelShopsLoadTask();
+      this.reloadPluginState(true);
+   }
+
+   private void reloadSellCommandRegistration() {
+      if (this.configurableRootCommandRegistrar == null) {
+         return;
+      }
+
+      SettingsSnapshot settingsSnapshot = Settings.getSnapshot();
+      CommandSettings commandSettings = settingsSnapshot == null ? null : settingsSnapshot.getCommandSettings();
+      this.configurableRootCommandRegistrar.unregister("sell");
+      if (commandSettings == null ? Settings.disableCommandSell : !commandSettings.isSellCommandEnabled()) {
+         this.sellCommand = null;
+         return;
+      }
+
+      List<String> labels = commandSettings == null ? Settings.sellCommandLabels : commandSettings.getSellCommandLabels();
+      this.sellCommand = new SellItemsCommand(this);
+      this.configurableRootCommandRegistrar.reload(
+         "sell",
+         labels,
+         "Sell items through ZaminShop",
+         "/" + (labels.isEmpty() ? "sell" : labels.get(0)) + " <hand|all>",
+         this.sellCommand,
+         this.sellCommand
+      );
+   }
+
+   private void reloadWorthCommand() {
+      if (this.configurableRootCommandRegistrar == null) {
+         return;
+      }
+
+      SettingsSnapshot settingsSnapshot = Settings.getSnapshot();
+      CommandSettings commandSettings = settingsSnapshot == null ? null : settingsSnapshot.getCommandSettings();
+      this.configurableRootCommandRegistrar.unregister("worth");
+      List<String> labels = commandSettings == null ? Settings.worthCommandLabels : commandSettings.getWorthCommandLabels();
+      boolean enabled = commandSettings == null ? Settings.worthCommandEnabled : commandSettings.isWorthCommandEnabled();
+      if (!enabled || labels.isEmpty() || this.shopCommand == null) {
+         this.worthCommand = null;
+         return;
+      }
+
+      this.worthCommand = new WorthCommand();
+      this.configurableRootCommandRegistrar.reload(
+         "worth",
+         labels,
+         "Check item worth through ZaminShop",
+         "/" + labels.get(0),
+         this.worthCommand,
+         this.worthCommand
+      );
+   }
+
+   public boolean reloadPluginState() {
+      return this.reloadPluginState(false);
+   }
+
+   public boolean reloadPluginState(boolean startupPhase) {
+      ReloadResult result = this.lifecycle.reloadFull(startupPhase);
+      if (result != null && result.isSuccess()) {
+         this.taskManager.schedulePendingVaultRefresh();
+      } else {
+         this.taskManager.cancelPendingVaultRefresh();
+      }
+      return result != null && result.isSuccess();
+   }
+
+   private void logStartupSummary(boolean startupPhase) {
+      this.startupReporter.logStartupSummary(startupPhase);
+   }
+
+   private void gracefullyDisablePlugin() {
+      this.warning(Lang.WARN_STARTUP_VALIDATION_DISABLE.toString());
+      Bukkit.getPluginManager().disablePlugin(this);
+   }
+
+   private ConfigSnapshot createConfigSnapshot() {
+      String configResource = "config.yml";
+      String guiResourceDirectory = "shops";
+      BConfig mainConfig = new BConfig(this, "config.yml", configResource);
+      return new ConfigSnapshot(
+         configResource,
+         guiResourceDirectory,
+         mainConfig,
+         null,
+         new BConfig(this, "pricemodifiers.yml"),
+         new BConfig(this, "currency.yml"),
+         null,
+         new BConfig(this, "gui-settings.yml", "gui-settings.yml"),
+         null,
+         new BConfig(this, "shops/shared_menus/amount-selectors/default.yml", "shops/shared_menus/amount-selectors/default.yml"),
+         new BConfig(this, "shops/shared_menus/bulk-buy/default.yml", "shops/shared_menus/bulk-buy/default.yml"),
+         new BConfig(this, "shops/shared_menus/bulk-sell/default.yml", "shops/shared_menus/bulk-sell/default.yml"),
+         new BConfig(this, "menus/recent_menu.yml", "menus/recent_menu.yml"),
+         new BConfig(this, "menus/favorites_menu.yml", "menus/favorites_menu.yml"),
+         new BConfig(this, "menus/search_menu.yml", "menus/search_menu.yml"),
+         new BConfig(this, "menus/sell_menu.yml", "menus/sell_menu.yml"),
+         new BConfig(this, "shops/shared_menus/purchase-confirmation/default.yml", "shops/shared_menus/purchase-confirmation/default.yml"),
+         new ShopConfigBundle(this, mainConfig)
+      );
+   }
+
+   private ConfigSnapshot loadAndNormalizeConfigSnapshot() {
+      return this.createConfigSnapshot();
+   }
+
+   public void beginLifecycleReload(boolean startupPhase) {
+      this.beginStartupLogCycle();
+      this.startupPhaseMode = startupPhase;
+      if (startupPhase) {
+         this.information("Loading configuration...");
+      }
+
+      this.economyStateBeforeReload = this.economyManager == null ? null : this.economyManager.captureState();
+      ItemRuntimeSupport.refresh();
+      if (this.placeholderContextService != null) {
+         this.placeholderContextService.clearAll();
+      }
+
+      if (this.notificationService != null) {
+         this.notificationService.clearAll();
+      }
+       if (this.menuInputService != null) {
+          this.menuInputService.shutdown();
+       }
+   }
+
+   public void finishLifecycleReload() {
+      this.startupLogActive = false;
+      this.startupPhaseMode = false;
+   }
+
+   public boolean prepareEconomyForReload() {
+      boolean ready = this.economyManager.setup();
+      if (!ready) {
+         this.restoreEconomyReloadState();
+      }
+      return ready;
+   }
+
+   public void markStartupFailed(boolean startupFailed) {
+      this.startupFailed = startupFailed;
+   }
+
+   public RuntimeState captureRuntimeState() {
+      return new RuntimeState(
+         this.activeConfigSnapshot,
+         this.menuRegistry,
+         this.sellGuiRuntimeConfig,
+         this.currencySelectionTemplate,
+         Settings.getSnapshot(),
+         this.shopManager == null ? null : this.shopManager.getReloadService().captureCurrentRuntime(),
+         null,
+         this.shopManager != null && this.shopManager.areShopsLoaded()
+      );
+   }
+
+   public RuntimeState prepareFullRuntime(RuntimeState previousRuntime) {
+      ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
+      RuntimeState activeRuntime = previousRuntime == null ? this.captureRuntimeState() : previousRuntime;
+      SettingsSnapshot preparedSettingsSnapshot = Settings.loadSnapshot(snapshot).getSnapshot();
+      return this.withCandidatePreparationState(snapshot, preparedSettingsSnapshot, () -> {
+         this.shopFileManager.loadDefaultShopConfigs();
+         ZMenuRegistry previousMenuRegistry = activeRuntime == null ? this.menuRegistry : activeRuntime.getMenuRegistry();
+         ZMenuRegistry preparedMenuRegistry = ZMenuRegistry.load(this, previousMenuRegistry);
+         return this.withCandidateMenuRegistry(preparedMenuRegistry, () -> {
+            SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this, preparedMenuRegistry == null ? null : preparedMenuRegistry.get("sell"));
+            CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.getConfigCurrency() == null ? null : this.getConfigCurrency().getConfig());
+            this.itemManager.setup();
+            this.spawnerManager.setup();
+            Settings.loadItemStacks(snapshot);
+            ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
+            ConfigCompatibilityReport compatibilityReport = new ConfigCompatibilityValidator(this, capabilities).validate();
+            if (!this.menuSettingsValidator.validateMenus()) {
+               MenuValidationReport menuReport = this.menuSettingsValidator.getLastReport();
+               this.lifecycleAuditReporter.report(
+                  compatibilityReport,
+                  menuReport,
+                  null,
+                  java.util.Collections.<com.zamin.zaminshop.service.overwatcher.OverwatcherFinding>emptyList()
+               );
+               throw new RuntimePreparationException("Menu validation failed.", null, menuReport, null);
+            }
+
+            ShopReloadService.PreparedShopRuntime preparedShopRuntime = this.shopManager.getReloadService().prepareFullRuntime();
+            if (preparedShopRuntime.getReport().hasErrors()) {
+               throw new RuntimePreparationException("Shop runtime preparation failed.", preparedShopRuntime.getReport(), null, null);
+            }
+
+            return new RuntimeState(
+               snapshot,
+               preparedMenuRegistry,
+               preparedSellGuiConfig,
+               preparedCurrencySelectionTemplate,
+               preparedSettingsSnapshot,
+               preparedShopRuntime,
+               compatibilityReport,
+               true
+            );
+         });
+      });
+   }
+
+   public void activatePreparedRuntime(RuntimeState runtimeState, boolean startupPhase) {
+      if (runtimeState == null) {
+         throw new IllegalArgumentException("runtimeState");
+      }
+
+      this.activateConfigSnapshot(runtimeState.getSnapshot());
+      Settings.load(runtimeState.getSettingsSnapshot());
+      this.serverLoadMonitor.start();
+      this.setupPermissions();
+      this.setupLanguage();
+      this.setupPlaceholderApi();
+      this.activateMenuRuntime(runtimeState.getMenuRegistry(), runtimeState.getSellGuiRuntimeConfig(), runtimeState.getCurrencySelectionTemplate(), false);
+      this.shopManager.getReloadService().activateFullRuntime(runtimeState.getShopRuntime());
+      this.refreshAfterScopedReload();
+      this.reloadSellCommandRegistration();
+      this.reloadWorthCommand();
+      this.overwatcherService.analyze(this.shopManager);
+      this.lifecycleAuditReporter.report(
+         runtimeState.getCompatibilityReport(),
+         this.menuSettingsValidator.getLastReport(),
+         this.shopManager.getLastLoadReport(),
+         this.overwatcherService.getFindings()
+      );
+      this.priceModifierManager.loadPriceModifiers();
+      this.soundManager.loadSounds();
+      this.auditCommandAliases();
+      this.closeManagedMenusAndSanitizePlayers();
+      ++this.menuRuntimeGeneration;
+      ++this.configSnapshotVersion;
+      this.activeConfigSnapshot = runtimeState.getSnapshot();
+      this.logStartupSummary(startupPhase);
+      this.schedulePendingVaultRefresh();
+      this.economyStateBeforeReload = null;
+   }
+
+   public void restoreRuntimeState(RuntimeState runtimeState, boolean hadStartupFailed) {
+      this.restoreEconomyReloadState();
+      if (runtimeState == null || runtimeState.getSnapshot() == null) {
+         this.startupFailed = hadStartupFailed;
+         return;
+      }
+
+      this.restorePreviousSnapshot(runtimeState.getSnapshot());
+      this.restoreMenuRuntime(runtimeState.getMenuRegistry(), runtimeState.getSellGuiRuntimeConfig(), runtimeState.getCurrencySelectionTemplate());
+      if (runtimeState.getShopRuntime() != null) {
+         this.shopManager.getReloadService().activateFullRuntime(runtimeState.getShopRuntime());
+      }
+      this.refreshAfterScopedReload();
+      this.reloadSellCommandRegistration();
+      this.reloadWorthCommand();
+      this.overwatcherService.analyze(this.shopManager);
+      this.priceModifierManager.loadPriceModifiers();
+      this.soundManager.loadSounds();
+      this.auditCommandAliases();
+      this.startupFailed = hadStartupFailed;
+   }
+
+   private void restoreEconomyReloadState() {
+      if (this.economyManager != null && this.economyStateBeforeReload != null) {
+         this.economyManager.restoreState(this.economyStateBeforeReload);
+      }
+      this.economyStateBeforeReload = null;
+   }
+
+   public void refreshAfterScopedReload() {
+      this.blockLinkService.reload();
+      this.currencySelectionService.clearAll();
+      if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
+         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.menuRegistry, this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
+      }
+   }
+
+   private void activateConfigSnapshot(ConfigSnapshot snapshot) {
+      this.activeConfigSnapshot = snapshot;
+      this.bundledConfigProfile = snapshot.getBundledConfigProfile();
+      this.bundledGuiProfile = snapshot.getBundledGuiProfile();
+      this.configMain = snapshot.getConfigMain();
+      this.configLang = snapshot.getConfigLang();
+      this.configPriceModifiers = snapshot.getConfigPriceModifiers();
+      this.configCurrency = snapshot.getConfigCurrency();
+      this.configOverwatcher = snapshot.getConfigOverwatcher();
+      this.configGuiSettings = snapshot.getConfigGuiSettings();
+      this.configShopDirectory = snapshot.getConfigShopDirectory();
+      this.configAmountSelector = snapshot.getConfigAmountSelector();
+      this.configBulkBuy = snapshot.getConfigBulkBuy();
+      this.configBulkSell = snapshot.getConfigBulkSell();
+      this.configRecentMenu = snapshot.getConfigRecentMenu();
+      this.configFavoritesMenu = snapshot.getConfigFavoritesMenu();
+      this.configSearchMenu = snapshot.getConfigSearchMenu();
+      this.configSellGui = snapshot.getConfigSellGui();
+      this.configConfirmPurchaseMenu = snapshot.getConfigConfirmPurchaseMenu();
+      this.shopConfigs = snapshot.getShopConfigs();
+      Settings.setConfig(this.configMain);
+      Settings.setFeatureConfigs(this.configCurrency, this.configOverwatcher);
+      Settings.setGuiConfigs(this.configGuiSettings, this.configShopDirectory, this.configAmountSelector, this.configBulkBuy, this.configBulkSell);
+   }
+
+   private <T> T withCandidatePreparationState(ConfigSnapshot snapshot, SettingsSnapshot settingsSnapshot, java.util.concurrent.Callable<T> action) {
+      RuntimeState previousRuntime = this.captureRuntimeState();
+      try {
+         this.preparationConfigSnapshot.set(snapshot);
+         Settings.load(settingsSnapshot);
+         return action.call();
+      } catch (RuntimeException exception) {
+         throw exception;
+      } catch (Exception exception) {
+         throw new IllegalStateException("Failed to prepare candidate runtime state.", exception);
+      } finally {
+         this.preparationConfigSnapshot.remove();
+         this.restorePreparationState(previousRuntime);
+      }
+   }
+
+   private <T> T withCandidateMenuRegistry(ZMenuRegistry candidateMenuRegistry, java.util.concurrent.Callable<T> action) {
+      try {
+         this.preparationMenuRegistry.set(candidateMenuRegistry);
+         return action.call();
+      } catch (RuntimeException exception) {
+         throw exception;
+      } catch (Exception exception) {
+         throw new IllegalStateException("Failed to prepare candidate menu runtime.", exception);
+      } finally {
+         this.preparationMenuRegistry.remove();
+      }
+   }
+
+   private void restorePreparationState(RuntimeState runtimeState) {
+      if (runtimeState == null || runtimeState.getSnapshot() == null) {
+         return;
+      }
+
+      Settings.setConfig(runtimeState.getSnapshot().getConfigMain());
+      Settings.setFeatureConfigs(runtimeState.getSnapshot().getConfigCurrency(), runtimeState.getSnapshot().getConfigOverwatcher());
+      Settings.setGuiConfigs(
+         runtimeState.getSnapshot().getConfigGuiSettings(),
+         runtimeState.getSnapshot().getConfigShopDirectory(),
+         runtimeState.getSnapshot().getConfigAmountSelector(),
+         runtimeState.getSnapshot().getConfigBulkBuy(),
+         runtimeState.getSnapshot().getConfigBulkSell()
+      );
+      if (runtimeState.getSettingsSnapshot() != null) {
+         Settings.load(runtimeState.getSettingsSnapshot());
+      } else {
+         Settings.load();
+      }
+   }
+
+   private void activateMenuRuntime(ZMenuRegistry menuRegistry, SellGuiConfig sellGuiRuntimeConfig, CurrencySelectionTemplate currencySelectionTemplate, boolean incrementGeneration) {
+      this.menuRegistry = menuRegistry;
+      this.sellGuiRuntimeConfig = sellGuiRuntimeConfig;
+      this.currencySelectionTemplate = currencySelectionTemplate;
+      if (incrementGeneration) {
+         ++this.menuRuntimeGeneration;
+      }
+   }
+
+   private void restoreMenuRuntime(ZMenuRegistry menuRegistry, SellGuiConfig sellGuiRuntimeConfig, CurrencySelectionTemplate currencySelectionTemplate) {
+      this.activateMenuRuntime(menuRegistry, sellGuiRuntimeConfig, currencySelectionTemplate, false);
+   }
+
+   private void restorePreviousSnapshot(ConfigSnapshot snapshot) {
+      if (!this.isEnabled()) {
+         return;
+      }
+
+      this.activateConfigSnapshot(snapshot);
+      Settings.load();
+      this.languageManager.reload(Settings.language);
+      this.setupPermissions();
+      this.setupLanguage();
+      this.setupPlaceholderApi();
+      this.itemManager.setup();
+      this.spawnerManager.setup();
+      Settings.loadItemStacks();
+      this.shopFileManager.loadDefaultShopConfigs();
+      this.startupFailed = false;
+   }
+
+   public void initLogger() {
+      if (Settings.logToFile) {
+         File logFile = FileUtils.loadFile("shop.log");
+         FileHandler fileHandler = null;
+
+         try {
+            fileHandler = new FileHandler(logFile.getAbsolutePath(), true);
+         } catch (IOException exception) {
+            this.getLogger().log(Level.WARNING, "Failed to initialize transaction file logger: " + logFile.getAbsolutePath(), exception);
+            return;
+         }
+
+         fileHandler.setFormatter(new LogFormatter());
+         this.handler = fileHandler;
+         this.fileLogger.addHandler(fileHandler);
+         this.fileLogger.setUseParentHandlers(false);
+         this.debug("File transaction logging enabled: " + logFile.getAbsolutePath());
+      }
+
+   }
+
+   public void onDisable() {
+      if (this.logger != null) {
+         this.information("Shutdown", "stopping runtime services");
+      }
+      if (this.metrics != null) {
+         this.metrics.shutdown();
+      }
+
+      if (this.dynamicShopCommandRegistrar != null) {
+         this.dynamicShopCommandRegistrar.unregisterAll();
+      }
+      if (this.configurableRootCommandRegistrar != null) {
+         this.configurableRootCommandRegistrar.unregisterAll();
+      }
+
+      this.teardownPlaceholderApi();
+
+      if (this.transactionService != null) {
+         this.transactionService.getLockService().clear();
+      }
+
+      if (this.webhookDrainTask != null) {
+         scheduler.cancelTask(this.webhookDrainTask);
+         this.webhookDrainTask = null;
+      }
+      this.cancelPendingVaultRefresh();
+      if (this.webhookService != null) {
+         this.webhookService.shutdown();
+      }
+      if (this.pasteService != null) {
+         this.pasteService.shutdown();
+      }
+
+      if (this.blockLinkService != null) {
+         this.blockLinkService.clearAllPending();
+      }
+      if (this.currencySelectionService != null) {
+         this.currencySelectionService.clearAll();
+      }
+      if (this.menuInputService != null) {
+         this.menuInputService.clearAll();
+      }
+
+      if (this.serverLoadMonitor != null) {
+         this.serverLoadMonitor.stop();
+      }
+
+      this.closeManagedMenusAndSanitizePlayers();
+
+      if (this.sellGuiManager != null) {
+         this.sellGuiManager.clearSessions();
+      }
+
+      if (this.spawnerManager != null) {
+         this.spawnerManager.shutdown();
+      }
+
+      if (this.sellLimitService != null) {
+         this.sellLimitService.shutdown();
+      }
+
+      if (this.favoriteService != null) {
+         this.favoriteService.shutdown();
+      }
+
+      if (this.recentTransactionService != null) {
+         this.recentTransactionService.shutdown();
+      }
+
+      if (this.suspiciousTransactionService != null) {
+         this.suspiciousTransactionService.clearAll();
+      }
+
+      if (this.placeholderContextService != null) {
+         this.placeholderContextService.clearAll();
+      }
+
+      if (this.dataManager != null) {
+         this.dataManager.shutdown();
+      }
+
+      if (this.handler != null) {
+         for(Handler handler : this.fileLogger.getHandlers()) {
+            handler.close();
+            this.fileLogger.removeHandler(handler);
+         }
+      }
+
+      if (this.logger != null) {
+         this.success("Shutdown", "ZaminShop stopped");
+      }
+
+   }
+
+   public void severe(String message) {
+      if (this.startupLogActive) {
+         ++this.startupErrorCount;
+      }
+
+      this.logger.severe(message);
+   }
+
+   public void warning(String message) {
+      if (this.startupLogActive) {
+         ++this.startupWarningCount;
+      }
+
+      this.logger.warning(message);
+   }
+
+   public void info(String message) {
+      this.logger.info(message);
+   }
+
+   public void success(String component, String message) {
+      this.success(this.joinLogParts(component, message));
+   }
+
+   public void success(String message) {
+      this.logger.info(message);
+   }
+
+   public void information(String component, String message) {
+      this.information(this.joinLogParts(component, message));
+   }
+
+   public void information(String message) {
+      this.logger.info(message);
+   }
+
+   public void warningStatus(String component, String message) {
+      this.warningStatus(this.joinLogParts(component, message));
+   }
+
+   public void warningStatus(String message) {
+      if (this.startupLogActive) {
+         ++this.startupWarningCount;
+      }
+      this.logger.warning(message);
+   }
+
+   public void failure(String component, String message) {
+      this.failure(this.joinLogParts(component, message));
+   }
+
+   public void failure(String message) {
+      if (this.startupLogActive) {
+         ++this.startupErrorCount;
+      }
+      this.logger.severe(message);
+   }
+
+   public void log(String message) {
+      this.logger.info(message);
+   }
+
+   public void debug(String message) {
+      if (Settings.debug) {
+         this.logger.info(message);
+      }
+   }
+
+   private void phase(String phase, String detail) {
+      if (this.startupPhaseMode) {
+         this.information(this.joinLogParts(phase, detail));
+      } else {
+         this.debug(phase + " | " + detail);
+      }
+   }
+
+   private int countReadyItemProviders() {
+      int count = 0;
+      if (this.itemManager != null) {
+         for (com.zamin.zaminshop.hook.item.ItemProvider provider : this.itemManager.getItemProviders()) {
+            if (provider != null && provider.isReady()) {
+               count++;
+            }
+         }
+      }
+      return count;
+   }
+
+   private String joinLogParts(String component, String message) {
+      String safeComponent = component == null || component.trim().isEmpty() ? "ZaminShop" : component.trim();
+      String safeMessage = message == null ? "" : message.trim();
+      if (safeMessage.isEmpty()) {
+         return safeComponent;
+      }
+      return safeComponent + ": " + safeMessage;
+   }
+
+   private String describeWebhookStatus() {
+      if (this.shopConfigs == null) {
+         return "not loaded";
+      }
+
+      java.util.List<String> services = new java.util.ArrayList<String>();
+      services.add("shop on");
+      services.add("webhooks " + enabledLabel(this.shopConfigs.getWebhooks().getConfig().getBoolean("enabled", false)));
+      return String.join(" | ", services);
+   }
+
+   private static String enabledLabel(boolean enabled) {
+      return enabled ? "on" : "off";
+   }
+
+   /**
+    * Builds a live bounded health report for administrative diagnostics.
+    *
+    * @return formatted diagnostic lines
+    */
+   public List<String> buildDiagnosticsReport() {
+      List<String> lines = new ArrayList<>();
+      ShopLoadReport shops = this.shopManager == null ? null : this.shopManager.getLastLoadReport();
+      LifecycleHealthReport health = this.lifecycleAuditReporter == null
+         ? new LifecycleHealthReport(0, 0, 0, 0)
+         : this.lifecycleAuditReporter.getLastReport();
+      lines.add("ZaminShop " + this.getDescription().getVersion() + " diagnostics");
+      lines.add("Status: " + (this.startupFailed ? "UNAVAILABLE" : "READY")
+         + " | snapshot " + this.configSnapshotVersion);
+      lines.add("Platform: " + this.describeServerLabel() + " | Java " + System.getProperty("java.version")
+         + " | scheduler " + this.describeSchedulerMode());
+      String economy = this.economyManager == null || this.economyManager.getEnabledEconomyProviders().isEmpty()
+         ? "none"
+         : this.economyManager.getDefaultEconomyProvider().getName();
+      String permission = this.permissions == null ? "Bukkit" : this.permissions.getProviderName();
+      lines.add("Providers: economy " + economy + " | permissions " + permission
+         + " | placeholders " + (this.placeholderExpansion == null ? "inactive" : "active")
+         + " | items " + this.countReadyItemProviders());
+      if (shops != null) {
+         lines.add("Content: " + this.shopManager.getShopPacksById().size() + " packs | "
+            + shops.getLoadedShops() + " shops | " + shops.getLoadedItems() + " items | "
+            + (shops.getSkippedShops() + shops.getSkippedItems()) + " skipped");
+      }
+      lines.add("Configuration: " + health.getValidationErrors() + " error(s), "
+         + health.getValidationWarnings() + " warning(s)");
+      lines.add("Price safety: " + (Settings.overwatcherEnabled ? "enabled" : "disabled")
+         + " | " + health.getCriticalFindings() + " critical, "
+         + health.getOverwatcherWarnings() + " warning(s)");
+      int activeTransactions = this.transactionService == null
+         ? 0
+         : this.transactionService.getLockService().getActiveLockCount();
+      lines.add("Runtime: " + activeTransactions + " active transaction(s) | debug "
+         + (Settings.debug ? "enabled" : "disabled"));
+      return lines;
+   }
+
+   public boolean isStartupPhaseMode() {
+      return this.startupPhaseMode;
+   }
+
+   public void logTransaction(String message) {
+      if (Settings.logToFile) {
+         this.fileLogger.info(message);
+      }
+
+      if (Settings.logToConsole) {
+         this.logger.info(message);
+      }
+
+   }
+
+   private void setupLanguage() {
+      if (PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_LANGUTILS)) {
+         try {
+            this.languageProvider = new LanguageLanguageUtilsProvider();
+            this.announceHook("LangUtils", "localized item names enabled");
+         } catch (RuntimeException | LinkageError exception) {
+            this.warning(Lang.WARN_LANGUAGE_PROVIDER_UNAVAILABLE.format("%reason%", exception.getClass().getSimpleName()));
+            this.languageProvider = null;
+         }
+      } else {
+         this.languageProvider = null;
+      }
+   }
+
+   public boolean enableLanguage() {
+      return this.languageProvider != null;
+   }
+
+   private void setupPermissions() {
+      this.permissions = PermissionProviderBridge.detect(this.getServer());
+
+      if (this.enablePermissions()) {
+         this.announceHook(this.permissions.getProviderName(), "permission service enabled");
+      }
+
+   }
+
+   public boolean enablePermissions() {
+      return this.permissions != null;
+   }
+
+   private void setupPlaceholderApi() {
+      if (this.placeholderExpansion != null) {
+         return;
+      }
+
+      if (PluginUtils.isPluginInstalledAndEnabled(Constants.PLUGIN_PLACEHOLDERAPI)) {
+         try {
+            ZaminShopPlaceholderExpansion expansion = new ZaminShopPlaceholderExpansion(this);
+            if (!expansion.register()) {
+               this.warning(Lang.WARN_PLACEHOLDER_REGISTRATION_FAILED.toString());
+               return;
+            }
+            this.placeholderExpansion = expansion;
+            this.announceHook("PlaceholderAPI", "ZaminShop placeholders enabled");
+         } catch (Throwable exception) {
+            this.placeholderExpansion = null;
+            this.warning(Lang.WARN_PLACEHOLDER_REGISTRATION_FAILED.toString());
+            this.getLogger().log(java.util.logging.Level.SEVERE, "Failed to register PlaceholderAPI expansion", exception);
+         }
+      }
+   }
+
+   private void teardownPlaceholderApi() {
+      if (this.placeholderExpansion != null) {
+         try {
+            this.placeholderExpansion.unregister();
+         } catch (Throwable ignored) {
+         }
+
+         this.placeholderExpansion = null;
+      }
+   }
+
+   private void announceHook(String providerName, String capability) {
+      String key = providerName + ':' + capability;
+      if (this.announcedHooks.add(key)) {
+         this.debug("Integration | " + providerName + ": " + capability);
+      }
+   }
+
+   private void cancelShopsLoadTask() {
+      if (this.taskManager != null) {
+         this.taskManager.cancelShopsLoadTask();
+      }
+   }
+
+   public void refreshVaultEconomyProvider() {
+      if (this.taskManager != null) {
+         this.taskManager.refreshVaultEconomyProvider();
+      }
+   }
+
+   private void schedulePendingVaultRefresh() {
+      if (this.taskManager != null) {
+         this.taskManager.schedulePendingVaultRefresh();
+      }
+   }
+
+   private void cancelPendingVaultRefresh() {
+      if (this.taskManager != null) {
+         this.taskManager.cancelPendingVaultRefresh();
+      }
+   }
+
+   public void onEnable() {
+      this.bootstrapPlugin();
+   }
+
+   private String describeSchedulerMode() {
+      return this.startupReporter.describeSchedulerMode();
+   }
+
+   public String getSchedulerModeName() {
+      return this.startupReporter == null ? "Unknown" : this.startupReporter.getSchedulerModeName();
+   }
+
+   private String describeServerLabel() {
+      return this.startupReporter.describeServerLabel();
+   }
+
+   private void beginStartupLogCycle() {
+      this.startupStartedAtNanos = System.nanoTime();
+      this.startupWarningCount = 0;
+      this.startupErrorCount = 0;
+      this.startupLogActive = true;
+   }
+
+   long getStartupStartedAtNanos() {
+      return this.startupStartedAtNanos;
+   }
+
+   int getStartupWarningCount() {
+      return this.startupWarningCount;
+   }
+
+   int getStartupErrorCount() {
+      return this.startupErrorCount;
+   }
+
+   private String buildStartupSummaryCounts() {
+      return this.startupReporter == null ? "" : this.startupReporter.buildStartupSummaryCounts();
+   }
+
+   public int getPendingVaultRefreshTaskCount() {
+      return this.taskManager == null ? 0 : this.taskManager.getPendingVaultRefreshTaskCount();
+   }
+
+   private void auditCommandAliases() {
+      File commandsFile = new File("commands.yml");
+      if (!commandsFile.exists()) {
+         return;
+      }
+
+      YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(commandsFile);
+      for(String warning : loadResult.getWarnings()) {
+         this.warning("Warning: commands.yml " + warning);
+      }
+      if (!loadResult.hasConfiguration()) {
+         this.warning("Warning: commands.yml could not be checked for command alias problems. " + loadResult.getError());
+         return;
+      }
+
+      YamlConfiguration commandsConfig = loadResult.getConfiguration();
+      ConfigurationSection aliasesSection = commandsConfig.getConfigurationSection("aliases");
+      if (aliasesSection == null) {
+         return;
+      }
+
+      for(String alias : aliasesSection.getKeys(false)) {
+         Object rawAliasValue = aliasesSection.get(alias);
+         if (rawAliasValue != null) {
+            List<String> configuredCommands = new ArrayList<>();
+            if (rawAliasValue instanceof String) {
+               configuredCommands.add((String)rawAliasValue);
+            } else if (rawAliasValue instanceof List) {
+               for(Object commandValue : (List)rawAliasValue) {
+                  if (commandValue != null) {
+                     configuredCommands.add(String.valueOf(commandValue));
+                  }
+               }
+            }
+
+            List<String> missingCommands = new ArrayList<>();
+
+            for(String configuredCommand : configuredCommands) {
+               String commandName = configuredCommand == null ? "" : configuredCommand.trim();
+               if (!commandName.isEmpty()) {
+                  int spaceIndex = commandName.indexOf(32);
+                  if (spaceIndex >= 0) {
+                     commandName = commandName.substring(0, spaceIndex);
+                  }
+
+                  if (!PluginUtils.isCommandRegistered(commandName)) {
+                     missingCommands.add(commandName);
+                  }
+               }
+            }
+
+            if (!missingCommands.isEmpty()) {
+               this.warnWithDetails("command alias '" + alias + "' was not registered.", "missing command " + (missingCommands.size() == 1 ? "'" + (String)missingCommands.get(0) + "'" : missingCommands.toString()), "install the plugin providing the missing command or remove this alias from commands.yml.");
+            }
+         }
+      }
+
+   }
+
+   public void warnWithDetails(String message, String reason, String fix) {
+      this.warningStatus("Configuration", message + " | cause: " + reason + " | fix: " + fix);
+   }
+
+   private void closeManagedMenusAndSanitizePlayers() {
+      for(org.bukkit.entity.Player player : Bukkit.getOnlinePlayers()) {
+         org.bukkit.inventory.Inventory topInventory = InventoryViewAccess.getTopInventory(player);
+         if (this.sellGuiManager != null && this.sellGuiManager.isSellGui(topInventory)) {
+            player.closeInventory();
+         } else if (this.playerManager != null && this.playerManager.isPlayerLoaded(player)) {
+            try {
+               com.zamin.zaminshop.service.player.PlayerData playerData = this.playerManager.getPlayerData(player);
+               if (playerData.hasOpenMenu()) {
+                  playerData.getOpenMenu().markClosed();
+                  playerData.resetOpenMenu();
+                  player.closeInventory();
+               }
+            } catch (com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException ignored) {
+            }
+         }
+
+         if (this.guiOwnedItemService != null) {
+            this.guiOwnedItemService.sanitizePlayerInventory(player);
+         }
+      }
+   }
+}
+

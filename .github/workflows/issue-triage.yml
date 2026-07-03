@@ -1,0 +1,66 @@
+name: Issue triage
+
+"on":
+  issues:
+    types:
+      - opened
+      - edited
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      # Issue forms already collect labels, but this workflow checks for missing response placeholders and asks for follow-up when needed.
+      - name: Review submitted issue details
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const issue = context.payload.issue;
+            if (issue.pull_request) {
+              return;
+            }
+
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const body = issue.body || "";
+            const marker = "<!-- zaminshop-needs-information -->";
+            const missing = body.includes("_No response_") || body.includes("### Relevant logs or stack traces\n\n_No response_");
+
+            const currentLabels = issue.labels.map((label) => label.name);
+            const hasNeedsInformation = currentLabels.includes("needs-information");
+
+            if (missing && !hasNeedsInformation) {
+              await github.rest.issues.addLabels({
+                owner,
+                repo,
+                issue_number: issue.number,
+                labels: ["needs-information"]
+              });
+
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number: issue.number,
+                body: [
+                  marker,
+                  "Thanks for opening this issue.",
+                  "",
+                  "A few required details are still missing. Please update the issue with the requested information so it can be reviewed properly.",
+                  "",
+                  "Issues waiting for missing information are closed automatically after 14 days without a follow-up."
+                ].join("\n")
+              });
+            }
+
+            if (!missing && hasNeedsInformation) {
+              await github.rest.issues.removeLabel({
+                owner,
+                repo,
+                issue_number: issue.number,
+                name: "needs-information"
+              }).catch(() => {});
+            }

@@ -1,0 +1,465 @@
+############################################################
+# +------------------------------------------------------+
+# |                    GUI Settings                      |
+# +------------------------------------------------------+
+############################################################
+
+# This file controls shared GUI behavior, shared menu defaults, and player input.
+#
+# Safe editing notes:
+# - Menu titles, materials, display names, lore, and sounds are safe to change.
+# - Slot layouts should be changed carefully so buttons do not overlap.
+# - Shared menu file names below must match real files in the shared_menus folder.
+# - Most changes can be applied with /zaminshop reload.
+
+############################################################
+# +------------------------------------------------------+
+# |                Shared Menu Defaults                  |
+# +------------------------------------------------------+
+############################################################
+
+shared-menu-defaults:
+  # File names used when a shop pack does not choose its own shared menu file.
+  amount-selector: "default.yml"
+  bulk-buy: "default.yml"
+  bulk-sell: "default.yml"
+  purchase-confirmation: "default.yml"
+
+############################################################
+# +------------------------------------------------------+
+# |                 Global GUI Behavior                  |
+# +------------------------------------------------------+
+############################################################
+
+# Enables buy GUI flows such as amount selectors and confirmations.
+enable-buy-gui: true
+
+# Enables the sell GUI flow.
+enable-sell-gui: true
+
+# Enables sell-all buttons in supported menus.
+enable-sell-all: true
+
+# Enables the sell-all shortcut inside sell GUI flows where the shop allows it.
+enable-sell-gui-sell-all: true
+
+# Returns players to the previous shop after a successful action when the flow supports it.
+return-to-shop: true
+
+# Makes some amount-selector clicks complete the action immediately instead of waiting
+# for a second confirmation step.
+quick-buy-sell: false
+
+# Hides buy price lore when an item cannot be bought.
+hide-buy-price-for-unbuyable: true
+
+# Text shown in GUI lore when an item has no buy price to display.
+buy-price-for-unsellable-placeholder: "&cN/A"
+
+# Hides sell price lore when an item cannot be sold.
+hide-sell-price-for-unsellable: true
+
+# Text shown in GUI lore when an item has no sell price to display.
+sell-price-for-unsellable-placeholder: "&cN/A"
+
+############################################################
+# +------------------------------------------------------+
+# |                   Default Clicks                     |
+# +------------------------------------------------------+
+############################################################
+
+click-actions:
+  # Default click behavior used by classic shop item buttons.
+  #
+  # Common values used here are BUY, SELL, SELL_ALL, and Favorite.
+  left: BUY
+  right: SELL
+  shift-right: SELL_ALL
+  middle: Favorite
+
+############################################################
+# +------------------------------------------------------+
+# |                    Default Lore                      |
+# +------------------------------------------------------+
+############################################################
+
+shop-item-lore-format:
+# Default lore for a standard shop item that supports both buying and selling.
+  item:
+    - "&r"
+    - "&r   &e- &fBuy Price: &e%buy%   &r"
+    - "&r   &c- &fSell Price: &e%sell%   &r"
+    - "&r"
+
+  # Lore used when the player is looking at a buy-only flow.
+  item-buy-gui:
+    - "&r"
+    - "&r   &e- &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+  # Lore used when the player is looking at a sell-only flow.
+  item-sell-gui:
+    - "&r"
+    - "&r   &c- &fSell Price: &e%sell%   &r"
+    - "&r"
+
+  # Lore used for sell-all buttons or sell-all helper items.
+  item-sell-gui-sell-all:
+    - "&r"
+    - "&r   &c- &fSell Price: &e%sell%   &r"
+    - "&r"
+
+  permission:
+    - "&r"
+    - "&r   &e- &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+  enchantment:
+    - "&r"
+    - "&r   &e- &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+  command:
+    - "&r"
+    - "&r   &e- &fBuy Price: &e%buy%   &r"
+    - "&r"
+
+############################################################
+# +------------------------------------------------------+ 
+# |              Favorites And Recent Menus             |
+# +------------------------------------------------------+
+############################################################
+
+favorites:
+  # Maximum favorites a player can keep by default.
+  max-per-player: 27
+
+  # Players with this permission bypass the favorite cap.
+  bypass-permission: "zaminshop.player.favorite.unlimited"
+
+  # Optional per-permission cap overrides.
+  #
+  # The highest matching value wins.
+  permission-limits: {}
+
+  item-format:
+    display-name: "&e%zaminshop_item%"
+    lore:
+      - "&7Shop: &f%zaminshop_shop_name%"
+      - "&7Buy: &a%zaminshop_buyprice%"
+      - "&7Sell: &c%zaminshop_sellprice%"
+      - "&7Favorited: &f%zaminshop_favorited_since%"
+      - ""
+      - "&eLeft-click &7Buy"
+      - "&eRight-click &7Sell"
+      - "&bMiddle-click &7Favorite"
+
+recent:
+  # Maximum recent transactions a player can keep by default.
+  max-per-player: 20
+
+  # Players with this permission bypass the recent history cap.
+  bypass-permission: "zaminshop.player.recent.unlimited"
+
+  # What to do when a player reaches the recent-history limit.
+  #
+  # ROLLING:
+  # Removes the oldest entry and keeps the rest.
+  #
+  # CLEAR_ALL:
+  # Clears the list and starts fresh with the new entry.
+  #
+  # Allowed values: ROLLING, CLEAR_ALL
+  limit-behavior: ROLLING
+
+  # Optional per-permission cap overrides.
+  #
+  # The highest matching value wins.
+  permission-limits: {}
+
+  item-format:
+    display-name: "&e%zaminshop_item%"
+    lore:
+      - "&7Shop: &f%zaminshop_shop_name%"
+      - "&7Buy: &a%zaminshop_buyprice%"
+      - "&7Sell: &c%zaminshop_sellprice%"
+      - "&7Bought: &f%zaminshop_buy_count%x"
+      - "&7Last Used: &f%zaminshop_last_used%"
+      - ""
+      - "&eLeft-click &7Buy"
+      - "&eRight-click &7Sell"
+      - "&bMiddle-click &7Favorite"
+
+############################################################
+# +------------------------------------------------------+
+# |                 Stack Size Overrides                 |
+# +------------------------------------------------------+
+############################################################
+
+item-stack-size-capped-at:
+  # Use this section when a specific item should be treated with a custom stack limit.
+  #
+  # This is mainly useful for legacy or custom behavior where the default stack size
+  # is not enough for shop matching or selling rules.
+  1:
+    material: ENDER_PEARL
+    size: 16
+  2:
+    material: SNOWBALL
+    size: 16
+  3:
+    material: OAK_SIGN
+    size: 16
+  4:
+    material: EGG
+    size: 16
+  5:
+    material: BUCKET
+    size: 1
+
+############################################################
+# +------------------------------------------------------+
+# |                  Shared GUI Sounds                   |
+# +------------------------------------------------------+
+############################################################
+
+sounds:
+  # These sounds are reused by built-in menus and helper flows.
+  main-menu-open: UI_BUTTON_CLICK
+  shop-open: UI_BUTTON_CLICK
+  shop-select-item: UI_BUTTON_CLICK
+  shop-switch-page: UI_BUTTON_CLICK
+  buy-item: ENTITY_EXPERIENCE_ORB_PICKUP
+  sell-item: ENTITY_EXPERIENCE_ORB_PICKUP
+  sell-all-item: ENTITY_EXPERIENCE_ORB_PICKUP
+  full-inventory: UI_BUTTON_CLICK
+  insufficient-funds: UI_BUTTON_CLICK
+  cancel: UI_BUTTON_CLICK
+
+############################################################
+# +------------------------------------------------------+
+# |             Transaction Failure Feedback            |
+# +------------------------------------------------------+
+############################################################
+
+transaction-failure-feedback:
+  # Shows a temporary item in the clicked slot when a GUI transaction fails safely.
+  enabled: true
+
+  # Sends the normal chat message as well as the temporary slot feedback.
+  send-message: false
+
+  # How long the temporary feedback item stays visible.
+  duration-ticks: 40
+
+  failures:
+    insufficient-funds:
+      enabled: true
+      sound: UI_BUTTON_CLICK
+      item:
+        material: BARRIER
+        quantity: 1
+        name: "&c&lInsufficient funds"
+        lore:
+          - "&7You cannot afford this purchase."
+          - "&7Required: &f%price%"
+
+    insufficient-items:
+      enabled: true
+      sound: UI_BUTTON_CLICK
+      item:
+        material: BARRIER
+        quantity: 1
+        name: "&c&lNot enough items"
+        lore:
+          - "&7You need &f%amount%x %item%&7."
+
+    inventory-full:
+      enabled: true
+      sound: UI_BUTTON_CLICK
+      item:
+        material: BARRIER
+        quantity: 1
+        name: "&c&lInventory full"
+        lore:
+          - "&7Make room before buying this item."
+
+############################################################
+# +------------------------------------------------------+
+# |                   Search Input                       |
+# +------------------------------------------------------+
+############################################################
+
+input:
+  search:
+    # Default input backend used for shop search.
+    #
+    # Allowed values: CHAT, SIGN
+    default-mode: SIGN
+
+    # Fallback backend used when the default backend is unavailable.
+    #
+    # Allowed values: CHAT, SIGN
+    fallback-mode: CHAT
+
+    # Maximum search length accepted from player input.
+    max-length: 32
+
+    # Message or state text used when the player submits nothing.
+    empty-text: "&cNo search entered"
+
+    # Message shown when the search text is rejected.
+    invalid-text: "&cInvalid input"
+
+    # Allows @provider filters such as @vault stone.
+    allow-provider-filter: true
+
+    # Allows #category filters such as #blocks stone.
+    allow-category-filter: true
+
+    cancel-words:
+      - cancel
+      - stop
+
+  amount:
+    # Default input backend used when players type a custom amount.
+    #
+    # Allowed values: CHAT, SIGN
+    default-mode: SIGN
+
+    # Fallback backend used when the default backend is unavailable.
+    #
+    # Allowed values: CHAT, SIGN
+    fallback-mode: CHAT
+
+    # What happens after a successful custom-amount purchase or sell flow.
+    #
+    # BACK:
+    # Returns to the previous menu.
+    #
+    # CLOSE:
+    # Closes the menu instead.
+    #
+    # Allowed values: BACK, CLOSE
+    after-purchase: BACK
+
+    # Lowest allowed typed amount.
+    min: 1
+
+    # Highest allowed typed amount.
+    #
+    # Use AUTO to cap the amount to what the player can really buy or sell.
+    max: AUTO
+
+    # Text used when no valid amount is currently selected.
+    empty-text: "&7None"
+
+    # Text shown on amount controls when the entered value is invalid.
+    invalid-text: "&c-1"
+
+    # Text shown on amount controls when the entered value is above the allowed limit.
+    limit-exceeded-text: "&cLimit exceeded"
+
+    # Material used for invalid amount state items.
+    invalid-material: REDSTONE_BLOCK
+
+    # Material used for limit-exceeded state items.
+    limit-exceeded-material: REDSTONE_BLOCK
+
+    # Shows the real shop item again after a valid amount is entered.
+    switch-to-shop-item-after-valid-input: true
+
+    cancel-words:
+      - cancel
+      - stop
+
+  sign:
+    # How Bedrock players are handled when sign input is requested.
+    #
+    # FALLBACK:
+    # Use the configured fallback input mode.
+    #
+    # ALLOW:
+    # Try sign input anyway.
+    #
+    # CHAT:
+    # Force chat input for Bedrock players.
+    #
+    # Allowed values: FALLBACK, ALLOW, CHAT
+    bedrock-policy: FALLBACK
+
+    # Lines shown inside the sign prompt.
+    #
+    # input-line below decides which line the player is expected to edit.
+    lines:
+      search:
+        - ""
+        - "^^^^^^^^^^^^^^^"
+        - "Type search"
+        - ""
+      amount:
+        - ""
+        - "^^^^^^^^^^^^^^^"
+        - "Type amount"
+        - ""
+
+    # Zero-based sign line used for the actual player input.
+    input-line: 0
+
+    # Lines ignored while validating the returned sign text.
+    ignored-lines:
+      - 1
+      - 2
+      - 3
+
+  chat:
+    # Time before pending chat input expires.
+    timeout-seconds: 30
+
+    # Initial helper text suggested to the player when supported by the client.
+    initial-text:
+      search: ""
+
+############################################################
+# +------------------------------------------------------+
+# |                      Sell GUI                        |
+# +------------------------------------------------------+
+############################################################
+
+sell-gui:
+  # Enables the sell menu feature.
+  enabled: true
+
+  # Permission required to open the sell menu.
+  permission: "zaminshop.player.sell-gui"
+
+  # Allows shift-clicking items from the player inventory into sell slots.
+  allow-shift-click: true
+
+  # Allows dragging items into sell slots.
+  allow-drag-into-sell-slots: true
+
+  sounds:
+    open:
+      enabled: true
+      sound: "CHEST_OPEN"
+      volume: 1.0
+      pitch: 1.0
+
+    invalid-item:
+      enabled: true
+      sound: "ENDERMAN_TELEPORT"
+      volume: 1.0
+      pitch: 1.0
+
+    sold:
+      enabled: true
+      sound: "ORB_PICKUP"
+      volume: 1.0
+      pitch: 1.2
+
+    no-items-sold:
+      enabled: true
+      sound: "VILLAGER_NO"
+      volume: 1.0
+      pitch: 1.0

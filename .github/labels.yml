@@ -1,0 +1,36 @@
+- name: bug
+  color: "d73a4a"
+  description: Confirmed defect or regression.
+- name: enhancement
+  color: "a2eeef"
+  description: Proposed or accepted improvement.
+- name: question
+  color: "d876e3"
+  description: Usage or support question.
+- name: documentation
+  color: "0e8a16"
+  description: Documentation-only change.
+- name: tests
+  color: "1d76db"
+  description: Adds or updates automated tests.
+- name: ci
+  color: "5319e7"
+  description: GitHub Actions or automation change.
+- name: bugfix
+  color: "b60205"
+  description: Pull request fixes a bug.
+- name: feature
+  color: "fbca04"
+  description: Pull request adds or expands functionality.
+- name: dependencies
+  color: "0366d6"
+  description: Dependency or version-management change.
+- name: needs-information
+  color: "ededed"
+  description: More information is required before this can be handled.
+- name: stale
+  color: "cfd3d7"
+  description: Inactive issue or pull request.
+- name: dependabot
+  color: "0366d6"
+  description: Created or updated by Dependabot.

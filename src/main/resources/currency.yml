@@ -1,0 +1,189 @@
+############################################################
+# +------------------------------------------------------+
+# |                     Currency                         |
+# +------------------------------------------------------+
+############################################################
+
+# This file controls currency providers, provider priority, and the currency
+# selection menu.
+#
+# Notes:
+# - Vault is the normal first choice for most servers.
+# - Direct providers can be used when Vault is missing or not ready.
+# - ZaminBalance is the built-in fallback provider when it is allowed to auto-enable.
+# - Shop packs decide which registered providers players are allowed to use.
+
+############################################################
+# +------------------------------------------------------+
+# |                  Provider Selection                  |
+# +------------------------------------------------------+
+############################################################
+
+# Preferred provider ID.
+#
+# ZaminShop tries this first when it is enabled, installed, and ready.
+default-provider: vault
+
+# Provider order used when the preferred provider cannot be used.
+#
+# Keep Vault near the top unless you intentionally want a direct provider first.
+provider-priority:
+  - vault
+  - essentials
+  - playerpoints
+  - excellenteconomy
+  - gemseconomy
+  - tokenmanager
+  - votingplugin
+  - mysql-tokens
+  - tokenenchant
+  - item
+  - exp
+  - exp_levels
+
+############################################################
+# +------------------------------------------------------+
+# |                    Providers                         |
+# +------------------------------------------------------+
+############################################################
+
+providers:
+  vault:
+    # Vault bridge provider.
+    #
+    # This is the best default choice when your economy plugin registers through Vault.
+    type: VAULT
+    enabled: true
+    display-name: Vault
+    icon:
+      material: EMERALD
+    prefix: "$"
+    suffix: ""
+
+  essentials:
+    # Direct Essentials provider.
+    #
+    # Use this when Essentials economy is available even if Vault is missing or not ready.
+    type: ESSENTIALS
+    enabled: true
+    display-name: Essentials
+    icon:
+      material: GOLD_NUGGET
+    prefix: "$"
+    suffix: ""
+
+  zaminbalance:
+    # Built-in fallback provider.
+    #
+    # This starts players at zero and is mainly here so ZaminShop still has a safe
+    # last-resort provider when you allow it.
+    #
+    # Allowed values for enabled: true, false, auto
+    type: INTERNAL
+    enabled: auto
+    display-name: ZaminBalance
+    icon:
+      material: GOLD_INGOT
+    prefix: "$"
+    suffix: ""
+
+  playerpoints:
+    type: PLAYER_POINTS
+    enabled: false
+    display-name: PlayerPoints
+    icon:
+      material: NETHER_STAR
+    prefix: ""
+    suffix: " points"
+
+  item:
+    # Inventory-backed currency provider.
+    #
+    # This lets players pay with real items instead of a balance plugin.
+    type: ITEM
+    enabled: false
+    display-name: Coins
+    icon:
+      material: EMERALD
+    prefix: ""
+    suffix: " Coins"
+
+    # Number of decimal places allowed for this item currency.
+    decimal-places: 0
+
+    denominations:
+      emerald:
+        value: 1
+        item:
+          material: EMERALD
+      emerald-block:
+        value: 9
+        item:
+          material: EMERALD_BLOCK
+
+############################################################
+# +------------------------------------------------------+
+# |                Currency Selection Menu              |
+# +------------------------------------------------------+
+############################################################
+
+currency-selection:
+  # Enables the currency selection menu for shops that expose more than one provider.
+  enabled: true
+
+  # Opens the currency selection menu before the amount selector.
+  open-before-amount-selector: true
+
+  # Remembers the player's last selected provider when possible.
+  remember-last-provider: true
+
+  menu:
+    # Title shown at the top of the currency selection menu.
+    title: "&8Choose Currency"
+
+    # Number of inventory rows used by the currency selection menu.
+    rows: 3
+
+    # Sound played when the currency menu opens.
+    open-sound: UI_BUTTON_CLICK
+
+    # Slots used for provider buttons.
+    #
+    # Add more slots if you expose many providers.
+    slots:
+      - 11
+      - 13
+      - 15
+
+    filler:
+      # Decorative filler item used in empty slots.
+      material: GRAY_STAINED_GLASS_PANE
+      display-name: "&r"
+
+############################################################
+# +------------------------------------------------------+
+# |                  Currency Safety                     |
+# +------------------------------------------------------+
+############################################################
+
+safety:
+  # Enables numeric currency safety checks.
+  enabled: true
+
+  # Number of decimal places accepted by normal money-based checks.
+  decimal-places: 2
+
+  # Rejects shop prices that contain more decimals than allowed above.
+  reject-prices-with-too-many-decimals: true
+
+  # Lowest transaction value accepted by numeric providers.
+  minimum-transaction-value: 0.01
+
+  # Normalizes player balances before balance comparisons when needed by a provider.
+  normalize-player-balances-for-checks: true
+
+  # Blocks invalid numeric values such as NaN and infinity.
+  block-nan-infinity: true
+
+  # Highest transaction value accepted by numeric providers.
+  max-transaction-value: 1000000000000

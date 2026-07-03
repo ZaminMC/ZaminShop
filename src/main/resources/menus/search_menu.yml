@@ -1,0 +1,157 @@
+menu_title: "&8ZaminShop ➔ Search: %query%"
+size: 54
+open_command: search
+register_command: true
+
+pagination:
+  search-item-slots:
+    single-page:
+      - 10-16
+      - 19-25
+      - 28-34
+    first-page:
+      - 9-17
+      - 18-26
+      - 27-35
+    middle-page:
+      - 9-17
+      - 18-26
+      - 27-35
+    last-page:
+      - 9-17
+      - 18-26
+      - 27-35
+    
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    display-name: "&r"
+    slots:
+      - 0-9
+      - 36-44
+      - 45-47
+      - 51-53
+      - 17-18
+      - 26-27
+      - 35
+    priority: 100
+
+  'search-item':
+    type: SEARCH_ITEM
+    display-name: "&e%zaminshop_item%"
+    lore:
+      - "&7Shop: &f%zaminshop_shop_name%"
+      - "&7Buy: &a%zaminshop_buyprice%"
+      - "&7Sell: &c%zaminshop_sellprice%"
+      - ""
+      - "&eLeft-click &7Buy"
+      - "&eRight-click &7Sell"
+      - "&bMiddle-click &7Favorite"
+    priority: 50
+
+  'profile':
+    material: "head-%player_name%"
+    slot: 4
+    display-name: "&b&lSearch"
+    lore:
+      - "&7Query: &f%query%"
+      - "&7Results: &e%zaminshop_search_count%"
+    priority: 50
+
+  'sort':
+    type: SORT_CYCLE
+    slot: 50
+    priority: 1
+    default: RELEVANCE
+    modes:
+      - RELEVANCE
+      - CHEAPEST
+      - MOST_EXPENSIVE
+      - ALPHABETICAL
+    current:
+      RELEVANCE:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Best search matches first."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &e▪&r &eRelevance ◄"
+          - "&r &8| &7▪&r &fCheapest"
+          - "&r &8| &7▪&r &fMost Expansive"
+          - "&r &8| &7▪&r &fAlphabetica"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+      CHEAPEST:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Cheapest items first."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &7▪&r &fRelevance"
+          - "&r &8| &e▪&r &eCheapest ◄"
+          - "&r &8| &7▪&r &fMost Expansive"
+          - "&r &8| &7▪&r &fAlphabetica"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+      MOST_EXPENSIVE:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Most expensive items first."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &7▪&r &fRelevance"
+          - "&r &8| &7▪&r &fCheapest"
+          - "&r &8| &e▪&r &eMost Expansive ◄"
+          - "&r &8| &7▪&r &fAlphabetica"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+      ALPHABETICAL:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Sorts results alphabetically."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &7▪&r &fRelevance"
+          - "&r &8| &7▪&r &fCheapest"
+          - "&r &8| &7▪&r &fMost Expansive"
+          - "&r &8| &e▪&r &eAlphabetica ◄"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+
+  'previous':
+    material: ARROW
+    slot: 47
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    click_actions:
+      - "[PREVIOUS]"
+    priority: 50
+
+  'back':
+    material: EMERALD
+    slot: 48
+    display-name: "&a&lGo to Shop"
+    click_actions:
+      - "[BACK]"
+
+  'next':
+    material: ARROW
+    slot: 51
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    click_actions:
+      - "[NEXT]"
+    priority: 50
+
+  'information':
+    material: OAK_SIGN
+    slot: 49
+    display-name: "&e&lWhat is this Menu?"

@@ -1,0 +1,211 @@
+menu_title: "&rZaminShop"
+open_command: shop
+
+register_command: true
+amount-selector: "default.yml"
+bulk-buy: "default.yml"
+bulk-sell: "default.yml"
+purchase-confirmation: "default.yml"
+
+currencies:
+  - vault
+  
+size: 54
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-8
+      - 19
+      - 28
+      - 37
+      - 45-48
+      - 53
+    display-name: "&r"
+
+  'selection':
+    material: LIME_STAINED_GLASS_PANE
+    slot: 10
+    display-name: "&r"
+
+  'shop_button':
+    material: EMERALD
+    slot: 9
+    display-name: "&a&lServer Shop"
+    lore:
+      - "&r"
+      - "&fBuy blocks, gear, and more"
+      - "&fstock up on useful resources"
+      - "&fall in one convenient shop"
+      - "&r"
+      - "&aFeatures:"
+      - "&a▪ &fBuilding Blocks"
+      - "&a▪ &fMob Drops"
+      - "&a▪ &fMinerals"
+      - "&a▪ &fCombat items"
+      - "&a▪ &fFood and farming"
+
+  'sell_menu':
+    material: HOPPER
+    slot: 18
+    display-name: "&a&lSell Menu"
+    lore:
+      - "&r"
+      - "&fSell your items here through"
+      - "&fthe sell menu with just a"
+      - "&ffew clicks"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    left_click_actions:
+      - "[open] sell"
+
+  'recent_menu':
+    material: GOLD_NUGGET
+    slot: 52
+    display-name: "&e&lRecently Bought"
+    lore:
+      - "&r"
+      - "&fView items you recently purchased"
+      - "&ffrom the shop all in one place"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    left_click_actions:
+      - "[open] recent"
+
+  'balance':
+    material: EMERALD
+    slot: 49
+    display-name: "&fYou have &2$&a%vault_eco_balance_commas%"
+
+  'shop_information':
+    material: OAK_SIGN
+    slot: 50
+    display-name: "&e&lWhat is this menu?"
+    
+  'favorite_menu':
+    material: BLAZE_ROD
+    slot: 51
+    display-name: "&6&lFavorites"
+    lore:
+      - "&r"
+      - "&fView your &efavorite &fitems or"
+      - "&fadd new ones by &eshift-clicking"
+      - "&fin the shop"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    left_click_actions:
+      - "[open] favorites"
+
+  'category_building_blocks':
+    type: SHOP_CATEGORY
+    material: GRASS_BLOCK
+    slot: 21
+    display-name: "&e&lBuilding Blocks"
+    lore:
+      - "&8Building Blocks"
+      - "&r"
+      - "&7Purchase building blocks"
+      - "&7for your next project!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: building_blocks
+    
+  'category_colorful_blocks':
+    type: SHOP_CATEGORY
+    material: WHITE_WOOL
+    slot: 22
+    display-name: "&e&lColorful Blocks"
+    lore:
+      - "&8Colorful Blocks"
+      - "&r"
+      - "&7Add color and style to"
+      - "&7all of your creations!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: colorful_blocks
+
+  'category_food':
+    type: SHOP_CATEGORY
+    material: GOLDEN_CARROT
+    slot: 23
+    display-name: "&e&lFood"
+    lore:
+      - "&8Food"
+      - "&r"
+      - "&7Stock up on food to"
+      - "&7keep yourself fed!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: food
+
+  'category_minerals':
+    type: SHOP_CATEGORY
+    material: DIAMOND
+    slot: 24
+    display-name: "&e&lMinerals"
+    lore:
+      - "&8Minerals"
+      - "&r"
+      - "&7Purchase valuable ores"
+      - "&7and useful resources!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: minerals
+    
+  'category_spawners':
+    type: SHOP_CATEGORY
+    material: SPAWNER
+    slot: 25
+    display-name: "&e&lSpawners"
+    lore:
+      - "&8Spawners"
+      - "&r"
+      - "&7Purchase spawners to"
+      - "&7expand your farms!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: spawners
+
+  'category_mob_drops':
+    type: SHOP_CATEGORY
+    material: STRING
+    slot: 31
+    display-name: "&e&lMob Drops"
+    lore:
+      - "&8Mob Drops"
+      - "&r"
+      - "&7Browse drops collected"
+      - "&7from mobs and creatures!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: mob_drops
+    
+  'category_redstone':
+    type: SHOP_CATEGORY
+    material: REDSTONE
+    slot: 32
+    display-name: "&e&lRedstone Items"
+    lore:
+      - "&8Redstone"
+      - "&r"
+      - "&7Find components for"
+      - "&7your next contraption!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: redstone_items
+
+  'category_miscellaneous':
+    type: SHOP_CATEGORY
+    material: BEACON
+    slot: 33
+    display-name: "&e&lMiscellaneous"
+    lore:
+      - "&8Miscellaneous"
+      - "&r"
+      - "&7Browse a variety of"
+      - "&7useful items and goods!"
+      - "&r"
+      - "&e► &lClick &fhere to open"
+    shop: miscellaneous
+

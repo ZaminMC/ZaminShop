@@ -1,0 +1,319 @@
+# ZaminShop Discord Webhooks
+# Paste your Discord webhook URLs here.
+# Keep this file private. Do not upload real webhook URLs publicly.
+
+config-version: 3
+
+enabled: false
+
+defaults:
+  username: "ZaminShop"
+  avatar-url: ""
+  use-embeds: true
+
+delivery:
+  async: true
+  queue-size: 500
+  timeout-ms: 5000
+  max-retries: 2
+  retry-delay-seconds: 10
+  log-failures: true
+
+security:
+  allow-mentions: false
+  strip-colors: true
+  max-field-length: 1024
+  max-fields-per-embed: 25
+  auto-split-large-embeds: true
+
+rate-limit:
+  enabled: true
+  max-events-per-minute: 60
+
+channels:
+  default:
+    url: ""
+
+  transactions:
+    url: ""
+
+  staff:
+    url: ""
+
+  security:
+    url: ""
+
+filters:
+  minimum-transaction-price: 0.0
+  ignored-shops: []
+  ignored-categories: []
+  ignored-worlds: []
+
+events:
+  purchase:
+    enabled: true
+    channel: "transactions"
+    embed:
+      author:
+        name: "ZaminShop"
+        url: ""
+        icon-url: ""
+      body:
+        title: "Shop Purchase"
+        description: "{player} bought {amount}x {item} for {price}."
+        url: ""
+        color: "#57F287"
+      fields:
+        - name: "Player"
+          value: "{player}"
+          inline: true
+        - name: "Item"
+          value: "{item}"
+          inline: true
+        - name: "Amount"
+          value: "{amount}"
+          inline: true
+        - name: "Price"
+          value: "{price}"
+          inline: true
+        - name: "Shop"
+          value: "{shop}"
+          inline: true
+        - name: "Category"
+          value: "{category}"
+          inline: true
+      images:
+        image-url: ""
+        thumbnail-url: ""
+        extra-image-urls: []
+      footer:
+        text: "Transaction ID: {transaction_id}"
+        icon-url: ""
+        timestamp: true
+        timestamp-format: "YYYY-MM-DD HH:mm"
+
+  sell:
+    enabled: true
+    channel: "transactions"
+    embed:
+      author:
+        name: "ZaminShop"
+        url: ""
+        icon-url: ""
+      body:
+        title: "Shop Sell"
+        description: "{player} sold {amount}x {item} for {price}."
+        url: ""
+        color: "#FEE75C"
+      fields:
+        - name: "Player"
+          value: "{player}"
+          inline: true
+        - name: "Item"
+          value: "{item}"
+          inline: true
+        - name: "Amount"
+          value: "{amount}"
+          inline: true
+        - name: "Earned"
+          value: "{price}"
+          inline: true
+        - name: "Shop"
+          value: "{shop}"
+          inline: true
+        - name: "Category"
+          value: "{category}"
+          inline: true
+      images:
+        image-url: ""
+        thumbnail-url: ""
+        extra-image-urls: []
+      footer:
+        text: "Transaction ID: {transaction_id}"
+        icon-url: ""
+        timestamp: true
+        timestamp-format: "YYYY-MM-DD HH:mm"
+
+  blocked-transaction:
+    enabled: true
+    channel: "security"
+    embed:
+      author:
+        name: "ZaminShop Security"
+        url: ""
+        icon-url: ""
+      body:
+        title: "Blocked Shop Transaction"
+        description: "**{player}** tried a blocked shop action."
+        url: ""
+        color: "#ED4245"
+      fields:
+        - name: "Player"
+          value: "{player}"
+          inline: true
+        - name: "Item"
+          value: "{item}"
+          inline: true
+        - name: "Reason"
+          value: "{reason}"
+          inline: false
+        - name: "Finding ID"
+          value: "{finding_id}"
+          inline: true
+        - name: "Shop"
+          value: "{shop}"
+          inline: true
+        - name: "Category"
+          value: "{category}"
+          inline: true
+      images:
+        image-url: ""
+        thumbnail-url: ""
+        extra-image-urls: []
+      footer:
+        text: "Transaction ID: {transaction_id}"
+        icon-url: ""
+        timestamp: true
+        timestamp-format: "YYYY-MM-DD HH:mm"
+
+  reload:
+    enabled: true
+    channel: "staff"
+    embed:
+      author:
+        name: "ZaminShop"
+        url: ""
+        icon-url: ""
+      body:
+        title: "ZaminShop Reloaded"
+        description: "**{player}** reloaded ZaminShop."
+        url: ""
+        color: "#5865F2"
+      fields:
+        - name: "Admin"
+          value: "{player}"
+          inline: true
+        - name: "Result"
+          value: "{result}"
+          inline: true
+        - name: "Time"
+          value: "{time}"
+          inline: true
+      images:
+        image-url: ""
+        thumbnail-url: ""
+        extra-image-urls: []
+      footer:
+        text: ""
+        icon-url: ""
+        timestamp: true
+        timestamp-format: "YYYY-MM-DD HH:mm"
+
+  admin-action:
+    enabled: true
+    channel: "staff"
+    embed:
+      author:
+        name: "ZaminShop"
+        url: ""
+        icon-url: ""
+      body:
+        title: "Shop Admin Action"
+        description: "**{player}** used an admin shop action."
+        url: ""
+        color: "#9B59B6"
+      fields:
+        - name: "Admin"
+          value: "{player}"
+          inline: true
+        - name: "Action"
+          value: "{action}"
+          inline: true
+        - name: "Target"
+          value: "{target}"
+          inline: true
+        - name: "Details"
+          value: "{details}"
+          inline: false
+      images:
+        image-url: ""
+        thumbnail-url: ""
+        extra-image-urls: []
+      footer:
+        text: ""
+        icon-url: ""
+        timestamp: true
+        timestamp-format: "YYYY-MM-DD HH:mm"
+
+  cancelled-click:
+    enabled: false
+    channel: "security"
+    embed:
+      author:
+        name: "ZaminShop Security"
+        url: ""
+        icon-url: ""
+      body:
+        title: "Blocked GUI Click"
+        description: "**{player}** triggered a blocked GUI interaction."
+        url: ""
+        color: "#E67E22"
+      fields:
+        - name: "Player"
+          value: "{player}"
+          inline: true
+        - name: "Click"
+          value: "{click}"
+          inline: true
+        - name: "Action"
+          value: "{action}"
+          inline: true
+        - name: "Menu"
+          value: "{menu}"
+          inline: true
+        - name: "Reason"
+          value: "{reason}"
+          inline: false
+      images:
+        image-url: ""
+        thumbnail-url: ""
+        extra-image-urls: []
+      footer:
+        text: ""
+        icon-url: ""
+        timestamp: true
+        timestamp-format: "YYYY-MM-DD HH:mm"
+
+placeholders:
+  player: "Player involved in the event"
+  uuid: "Player UUID"
+  item: "Item display name"
+  material: "Minecraft material"
+  amount: "Item amount"
+  price: "Formatted total price using prefix and suffix"
+  unit_price: "Formatted unit price using prefix and suffix"
+  raw_price: "Raw numeric price only"
+  currency: "Currency display name"
+  currency_id: "Currency provider id"
+  currency_type: "Currency provider type"
+  currency_prefix: "Configured currency prefix"
+  currency_suffix: "Configured currency suffix"
+  shop: "Shop display name"
+  shop_id: "Internal shop id"
+  category: "Category display name"
+  category_id: "Internal category id"
+  reason: "Blocked transaction reason"
+  finding_id: "Price safety finding ID"
+  action: "Admin action"
+  target: "Action target"
+  details: "Extra action details"
+  click: "Inventory click type"
+  menu: "Menu id or GUI context"
+  result: "Command result"
+  transaction_id: "Internal transaction ID"
+  server: "Server name"
+  world: "World name"
+  x: "Location X"
+  y: "Location Y"
+  z: "Location Z"
+  time: "Current time"

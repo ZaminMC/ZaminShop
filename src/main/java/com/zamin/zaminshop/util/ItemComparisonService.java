@@ -1,0 +1,229 @@
+package com.zamin.zaminshop.util;
+
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.hook.item.ItemProvider;
+import com.zamin.zaminshop.platform.item.ItemRuntimeSupport;
+import com.zamin.zaminshop.platform.item.RuntimeMaterialMatcher;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.inventory.meta.BlockStateMeta;
+import org.bukkit.inventory.meta.Repairable;
+import org.bukkit.inventory.meta.SkullMeta;
+import de.tr7zw.changeme.nbtapi.NBTItem;
+
+public final class ItemComparisonService {
+   private ItemComparisonService() {
+   }
+
+   public static boolean compare(ItemStack firstItem, ItemStack secondItem, boolean compareMeta, boolean compareModel, boolean compareDamage, boolean compareNbt) {
+      return compare(firstItem, secondItem, compareMeta, compareModel, compareDamage, compareNbt, true, true);
+   }
+
+   public static boolean compare(ItemStack firstItem, ItemStack secondItem, boolean compareMeta, boolean compareModel, boolean compareDamage, boolean compareNbt, boolean comparePotion) {
+      return compare(firstItem, secondItem, compareMeta, compareModel, compareDamage, compareNbt, true, comparePotion);
+   }
+
+   public static boolean compare(ItemStack firstItem, ItemStack secondItem, boolean compareMeta, boolean compareModel, boolean compareDamage, boolean compareNbt, boolean compareRepairCost, boolean comparePotion) {
+      if (firstItem == null || secondItem == null) {
+         return false;
+      }
+      return compareInternal(firstItem, secondItem, compareMeta, compareModel, compareDamage, compareNbt, compareRepairCost, comparePotion);
+   }
+
+   public static boolean compareForStacking(ItemStack firstItem, ItemStack secondItem) {
+      return compareInternal(firstItem, secondItem, true, true, true, true, true, true);
+   }
+
+   private static boolean compareInternal(ItemStack firstItem, ItemStack secondItem, boolean compareMeta, boolean compareModel, boolean compareDamage, boolean compareNbt, boolean compareRepairCost, boolean comparePotion) {
+      if (firstItem == null || secondItem == null) {
+         return false;
+      }
+      if (firstItem.getType() != secondItem.getType()) {
+         return false;
+      }
+      if (compareDamage && firstItem.getDurability() != secondItem.getDurability()) {
+         return false;
+      }
+      if (!compareMeta && firstItem.hasItemMeta() != secondItem.hasItemMeta()) {
+         return false;
+      }
+      if (compareMeta && !compareItemMeta(firstItem.getItemMeta(), secondItem.getItemMeta(), compareRepairCost)) {
+         return false;
+      }
+      if (isInventoryBearingItem(firstItem) && !compareItemMeta(firstItem.getItemMeta(), secondItem.getItemMeta(), true)) {
+         return false;
+      }
+      if (!compareUnbreakable(firstItem, secondItem)) {
+         return false;
+      }
+      if (!compareSpawnerEntity(firstItem, secondItem)) {
+         return false;
+      }
+      if (!comparePlayerHead(firstItem, secondItem)) {
+         return false;
+      }
+      if (comparePotion && isPotion(firstItem) && !firstItem.getItemMeta().equals(secondItem.getItemMeta())) {
+         return false;
+      }
+      if (compareModel && ItemRuntimeSupport.current().supportsCustomModelData() && !compareCustomModelData(firstItem, secondItem)) {
+         return false;
+      }
+      if (compareNbt && !new NBTItem(firstItem).equals(new NBTItem(secondItem))) {
+         return false;
+      }
+
+      return compareCustomItemProvider(firstItem, secondItem);
+   }
+
+   private static boolean compareSpawnerEntity(ItemStack firstItem, ItemStack secondItem) {
+      if (!ItemMetadataService.isSpawner(firstItem) || !ItemMetadataService.isSpawner(secondItem)) {
+         return true;
+      }
+
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin == null) {
+         return true;
+      }
+
+      return plugin.getSpawnerManager().getEntityType(firstItem)
+            == plugin.getSpawnerManager().getEntityType(secondItem);
+   }
+
+   private static boolean comparePlayerHead(ItemStack firstItem, ItemStack secondItem) {
+      if (!ItemMetadataService.isPlayerHead(firstItem)) {
+         return true;
+      }
+      if (!firstItem.hasItemMeta() || !secondItem.hasItemMeta() || !compareBase64Skins(firstItem, secondItem)) {
+         return false;
+      }
+
+      SkullMeta firstMeta = (SkullMeta) firstItem.getItemMeta();
+      SkullMeta secondMeta = (SkullMeta) secondItem.getItemMeta();
+      boolean bothOwnersSet = firstMeta.getOwner() != null && secondMeta.getOwner() != null;
+      return !bothOwnersSet || firstMeta.getOwner().equalsIgnoreCase(secondMeta.getOwner());
+   }
+
+   private static boolean compareBase64Skins(ItemStack firstItem, ItemStack secondItem) {
+      String firstSkin = NmsUtils.getHeadSkin(firstItem);
+      String secondSkin = NmsUtils.getHeadSkin(secondItem);
+      return firstSkin == null ? secondSkin == null : firstSkin.equals(secondSkin);
+   }
+
+   private static boolean compareCustomModelData(ItemStack firstItem, ItemStack secondItem) {
+      Integer firstModelData = getCustomModelData(firstItem);
+      Integer secondModelData = getCustomModelData(secondItem);
+      boolean firstHasModel = firstModelData != null;
+      boolean secondHasModel = secondModelData != null;
+      if (!firstHasModel && !secondHasModel) {
+         return true;
+      }
+      return firstHasModel && secondHasModel && firstModelData.equals(secondModelData);
+   }
+
+   private static boolean compareItemMeta(ItemMeta firstMeta, ItemMeta secondMeta, boolean compareRepairCost) {
+      if (firstMeta == null || secondMeta == null) {
+         return firstMeta == secondMeta;
+      }
+
+      ItemMeta firstCopy = firstMeta.clone();
+      ItemMeta secondCopy = secondMeta.clone();
+      if (!compareRepairCost && firstCopy instanceof Repairable && secondCopy instanceof Repairable) {
+         ((Repairable) firstCopy).setRepairCost(0);
+         ((Repairable) secondCopy).setRepairCost(0);
+      }
+
+      return firstCopy.equals(secondCopy);
+   }
+
+   private static boolean compareUnbreakable(ItemStack firstItem, ItemStack secondItem) {
+      try {
+         return isLegacyUnbreakable(firstItem) == isLegacyUnbreakable(secondItem);
+      } catch (IllegalAccessException | InvocationTargetException | NoSuchMethodException ignored) {
+         return true;
+      }
+   }
+
+   private static boolean isLegacyUnbreakable(ItemStack itemStack) throws NoSuchMethodException, InvocationTargetException, IllegalAccessException {
+      if (!itemStack.hasItemMeta()) {
+         return false;
+      }
+
+      try {
+         Method directMethod = ItemMeta.class.getMethod("isUnbreakable");
+         return (Boolean)directMethod.invoke(itemStack.getItemMeta());
+      } catch (NoSuchMethodException ignored) {
+      }
+
+      Method spigotMethod = ItemMeta.class.getDeclaredMethod("spigot");
+      spigotMethod.setAccessible(true);
+      Object spigotMeta = spigotMethod.invoke(itemStack.getItemMeta());
+      Method isUnbreakableMethod = spigotMeta.getClass().getDeclaredMethod("isUnbreakable");
+      isUnbreakableMethod.setAccessible(true);
+      return (Boolean) isUnbreakableMethod.invoke(spigotMeta);
+   }
+
+   private static boolean isPotion(ItemStack itemStack) {
+      return ItemRuntimeSupport.current().supportsPotionMeta()
+            && RuntimeMaterialMatcher.isType(itemStack, "POTION", "LINGERING_POTION", "SPLASH_POTION");
+   }
+
+   private static Integer getCustomModelData(ItemStack itemStack) {
+      if (itemStack == null || !itemStack.hasItemMeta()) {
+         return null;
+      }
+
+      try {
+         Method hasMethod = ItemMeta.class.getMethod("hasCustomModelData");
+         if (!(Boolean)hasMethod.invoke(itemStack.getItemMeta())) {
+            return null;
+         }
+
+         Method getMethod = ItemMeta.class.getMethod("getCustomModelData");
+         Object modelData = getMethod.invoke(itemStack.getItemMeta());
+         return modelData instanceof Integer ? (Integer)modelData : null;
+      } catch (ReflectiveOperationException ignored) {
+         return null;
+      }
+   }
+
+   private static boolean compareCustomItemProvider(ItemStack firstItem, ItemStack secondItem) {
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      if (plugin == null) {
+         return true;
+      }
+
+      ItemProvider firstProvider = plugin.getItemManager().getCustomItemProvider(firstItem);
+      ItemProvider secondProvider = plugin.getItemManager().getCustomItemProvider(secondItem);
+      if (firstProvider == null && secondProvider == null) {
+         return true;
+      }
+      if (firstProvider == null || secondProvider == null || !firstProvider.equals(secondProvider)) {
+         return false;
+      }
+
+      try {
+         return firstProvider.compare(firstItem, secondItem);
+      } catch (RuntimeException | LinkageError exception) {
+         return false;
+      }
+   }
+
+   private static boolean isInventoryBearingItem(ItemStack itemStack) {
+      if (itemStack == null || !itemStack.hasItemMeta()) {
+         return false;
+      }
+
+      ItemMeta meta = itemStack.getItemMeta();
+      if (meta == null) {
+         return false;
+      }
+      if (meta instanceof BlockStateMeta) {
+         return true;
+      }
+
+      String simpleName = meta.getClass().getSimpleName();
+      return simpleName.contains("BlockStateMeta") || simpleName.contains("BundleMeta");
+   }
+}

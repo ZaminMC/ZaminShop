@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: ZaminShop Documentation
+    url: https://github.com/ZaminMC/ZaminShop
+    about: Review the repository docs and examples before opening a new issue.

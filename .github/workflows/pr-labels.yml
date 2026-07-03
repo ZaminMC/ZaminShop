@@ -1,0 +1,55 @@
+name: Pull request labels
+
+"on":
+  pull_request_target:
+    types:
+      - opened
+      - reopened
+      - synchronize
+      - edited
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      # This workflow only reads metadata and changed-file lists. It does not check out or run PR code.
+      - name: Apply path-based labels
+        uses: actions/labeler@v6
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+          configuration-path: .github/labeler.yml
+      - name: Apply type labels from the PR template
+        uses: actions/github-script@v9
+        with:
+          script: |
+            const body = (context.payload.pull_request.body || "").toLowerCase();
+            const title = (context.payload.pull_request.title || "").toLowerCase();
+            const labels = new Set();
+
+            const checks = [
+              { label: "bugfix", patterns: ["- [x] bug fix", "[bug]", "fix:", "bugfix", "hotfix"] },
+              { label: "feature", patterns: ["- [x] feature", "[feature]", "feat:", "feature"] },
+              { label: "documentation", patterns: ["- [x] documentation", "[docs]", "docs:"] },
+              { label: "tests", patterns: ["- [x] tests", "[test]", "test:"] },
+              { label: "ci", patterns: ["- [x] ci", "[ci]", "ci:"] },
+              { label: "dependencies", patterns: ["- [x] dependencies", "[deps]", "deps:", "dependabot"] }
+            ];
+
+            for (const entry of checks) {
+              if (entry.patterns.some((pattern) => body.includes(pattern) || title.includes(pattern))) {
+                labels.add(entry.label);
+              }
+            }
+
+            if (labels.size > 0) {
+              await github.rest.issues.addLabels({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.payload.pull_request.number,
+                labels: Array.from(labels)
+              });
+            }

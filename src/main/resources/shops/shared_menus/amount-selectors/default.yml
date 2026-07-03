@@ -1,0 +1,183 @@
+# Amount selector menu.
+# Supported dynamic item types here are:
+# - AMOUNT_CONTROL
+# - AMOUNT_INPUT
+# Old amount input aliases are intentionally not bundled anymore.
+menu_title: "%zaminshop_current_category% ➜ %zaminshop_current_item%"
+size: 36
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-8
+      - 12
+      - 14
+      - 18-28
+      - 30
+      - 32
+      - 34-35
+    display-name: "&f"
+
+  'selected-item':
+    type: SHOP_ITEM
+    slot: 13
+    
+  'fill_empty_remove':
+    material: RED_STAINED_GLASS_PANE
+    slots:
+      - 9-11
+    display-name: "&r"
+    priority: 100
+    
+  'fill_empty_add':
+    material: LIME_STAINED_GLASS_PANE
+    slots:
+      - 15-17
+    display-name: "&r"
+    priority: 100
+
+  'set1':
+    type: AMOUNT_CONTROL
+    amount-action: SET
+    amount-value: 1
+    material: RED_STAINED_GLASS_PANE
+    amount: 1
+    slot: 9
+    display-name: "&c&lSet to 1"
+    priority: 1
+
+  'remove10':
+    type: AMOUNT_CONTROL
+    amount-action: REMOVE
+    amount-value: 10
+    material: RED_STAINED_GLASS_PANE
+    amount: 10
+    slot: 10
+    display-name: "&c&lRemove 10"
+    priority: 1
+
+  'remove1':
+    type: AMOUNT_CONTROL
+    amount-action: REMOVE
+    amount-value: 1
+    material: RED_STAINED_GLASS_PANE
+    amount: 1
+    slot: 11
+    display-name: "&c&lRemove 1"
+    priority: 1
+
+  'add1':
+    type: AMOUNT_CONTROL
+    amount-action: ADD
+    amount-value: 1
+    material: LIME_STAINED_GLASS_PANE
+    amount: 1
+    slot: 15
+    display-name: "&a&lAdd 1"
+    priority: 1
+    
+
+  'add10':
+    type: AMOUNT_CONTROL
+    amount-action: ADD
+    amount-value: 10
+    material: LIME_STAINED_GLASS_PANE
+    amount: 10
+    slot: 16
+    display-name: "&a&lAdd 10"
+    priority: 1
+
+  'set16':
+    type: AMOUNT_CONTROL
+    amount-action: SET
+    amount-value: 16
+    material: LIME_STAINED_GLASS_PANE
+    amount: 16
+    slot: 17
+    display-name: "&a&lSet to 16"
+    priority: 1
+
+  'set64':
+    type: AMOUNT_CONTROL
+    amount-action: SET
+    amount-value: 64
+    material: LIME_STAINED_GLASS_PANE
+    amount: 64
+    slot: 17
+    display-name: "&a&lSet to 64"
+    priority: 1
+
+  'custom_amount':
+    type: AMOUNT_INPUT
+    material: OAK_SIGN
+    slot: 23
+    display-name: "&e&lCustom Amount"
+    lore:
+      - "&7Amount: &f%amount_input%"
+      - "&7Cost: &f%cost% %currency%"
+      - "&eLeft-click &7use this amount."
+      - "&eRight-click &7change the amount."
+    current:
+      empty:
+        display-name: "&e&lCustom Amount"
+        lore:
+          - "&7Amount: &f%amount_input%"
+          - "&7Cost: &f%cost% %currency%"
+          - "&7Click to choose an amount first."
+          - "&eLeft-click &7select amount."
+          - "&eRight-click &7select amount."
+      invalid:
+        display-name: "&c&lInvalid Amount"
+        material: REDSTONE_BLOCK
+        lore:
+          - "&7Input: &f%amount_input%"
+          - "&7That amount is not valid for this item."
+          - "&eLeft-click &7try again."
+          - "&eRight-click &7change the amount."
+      limit-exceeded:
+        display-name: "&c&lLimit Exceeded"
+        material: REDSTONE_BLOCK
+        lore:
+          - "&7Input: &f%amount_input%"
+          - "&7That amount is above the allowed limit."
+          - "&eLeft-click &7try again."
+          - "&eRight-click &7change the amount."
+      valid:
+        display-name: "&a&lSelected Amount"
+        lore:
+          - "&7Amount: &f%amount_input%"
+          - "&7Cost: &f%cost% %currency%"
+          - "&eLeft-click &7confirm this amount."
+          - "&eRight-click &7change the amount."
+    priority: 1
+
+  'confirm':
+    material: GREEN_STAINED_GLASS
+    amount: 1
+    slot: 33
+    display-name: "&a&lConfirm"
+
+  'sellAll':
+    material: GOLD_INGOT
+    slot: 22
+    display-name: "&e&lSell Inventory"
+    priority: 1
+
+  'cancel':
+    material: RED_STAINED_GLASS
+    amount: 1
+    slot: 29
+    display-name: "&c&lCancel"
+
+  'buyMore':
+    material: CHEST
+    amount: 1
+    slot: 31
+    display-name: "&e&lBuy more"
+
+  'sellMore':
+    material: CHEST
+    amount: 1
+    slot: 31
+    display-name: "&c&lSell more"

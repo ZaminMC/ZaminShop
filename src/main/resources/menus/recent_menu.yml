@@ -1,0 +1,167 @@
+menu_title: "&8&8ZaminShop ➜ Recents"
+size: 54
+open_command: recent
+register_command: true
+
+pagination:
+  recent-item-slots:
+    single-page:
+      - 9-17
+      - 18-26
+      - 27-35
+    first-page:
+      - 9-17
+      - 18-26
+      - 27-35
+    middle-page:
+      - 9-17
+      - 18-26
+      - 27-35
+    last-page:
+      - 9-17
+      - 18-26
+      - 27-35
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    display-name: "&f"
+    slots:
+      - 0-8
+      - 36-44
+      - 45-47
+      - 51-53
+    priority: 100
+    
+  'recent-item':
+    type: RECENT_ITEM
+    display-name: "&e%zaminshop_item%"
+    lore:
+      - "&7Shop: &f%zaminshop_shop_name%"
+      - "&7Buy: &a%zaminshop_buyprice%"
+      - "&7Sell: &c%zaminshop_sellprice%"
+      - "&7Bought: &f%zaminshop_buy_count%x"
+      - "&7Last Used: &f%zaminshop_last_used%"
+      - ""
+      - "&eLeft-click &7Buy"
+      - "&eRight-click &7Sell"
+      - "&bMiddle-click &7Favorite"
+    
+  'profile':
+    material: "head-%player_name%"
+    slot: 4
+    display-name: "&b&lProfile"
+    lore:
+      - "&7Player: &f%player_name%"
+      - "&7Balance: &a%zaminshop_balance%"
+      - "&7Favorites: &e%zaminshop_favorites%"
+      - "&7Recent Items: &e%zaminshop_recent_count%"
+    priority: 50
+    
+  'empty':
+    material: CHEST
+    slot: 4
+    display-name: "&eNo Recent Items"
+    lore:
+      - "&7Items you recently interact with"
+      - "&7will appear here."
+    show-when-empty: true
+    priority: 25
+
+  'previous-page':
+    material: ARROW
+    slot: 37
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    click_actions:
+      - "[PREVIOUS]"
+    priority: 51
+    
+    
+  'shop':
+    material: EMERALD
+    slot: 48
+    display-name: "&a&lGo to Shop"
+    click_actions:
+      - "[player] shop"
+    
+  'next-page':
+    material: ARROW
+    slot: 47
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    click_actions:
+      - "[NEXT]"
+    priority: 50
+    
+  'information':
+    material: OAK_SIGN
+    slot: 49
+    display-name: "&e&lWhat is this Menu?"
+    
+  'sort':
+    type: SORT_CYCLE
+    slot: 50
+    default: RECENT
+    modes:
+      - RECENT
+      - MOST_BOUGHT
+      - OLDEST
+    current:
+      RECENT:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Newest viewed/bought items first."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &e▪&r &eRecently Added ◄"
+          - "&r &8| &7▪&r &fMost Bought"
+          - "&r &8| &7▪&r &fOldest"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+      MOST_BOUGHT:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Items bought most often."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &7▪&r &fRecently Added"
+          - "&r &8| &e▪&r &eMost Bought ◄"
+          - "&r &8| &7▪&r &fOldest"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+      OLDEST:
+        material: HOPPER
+        display-name: "&e&lSort"
+        lore:
+          - "&8Oldest recent items first."
+          - "&r"
+          - "&7Switch between:&r "
+          - "&r &8| &7▪&r &fRecently Added"
+          - "&r &8| &7▪&r &fMost Bought"
+          - "&r &8| &e▪&r &eOldest ◄"
+          - "&r"
+          - "&e► &lClick &fto switch mode"
+          - "&8► Right click to go backwards"
+          
+#################################
+#       More Items U may like   #
+#################################
+# this item clears the all entires of recent transactions
+# configure slot and lore anything u want properly.
+#
+#  'clear':
+#    material: REDSTONE
+#    slot: 41
+#    display-name: "&cClear Recent"
+#    lore:
+#      - "&7Remove all recent history."
+#      - ""
+#      - "&cClick to clear"
+#    left_click_actions:
+#      - "[clear_recent]"
+#      - "[message] &aRecent items cleared."
