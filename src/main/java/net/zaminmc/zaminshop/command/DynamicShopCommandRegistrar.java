@@ -4,7 +4,6 @@ import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Lang;
 import net.zaminmc.zaminshop.feature.shop.Shop;
 import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
-import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
 import net.zaminmc.zaminshop.util.PluginUtils;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -32,34 +31,17 @@ public class DynamicShopCommandRegistrar {
       this.commandBackend = commandBackend;
    }
 
-   public void reload(ShopCatalog catalog, ZMenuRegistry menuRegistry, Set<Shop> shops, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+   public void reload(ShopCatalog catalog, Set<Shop> shops, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
       this.unregisterAll();
-      if ((catalog == null) && (menuRegistry == null || menuRegistry.getMenus().isEmpty()) && (shops == null || shops.isEmpty())) {
+      if (catalog == null && (shops == null || shops.isEmpty())) {
          return;
       }
 
       Map<String, String> resolvedRoots = new LinkedHashMap<>();
       if (catalog != null) {
-         boolean registerCommand = menuRegistry != null && menuRegistry.get(catalog.getMenuId()) != null && menuRegistry.get(catalog.getMenuId()).isRegisterCommand();
-         this.registerCommands(catalog.getCommandLabels(), registerCommand, "shop main menu '" + catalog.getMenuId() + "'", resolvedRoots, executor, tabCompleter);
-      }
-
-      if (menuRegistry != null) {
-         for(Map.Entry<String, net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition> entry : menuRegistry.getMenus().entrySet()) {
-            if (entry.getKey() != null && catalog != null && entry.getKey().equalsIgnoreCase(catalog.getMenuId())) {
-               continue;
-            }
-
-            this.registerCommands(entry.getValue().getOpenCommands(), entry.getValue().isRegisterCommand(), "menu '" + entry.getKey() + "'", resolvedRoots, executor, tabCompleter);
-         }
-      }
-
-      if (shops != null) {
-         for(Shop shop : shops) {
-            if (shop != null && shop.getMenuDefinition() != null) {
-               this.registerCommands(shop.getMenuDefinition().getOpenCommands(), shop.getMenuDefinition().isRegisterCommand(), "shop '" + shop.getId() + "'", resolvedRoots, executor, tabCompleter);
-            }
-         }
+         // Engine menus register their own commands; the shop root command
+         // always goes through ZaminShop so the menu snapshots are prepared.
+         this.registerCommands(catalog.getCommandLabels(), true, "shop main menu '" + ShopCatalog.MAIN_MENU_ID + "'", resolvedRoots, executor, tabCompleter);
       }
    }
 

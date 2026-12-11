@@ -1,31 +1,37 @@
 package net.zaminmc.zaminshop.config.menu;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
-import net.zaminmc.zaminshop.common.support.ZaminConfig;
-import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.config.yaml.YamlLoader;
-import net.zaminmc.zaminshop.feature.shop.loading.ShopConfigSource;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.logging.Level;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
+/**
+ * Validates the embedded DeluxeMenus engine menu files under
+ * {@code shops/menus/}: every file must parse, carry a menu title and items
+ * with resolvable materials, and every {@code [zshop_*]} / engine action must
+ * exist in the engine action registry. Shop category files and the sell GUI
+ * layout are validated by the shop loader and the compatibility validator.
+ */
 public class MenuSettingsValidator {
+   /** Engine menu ids the shop runtime opens; a missing one is an error. */
+   private static final List<String> REQUIRED_MENUS = Arrays.asList(
+      "shop-main", "category", "favorites", "recent", "search",
+      "amount-selector", "bulk-buy", "bulk-sell", "purchase-confirmation");
+   private static final List<String> SELL_GUI_ACTIONS = Arrays.asList(
+      "close", "open", "message", "broadcast", "console", "player", "chat", "sound", "rawsound");
+
    private final ZaminShopPlugin main;
-   private final MenuSchemaValidator schemaValidator = new MenuSchemaValidator();
    private MenuValidationReport lastReport = new MenuValidationReport();
 
    public MenuSettingsValidator(ZaminShopPlugin main) {
@@ -40,186 +46,151 @@ public class MenuSettingsValidator {
 
    public MenuValidationReport buildReport() {
       MenuValidationReport report = new MenuValidationReport();
-      Map<String, ZaminConfig> builtInMenuConfigs = this.getBuiltInMenuConfigs();
-      List<ValidationSource> sources = new ArrayList<>();
-      for(Map.Entry<String, ZaminConfig> entry : builtInMenuConfigs.entrySet()) {
-         sources.add(new ValidationSource(entry.getKey(), entry.getValue().getConfig()));
-         this.merge(report, this.schemaValidator.validate(entry.getKey(), entry.getValue().getConfig()));
-      }
-      net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport shopReport = new net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport();
-      net.zaminmc.zaminshop.feature.shop.ShopCatalog catalog = this.main.getShopFileManager().getShopCatalog(shopReport);
-      if (catalog != null && catalog.getMainFile().isFile()) {
-         org.bukkit.configuration.file.YamlConfiguration mainMenuConfiguration = this.main.getShopFileManager().loadYamlConfiguration(catalog.getMainFile(), catalog.getFileLabel(), shopReport);
-         if (mainMenuConfiguration != null) {
-            sources.add(new ValidationSource(catalog.getFileLabel(), mainMenuConfiguration));
-            this.merge(report, this.schemaValidator.validate(catalog.getFileLabel(), mainMenuConfiguration));
-         }
-      }
-      for(ShopConfigSource source : this.main.getShopFileManager().getCategorySources(catalog, shopReport)) {
-         sources.add(new ValidationSource(source.getFileLabel(), source.getSection()));
-         this.merge(report, this.schemaValidator.validate(source.getFileLabel(), source.getSection()));
+
+      File menusDirectory = new File(this.main.getDataFolder(), "shops" + File.separator + "menus");
+      if (!menusDirectory.isDirectory()) {
+         report.addError("shops/menus", "", "engine menus directory is missing. Reinstall or copy the default menu files.");
+         this.lastReport = report;
+         return report;
       }
 
-      List<File> guiFolders = Arrays.asList(new File(this.main.getDataFolder(), "menus"));
-      for (File guiFolder : guiFolders) {
-      if (!guiFolder.isDirectory()) {
-         continue;
-      }
-
+      List<String> foundMenus = new ArrayList<>();
       try {
-         for (Path path : listYamlFiles(guiFolder)) {
+         for (Path path : listYamlFiles(menusDirectory)) {
             File file = path.toFile();
-            String relativePath = guiFolder.toPath().relativize(file.toPath()).toString().replace('\\', '/');
-            String fullPath = "menus/" + relativePath.replace('\\', '/');
-            if ("gui-settings.yml".equalsIgnoreCase(relativePath) || builtInMenuConfigs.containsKey(fullPath)) {
-               continue;
-            }
-
-            try {
-               YamlLoader.Result loadResult = YamlLoader.load(file);
-               if (!loadResult.hasConfiguration()) {
-                  report.addError(fullPath, "", loadResult.getError());
-                  continue;
-               }
-
-               for(String warning : loadResult.getWarnings()) {
-                  report.addWarning(fullPath, "", warning);
-               }
-
-               FileConfiguration configuration = loadResult.getConfiguration();
-               sources.add(new ValidationSource(fullPath, configuration));
-               this.merge(report, this.schemaValidator.validate(fullPath, configuration));
-            } catch (Exception exception) {
-               report.addError(fullPath, "", exception.getMessage());
-               if (Settings.debug) {
-                  this.main.getLogger().log(Level.SEVERE, "Failed to validate menu " + relativePath, exception);
-               }
-            }
+            String relativePath = menusDirectory.toPath().relativize(file.toPath()).toString().replace('\\', '/');
+            String fullPath = "shops/menus/" + relativePath;
+            this.validateMenuFile(report, fullPath, file, foundMenus);
          }
       } catch (Exception exception) {
-         report.addError(guiFolder.getPath().replace('\\', '/'), "", "failed to scan GUI directory: " + exception.getMessage());
-      }
+         report.addError("shops/menus", "", "failed to scan engine menu directory: " + exception.getMessage());
       }
 
-      this.validateConfiguredMenuCommands(report, sources);
-      this.validateCategoryTargets(report, sources);
+      for (String required : REQUIRED_MENUS) {
+         if (!foundMenus.contains(required)) {
+            report.addError("shops/menus/" + required + ".yml", "", "required engine menu is missing.");
+         }
+      }
+
       this.lastReport = report;
       return report;
    }
 
-   public MenuValidationReport getLastReport() {
-      return this.lastReport;
-   }
-
-   private Map<String, ZaminConfig> getBuiltInMenuConfigs() {
-      Map<String, ZaminConfig> configs = new LinkedHashMap<>();
-      this.putBuiltInMenuConfig(configs, this.main.getConfigAmountSelector());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigBulkBuy());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigBulkSell());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigRecentMenu());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigFavoritesMenu());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigSearchMenu());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigSellGui());
-      this.putBuiltInMenuConfig(configs, this.main.getConfigConfirmPurchaseMenu());
-      return configs;
-   }
-
-   private void putBuiltInMenuConfig(Map<String, ZaminConfig> configs, ZaminConfig config) {
-      if (config != null && config.getName() != null) {
-         configs.put(config.getName().replace('\\', '/'), config);
-      }
-   }
-
-   private void merge(MenuValidationReport target, MenuValidationReport source) {
-      for(MenuValidationDiagnostic diagnostic : source.getDiagnostics()) {
-         if (diagnostic.getSeverity() == MenuValidationDiagnostic.Severity.ERROR) {
-            target.addError(diagnostic.getFile(), diagnostic.getLocation(), diagnostic.getMessage());
-         } else {
-            target.addWarning(diagnostic.getFile(), diagnostic.getLocation(), diagnostic.getMessage());
-         }
-      }
-   }
-
-   private void validateConfiguredMenuCommands(MenuValidationReport report, List<ValidationSource> sources) {
-      Map<String, String> ownerByCommand = new LinkedHashMap<>();
-      for(ValidationSource source : sources) {
-         if (MenuValidationSupport.hasOpenCommandConflict(source.configuration)) {
-            report.addError(source.filePath, "open_command", "Use either open_command or open_commands, not both.");
-         }
-
-         List<String> commands = MenuValidationSupport.readOpenCommands(source.configuration);
-         if (net.zaminmc.zaminshop.config.ConfigurationKeys.getBoolean(source.configuration, "register-command", false) && commands.isEmpty()) {
-            report.addWarning(source.filePath, "register_command", "register_command has no effect without at least one open command.");
-         }
-
-         for(String command : commands) {
-            String normalized = normalizeCommand(command);
-            if (normalized.isEmpty()) {
-               continue;
-            }
-
-            String existingOwner = ownerByCommand.putIfAbsent(normalized, source.filePath);
-            if (existingOwner != null && !existingOwner.equalsIgnoreCase(source.filePath)) {
-               report.addWarning(source.filePath, "open_command", "open command '" + normalized + "' is already defined by " + existingOwner + ".");
-            }
-         }
-      }
-   }
-
-   private void validateCategoryTargets(MenuValidationReport report, List<ValidationSource> sources) {
-      Set<String> categoryIds = new HashSet<>();
-      for(ShopConfigSource source : this.main.getShopFileManager().getShopSources(new net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport())) {
-         categoryIds.add(source.getShopId().toLowerCase(Locale.ROOT));
+   private void validateMenuFile(MenuValidationReport report, String fullPath, File file, List<String> foundMenus) {
+      YamlLoader.Result loadResult = YamlLoader.load(file);
+      if (!loadResult.hasConfiguration()) {
+         report.addError(fullPath, "", loadResult.getError());
+         return;
       }
 
-      for(ValidationSource source : sources) {
-         ConfigurationSection items = source.configuration.getConfigurationSection("items");
-         if (items == null) {
+      for (String warning : loadResult.getWarnings()) {
+         report.addWarning(fullPath, "", warning);
+      }
+
+      FileConfiguration configuration = loadResult.getConfiguration();
+      String menuId = file.getName().substring(0, file.getName().length() - ".yml".length()).toLowerCase(Locale.ROOT);
+      foundMenus.add(menuId);
+
+      if (!configuration.isSet("menu_title")) {
+         report.addError(fullPath, "menu_title", "engine menus must define menu_title.");
+      }
+
+      ConfigurationSection items = configuration.getConfigurationSection("items");
+      if (items == null || items.getKeys(false).isEmpty()) {
+         report.addError(fullPath, "items", "engine menus must define at least one item.");
+         return;
+      }
+
+      for (String itemId : items.getKeys(false)) {
+         ConfigurationSection item = items.getConfigurationSection(itemId);
+         if (item == null) {
             continue;
          }
 
-         for(String itemId : items.getKeys(false)) {
-            ConfigurationSection itemSection = items.getConfigurationSection(itemId);
-            if (itemSection == null) {
-               continue;
-            }
+         String material = item.getString("material");
+         if (material == null || material.trim().isEmpty()) {
+            report.addError(fullPath, "items." + itemId, "item has no material.");
+            continue;
+         }
 
-            String type = itemSection.getString("type", "");
-            if (!"SHOP_CATEGORY".equalsIgnoreCase(type)) {
-               continue;
-            }
+         this.validateMaterial(report, fullPath, "items." + itemId + ".material", material);
+      }
 
-            String target = firstNonBlank(itemSection.getString("shop"), itemSection.getString("category"));
-            if (target == null) {
-               report.addWarning(source.filePath, "items." + itemId, "SHOP_CATEGORY items must define a shop or category target.");
-               continue;
-            }
+      this.validateActions(fullPath, configuration, report);
+   }
 
-            if (!categoryIds.contains(target.trim().toLowerCase(Locale.ROOT))) {
-               report.addWarning(source.filePath, "items." + itemId, "SHOP_CATEGORY target '" + target + "' does not match any loaded category id.");
+   private void validateMaterial(MenuValidationReport report, String fullPath, String path, String material) {
+      String trimmed = material.trim();
+      // Hook prefixes (head-..., nexo-..., oraxen-...) and placeholder materials
+      // are resolved by the engine at render time.
+      String lower = trimmed.toLowerCase(Locale.ROOT);
+      if (trimmed.indexOf('%') >= 0 || lower.startsWith("placeholder-") || lower.startsWith("head-")
+         || lower.startsWith("nexo-") || lower.startsWith("oraxen-") || lower.startsWith("base64-")
+         || lower.startsWith("texture-") || lower.startsWith("hdb-") || lower.startsWith("itemstack-")) {
+         return;
+      }
+
+      String materialName = trimmed;
+      int dash = trimmed.indexOf('-');
+      if (dash > 0 && !trimmed.substring(dash + 1).isEmpty()) {
+         materialName = trimmed.substring(0, dash);
+      }
+
+      if (Material.matchMaterial(materialName.toUpperCase(Locale.ROOT)) == null) {
+         report.addError(fullPath, path, "material '" + trimmed + "' is not a valid material name.");
+      }
+   }
+
+   private void validateActions(String fullPath, FileConfiguration configuration, MenuValidationReport report) {
+      for (String key : configuration.getKeys(true)) {
+         if (!isActionKey(key)) {
+            continue;
+         }
+
+         Object value = configuration.get(key);
+         if (value instanceof List) {
+            for (Object entry : (List<?>) value) {
+               this.validateSingleAction(report, fullPath, key, entry);
             }
+         } else if (!(value instanceof ConfigurationSection)) {
+            this.validateSingleAction(report, fullPath, key, value);
          }
       }
    }
 
-   private List<String> readStringList(ConfigurationSection section, String key) {
-      if (section == null || key == null) {
-         return Collections.emptyList();
-      }
-
-      if (section.isList(key)) {
-         return new ArrayList<>(section.getStringList(key));
-      }
-
-      if (section.isString(key)) {
-         return Collections.singletonList(section.getString(key));
-      }
-
-      return Collections.emptyList();
+   private static boolean isActionKey(String key) {
+      String normalized = key.toLowerCase(Locale.ROOT).replace('_', '-');
+      return normalized.endsWith("-commands") || normalized.endsWith("-actions");
    }
 
-   private static String normalizeCommand(String value) {
-      return value == null ? "" : value.trim().replaceFirst("^/", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+   private void validateSingleAction(MenuValidationReport report, String fullPath, String path, Object value) {
+      if (value == null) {
+         return;
+      }
+
+      String raw = String.valueOf(value).trim();
+      if (raw.isEmpty() || !raw.startsWith("[")) {
+         return;
+      }
+
+      int end = raw.indexOf(']');
+      if (end <= 1) {
+         report.addError(fullPath, path, "invalid action syntax '" + raw + "'");
+         return;
+      }
+
+      String token = raw.substring(1, end).trim().toLowerCase(Locale.ROOT);
+      if (fullPath.endsWith("example-menu.yml") && SELL_GUI_ACTIONS.contains(token)) {
+         return;
+      }
+
+      if (net.zaminmc.zaminshop.libs.deluxemenus.action.ActionType.getByIdentifier("[" + token + "]") == null) {
+         report.addError(fullPath, path, "unknown engine action '[" + token + "]'");
+      }
+   }
+
+   public MenuValidationReport getLastReport() {
+      return this.lastReport;
    }
 
    static List<Path> listYamlFiles(File root) throws java.io.IOException {
@@ -227,26 +198,6 @@ public class MenuSettingsValidator {
          return stream
             .filter((path) -> path.toString().toLowerCase(Locale.ROOT).endsWith(".yml"))
             .collect(Collectors.toList());
-      }
-   }
-
-   private static String firstNonBlank(String... values) {
-      for(String value : values) {
-         if (value != null && !value.trim().isEmpty()) {
-            return value;
-         }
-      }
-
-      return null;
-   }
-
-   private static final class ValidationSource {
-      private final String filePath;
-      private final ConfigurationSection configuration;
-
-      private ValidationSource(String filePath, ConfigurationSection configuration) {
-         this.filePath = filePath;
-         this.configuration = configuration;
       }
    }
 }

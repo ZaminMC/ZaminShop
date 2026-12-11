@@ -7,7 +7,6 @@ import net.zaminmc.zaminshop.feature.shop.loading.ShopConfigSource;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadDiagnostic;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import net.zaminmc.zaminshop.gui.click.GuiClickActions;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
 import net.zaminmc.zaminshop.gui.pagination.PaginationLayout;
 import net.zaminmc.zaminshop.service.item.ItemManager;
 import java.io.StringReader;
@@ -235,7 +234,7 @@ class ShopItemLoaderTest {
             "    buy-price: 10\n" +
             "    sell-price: 2\n"));
       Shop shop = newShop("blocks");
-      shop.setMenuDefinition(new ZMenuDefinition("blocks", "&8Blocks", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.from(yaml)));
+      shop.setPaginationLayout(PaginationLayout.from(yaml));
 
       ShopLoadStats stats;
       try (MockedStatic<ShopConfigItemStackReader> itemReader = org.mockito.Mockito.mockStatic(ShopConfigItemStackReader.class)) {
@@ -285,7 +284,7 @@ class ShopItemLoaderTest {
             "    buy-price: 10\n" +
             "    sell-price: 2\n"));
       Shop shop = newShop("blocks");
-      shop.setMenuDefinition(new ZMenuDefinition("blocks", "&8Blocks", 54, 0, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), null, Collections.emptyMap(), PaginationLayout.from(yaml)));
+      shop.setPaginationLayout(PaginationLayout.from(yaml));
 
       ShopLoadStats stats;
       try (MockedStatic<ShopConfigItemStackReader> itemReader = org.mockito.Mockito.mockStatic(ShopConfigItemStackReader.class)) {

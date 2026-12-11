@@ -108,12 +108,14 @@ public final class ShopPackWriter {
 
    /**
     * Writes migrated categories into the single-shop layout: category files go
-    * to {@code shops/categories/<source>-<id>.yml} and one SHOP_CATEGORY button
-    * per category is merged into {@code shops/main-menu.yml} at free grid slots.
-    * Existing files are never overwritten; colliding names get a numeric suffix.
+    * to {@code shops/categories/<source>-<id>.yml}. The engine main menu shows
+    * every catalog category in its dynamic grid, so no main-menu buttons have
+    * to be merged by hand. Existing files are never overwritten; colliding
+    * names get a numeric suffix.
     *
     * @param dataFolder the ZaminShop data folder (plugins/ZaminShop)
     * @param sourcePrefix token naming the migration source, e.g. {@code shopguiplus}
+    * @param mainMenuTitle unused; the engine main menu carries its own title
     * @return the categories folder the files were written to
     */
    public static File write(File dataFolder, String sourcePrefix, String mainMenuTitle, List<MigratedCategory> categories) throws IOException {
@@ -121,26 +123,6 @@ public final class ShopPackWriter {
       File categoriesFolder = new File(shopsRoot, ShopFileManager.SINGLE_SHOP_CATEGORIES);
       if (!categoriesFolder.isDirectory() && !categoriesFolder.mkdirs()) {
          throw new IOException("could not create " + categoriesFolder);
-      }
-
-      File mainMenuFile = new File(shopsRoot, ShopFileManager.SINGLE_SHOP_MAIN_MENU);
-      if (!mainMenuFile.isFile()) {
-         createMainMenu(mainMenuFile, mainMenuTitle);
-      }
-
-      YamlConfiguration mainMenu = new YamlConfiguration();
-      try {
-         mainMenu.load(mainMenuFile);
-      } catch (Exception exception) {
-         throw new IOException("could not read " + mainMenuFile + ": " + exception.getMessage(), exception);
-      }
-
-      List<Integer> usedSlots = collectUsedCategorySlots(mainMenu);
-      java.util.Deque<Integer> freeSlots = new java.util.ArrayDeque<Integer>();
-      for (int slot : CATEGORY_GRID_SLOTS) {
-         if (!usedSlots.contains(slot)) {
-            freeSlots.add(slot);
-         }
       }
 
       for (MigratedCategory category : categories) {
@@ -152,63 +134,10 @@ public final class ShopPackWriter {
             suffix++;
          }
 
-         String categoryId = categoryFile.getName().substring(0, categoryFile.getName().length() - 4);
          writeCategoryFile(categoryFile, category);
-
-         if (freeSlots.isEmpty()) {
-            // The category still loads; it just needs a button added by hand.
-            continue;
-         }
-
-         int slot = freeSlots.poll();
-         org.bukkit.configuration.ConfigurationSection button = mainMenu.createSection("items.category_" + categoryId);
-         button.set("type", "SHOP_CATEGORY");
-         button.set("material", category.getIconMaterial() == null ? "CHEST" : category.getIconMaterial());
-         button.set("slot", slot);
-         button.set("display-name", category.getTitle() == null || category.getTitle().trim().isEmpty() ? category.getId() : category.getTitle());
-         button.set("shop", categoryId);
       }
 
-      mainMenu.save(mainMenuFile);
       return categoriesFolder;
-   }
-
-   private static final int[] CATEGORY_GRID_SLOTS = {10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25, 28, 29, 30, 31, 32, 33, 34, 37, 38, 39, 40, 41, 42, 43};
-
-   private static List<Integer> collectUsedCategorySlots(YamlConfiguration mainMenu) {
-      List<Integer> used = new ArrayList<Integer>();
-      org.bukkit.configuration.ConfigurationSection items = mainMenu.getConfigurationSection("items");
-      if (items == null) {
-         return used;
-      }
-
-      for (String key : items.getKeys(false)) {
-         org.bukkit.configuration.ConfigurationSection item = items.getConfigurationSection(key);
-         if (item == null) {
-            continue;
-         }
-
-         if (item.isSet("slot") && "SHOP_CATEGORY".equalsIgnoreCase(item.getString("type", ""))) {
-            used.add(item.getInt("slot"));
-         }
-      }
-
-      return used;
-   }
-
-   private static void createMainMenu(File mainMenuFile, String mainMenuTitle) throws IOException {
-      YamlConfiguration main = new YamlConfiguration();
-      main.set("menu_title", mainMenuTitle);
-      main.set("open_command", "shop");
-      main.set("register_command", true);
-      main.set("size", 54);
-
-      org.bukkit.configuration.ConfigurationSection filler = main.createSection("items.filler");
-      filler.set("material", "GRAY_STAINED_GLASS_PANE");
-      filler.set("slots", java.util.Arrays.asList("0-8", "9", "17", "18", "26", "27", "35", "36", "44", "45-53"));
-      filler.set("display-name", "&r");
-      filler.set("priority", 100);
-      main.save(mainMenuFile);
    }
 
    private static void writeCategoryFile(File categoryFile, MigratedCategory category) throws IOException {

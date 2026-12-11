@@ -12,7 +12,6 @@ import net.zaminmc.zaminshop.feature.shop.ShopManager;
 import net.zaminmc.zaminshop.feature.shop.ShopTransactionResult;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItemPermission;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
 import net.zaminmc.zaminshop.hook.economy.EconomyTransactionResult;
 import net.zaminmc.zaminshop.hook.economy.EconomyProvider;
 import com.tcoded.folialib.impl.PlatformScheduler;
@@ -173,8 +172,8 @@ public class ShopTransactionService {
       return this.enchantPurchaseHandler.handle(player, shopItem);
    }
 
-   public ShopTransactionResult handlePermissionBuy(Player player, ShopMenuSession session, ShopItem shopItem) {
-      return this.permissionPurchaseHandler.handle(player, session, shopItem);
+   public ShopTransactionResult handlePermissionBuy(Player player, ShopItem shopItem) {
+      return this.permissionPurchaseHandler.handle(player, shopItem);
    }
 
    String formatShopItemName(ShopItem shopItem, ItemStack fallback, Player player) {
@@ -442,8 +441,8 @@ public class ShopTransactionService {
       return this.enchantPurchaseHandler.executeDirect(context, player, shopItem);
    }
 
-   ShopTransactionResult doHandlePermissionBuy(TransactionContext context, Player player, ShopMenuSession session, ShopItem shopItem) {
-      return this.permissionPurchaseHandler.executeDirect(context, player, session, shopItem);
+   ShopTransactionResult doHandlePermissionBuy(TransactionContext context, Player player, ShopItem shopItem) {
+      return this.permissionPurchaseHandler.executeDirect(context, player, shopItem);
    }
 
    boolean canCarryItem(Player player, ShopItem shopItem, ItemStack itemStack, int amount) {

@@ -6,10 +6,6 @@ import net.zaminmc.zaminshop.config.canonical.CanonicalSoundSpec;
 import net.zaminmc.zaminshop.feature.shop.ShopTransactionResult;
 import net.zaminmc.zaminshop.feature.shop.ShopTransactionResult.ShopTransactionResultType;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
-import net.zaminmc.zaminshop.gui.menu.ZMenuActionParser;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.model.ZAction;
-import net.zaminmc.zaminshop.gui.menu.model.ZActionType;
 import net.zaminmc.zaminshop.platform.capability.ServerCapabilityDetector;
 import net.zaminmc.zaminshop.platform.sound.ResolvedSound;
 import net.zaminmc.zaminshop.platform.sound.SoundResolver;
@@ -52,11 +48,7 @@ public class SellGuiManager {
    }
 
    public void open(Player player) {
-      this.open(player, (MenuSession)null);
-   }
-
-   public void open(Player player, MenuSession sourceSession) {
-      this.open(player, sourceSession == null ? null : sourceSession.getMenuId());
+      this.open(player, (String)null);
    }
 
    public void open(Player player, String sourceMenuId) {
@@ -601,18 +593,6 @@ public class SellGuiManager {
          return null;
       }
 
-      if (item.getDefinition() != null && item.getDefinition().getSourceSection() != null && item.getDefinition().getItemSpec() != null) {
-         ItemStack rendered = net.zaminmc.zaminshop.gui.menu.ConfiguredItemRenderer.render(
-            player,
-            item.getDefinition().getSourceSection(),
-            item.getDefinition().getItemSpec(),
-            placeholders == null ? java.util.Collections.<String, String>emptyMap() : placeholders
-         );
-         if (rendered != null) {
-            return ItemUtils.applyViewerPlaceholders(player, rendered, placeholders == null ? java.util.Collections.<String, String>emptyMap() : placeholders);
-         }
-      }
-
       return item.getItem() == null ? null : ItemUtils.applyViewerPlaceholders(player, item.getItem().clone(), placeholders == null ? java.util.Collections.<String, String>emptyMap() : placeholders);
    }
 
@@ -646,41 +626,63 @@ public class SellGuiManager {
    private void executeCustomActions(Player player, SellGuiSession session, SellGuiConfig config, SellGuiConfig.CustomItem customItem, ClickType clickType) {
       String click = clickType == null ? "left" : clickType.name().toLowerCase(Locale.ROOT);
       for(String action : customItem.getClickActions(click)) {
-         ZAction parsed = ZMenuActionParser.parse(action);
-         if (parsed.getType() == ZActionType.UNKNOWN) {
+         String[] parsed = parseSellGuiAction(action);
+         if (parsed == null) {
             continue;
          }
 
-         switch (parsed.getType()) {
-            case CLOSE:
+         String type = parsed[0];
+         String argument = parsed[1];
+         switch (type) {
+            case "close":
                ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> player.closeInventory());
                break;
-            case OPEN:
-               this.openTarget(player, session, parsed.getArgument());
+            case "open":
+               this.openTarget(player, session, argument);
                break;
-            case MESSAGE:
-               player.sendMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, parsed.getArgument())));
+            case "message":
+               player.sendMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, argument)));
                break;
-            case BROADCAST:
-               Bukkit.broadcastMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, parsed.getArgument())));
+            case "broadcast":
+               Bukkit.broadcastMessage(ChatUtils.fixColors(PlaceholderUtils.apply(player, argument)));
                break;
-            case CONSOLE:
-               ZaminShopPlugin.scheduler().runNextTick(ignored -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), stripLeadingSlash(PlaceholderUtils.apply(player, parsed.getArgument()))));
+            case "console":
+               ZaminShopPlugin.scheduler().runNextTick(ignored -> Bukkit.dispatchCommand(Bukkit.getConsoleSender(), stripLeadingSlash(PlaceholderUtils.apply(player, argument))));
                break;
-            case PLAYER:
-               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> Bukkit.dispatchCommand(player, stripLeadingSlash(PlaceholderUtils.apply(player, parsed.getArgument()))));
+            case "player":
+               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> Bukkit.dispatchCommand(player, stripLeadingSlash(PlaceholderUtils.apply(player, argument))));
                break;
-            case CHAT:
-               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> player.chat(PlaceholderUtils.apply(player, parsed.getArgument())));
+            case "chat":
+               ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> player.chat(PlaceholderUtils.apply(player, argument)));
                break;
-            case SOUND:
-            case RAWSOUND:
-               this.playConfiguredSound(player, parsed.getArgument());
+            case "sound":
+            case "rawsound":
+               this.playConfiguredSound(player, argument);
                break;
             default:
                break;
          }
       }
+   }
+
+   /**
+    * Parses one sell GUI click action: {@code [type] argument}. Supported
+    * types: close, open, message, broadcast, console, player, chat, sound,
+    * rawsound.
+    */
+   private static String[] parseSellGuiAction(String action) {
+      if (action == null) {
+         return null;
+      }
+
+      String trimmed = action.trim();
+      if (!trimmed.startsWith("[") || trimmed.indexOf(']') <= 1) {
+         return null;
+      }
+
+      String type = trimmed.substring(1, trimmed.indexOf(']')).trim().toLowerCase(Locale.ROOT);
+      String argument = trimmed.substring(trimmed.indexOf(']') + 1).trim();
+      return new String[]{type, argument};
    }
 
    private void openTarget(Player player, SellGuiSession session, String target) {
@@ -698,8 +700,6 @@ public class SellGuiManager {
             this.main.getShopManager().openShopDirectory(player);
          } else if ("sell".equalsIgnoreCase(normalized)) {
             this.open(player, session == null ? null : session.getSourceMenuId());
-         } else if (this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get(normalized.toLowerCase(Locale.ROOT)) != null) {
-            this.main.getShopManager().openConfiguredMenu(player, normalized.toLowerCase(Locale.ROOT), session == null ? "sell" : session.getSourceMenuId());
          } else if (this.main.getShopManager().resolveShop(normalized) != null) {
             this.main.getShopManager().openShopMenu(player, normalized, true);
          }

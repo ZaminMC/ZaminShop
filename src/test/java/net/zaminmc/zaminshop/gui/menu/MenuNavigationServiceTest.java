@@ -1,20 +1,23 @@
 package net.zaminmc.zaminshop.gui.menu;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.service.player.PlayerData;
-import java.util.UUID;
-import org.bukkit.entity.Player;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+/**
+ * Ports the pre-cutover navigation tests onto the serialized back-chain
+ * target: {@code PlayerData#advanceBackTarget} records the previously open
+ * menu while a transition is prepared, and the manual-close handling is
+ * guarded by the feature flags and the recorded chain.
+ */
 class MenuNavigationServiceTest {
    @BeforeEach
    void setUp() {
@@ -25,72 +28,102 @@ class MenuNavigationServiceTest {
    }
 
    @Test
-   void clearsUnusedPendingTargetAtEndOfActionChain() {
+   void prepareTransitionRecordsPreviousMenuAsBackTarget() {
       MenuNavigationService service = new MenuNavigationService(mock(ZaminShopPlugin.class));
-      Player player = this.player("Abasing");
-      MenuSession current = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
-      MenuSession next = new MenuSession(null, null, MenuSession.MenuType.CUSTOM, null);
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
 
-      service.beginActionChain(player, current);
-      service.armBackOnClose(player, current);
-      service.endActionChain(player);
-      service.prepareTransition(player, new PlayerData(player.getUniqueId(), "Abasing", null), next);
+      playerData.setOpenMenuId("shop-main");
+      service.prepareTransition(playerData, "category:blocks:1");
 
-      assertNull(next.getBackOnCloseTarget());
+      // prepareTransition only records the chain; the new target is applied by
+      // the shop manager when the engine menu actually opens.
+      assertEquals("shop-main", playerData.getPreviousMenuTarget());
+      assertEquals("shop-main", playerData.getOpenMenuId());
    }
 
    @Test
-   void consumesPendingTargetOnFirstOpenedMenuOnly() {
+   void reopeningTheSameTargetKeepsTheChainStable() {
       MenuNavigationService service = new MenuNavigationService(mock(ZaminShopPlugin.class));
-      Player player = this.player("Abasing");
-      PlayerData playerData = new PlayerData(player.getUniqueId(), "Abasing", null);
-      MenuSession current = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
-      playerData.setOpenMenu(current);
-      MenuSession first = new MenuSession(null, null, MenuSession.MenuType.CUSTOM, null);
-      MenuSession second = new MenuSession(null, null, MenuSession.MenuType.CUSTOM, null);
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
 
-      service.beginActionChain(player, current);
-      service.armBackOnClose(player, current);
-      service.prepareTransition(player, playerData, first);
-      service.prepareTransition(player, playerData, second);
-      service.endActionChain(player);
+      playerData.setOpenMenuId("category:blocks:1");
+      playerData.setPreviousMenuTarget("shop-main");
+      service.prepareTransition(playerData, "category:blocks:1");
 
-      assertNotNull(first.getBackOnCloseTarget());
-      assertNull(second.getBackOnCloseTarget());
+      // Opening the same target again neither moves the chain nor clears it.
+      assertEquals("shop-main", playerData.getPreviousMenuTarget());
+      assertEquals("category:blocks:1", playerData.getOpenMenuId());
    }
 
    @Test
-   void suppressesCurrentSessionDuringPluginDrivenTransition() {
+   void prepareTransitionWithoutCurrentMenuLeavesNoBackTarget() {
       MenuNavigationService service = new MenuNavigationService(mock(ZaminShopPlugin.class));
-      Player player = this.player("Abasing");
-      PlayerData playerData = new PlayerData(player.getUniqueId(), "Abasing", null);
-      MenuSession current = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
-      playerData.setOpenMenu(current);
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
 
-      service.prepareTransition(player, playerData, new MenuSession(null, null, MenuSession.MenuType.CUSTOM, null));
+      service.prepareTransition(playerData, "shop-main");
 
-      assertTrue(current.consumeBackOnCloseSuppression());
-      assertFalse(current.consumeBackOnCloseSuppression());
+      assertNull(playerData.getPreviousMenuTarget());
+      // No previously open menu: the chain stays empty.
+      assertNull(playerData.getOpenMenuId());
    }
 
    @Test
-   void capturedTargetKeepsParentChain() {
-      MenuSession main = new MenuSession(null, null, MenuSession.MenuType.MAIN, null);
-      main.setMenuId("shop-directory");
-      MenuSession category = new MenuSession(null, null, MenuSession.MenuType.CUSTOM, null);
-      category.setMenuId("building-blocks");
-      category.setBackOnCloseTarget(MenuBackTarget.capture(main, 5));
+   void manualCloseIsIgnoredWhenFeatureDisabled() {
+      Settings.backOnCloseEnabled = false;
+      MenuNavigationService service = new MenuNavigationService(mock(ZaminShopPlugin.class));
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
+      playerData.setPreviousMenuTarget("shop-main");
 
-      MenuBackTarget captured = MenuBackTarget.capture(category, 5);
+      // Must not schedule anything (no scheduler in tests) and must not touch state.
+      service.handleManualClose(null, playerData, "category:blocks:1");
 
-      assertNotNull(captured);
-      assertNotNull(captured.getParentBackTarget());
+      assertEquals("shop-main", playerData.getPreviousMenuTarget());
    }
 
-   private Player player(String name) {
-      Player player = mock(Player.class);
-      when(player.getUniqueId()).thenReturn(UUID.nameUUIDFromBytes(name.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-      when(player.getName()).thenReturn(name);
-      return player;
+   @Test
+   void manualCloseIsIgnoredWithoutRecordedBackTarget() {
+      MenuNavigationService service = new MenuNavigationService(mock(ZaminShopPlugin.class));
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
+      playerData.setPreviousMenuTarget(null);
+
+      service.handleManualClose(null, playerData, "category:blocks:1");
+
+      assertNull(playerData.getPreviousMenuTarget());
+   }
+
+   @Test
+   void manualCloseIsIgnoredWhenTargetMatchesClosedMenu() {
+      MenuNavigationService service = new MenuNavigationService(mock(ZaminShopPlugin.class));
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
+      playerData.setPreviousMenuTarget("category:blocks:1");
+
+      service.handleManualClose(null, playerData, "category:blocks:1");
+
+      assertEquals("category:blocks:1", playerData.getPreviousMenuTarget());
+   }
+
+   @Test
+   void resetOpenMenuClearsTrackingAndBypass() {
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
+      playerData.setOpenMenuId("category:blocks:1");
+      playerData.setBypassShopAccessForCurrentMenu(true);
+
+      playerData.resetOpenMenu();
+
+      assertFalse(playerData.hasOpenMenu());
+      assertNull(playerData.getOpenMenuId());
+      assertFalse(playerData.canBypassShopAccessForCurrentMenu());
+   }
+
+   @Test
+   void openMenuIdNormalizesBlankValuesToNull() {
+      PlayerData playerData = new PlayerData(java.util.UUID.randomUUID(), "Abasing", null);
+
+      playerData.setOpenMenuId("   ");
+      assertNull(playerData.getOpenMenuId());
+
+      playerData.setOpenMenuId(" category:blocks:1 ");
+      assertEquals("category:blocks:1", playerData.getOpenMenuId());
+      assertTrue(playerData.hasOpenMenu());
    }
 }

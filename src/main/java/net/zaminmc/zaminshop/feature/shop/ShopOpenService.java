@@ -4,16 +4,17 @@ import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Lang;
 import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.exception.player.PlayerDataNotLoadedException;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
 import net.zaminmc.zaminshop.service.player.PlayerData;
 import net.zaminmc.zaminshop.service.notification.NotificationKey;
 import net.zaminmc.zaminshop.service.sound.SoundAction;
-import net.zaminmc.zaminshop.util.InventoryUtils;
-import java.util.Collections;
 import java.util.logging.Level;
 import org.bukkit.entity.Player;
 
+/**
+ * Runs the open checks of a category menu and hands over to
+ * {@link ShopManager#reopenShopMenu}, which prepares the slot snapshot and
+ * opens the engine category menu.
+ */
 public class ShopOpenService {
 
     private final ZaminShopPlugin plugin;
@@ -31,16 +32,12 @@ public class ShopOpenService {
     }
 
     public void openShopMenu(Player player, String shopId, int page, boolean directAccess) {
-        openShopMenu(player, shopId, page, directAccess, null);
-    }
-
-    public void openShopMenu(Player player, String shopId, int page, boolean directAccess, MenuSession sourceSession) {
         Shop shop = shopManager.resolveShop(shopId);
         if (shop == null) {
             this.notice(player, NotificationKey.INVALID_SHOP, Lang.MSG_INVALIDSHOP.toMsg().replace("%shop%", shopId));
             return;
         }
-        openShopMenu(player, shop, page, directAccess, sourceSession);
+        openShopMenu(player, shop, page, directAccess);
     }
 
     public void openShopMenu(Player player, Shop shop, boolean directAccess) {
@@ -48,10 +45,6 @@ public class ShopOpenService {
     }
 
     public void openShopMenu(Player player, Shop shop, int page, boolean directAccess) {
-        openShopMenu(player, shop, page, directAccess, null);
-    }
-
-    public void openShopMenu(Player player, Shop shop, int page, boolean directAccess, MenuSession sourceSession) {
         if (!shopManager.areShopsLoaded()) {
             this.notice(player, NotificationKey.SHOP_UNAVAILABLE, plugin.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
             return;
@@ -83,54 +76,17 @@ public class ShopOpenService {
             return;
         }
 
-        if (plugin.getPlaceholderContextService() != null) {
-            plugin.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SHOP.name(), shop, page, null);
-        }
-
         if (!permissionService.hasWorldBypass(player) && permissionService.isWorldBlocked(player, shop)) {
             this.notice(player, NotificationKey.SHOP_WORLD_BLOCKED, Lang.MSG_WORLDBLACKLISTED.toMsg().replace("%shop%", shop.getName()));
             return;
         }
 
         plugin.getSoundManager().playSound(player, SoundAction.SHOP_OPEN);
-        ShopMenuSession session = new ShopMenuSession(player, playerData, MenuSession.MenuType.SHOP, shop, Collections.emptyMap(), page);
-        this.applyBackTarget(session, sourceSession);
-        InventoryUtils.openInventory(player, playerData, shopManager.renderShopInventory(player, session), session);
-    }
-
-    private void applyBackTarget(ShopMenuSession targetSession, MenuSession sourceSession) {
-        if (targetSession == null || sourceSession == null) {
-            return;
+        if (plugin.getPlaceholderContextService() != null) {
+            plugin.getPlaceholderContextService().updateMenuContext(player, "SHOP", shop, page, null);
         }
 
-        targetSession.setPreviousMenuType(sourceSession.getType());
-        if (sourceSession instanceof ShopMenuSession) {
-            ShopMenuSession sourceShopSession = (ShopMenuSession)sourceSession;
-            if (sourceShopSession.getShop() != null) {
-                if (targetSession.getShop() != null
-                    && targetSession.getShop().getId().equalsIgnoreCase(sourceShopSession.getShop().getId())) {
-                    targetSession.setPreviousMenuType(sourceShopSession.getPreviousMenuType());
-                    targetSession.setPreviousMenuId(sourceShopSession.getPreviousMenuId());
-                    targetSession.setPreviousShopId(sourceShopSession.getPreviousShopId());
-                    targetSession.setPreviousShopPage(sourceShopSession.getPreviousShopPage());
-                    return;
-                }
-
-                targetSession.setPreviousShopId(sourceShopSession.getShop().getId());
-                targetSession.setPreviousShopPage(sourceShopSession.getCurrentPage());
-                return;
-            }
-        }
-
-        targetSession.setPreviousMenuId(sourceSession.getMenuId());
-    }
-
-    private boolean equalsIgnoreCase(String left, String right) {
-        if (left == null || right == null) {
-            return left == null && right == null;
-        }
-
-        return left.equalsIgnoreCase(right);
+        shopManager.reopenShopMenu(player, shop, page);
     }
 
     private void notice(Player player, NotificationKey key, String message) {

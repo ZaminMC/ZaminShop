@@ -5,7 +5,6 @@ import net.zaminmc.zaminshop.config.ConfigurationKeys;
 import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopConfigSource;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
-import net.zaminmc.zaminshop.gui.menu.ZMenuLoader;
 import net.zaminmc.zaminshop.service.economy.EconomyType;
 import net.zaminmc.zaminshop.util.ChatUtils;
 import net.zaminmc.zaminshop.util.PlaceholderUtils;
@@ -28,7 +27,7 @@ public final class ShopDefinitionLoader {
       String menuTitle = ConfigurationKeys.getString(shopSection, "menu-title", shopSection.getString("name"));
       Shop shop = new Shop(shopId, ChatUtils.fixColors(PlaceholderUtils.apply(null, menuTitle)), inventorySize, economyType, worldsWhitelist, worldsBlacklist);
       shop.setCurrencyProviderIds(this.readCurrencyProviderIds(shopSection));
-      shop.setMenuDefinition((new ZMenuLoader()).load(shopId, shopSection));
+      shop.setPaginationLayout(net.zaminmc.zaminshop.gui.pagination.PaginationLayout.from(shopSection));
       shop.setOpenSubCommands(this.readStringList(shopSection, "open-sub-command"));
       this.applyShopOptions(shop, shopSection);
       shop.setRequiredPermissions(this.mergeUnique(source.getViewPermissions(), this.readCategoryPermission(shopSection, "view-permission", "permission")));

@@ -6,12 +6,10 @@ import org.bukkit.entity.Player;
 
 final class PlayerQuitHandler {
    private final ZaminShopPlugin plugin;
-   private final GuiTransactionFailureFeedback transactionFailureFeedback;
    private final Consumer<Player> connectionQuit;
 
-   PlayerQuitHandler(ZaminShopPlugin plugin, GuiTransactionFailureFeedback transactionFailureFeedback, Consumer<Player> connectionQuit) {
+   PlayerQuitHandler(ZaminShopPlugin plugin, Consumer<Player> connectionQuit) {
       this.plugin = plugin;
-      this.transactionFailureFeedback = transactionFailureFeedback;
       this.connectionQuit = connectionQuit;
    }
 
@@ -20,7 +18,6 @@ final class PlayerQuitHandler {
          return;
       }
 
-      this.transactionFailureFeedback.clear(player.getUniqueId());
       if (this.plugin.getBlockLinkService() != null) {
          this.plugin.getBlockLinkService().clearPlayer(player);
       }

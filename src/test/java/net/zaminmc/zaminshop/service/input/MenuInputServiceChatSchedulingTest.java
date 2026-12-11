@@ -2,9 +2,7 @@ package net.zaminmc.zaminshop.service.input;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.feature.shop.Shop;
-import net.zaminmc.zaminshop.gui.menu.CustomMenuSession;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
+import net.zaminmc.zaminshop.feature.shop.ShopManager;
 import net.zaminmc.zaminshop.service.player.PlayerData;
 import java.lang.reflect.Method;
 import java.lang.reflect.Field;
@@ -147,8 +145,7 @@ class MenuInputServiceChatSchedulingTest {
    void commandStyleSearchSourceWithoutInventoryRemainsValid() throws Exception {
       TestContext context = new TestContext();
       PlayerData playerData = new PlayerData(context.playerId, "Zamin", null);
-      CustomMenuSession sourceSession = new CustomMenuSession(context.player, playerData, "search", null);
-      InputSession session = new InputSession(context.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, null, 0);
+      InputSession session = new InputSession(context.player, playerData, InputPurpose.SEARCH, InputMode.CHAT, null, null, 0, ShopManager.ShopAction.BUY, "search");
 
       assertTrue(context.isSourceContextStillValid(session));
    }
@@ -158,12 +155,7 @@ class MenuInputServiceChatSchedulingTest {
       TestContext context = new TestContext();
       PlayerData playerData = new PlayerData(context.playerId, "Zamin", null);
       Shop shop = mock(Shop.class);
-      ShopMenuSession sourceSession = new ShopMenuSession(context.player, playerData, MenuSession.MenuType.SHOP, shop, null, 1);
-      sourceSession.setInventory(null);
-      sourceSession.setPlayer(null);
-      sourceSession.setPlayerData(null);
-      sourceSession.setShop(null);
-      InputSession session = new InputSession(context.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, shop, null, 0);
+      InputSession session = new InputSession(context.player, playerData, InputPurpose.SEARCH, InputMode.CHAT, shop, null, 0, ShopManager.ShopAction.BUY, "shop-main");
 
       assertTrue(context.isSourceContextStillValid(session));
    }
@@ -210,16 +202,14 @@ class MenuInputServiceChatSchedulingTest {
 
       private void trackChatSession() throws Exception {
          PlayerData playerData = new PlayerData(this.playerId, "Zamin", null);
-         MenuSession sourceSession = new MenuSession(this.player, playerData, MenuSession.MenuType.MAIN, null);
-         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, null, 0);
+         InputSession session = new InputSession(this.player, playerData, InputPurpose.SEARCH, InputMode.CHAT, null, null, 0, ShopManager.ShopAction.BUY, "shop-main");
          session.setResolvedMode(InputMode.CHAT);
          activeSessions(this.service).put(this.playerId, session);
       }
 
       private void trackSignSession() throws Exception {
          PlayerData playerData = new PlayerData(this.playerId, "Zamin", null);
-         MenuSession sourceSession = new MenuSession(this.player, playerData, MenuSession.MenuType.MAIN, null);
-         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.SIGN, null, null, 0);
+         InputSession session = new InputSession(this.player, playerData, InputPurpose.SEARCH, InputMode.SIGN, null, null, 0, ShopManager.ShopAction.BUY, "shop-main");
          session.setResolvedMode(InputMode.SIGN);
          activeSessions(this.service).put(this.playerId, session);
       }

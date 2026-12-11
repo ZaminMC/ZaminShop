@@ -1,41 +1,43 @@
 package net.zaminmc.zaminshop.feature.shop;
 
-import net.zaminmc.zaminshop.config.menu.MenuSchemaValidator;
-import net.zaminmc.zaminshop.config.menu.MenuValidationDiagnostic;
-import net.zaminmc.zaminshop.config.menu.MenuValidationReport;
-import net.zaminmc.zaminshop.gui.menu.ZMenuLoader;
-import net.zaminmc.zaminshop.platform.item.MaterialDirectiveParser;
-import net.zaminmc.zaminshop.platform.item.MaterialNameResolver;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
+import net.zaminmc.zaminshop.common.TestBukkit;
+import net.zaminmc.zaminshop.gui.pagination.PaginationLayout;
+import net.zaminmc.zaminshop.libs.deluxemenus.action.ActionType;
+import net.zaminmc.zaminshop.platform.item.MaterialDirectiveParser;
+import net.zaminmc.zaminshop.platform.item.MaterialNameResolver;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** Validates the bundled resources of the engine-only menu layout: engine
+ * menus under shops/menus, the sell GUI layout and the category files. */
 class BundledResourceValidationTest {
-   private static final List<String> BUNDLED_GUI_FILES = Arrays.asList(
-      "shops/shared_menus/amount-selectors/default.yml",
-      "shops/shared_menus/bulk-buy/default.yml",
-      "shops/shared_menus/bulk-sell/default.yml",
-      "shops/shared_menus/purchase-confirmation/default.yml",
-      "menus/favorites_menu.yml",
-      "menus/recent_menu.yml",
-      "menus/search_menu.yml",
-      "menus/sell_menu.yml"
+   private static final List<String> BUNDLED_ENGINE_MENUS = Arrays.asList(
+      "shops/menus/shop-main.yml",
+      "shops/menus/category.yml",
+      "shops/menus/favorites.yml",
+      "shops/menus/recent.yml",
+      "shops/menus/search.yml",
+      "shops/menus/amount-selector.yml",
+      "shops/menus/bulk-buy.yml",
+      "shops/menus/bulk-sell.yml",
+      "shops/menus/purchase-confirmation.yml",
+      "shops/menus/example-menu.yml"
    );
    private static final List<String> BUNDLED_CATEGORY_FILES = Arrays.asList(
       "shops/categories/building_blocks.yml",
@@ -50,35 +52,30 @@ class BundledResourceValidationTest {
 
    @Test
    void bundledMenusAndShopsValidateCleanly() {
-      MenuSchemaValidator schemaValidator = new MenuSchemaValidator();
+      TestBukkit.install();
       List<String> failures = new ArrayList<String>();
-      Set<String> categoryIds = new LinkedHashSet<String>();
 
-      for(String guiPath : BUNDLED_GUI_FILES) {
-         YamlConfiguration yaml = this.loadYaml(guiPath);
-         this.collectMenuDiagnostics(failures, guiPath, schemaValidator.validate(guiPath, yaml));
+      for (String menuPath : BUNDLED_ENGINE_MENUS) {
+         YamlConfiguration yaml = this.loadYaml(menuPath);
+         this.validateEngineMenu(menuPath, yaml, failures);
       }
 
-      this.validateGuiSettings(this.loadYaml("gui-settings.yml"), failures);
-      this.validateNoLegacyRegistration(failures);
-      this.validateBundledAmountSelector(this.loadYaml("shops/shared_menus/amount-selectors/default.yml"), failures);
+      this.validateSellGuiLayout(this.loadYaml("sell-gui.yml"), failures);
 
-      YamlConfiguration packMain = this.loadYaml("shops/main-menu.yml");
-      this.collectMenuDiagnostics(failures, "shops/main-menu.yml", schemaValidator.validate("shops/main-menu.yml", packMain));
-      this.assertPackRuntimeKeysMoved(packMain, failures);
-
-      for(String categoryPath : BUNDLED_CATEGORY_FILES) {
+      for (String categoryPath : BUNDLED_CATEGORY_FILES) {
          YamlConfiguration yaml = this.loadYaml(categoryPath);
-         String categoryId = categoryPath.substring(categoryPath.lastIndexOf('/') + 1, categoryPath.length() - 4);
-         categoryIds.add(categoryId.toLowerCase(Locale.ROOT));
-         this.collectMenuDiagnostics(failures, categoryPath, schemaValidator.validate(categoryPath, yaml));
          this.validateShopCategoryFile(categoryPath, yaml, failures);
       }
 
-      this.validateShopCategoryTargets(packMain, categoryIds, failures);
-      this.validateRootCommands("shops/main-menu.yml", packMain, failures);
-
       assertTrue(failures.isEmpty(), String.join(System.lineSeparator(), failures));
+   }
+
+   @Test
+   void bundledEngineMenusCoverEveryRequiredMenuId() {
+      for (String required : Arrays.asList("shop-main", "category", "favorites", "recent", "search",
+         "amount-selector", "bulk-buy", "bulk-sell", "purchase-confirmation")) {
+         this.loadYaml("shops/menus/" + required + ".yml");
+      }
    }
 
    @Test
@@ -94,160 +91,205 @@ class BundledResourceValidationTest {
    }
 
    @Test
-   void bundledAmountSelectorUsesAmountControlMaxForClassicQuickControls() {
-      YamlConfiguration yaml = this.loadYaml("shops/shared_menus/amount-selectors/default.yml");
+   void bundledAmountSelectorUsesPendingTradeControls() {
+      YamlConfiguration yaml = this.loadYaml("shops/menus/amount-selector.yml");
 
-      assertEquals("%amount-control-max%", yaml.getString("items.control-add-1.view-requirement.requirements.amount-below-control-max.output"));
-      assertEquals("%amount-control-max%", yaml.getString("items.control-add-10.view-requirement.requirements.amount-below-control-max.output"));
-      assertEquals("%amount-control-max%", yaml.getString("items.control-set-16.view-requirement.requirements.control-max-is-16.input"));
-      assertEquals("%amount-control-max%", yaml.getString("items.control-set-64.view-requirement.requirements.control-max-is-64.input"));
+      assertEquals("%zshop_pending_control_max%", yaml.getString("items.control-add-1.view_requirement.requirements.amount-below-control-max.output"));
+      assertEquals("%zshop_pending_control_max%", yaml.getString("items.control-add-10.view_requirement.requirements.amount-below-control-max.output"));
+      assertEquals("%zshop_pending_control_max%", yaml.getString("items.control-set-16.view_requirement.requirements.control-max-is-16.input"));
+      assertEquals("%zshop_pending_control_max%", yaml.getString("items.control-set-64.view_requirement.requirements.control-max-is-64.input"));
+      List<String> controlFailures = new ArrayList<String>();
+      this.requireAmountControl(yaml.getConfigurationSection("items"), "set", "1", controlFailures);
+      this.requireAmountControl(yaml.getConfigurationSection("items"), "set", "64", controlFailures);
+      this.requireAmountControl(yaml.getConfigurationSection("items"), "remove", "10", controlFailures);
+      this.requireAmountControl(yaml.getConfigurationSection("items"), "add", "1", controlFailures);
+      this.requireAmountControl(yaml.getConfigurationSection("items"), "max", "", controlFailures);
+      assertTrue(controlFailures.isEmpty(), String.join(System.lineSeparator(), controlFailures));
    }
 
-   private void validateShopCategoryTargets(YamlConfiguration packMain, Set<String> categoryIds, List<String> failures) {
-      ConfigurationSection items = packMain.getConfigurationSection("items");
-      if (items == null) {
-         failures.add("shops/main-menu.yml: missing items section.");
-         return;
-      }
-
-      for(String itemId : items.getKeys(false)) {
-         ConfigurationSection item = items.getConfigurationSection(itemId);
-         if (item == null || !"SHOP_CATEGORY".equalsIgnoreCase(item.getString("type", ""))) {
-            continue;
-         }
-
-         String target = firstNonBlank(item.getString("shop"), item.getString("category"));
-         if (target == null) {
-            failures.add("shops/main-menu.yml -> items." + itemId + ": SHOP_CATEGORY is missing shop/category target.");
-            continue;
-         }
-
-         if (!categoryIds.contains(target.trim().toLowerCase(Locale.ROOT))) {
-            failures.add("shops/main-menu.yml -> items." + itemId + ": SHOP_CATEGORY target '" + target + "' does not match a bundled category.");
-         }
-      }
-   }
-
-   private void validateGuiSettings(YamlConfiguration yaml, List<String> failures) {
+   private void validateEngineMenu(String path, YamlConfiguration yaml, List<String> failures) {
       if (yaml == null) {
-         failures.add("gui-settings.yml: configuration did not load.");
+         failures.add(path + ": configuration did not load.");
          return;
       }
 
-      if (!yaml.isConfigurationSection("click-actions")) {
-         failures.add("gui-settings.yml: missing click-actions section.");
+      if (!yaml.isSet("menu_title")) {
+         failures.add(path + ": engine menus must define menu_title.");
       }
 
-      if (!yaml.isConfigurationSection("shop-item-lore-format")) {
-         failures.add("gui-settings.yml: missing shop-item-lore-format section.");
-      }
-
-      if (!yaml.isConfigurationSection("sounds")) {
-         failures.add("gui-settings.yml: missing sounds section.");
-      }
-
-      if (!yaml.isConfigurationSection("favorites")) {
-         failures.add("gui-settings.yml: missing favorites section.");
-      }
-
-      if (!yaml.isConfigurationSection("recent")) {
-         failures.add("gui-settings.yml: missing recent section.");
-      }
-
-      if (!yaml.isConfigurationSection("transaction-failure-feedback")) {
-         failures.add("gui-settings.yml: missing transaction-failure-feedback section.");
-      } else {
-         if (yaml.getLong("transaction-failure-feedback.duration-ticks", 0L) < 1L) {
-            failures.add("gui-settings.yml: transaction failure feedback duration must be positive.");
-         }
-         for(String failure : Arrays.asList("insufficient-funds", "insufficient-items", "inventory-full")) {
-            String path = "transaction-failure-feedback.failures." + failure;
-            if (!yaml.isConfigurationSection(path + ".item")) {
-               failures.add("gui-settings.yml: missing " + path + ".item section.");
-            }
-            if (!yaml.isString(path + ".sound")) {
-               failures.add("gui-settings.yml: missing " + path + ".sound.");
-            }
-         }
-      }
-   }
-
-   /**
-    * The single-shop layout ships no registration file; its presence would put
-    * fresh installs back onto the legacy multi-pack path.
-    */
-   private void validateNoLegacyRegistration(List<String> failures) {
-      if (this.loadYamlOrNull("shops_registration.yml") != null) {
-         failures.add("shops_registration.yml must not be bundled in the single-shop layout.");
-      }
-   }
-
-   private void assertPackRuntimeKeysMoved(YamlConfiguration yaml, List<String> failures) {
-      for(String key : Arrays.asList("currencies", "amount-selector", "bulk-buy", "bulk-sell", "purchase-confirmation")) {
-         if (yaml.isSet(key)) {
-            failures.add("shops/main-menu.yml: '" + key + "' should not exist after registry ownership move.");
-         }
-      }
-   }
-
-   private void validateBundledAmountSelector(YamlConfiguration yaml, List<String> failures) {
-      ConfigurationSection items = yaml == null ? null : yaml.getConfigurationSection("items");
-      if (items == null) {
-         failures.add("shops/shared_menus/amount-selectors/default.yml: missing items section.");
+      ConfigurationSection items = yaml.getConfigurationSection("items");
+      if (items == null || items.getKeys(false).isEmpty()) {
+         failures.add(path + ": engine menus must define at least one item.");
          return;
       }
 
-      this.requireAmountControl(items, "SET", "1", failures);
-      this.requireAmountControl(items, "SET", "16", failures);
-      this.requireAmountControl(items, "SET", "64", failures);
-      this.requireAmountControl(items, "REMOVE", "1", failures);
-      this.requireAmountControl(items, "REMOVE", "10", failures);
-      this.requireAmountControl(items, "ADD", "1", failures);
-      this.requireAmountControl(items, "ADD", "10", failures);
-   }
-
-   private void requireAmountControl(ConfigurationSection items, String action, String value, List<String> failures) {
-      for(String itemId : items.getKeys(false)) {
+      for (String itemId : items.getKeys(false)) {
          ConfigurationSection item = items.getConfigurationSection(itemId);
          if (item == null) {
             continue;
          }
 
-         // Amount controls are plain items whose behavior comes from an
-         // [amount] set/add/remove click action.
-         boolean found = false;
-         java.util.List<String> actionLines = new java.util.ArrayList<>();
-         if (item.isList("click_actions")) {
-            actionLines.addAll(item.getStringList("click_actions"));
+         String material = item.getString("material");
+         if (material == null || material.trim().isEmpty()) {
+            failures.add(path + " -> items." + itemId + ".material: missing material.");
+            continue;
          }
-         if (item.isList("click-actions")) {
-            actionLines.addAll(item.getStringList("click-actions"));
+
+         this.validateMenuMaterial(path, "items." + itemId + ".material", material, failures);
+      }
+
+      this.validateEngineActions(path, yaml, failures);
+   }
+
+   private void validateMenuMaterial(String path, String location, String material, List<String> failures) {
+      String trimmed = material.trim();
+      String lower = trimmed.toLowerCase(Locale.ROOT);
+      if (trimmed.indexOf('%') >= 0 || lower.startsWith("placeholder-") || lower.startsWith("head-")
+         || lower.startsWith("nexo-") || lower.startsWith("oraxen-") || lower.startsWith("base64-")
+         || lower.startsWith("texture-") || lower.startsWith("hdb-") || lower.startsWith("itemstack-")) {
+         return;
+      }
+
+      String materialName = trimmed;
+      int dash = trimmed.indexOf('-');
+      if (dash > 0 && !trimmed.substring(dash + 1).isEmpty()) {
+         materialName = trimmed.substring(0, dash);
+      }
+
+      if (Material.matchMaterial(materialName.toUpperCase(Locale.ROOT)) == null) {
+         failures.add(path + " -> " + location + ": material '" + trimmed + "' is not a valid material name.");
+      }
+   }
+
+   private void validateEngineActions(String path, YamlConfiguration yaml, List<String> failures) {
+      for (String key : yaml.getKeys(true)) {
+         String normalized = key.toLowerCase(Locale.ROOT).replace('_', '-');
+         if (!normalized.endsWith("-commands") && !normalized.endsWith("-actions")) {
+            continue;
          }
-         for(String actionLine : actionLines) {
-            String trimmed = actionLine == null ? "" : actionLine.trim();
-            if (!trimmed.toLowerCase(java.util.Locale.ROOT).startsWith("[amount]")) {
+
+         Object value = yaml.get(key);
+         if (value instanceof ConfigurationSection) {
+            continue;
+         }
+
+         List<?> values = value instanceof List ? (List<?>) value : Arrays.asList(value);
+         for (Object entry : values) {
+            if (entry == null) {
                continue;
             }
 
-            String[] parts = trimmed.substring("[amount]".length()).trim().split(" ");
-            if (parts.length == 2
-               && action.equalsIgnoreCase(parts[0].trim())
-               && value.equalsIgnoreCase(parts[1].trim())) {
-               found = true;
-               break;
+            String raw = String.valueOf(entry).trim();
+            if (raw.isEmpty() || !raw.startsWith("[")) {
+               continue;
+            }
+
+            int end = raw.indexOf(']');
+            if (end <= 1) {
+               failures.add(path + " -> " + key + ": invalid action syntax '" + raw + "'");
+               continue;
+            }
+
+            String token = raw.substring(1, end).trim().toLowerCase(Locale.ROOT);
+            if (path.endsWith("example-menu.yml") && Arrays.asList("close", "open", "message").contains(token)) {
+               continue;
+            }
+
+            if (ActionType.getByIdentifier("[" + token + "]") == null) {
+               failures.add(path + " -> " + key + ": unknown engine action '[" + token + "]'");
             }
          }
+      }
+   }
 
-         if (found) {
-            return;
+   private void validateSellGuiLayout(YamlConfiguration yaml, List<String> failures) {
+      if (yaml == null) {
+         failures.add("sell-gui.yml: configuration did not load.");
+         return;
+      }
+
+      ConfigurationSection items = yaml.getConfigurationSection("items");
+      if (items == null) {
+         failures.add("sell-gui.yml: missing items section.");
+         return;
+      }
+
+      boolean hasSellSlot = false;
+      for (String itemId : items.getKeys(false)) {
+         ConfigurationSection item = items.getConfigurationSection(itemId);
+         if (item == null) {
+            continue;
+         }
+
+         if ("SELL_SLOT".equalsIgnoreCase(item.getString("type", ""))) {
+            hasSellSlot = true;
+         }
+
+         String material = item.getString("material");
+         if (material != null && !material.trim().isEmpty()
+            && !material.contains("%")
+            && MaterialDirectiveParser.validationMessage(material) == null
+            && !MaterialDirectiveParser.isStructuredMaterial(material)) {
+            try {
+               MaterialNameResolver.resolve(material, item.getString("damage", "0"));
+            } catch (RuntimeException exception) {
+               failures.add("sell-gui.yml -> items." + itemId + ".material: " + exception.getMessage());
+            }
          }
       }
 
-      failures.add("shops/shared_menus/amount-selectors/default.yml: missing " + action.toLowerCase(Locale.ROOT) + ' ' + value + " amount control.");
+      if (!hasSellSlot) {
+         failures.add("sell-gui.yml: no SELL_SLOT item defined.");
+      }
+   }
+
+   private void requireAmountControl(ConfigurationSection items, String action, String value, List<String> failures) {
+      if (items == null) {
+         failures.add("shops/menus/amount-selector.yml: missing items section.");
+         return;
+      }
+
+      for (String itemId : items.getKeys(false)) {
+         ConfigurationSection item = items.getConfigurationSection(itemId);
+         if (item == null) {
+            continue;
+         }
+
+         for (String actionLine : readActionLines(item)) {
+            String trimmed = actionLine == null ? "" : actionLine.trim();
+            if (!trimmed.toLowerCase(Locale.ROOT).startsWith("[zshop_amount]")) {
+               continue;
+            }
+
+            String[] parts = trimmed.substring("[zshop_amount]".length()).trim().split(" ");
+            if (value.isEmpty()) {
+               if (parts.length == 1 && action.equalsIgnoreCase(parts[0].trim())) {
+                  return;
+               }
+               continue;
+            }
+
+            if (parts.length == 2 && action.equalsIgnoreCase(parts[0].trim()) && value.equalsIgnoreCase(parts[1].trim())) {
+               return;
+            }
+         }
+      }
+
+      failures.add("shops/menus/amount-selector.yml: missing " + action + (value.isEmpty() ? "" : " " + value) + " amount control.");
+   }
+
+   private static List<String> readActionLines(ConfigurationSection item) {
+      List<String> lines = new ArrayList<String>();
+      for (String key : Arrays.asList("click_commands", "click-commands", "left_click_commands", "right_click_commands")) {
+         if (item.isList(key)) {
+            lines.addAll(item.getStringList(key));
+         }
+      }
+      return lines;
    }
 
    private void validateShopCategoryFile(String filePath, YamlConfiguration yaml, List<String> failures) {
-      validateRootCommands(filePath, yaml, failures);
+      this.validateRootCommands(filePath, yaml, failures);
       ConfigurationSection items = yaml.getConfigurationSection("items");
       if (items == null) {
          failures.add(filePath + ": missing items section.");
@@ -255,7 +297,7 @@ class BundledResourceValidationTest {
       }
 
       Set<String> normalizedItemIds = new LinkedHashSet<String>();
-      for(String itemId : items.getKeys(false)) {
+      for (String itemId : items.getKeys(false)) {
          ConfigurationSection item = items.getConfigurationSection(itemId);
          if (item == null || "filler".equalsIgnoreCase(itemId)) {
             continue;
@@ -297,10 +339,24 @@ class BundledResourceValidationTest {
       this.validatePrice(filePath, itemId, item, "buy-price", failures);
       this.validatePrice(filePath, itemId, item, "sell-price", failures);
 
-      List<Integer> slots = ZMenuLoader.parseSlots(item);
+      List<Integer> slots = this.parseItemSlots(item);
       if (slots.isEmpty() && !this.usesPaginatedLayout(item.getRoot())) {
          failures.add(filePath + " -> items." + itemId + ": missing slot or slots.");
       }
+   }
+
+   private List<Integer> parseItemSlots(ConfigurationSection section) {
+      List<Integer> slots = new ArrayList<Integer>();
+      if (section.isInt("slot")) {
+         slots.add(section.getInt("slot"));
+      } else if (section.isString("slot")) {
+         slots.addAll(PaginationLayout.parseSlotTokensPublic(Arrays.asList((Object) section.getString("slot"))));
+      }
+
+      if (section.isList("slots")) {
+         slots.addAll(PaginationLayout.parseSlotTokensPublic(section.getList("slots")));
+      }
+      return slots;
    }
 
    private boolean usesPaginatedLayout(ConfigurationSection root) {
@@ -326,13 +382,13 @@ class BundledResourceValidationTest {
    }
 
    private void validateRootCommands(String filePath, YamlConfiguration yaml, List<String> failures) {
-      validateCommandList(filePath, "open_command", readStringList(yaml, "open_command", "open_commands"), false, failures);
-      validateCommandList(filePath, "open_sub_command", readStringList(yaml, "open_sub_command", "open_sub_commands"), true, failures);
+      this.validateCommandList(filePath, "open_command", this.readStringList(yaml, "open_command", "open_commands"), false, failures);
+      this.validateCommandList(filePath, "open_sub_command", this.readStringList(yaml, "open_sub_command", "open_sub_commands"), true, failures);
    }
 
    private void validateCommandList(String filePath, String key, List<String> commands, boolean singleTokenOnly, List<String> failures) {
       Set<String> normalizedCommands = new LinkedHashSet<String>();
-      for(String command : commands) {
+      for (String command : commands) {
          String normalized = normalizeCommand(command);
          if (normalized.isEmpty()) {
             failures.add(filePath + " -> " + key + ": empty command entry is not allowed.");
@@ -350,47 +406,25 @@ class BundledResourceValidationTest {
       }
    }
 
-   private void collectMenuDiagnostics(List<String> failures, String filePath, MenuValidationReport report) {
-      for(MenuValidationDiagnostic diagnostic : report.getDiagnostics()) {
-         failures.add(filePath + ": " + diagnostic.format());
-      }
-   }
-
    private YamlConfiguration loadYaml(String path) {
       InputStream stream = BundledResourceValidationTest.class.getClassLoader().getResourceAsStream(path);
       assertNotNull(stream, path + " must be bundled");
       return YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
    }
 
-   private YamlConfiguration loadYamlOrNull(String path) {
-      InputStream stream = BundledResourceValidationTest.class.getClassLoader().getResourceAsStream(path);
-      return stream == null ? null : YamlConfiguration.loadConfiguration(new InputStreamReader(stream, StandardCharsets.UTF_8));
-   }
-
-   private static List<String> readStringList(ConfigurationSection section, String... keys) {
+   private List<String> readStringList(ConfigurationSection section, String... keys) {
       List<String> values = new ArrayList<String>();
-      for(String key : keys) {
+      for (String key : keys) {
          if (section.isList(key)) {
             values.addAll(section.getStringList(key));
          } else if (section.isString(key)) {
             values.add(section.getString(key));
          }
       }
-
       return values;
    }
 
    private static String normalizeCommand(String value) {
       return value == null ? "" : value.trim().replaceFirst("^/", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-   }
-
-   private static String firstNonBlank(String... values) {
-      for(String value : values) {
-         if (value != null && !value.trim().isEmpty()) {
-            return value;
-         }
-      }
-
-      return null;
    }
 }

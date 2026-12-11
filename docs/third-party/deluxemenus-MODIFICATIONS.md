@@ -279,3 +279,47 @@ ZaminShop closes (and resets) its own session when the engine menu takes over th
 - `EngineConfigTest` — engine-owned config file location/defaults, GeneralConfig reads, legacy
   `debug: true/false` normalization, invalid-value fallback.
 - Suite status: **467 tests, 0 failures, 0 errors** (433 existing + 34 new).
+
+## Phase D part 3 — cutover (DeluxeMenus becomes the only menu engine)
+
+The ZMenu engine (all `gui/menu` Z* classes, `ZMenuRegistry`/`ZMenuLoader`, the configured
+renderers/sessions/action handlers and the glue listeners) was deleted. DeluxeMenus now renders every
+shop menu; ZaminShop keeps only its non-menu surfaces (sell GUI, currency selection, sign/chat input).
+
+Data flow: event → engine listener (`libs/deluxemenus/listener`) → menu config placeholders
+(`%zshop_*%` from `EngineMenuDataService` per-player snapshots + ZaminShop context via
+`EngineMenuPlaceholderResolver`) → `[zshop_*]` click action → `ZShopCommerceActions` → `ShopManager`
+(same transaction methods as before; pricing, permissions and notifications unchanged).
+
+Key changes:
+
+- `PlayerData` tracks the open menu as a serialized target string (`openMenuId`,
+  e.g. `category:food:1`) with `previousMenuTarget` as the back chain
+  (`advanceBackTarget`); `MenuNavigationService` records it on transitions and
+  reopens it on manual closes (`back-on-close`).
+- `ShopManager` prepares the snapshot and opens the engine menus
+  (`shop-main`, `category`, `favorites`, `recent`, `search`, `amount-selector`,
+  `bulk-buy`, `bulk-sell`, `purchase-confirmation`) under `shops/menus/`;
+  pending trades (amount/price/return target) live in `EngineMenuDataService`.
+- ZaminShop's click/close/drag listeners skip engine menus entirely (the engine
+  has its own listener) and still handle the sell GUI, currency selection and
+  gui-owned item sanitation.
+- The currency selection GUI stays a ZaminShop-built inventory; the sell GUI
+  layout moved to `sell-gui.yml` (native schema) because it is an interactive
+  input surface, not a display menu.
+- Configs: `menus/*.yml` and `shops/shared_menus/*` were converted into
+  DeluxeMenus-syntax files under `shops/menus/`; `shops/main-menu.yml` was
+  replaced by `shops/menus/shop-main.yml` (the catalog reads its `open_command`).
+  `example-menu.yml` is kept.
+- `MenuSettingsValidator` validates the engine menu files (title, items,
+  materials, engine action identifiers); `ConfigCompatibilityValidator` checks
+  `[zshop_*]`/engine actions.
+- Tests ported to the new flow (481 total, 0 failures): session/back-target
+  tests now cover `openMenuId` + `EngineMenuDataService` snapshots, the bundled
+  resource test validates the engine configs, and the click-handler tests cover
+  the engine-menu routing.
+
+Open follow-ups: category-file special elements (e.g. balance) render as
+display-only snapshot items at their configured slot; per-category pagination
+layout is honored, but engine menu navigation buttons live in the shipped
+configs rather than per-category files.

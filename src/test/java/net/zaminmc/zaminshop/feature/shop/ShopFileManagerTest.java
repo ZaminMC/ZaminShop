@@ -18,6 +18,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -55,13 +56,14 @@ class ShopFileManagerTest {
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       fileManager.loadDefaultShopConfigs();
 
-      assertTrue(new File(this.dataFolder, "shops/main-menu.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/menus/shop-main.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/menus/amount-selector.yml").isFile());
       assertTrue(new File(this.dataFolder, "shops/categories/building_blocks.yml").isFile());
 
       ShopCatalog catalog = fileManager.getShopCatalog(new ShopLoadReport());
       assertEquals(ShopCatalog.MAIN_MENU_ID, catalog.getMenuId());
       assertEquals(8, catalog.getCategoryDefinitions().size(), "all bundled categories are auto-discovered");
-      assertTrue(catalog.getCommandLabels().contains("shop"), "the bundled main menu registers /shop");
+      assertTrue(catalog.getCommandLabels().contains("shop"), "the engine main menu registers /shop");
    }
 
    @Test
@@ -94,11 +96,11 @@ class ShopFileManagerTest {
    }
 
    @Test
-   void commandLabelsLoadFromMainMenu() throws Exception {
-      File shopsDirectory = new File(this.dataFolder, "shops");
-      Files.createDirectories(new File(shopsDirectory, "categories").toPath());
-      Files.write(new File(shopsDirectory, "main-menu.yml").toPath(),
-         "menu_title: '&8Default'\nopen_commands:\n  - shop\n  - store\nitems: {}\n".getBytes(StandardCharsets.UTF_8));
+   void commandLabelsLoadFromEngineMainMenu() throws Exception {
+      File menusDirectory = new File(new File(this.dataFolder, "shops"), "menus");
+      Files.createDirectories(menusDirectory.toPath());
+      Files.write(new File(menusDirectory, "shop-main.yml").toPath(),
+         "menu_title: '&8Default'\nopen_commands:\n  - shop\n  - store\nitems:\n  filler:\n    material: STONE\n".getBytes(StandardCharsets.UTF_8));
 
       ShopCatalog catalog = new ShopFileManager(this.plugin).getShopCatalog(new ShopLoadReport());
 
@@ -107,17 +109,15 @@ class ShopFileManagerTest {
    }
 
    @Test
-   void removedRuntimeKeysOnMainMenuFailValidation() throws Exception {
-      File shopsDirectory = new File(this.dataFolder, "shops");
-      Files.createDirectories(new File(shopsDirectory, "categories").toPath());
-      Files.write(new File(shopsDirectory, "main-menu.yml").toPath(),
-         "menu_title: '&8Default'\nopen_command: shop\ncurrencies:\n  - vault\nitems: {}\n".getBytes(StandardCharsets.UTF_8));
+   void missingEngineMainMenuFallsBackToDefaultShopCommand() throws Exception {
+      File menusDirectory = new File(new File(this.dataFolder, "shops"), "menus");
+      Files.createDirectories(menusDirectory.toPath());
 
       ShopLoadReport report = new ShopLoadReport();
-      new ShopFileManager(this.plugin).getShopCatalog(report);
+      ShopCatalog catalog = new ShopFileManager(this.plugin).getShopCatalog(report);
 
-      assertTrue(report.hasErrors());
-      assertTrue(report.getDiagnostics().stream().anyMatch(diagnostic -> diagnostic.getMessage().contains("no longer a main menu key")));
+      assertTrue(catalog.getCommandLabels().contains("shop"), "the default shop command survives a missing main menu");
+      assertFalse(report.hasErrors(), "a missing engine main menu is a warning, not a load failure");
    }
 
    @Test

@@ -36,7 +36,7 @@ shops:
 The bundled menu is:
 
 ```text
-plugins/ZaminShop/menus/search_menu.yml
+plugins/ZaminShop/shops/menus/search.yml
 ```
 
 Result items use:

@@ -6,7 +6,6 @@ import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,22 +22,8 @@ public final class ShopValidationService {
          }
       }
 
-      Map<String, String> shopOwnerByCommand = new LinkedHashMap<String, String>();
       for(Shop shop : compiledShops) {
          List<String> invalidSubCommands = new ArrayList<String>();
-         for(String openCommand : shop.getMenuDefinition() == null ? Collections.<String>emptyList() : shop.getMenuDefinition().getOpenCommands()) {
-            String normalizedCommand = normalizeCommand(openCommand);
-            if (normalizedCommand.isEmpty()) {
-               report.error(shop.getId(), "open_command entries must not be empty.");
-               continue;
-            }
-
-            String existingOwner = shopOwnerByCommand.putIfAbsent(normalizedCommand, shop.getId());
-            if (existingOwner != null && !existingOwner.equalsIgnoreCase(shop.getId())) {
-               report.error(shop.getId(), "open command '" + normalizedCommand + "' is already mapped to shop '" + existingOwner + "'.");
-            }
-         }
-
          if (shop.getOpenSubCommands().isEmpty()) {
             continue;
          }

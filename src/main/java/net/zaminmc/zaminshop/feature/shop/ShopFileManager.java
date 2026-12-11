@@ -21,20 +21,23 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 /**
- * Loads the single global shop layout: {@code shops/main-menu.yml} plus one
- * file per category under {@code shops/categories/}. Legacy multi-pack data
- * folders are converted once by {@link LegacyPackLayoutMigrator}; this class
- * no longer reads {@code shops_registration.yml}.
+ * Loads the single global shop layout: the engine main menu
+ * ({@code shops/menus/shop-main.yml}) plus one file per category under
+ * {@code shops/categories/}. Legacy multi-pack data folders are converted once
+ * by {@link LegacyPackLayoutMigrator}; this class no longer reads
+ * {@code shops_registration.yml}.
  */
 public class ShopFileManager {
    private static final String SHOPS_DIRECTORY = "shops";
-   private static final String SHARED_MENUS_DIRECTORY = "shared_menus";
    private static final String DELUXE_MENUS_DIRECTORY = "menus";
-   public static final String SINGLE_SHOP_MAIN_MENU = "main-menu.yml";
+   public static final String SINGLE_SHOP_MAIN_MENU = "menus/shop-main.yml";
    public static final String SINGLE_SHOP_CATEGORIES = "categories";
    public static final String DELUXE_MENUS_EXAMPLE_MENU = "example-menu.yml";
-   private static final String BUNDLED_SINGLE_SHOP_MAIN = "shops/main-menu.yml";
-   private static final String BUNDLED_DELUXE_MENUS_EXAMPLE = "shops/menus/" + DELUXE_MENUS_EXAMPLE_MENU;
+   /** Engine menu files the plugin ships as editable defaults. */
+   private static final String[] BUNDLED_ENGINE_MENUS = new String[]{
+      "shop-main.yml", "category.yml", "favorites.yml", "recent.yml", "search.yml",
+      "amount-selector.yml", "bulk-buy.yml", "bulk-sell.yml", "purchase-confirmation.yml", "example-menu.yml"};
+   private static final String BUNDLED_ENGINE_MENU_PREFIX = "shops/menus/";
    private static final String[] BUNDLED_CATEGORY_FILES = new String[]{"building_blocks.yml", "colorful_blocks.yml", "food.yml", "minerals.yml", "miscellaneous.yml", "mob_drops.yml", "redstone_items.yml", "spawners.yml"};
    private final ZaminShopPlugin main;
    private final LegacyPackLayoutMigrator legacyPackLayoutMigrator;
@@ -50,8 +53,6 @@ public class ShopFileManager {
          FileUtils.mkdir(shopsDirectory);
       }
 
-      this.ensureSharedMenuDefaults(shopsDirectory);
-
       // Legacy multi-pack folders are converted to the single-shop layout once;
       // the migrator backs the originals up and is a no-op afterwards.
       this.legacyPackLayoutMigrator.migrateIfNeeded(shopsDirectory);
@@ -61,11 +62,6 @@ public class ShopFileManager {
    }
 
    private void copySingleShopDefaults(File shopsDirectory) {
-      File mainMenuFile = new File(shopsDirectory, SINGLE_SHOP_MAIN_MENU);
-      if (!mainMenuFile.isFile()) {
-         this.copyBundledResource(BUNDLED_SINGLE_SHOP_MAIN, mainMenuFile);
-      }
-
       File categoriesDirectory = new File(shopsDirectory, SINGLE_SHOP_CATEGORIES);
       FileUtils.mkdir(categoriesDirectory);
       for (String categoryFile : BUNDLED_CATEGORY_FILES) {
@@ -77,15 +73,18 @@ public class ShopFileManager {
    }
 
    /**
-    * Ships the example menu for the embedded DeluxeMenus engine, so
-    * {@code shops/menus/} exists and contains a working sample after the first run.
+    * Ships the embedded DeluxeMenus engine menu defaults (the shop menus plus
+    * the example menu), so {@code shops/menus/} exists and contains working
+    * editable files after the first run.
     */
    private void copyDeluxeMenusMenuDefaults(File shopsDirectory) {
       File engineMenusDirectory = new File(shopsDirectory, DELUXE_MENUS_DIRECTORY);
       FileUtils.mkdir(engineMenusDirectory);
-      File exampleMenuFile = new File(engineMenusDirectory, DELUXE_MENUS_EXAMPLE_MENU);
-      if (!exampleMenuFile.isFile()) {
-         this.copyBundledResource(BUNDLED_DELUXE_MENUS_EXAMPLE, exampleMenuFile);
+      for (String menuFile : BUNDLED_ENGINE_MENUS) {
+         File target = new File(engineMenusDirectory, menuFile);
+         if (!target.isFile()) {
+            this.copyBundledResource(BUNDLED_ENGINE_MENU_PREFIX + menuFile, target);
+         }
       }
    }
 
@@ -121,27 +120,6 @@ public class ShopFileManager {
          }
       }
       return null;
-   }
-
-   public ShopCatalog loadCatalogForMenu(ShopLoadReport report) {
-      ShopCatalog catalog = this.getShopCatalog(report);
-      if (catalog == null) {
-         return null;
-      }
-
-      String fileLabel = catalog.getFileLabel();
-      YamlConfiguration configuration = this.loadYamlConfiguration(catalog.getMainFile(), fileLabel, report);
-      if (configuration == null) {
-         return null;
-      }
-
-      if (!configuration.isSet("menu_title") && !configuration.isSet("items")) {
-         report.warn(fileLabel, "ignored shop main menu because it does not use the menu format.");
-         return null;
-      }
-
-      this.validateRemovedMainMenuKeys(configuration, fileLabel, report);
-      return catalog;
    }
 
    public List<ShopConfigSource> getCategorySources(ShopCatalog catalog, ShopLoadReport report) {
@@ -207,7 +185,7 @@ public class ShopFileManager {
     */
    private ShopCatalog buildShopCatalog(ShopLoadReport report) {
       File shopsDirectory = this.getShopsDirectory();
-      ShopCatalog catalog = new ShopCatalog(shopsDirectory, SINGLE_SHOP_MAIN_MENU);
+      ShopCatalog catalog = new ShopCatalog(shopsDirectory, DELUXE_MENUS_DIRECTORY + "/" + "shop-main.yml");
 
       List<ShopCategoryDefinition> categories = new ArrayList<ShopCategoryDefinition>();
       File categoriesDirectory = new File(shopsDirectory, SINGLE_SHOP_CATEGORIES);
@@ -232,11 +210,11 @@ public class ShopFileManager {
       if (catalog.getMainFile().isFile()) {
          YamlConfiguration mainMenuYaml = this.loadYamlConfiguration(catalog.getMainFile(), catalog.getFileLabel(), report);
          if (mainMenuYaml != null) {
-            this.validateRemovedMainMenuKeys(mainMenuYaml, catalog.getFileLabel(), report);
             catalog.replaceCommandLabels(new LinkedHashSet<String>(this.readOpenCommands(mainMenuYaml, catalog.getFileLabel(), report)));
          }
       } else {
-         report.error(SINGLE_SHOP_MAIN_MENU, "missing " + SINGLE_SHOP_MAIN_MENU + ".");
+         report.warn(catalog.getFileLabel(), "missing engine main menu file; the default shop command stays /shop.");
+         catalog.replaceCommandLabels(new LinkedHashSet<String>(Collections.singletonList("shop")));
       }
 
       return catalog;
@@ -257,35 +235,6 @@ public class ShopFileManager {
       }
 
       return new ShopConfigSource(definition.getFile(), fileLabel, "", configuration, definition.getId(), definition.getViewPermissions(), definition.getBuyPermissions());
-   }
-
-   private void validateRemovedMainMenuKeys(ConfigurationSection configuration, String fileLabel, ShopLoadReport report) {
-      this.failIfPresent(configuration, fileLabel, report, "currencies");
-      this.failIfPresent(configuration, fileLabel, report, "amount-selector", "amount_selector");
-      this.failIfPresent(configuration, fileLabel, report, "bulk-buy", "bulk_buy");
-      this.failIfPresent(configuration, fileLabel, report, "bulk-sell", "bulk_sell");
-      this.failIfPresent(configuration, fileLabel, report, "purchase-confirmation", "purchase_confirmation");
-   }
-
-   private void failIfPresent(ConfigurationSection configuration, String fileLabel, ShopLoadReport report, String... keys) {
-      if (configuration == null || keys == null) {
-         return;
-      }
-
-      for(String key : keys) {
-         if (key != null && configuration.isSet(key)) {
-            report.error(fileLabel, "'" + key + "' is no longer a main menu key. Currency providers are configured in currency.yml; category scoping uses the 'currencies' key in the category file.");
-         }
-      }
-   }
-
-   private void ensureSharedMenuDefaults(File shopsDirectory) {
-      File sharedMenusDirectory = new File(shopsDirectory, SHARED_MENUS_DIRECTORY);
-      FileUtils.mkdir(sharedMenusDirectory);
-      this.copyBundledResource("shops/shared_menus/amount-selectors/default.yml", new File(sharedMenusDirectory, "amount-selectors/default.yml"));
-      this.copyBundledResource("shops/shared_menus/bulk-buy/default.yml", new File(sharedMenusDirectory, "bulk-buy/default.yml"));
-      this.copyBundledResource("shops/shared_menus/bulk-sell/default.yml", new File(sharedMenusDirectory, "bulk-sell/default.yml"));
-      this.copyBundledResource("shops/shared_menus/purchase-confirmation/default.yml", new File(sharedMenusDirectory, "purchase-confirmation/default.yml"));
    }
 
    private void copyBundledResource(String resourcePath, File targetFile) {

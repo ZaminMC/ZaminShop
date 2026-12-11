@@ -7,7 +7,6 @@ import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import net.zaminmc.zaminshop.feature.shop.runtime.ShopLoader;
 import net.zaminmc.zaminshop.feature.shop.runtime.ShopRuntimeBuildResult;
 import net.zaminmc.zaminshop.feature.shop.runtime.ShopValidationService;
-import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -77,7 +76,7 @@ public class ShopReloadService {
          return preparedReload.getReport();
       }
 
-      this.plugin.replaceMenuRuntime(preparedReload.getMenuRegistry());
+      this.plugin.reloadEngineMenus();
       this.activateFullRuntime(preparedRuntimeFrom(preparedReload));
       return preparedReload.getReport();
    }
@@ -88,14 +87,13 @@ public class ShopReloadService {
 
    public PreparedShopReload prepareShopReload() {
       ShopLoadReport report = new ShopLoadReport();
-      ZMenuRegistry preparedRegistry = ZMenuRegistry.load(this.plugin, this.plugin.getMenuRegistry());
       ShopRuntimeBuildResult result = this.shopLoader.prepareFullRuntime();
       report.merge(result.getReport());
       if (report.hasErrors()) {
-         return new PreparedShopReload(this.shopManager.shops, this.plugin.getMenuRegistry(), report);
+         return new PreparedShopReload(this.shopManager.shops, report);
       }
 
-      return new PreparedShopReload(result.getShops(), preparedRegistry, report);
+      return new PreparedShopReload(result.getShops(), report);
    }
 
    public void activateShopReload(PreparedShopReload preparedReload) {
@@ -103,7 +101,7 @@ public class ShopReloadService {
          return;
       }
 
-      this.plugin.replaceMenuRuntime(preparedReload.getMenuRegistry());
+      this.plugin.reloadEngineMenus();
       this.shopManager.replaceShops(preparedReload.getShops());
       this.shopManager.refreshCommandMappingsInternal();
       this.shopManager.updateLastLoadReport(preparedReload.getReport());
@@ -239,21 +237,15 @@ public class ShopReloadService {
 
    public static final class PreparedShopReload {
       private final Set<Shop> shops;
-      private final ZMenuRegistry menuRegistry;
       private final ShopLoadReport report;
 
-      private PreparedShopReload(Set<Shop> shops, ZMenuRegistry menuRegistry, ShopLoadReport report) {
+      private PreparedShopReload(Set<Shop> shops, ShopLoadReport report) {
          this.shops = shops == null ? Collections.<Shop>emptySet() : new LinkedHashSet<Shop>(shops);
-         this.menuRegistry = menuRegistry;
          this.report = report == null ? new ShopLoadReport() : report;
       }
 
       public Set<Shop> getShops() {
          return this.shops;
-      }
-
-      public ZMenuRegistry getMenuRegistry() {
-         return this.menuRegistry;
       }
 
       public ShopLoadReport getReport() {

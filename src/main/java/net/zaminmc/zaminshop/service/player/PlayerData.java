@@ -1,7 +1,6 @@
 package net.zaminmc.zaminshop.service.player;
 
 import java.util.UUID;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
 import net.zaminmc.zaminshop.service.modifier.command.CommandPriceModifiers;
 
 public class PlayerData {
@@ -11,7 +10,10 @@ public class PlayerData {
    private final PlayerPreferences preferences;
    private long lastGuiClick;
    private long lastAmountMenuClick;
-   private MenuSession openGui;
+   /** Engine menu id currently open ("shop-main", "favorites", "category", ...). */
+   private String openMenuId;
+   /** Back-chain target of the menu the player came from, e.g. "category:food:1". */
+   private String previousMenuTarget;
    private boolean switchingGui;
    private boolean bypassShopAccessForCurrentMenu;
 
@@ -69,16 +71,45 @@ public class PlayerData {
       this.lastAmountMenuClick = lastAmountMenuClick;
    }
 
-   public MenuSession getOpenMenu() {
-      return this.openGui;
+   /** @return the id of the currently open engine menu, or null when none is open */
+   public String getOpenMenuId() {
+      return this.openMenuId;
    }
 
-   public void setOpenMenu(MenuSession openGui) {
-      this.openGui = openGui;
+   public void setOpenMenuId(String openMenuId) {
+      this.openMenuId = openMenuId == null || openMenuId.trim().isEmpty() ? null : openMenuId.trim();
    }
 
    public boolean hasOpenMenu() {
-      return this.openGui != null;
+      return this.openMenuId != null;
+   }
+
+   /** @return the serialized back-chain target recorded for the previous menu */
+   public String getPreviousMenuTarget() {
+      return this.previousMenuTarget;
+   }
+
+   public void setPreviousMenuTarget(String previousMenuTarget) {
+      this.previousMenuTarget = previousMenuTarget == null || previousMenuTarget.trim().isEmpty() ? null : previousMenuTarget.trim();
+   }
+
+   /**
+    * Records the back target of the menu about to open: the previously open
+    * menu becomes the back target; opening the same target again clears it so
+    * navigating back and forth stays stable.
+    */
+   public void advanceBackTarget(String newTarget) {
+      String normalized = newTarget == null || newTarget.trim().isEmpty() ? null : newTarget.trim();
+      if (normalized == null) {
+         return;
+      }
+
+      String current = this.openMenuId == null ? "" : this.openMenuId.trim();
+      if (normalized.equals(current)) {
+         return;
+      }
+
+      this.previousMenuTarget = current.isEmpty() ? null : current;
    }
 
    public boolean isSwitchingGui() {
@@ -98,13 +129,7 @@ public class PlayerData {
    }
 
    public void resetOpenMenu() {
-      if (this.openGui != null) {
-         this.openGui.releaseRuntimeState();
-      }
-
-      this.openGui = null;
+      this.openMenuId = null;
       this.bypassShopAccessForCurrentMenu = false;
    }
 }
-
-

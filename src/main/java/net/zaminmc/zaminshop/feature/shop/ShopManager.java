@@ -1,7 +1,6 @@
 package net.zaminmc.zaminshop.feature.shop;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,7 +11,6 @@ import java.util.Collections;
 import java.util.Set;
 import java.util.Locale;
 import java.util.logging.Logger;
-import java.util.stream.Collectors;
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.bootstrap.lifecycle.ReloadResult;
 import net.zaminmc.zaminshop.bootstrap.lifecycle.ReloadScope;
@@ -21,34 +19,15 @@ import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.data.Callback;
 import net.zaminmc.zaminshop.service.economy.EconomyType;
 import net.zaminmc.zaminshop.model.enchantment.EnchantmentNames;
-import net.zaminmc.zaminshop.event.ShopPostTransactionEvent;
-import net.zaminmc.zaminshop.event.ShopPreTransactionEvent;
 import net.zaminmc.zaminshop.event.ShopsPostLoadEvent;
 import net.zaminmc.zaminshop.exception.item.ItemLoadException;
 import net.zaminmc.zaminshop.exception.player.PlayerDataNotLoadedException;
 import net.zaminmc.zaminshop.exception.shop.ShopsNotLoadedException;
 import net.zaminmc.zaminshop.gui.click.GuiClickActions;
-import net.zaminmc.zaminshop.gui.element.button.GuiButton;
-import net.zaminmc.zaminshop.gui.element.special.GuiSpecialElement;
-import net.zaminmc.zaminshop.gui.element.special.GuiSpecialElementType;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.ConfiguredListMenu;
-import net.zaminmc.zaminshop.gui.menu.ConfiguredShopMenuRenderer;
-import net.zaminmc.zaminshop.gui.menu.ConfiguredStaticMenu;
-import net.zaminmc.zaminshop.gui.menu.CustomMenuSession;
-import net.zaminmc.zaminshop.gui.menu.FavoritesSession;
-import net.zaminmc.zaminshop.gui.menu.PagedMenuSession;
-import net.zaminmc.zaminshop.gui.menu.RecentTransactionsSession;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
-import net.zaminmc.zaminshop.gui.menu.SearchResultsSession;
-import net.zaminmc.zaminshop.gui.menu.ShopDirectorySession;
-import net.zaminmc.zaminshop.gui.menu.ZMenuLoader;
-import net.zaminmc.zaminshop.inventory.FavoritesInventoryHolder;
-import net.zaminmc.zaminshop.inventory.RecentTransactionsInventoryHolder;
-import net.zaminmc.zaminshop.inventory.SearchResultsInventoryHolder;
-import net.zaminmc.zaminshop.inventory.ShopMenuSessionInventoryHolder;
-import net.zaminmc.zaminshop.config.menu.MenuSettings;
-import net.zaminmc.zaminshop.config.menu.MenuWithItemSettings;
+import net.zaminmc.zaminshop.libs.deluxemenus.menu.Menu;
+import net.zaminmc.zaminshop.service.menu.EngineMenuDataService;
+import net.zaminmc.zaminshop.service.menu.EngineMenuDataService.ListKind;
+import net.zaminmc.zaminshop.service.menu.EngineMenuDataService.PendingTrade;
 import net.zaminmc.zaminshop.service.favorite.FavoriteEntry;
 import net.zaminmc.zaminshop.service.recent.RecentTransactionAction;
 import net.zaminmc.zaminshop.service.recent.RecentTransactionEntry;
@@ -83,11 +62,17 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+/**
+ * The single shop facade. Every menu is an embedded DeluxeMenus engine menu;
+ * this class prepares the per-player menu data snapshot ({@link EngineMenuDataService}),
+ * runs the open checks (access, world block, page bounds, deny-direct-access)
+ * and opens the engine menu. Transactions always flow through the same
+ * {@code handle*} methods the menu action bridge uses.
+ */
 public class ShopManager {
    public Set<Shop> shops;
    private ZaminShopPlugin main;
    private PlatformScheduler scheduler;
-   private ShopNavigationService navigationService;
    private ShopPermissionService permissionService;
    private ShopPriceService priceService;
    private ShopOpenService openService;
@@ -96,7 +81,6 @@ public class ShopManager {
    private RecentPurchaseService recentPurchaseService;
    private ShopItemLookupService itemLookupService;
    private ShopCloseService closeService;
-   private ShopMenuOpenActionService menuOpenActionService;
    private ShopTransactionActionService transactionActionService;
    private ShopReloadService reloadService;
    private final ShopRuntime runtime;
@@ -108,7 +92,6 @@ public class ShopManager {
       this.registry = new ShopRegistry(plugin);
       this.shops = this.runtime.getShops();
       this.scheduler = ZaminShopPlugin.scheduler();
-      this.navigationService = new ShopNavigationService(new ShopDirectoryMenu());
       this.permissionService = new ShopPermissionService();
       this.priceService = new ShopPriceService(plugin);
       this.openService = new ShopOpenService(plugin, this, this.permissionService);
@@ -117,7 +100,6 @@ public class ShopManager {
       this.recentPurchaseService = new RecentPurchaseService(plugin, this);
       this.itemLookupService = new ShopItemLookupService();
       this.closeService = new ShopCloseService(plugin);
-      this.menuOpenActionService = new ShopMenuOpenActionService(plugin, this.scheduler);
       this.transactionActionService = new ShopTransactionActionService(plugin);
       this.reloadService = new ShopReloadService(plugin, this);
    }
@@ -202,112 +184,6 @@ public class ShopManager {
       return shopId == null ? null : this.resolveShop(shopId);
    }
 
-   public void loadShopDirectory() {
-      this.navigationService.loadDirectory();
-   }
-
-   public ShopDirectoryEntry getDirectoryEntryBySlot(int slot) {
-      return this.navigationService.getDirectoryEntryBySlot(slot);
-   }
-
-   public String getShopIdBySlot(int slot) {
-      return this.navigationService.getShopIdBySlot(slot);
-   }
-
-   public Inventory getShopDirectoryInventory(Player player) {
-      return this.navigationService.getDirectoryInventory(player);
-   }
-
-   public void refreshConfiguredMenu(Player player, MenuSession session) {
-      if (!this.runtime.isShopsLoaded() || player == null || session == null || session.getOpenInventory() == null) {
-         return;
-      }
-
-      Inventory rendered = null;
-      if (session instanceof ShopMenuSession) {
-         rendered = this.renderShopInventory(player, (ShopMenuSession)session);
-      } else if (session instanceof ShopDirectorySession) {
-         this.navigationService.applyDirectorySession((ShopDirectorySession)session);
-         rendered = this.getShopDirectoryInventory(player);
-      } else if (session instanceof CustomMenuSession) {
-         rendered = this.renderCustomMenu(player, (CustomMenuSession)session);
-      } else if (session instanceof RecentTransactionsSession) {
-         rendered = this.renderRecentTransactionsInventory(player, (RecentTransactionsSession)session);
-      } else if (session instanceof SearchResultsSession) {
-         SearchResultsSession searchSession = (SearchResultsSession)session;
-         rendered = this.renderSearchResultsInventory(player, searchSession, this.searchShopItems(player, searchSession.getQuery(), searchSession.getScopeShopId()).getResults());
-      } else if (session instanceof FavoritesSession) {
-         rendered = this.renderFavoritesInventory(player, (FavoritesSession)session);
-      }
-
-      if (rendered == null || rendered.getSize() != session.getOpenInventory().getSize()) {
-         return;
-      }
-
-      session.getOpenInventory().setContents(rendered.getContents());
-      if (this.main.getGuiOwnedItemService() != null) {
-         this.main.getGuiOwnedItemService().markInventory(session.getOpenInventory());
-      }
-      player.updateInventory();
-   }
-
-   public void openConfiguredMenu(final Player player, final String menuId, final String previousMenuId) {
-      this.openConfiguredMenu(player, menuId, previousMenuId, null);
-   }
-
-   public boolean openPurchaseConfirmation(final Player player, final PlayerData playerData, final ShopItem shopItem, final int amount, final ShopManager.ShopAction action, final MenuSession sourceSession) {
-      String menuId = this.resolveSharedMenuId(shopItem == null ? null : shopItem.getShop(), ShopCatalog.PURCHASE_CONFIRMATION, "confirm-purchase");
-      if (player == null || playerData == null || shopItem == null || this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get(menuId) == null) {
-         return false;
-      }
-
-      if (this.main.getPlaceholderContextService() != null) {
-         Shop shop = shopItem.getShop();
-         double price = action == ShopManager.ShopAction.SELL ? shopItem.getSellPriceForAmount(player, amount) : shopItem.getBuyPriceForAmount(player, amount);
-         this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.CUSTOM.name(), shop, shopItem.getPage(), null);
-         this.main.getPlaceholderContextService().updateItemContext(player, shopItem, amount, price, null, null);
-      }
-
-      CustomMenuSession seedSession = new CustomMenuSession(player, playerData, menuId, sourceSession == null ? null : sourceSession.getMenuId());
-      seedSession.setShop(shopItem.getShop());
-      seedSession.setPrimaryContextShopItem(shopItem);
-      seedSession.setPrimaryContextAmount(amount);
-      seedSession.setPrimaryContextAction(action);
-      seedSession.setPreviousRuntimeSession(sourceSession);
-      this.openConfiguredMenu(player, menuId, sourceSession == null ? null : sourceSession.getMenuId(), seedSession);
-      return true;
-   }
-
-   public void openConfiguredMenu(final Player player, final String menuId, final String previousMenuId, final MenuSession sourceSession) {
-      if (player == null || this.main.getMenuRegistry() == null) {
-         return;
-      }
-
-      final net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition definition = this.main.getMenuRegistry().get(menuId);
-      if (definition == null) {
-         return;
-      }
-
-      ConfiguredStaticMenu renderer = new ConfiguredStaticMenu(this.main, definition);
-      if (!renderer.canOpen(player)) {
-         return;
-      }
-
-      this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
-         public void onSuccess(PlayerData playerData) {
-            CustomMenuSession session = new CustomMenuSession(player, playerData, menuId, previousMenuId);
-            ShopManager.this.copyCustomMenuState(session, sourceSession);
-            Inventory rendered = ShopManager.this.renderCustomMenu(player, session);
-            ShopManager.this.menuOpenActionService.execute(player, menuId);
-            InventoryUtils.openInventory(player, playerData, rendered, session);
-         }
-
-         public void onFailure(PlayerData playerData) {
-            player.sendMessage(Lang.MSG_ERROR.toMsg());
-         }
-      });
-   }
-
    public void load() {
       this.runtime.setLastLoadReport(this.reloadService.loadInto(this.shops));
       this.refreshCommandMappings();
@@ -315,49 +191,93 @@ public class ShopManager {
       this.runtime.setShopsLoaded(true);
    }
 
-   public MenuWithItemSettings getAmountSelectorSettings(Shop shop) {
-      return new MenuWithItemSettings(this.resolveSharedMenuId(shop, ShopCatalog.AMOUNT_SELECTOR, "amount-selector"));
+   // ------------------------------------------------------------------
+   // Menu ids (engine menu + serialized back-chain target)
+   // ------------------------------------------------------------------
+
+   /** Engine menu id of the shop main menu. */
+   public static final String MAIN_MENU_ID = ShopCatalog.MAIN_MENU_ID;
+   public static final String CATEGORY_MENU_ID = "category";
+   public static final String AMOUNT_SELECTOR_MENU_ID = ShopCatalog.AMOUNT_SELECTOR;
+   public static final String BULK_BUY_MENU_ID = ShopCatalog.BULK_BUY;
+   public static final String BULK_SELL_MENU_ID = ShopCatalog.BULK_SELL;
+   public static final String PURCHASE_CONFIRMATION_MENU_ID = ShopCatalog.PURCHASE_CONFIRMATION;
+   public static final String CURRENCY_SELECTION_MENU_ID = "currency-selection";
+
+   private static String mainTarget() {
+      return MAIN_MENU_ID;
    }
 
-   public MenuSettings getBulkBuySettings(Shop shop) {
-      return new MenuSettings(this.resolveSharedMenuId(shop, ShopCatalog.BULK_BUY, "bulk-buy"));
+   private static String categoryTarget(Shop shop, int page) {
+      return CATEGORY_MENU_ID + ":" + shop.getId() + ":" + Math.max(1, page);
    }
 
-   public MenuSettings getBulkSellSettings(Shop shop) {
-      return new MenuSettings(this.resolveSharedMenuId(shop, ShopCatalog.BULK_SELL, "bulk-sell"));
+   private static String listTarget(ListKind kind, int page, String sortMode) {
+      return kind.id + ":" + Math.max(1, page) + ":" + (sortMode == null ? "" : sortMode.trim());
    }
 
-   public String getConfirmPurchaseMenuId(Shop shop) {
-      return this.resolveSharedMenuId(shop, ShopCatalog.PURCHASE_CONFIRMATION, "confirm-purchase");
+   private static boolean isPendingMenuTarget(String target) {
+      return AMOUNT_SELECTOR_MENU_ID.equals(target) || BULK_BUY_MENU_ID.equals(target)
+         || BULK_SELL_MENU_ID.equals(target) || PURCHASE_CONFIRMATION_MENU_ID.equals(target);
    }
 
-   public String getAmountSelectorMenuId(Shop shop) {
-      return this.resolveSharedMenuId(shop, ShopCatalog.AMOUNT_SELECTOR, "amount-selector");
-   }
-
-   public String getBulkBuyMenuId(Shop shop) {
-      return this.resolveSharedMenuId(shop, ShopCatalog.BULK_BUY, "bulk-buy");
-   }
-
-   public String getBulkSellMenuId(Shop shop) {
-      return this.resolveSharedMenuId(shop, ShopCatalog.BULK_SELL, "bulk-sell");
-   }
+   // ------------------------------------------------------------------
+   // Engine menu opening
+   // ------------------------------------------------------------------
 
    /**
-    * Resolves the shared menu for a family. Shared menus are registered once
-    * under their family id; the per-family file selection is global.
+    * Opens an engine menu and records the tracking state: the full serialized
+    * target becomes {@code openMenuId}, the previous menu becomes the back
+    * chain target and {@code switchingGui} guards the internal transition.
+    *
+    * @return true when the engine menu exists and was opened
     */
-   private String resolveSharedMenuId(Shop shop, String family, String fallbackMenuId) {
-      if (this.main.getMenuRegistry() == null) {
-         return fallbackMenuId;
+   private boolean openEngineMenu(Player player, PlayerData playerData, String menuId, String fullTarget, Map<String, String> args) {
+      Menu menu = Menu.getMenuByName(menuId).orElse(null);
+      if (menu == null) {
+         return false;
       }
 
-      return this.main.getMenuRegistry().get(family) == null ? fallbackMenuId : family;
+      if (playerData == null) {
+         playerData = this.tryLoadPlayerData(player);
+      }
+
+      if (playerData != null) {
+         playerData.setSwitchingGui(true);
+         if (this.main.getMenuNavigationService() != null) {
+            this.main.getMenuNavigationService().prepareTransition(playerData, fullTarget);
+         }
+      }
+
+      menu.openMenu(player, args, null);
+
+      if (playerData != null) {
+         playerData.setOpenMenuId(fullTarget);
+         ZaminShopPlugin.scheduler().runAtEntityLater(player, ignored -> {
+            PlayerData data = this.tryLoadPlayerData(player);
+            if (data != null && fullTarget.equals(data.getOpenMenuId())) {
+               data.setSwitchingGui(false);
+            }
+         }, 3L);
+      }
+      return true;
    }
 
-   private String formatWarning(Lang template, String command, String existing, String target) {
-      return template.toString().replace("%command%", command).replace("%existing%", existing).replace("%target%", target);
+   private PlayerData tryLoadPlayerData(Player player) {
+      if (player == null || this.main.getPlayerManager() == null || !this.main.getPlayerManager().isPlayerLoaded(player)) {
+         return null;
+      }
+
+      try {
+         return this.main.getPlayerManager().getPlayerData(player);
+      } catch (PlayerDataNotLoadedException ignored) {
+         return null;
+      }
    }
+
+   // ------------------------------------------------------------------
+   // Shop main menu
+   // ------------------------------------------------------------------
 
    public void openShopDirectory(Player player) {
       this.openShopDirectory(player, false);
@@ -376,22 +296,101 @@ public class ShopManager {
          return;
       }
 
-      ShopCatalog catalog = this.runtime.getCatalog();
-      final String menuId = catalog == null ? null : catalog.getMenuId();
-      if (menuId == null || this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get(menuId) == null) {
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      if (menuData == null || playerData == null) {
          this.notice(player, NotificationKey.INVALID_SHOP, Lang.MSG_INVALIDSHOP.toMsg().replace("%shop%", "main-menu"));
          return;
       }
 
       if (this.main.getPlaceholderContextService() != null) {
-         this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.MAIN.name(), (Shop)null, 0, (String)null);
+         this.main.getPlaceholderContextService().updateMenuContext(player, "MAIN", (Shop) null, 0, (String) null);
+      }
+
+      playerData.setBypassShopAccessForCurrentMenu(bypassShopAccess);
+      menuData.prepareMainMenu(player);
+      if (!this.openEngineMenu(player, playerData, MAIN_MENU_ID, mainTarget(), null)) {
+         this.notice(player, NotificationKey.INVALID_SHOP, Lang.MSG_INVALIDSHOP.toMsg().replace("%shop%", "main-menu"));
+      }
+   }
+
+   // ------------------------------------------------------------------
+   // Category menus
+   // ------------------------------------------------------------------
+
+   public void openShopMenu(Player player, String shopId, boolean directAccess) {
+      this.openService.openShopMenu(player, shopId, directAccess);
+   }
+
+   public void openShopMenu(Player player, String shopId, int page, boolean directAccess) {
+      this.openService.openShopMenu(player, shopId, page, directAccess);
+   }
+
+   public void openShopMenu(Player player, Shop shop, boolean directAccess) {
+      this.openService.openShopMenu(player, shop, directAccess);
+   }
+
+   public void openShopMenu(Player player, Shop shop, int page, boolean directAccess) {
+      this.openService.openShopMenu(player, shop, page, directAccess);
+   }
+
+   /**
+    * Re-opens the engine category menu for the given shop page after refreshing
+    * the slot snapshot. The open checks (access, world block, deny-direct-access)
+    * always run through {@link ShopOpenService}.
+    */
+   public void reopenShopMenu(Player player, Shop shop, int page) {
+      if (shop == null || !this.runtime.isShopsLoaded()) {
+         return;
+      }
+
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      if (menuData == null) {
+         return;
+      }
+
+      menuData.prepareCategory(player, shop, page);
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      java.util.Map<String, String> args = new LinkedHashMap<String, String>();
+      args.put("category", shop.getId());
+      args.put("page", String.valueOf(Math.max(1, page)));
+      if (!this.openEngineMenu(player, playerData, CATEGORY_MENU_ID, categoryTarget(shop, page), args) && playerData != null) {
+         playerData.setSwitchingGui(false);
+      }
+   }
+
+   // ------------------------------------------------------------------
+   // List menus (favorites / recent / search results)
+   // ------------------------------------------------------------------
+
+   public void openRecentTransactions(final Player player) {
+      this.openRecentTransactions(player, null, 0, false);
+   }
+
+   public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage) {
+      this.openRecentTransactions(player, requestedSortMode, requestedPage, false);
+   }
+
+   public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+         return;
+      }
+
+      if (!Settings.recentMenuEnabled) {
+         this.notice(player, NotificationKey.RECENT_DISABLED, Lang.MSG_RECENT_DISABLED.toMsg());
+         return;
       }
 
       this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
          public void onSuccess(PlayerData playerData) {
-            playerData.setBypassShopAccessForCurrentMenu(bypassShopAccess);
-            CustomMenuSession seedSession = new CustomMenuSession(player, playerData, menuId, previousMenuId);
-            ShopManager.this.openConfiguredMenu(player, menuId, previousMenuId, seedSession);
+            ShopManager.this.main.getRecentTransactionService().ensureLoaded(player, () -> {
+               if (!player.isOnline() || !ShopManager.this.main.getPlayerManager().isPlayerLoaded(player)) {
+                  return;
+               }
+
+               ShopManager.this.openListMenu(player, ListKind.RECENT, Math.max(1, requestedPage), requestedSortMode);
+            });
          }
 
          public void onFailure(PlayerData playerData) {
@@ -399,6 +398,115 @@ public class ShopManager {
          }
       });
    }
+
+   public void openFavorites(final Player player) {
+      this.openFavorites(player, null, 0, false);
+   }
+
+   public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage) {
+      this.openFavorites(player, requestedSortMode, requestedPage, false);
+   }
+
+   public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
+      if (!this.runtime.isShopsLoaded()) {
+         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
+         return;
+      }
+
+      this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
+         public void onSuccess(PlayerData playerData) {
+            ShopManager.this.main.getFavoriteService().ensureLoaded(player, () -> {
+               if (!player.isOnline() || !ShopManager.this.main.getPlayerManager().isPlayerLoaded(player)) {
+                  return;
+               }
+
+               ShopManager.this.openListMenu(player, ListKind.FAVORITES, Math.max(1, requestedPage), requestedSortMode);
+            });
+         }
+
+         public void onFailure(PlayerData playerData) {
+            player.sendMessage(Lang.MSG_ERROR.toMsg());
+         }
+      });
+   }
+
+   /**
+    * Prepares the list snapshot and opens the engine list menu.
+    *
+    * @return true when the engine menu exists and was opened
+    */
+   public boolean openListMenu(Player player, ListKind kind, int page, String sortMode) {
+      if (player == null || kind == null || !this.runtime.isShopsLoaded()) {
+         return false;
+      }
+
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      if (menuData == null) {
+         return false;
+      }
+
+      if (kind == ListKind.SEARCH) {
+         // The search list always re-opens from the stored query snapshot.
+         String storedQuery = menuData.replaceZshopTokens(player, "%zshop_search_query%");
+         if (storedQuery == null || storedQuery.trim().isEmpty()) {
+            this.requestSearchInput(player, null, null);
+            return true;
+         }
+         return this.openSearchListMenu(player, storedQuery, page, sortMode);
+      }
+
+      menuData.prepareList(player, kind, Math.max(1, page), sortMode, null);
+      if (this.main.getPlaceholderContextService() != null) {
+         String menuType = kind == ListKind.FAVORITES ? "FAVORITES" : "RECENT_TRANSACTIONS";
+         this.main.getPlaceholderContextService().updateMenuContext(player, menuType, (Shop) null, 0, null);
+      }
+
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      java.util.Map<String, String> args = new LinkedHashMap<String, String>();
+      args.put("page", String.valueOf(Math.max(1, page)));
+      if (sortMode != null && !sortMode.trim().isEmpty()) {
+         args.put("sort", sortMode.trim());
+      }
+
+      boolean opened = this.openEngineMenu(player, playerData, kind.id, listTarget(kind, page, sortMode), args);
+      if (!opened && playerData != null) {
+         playerData.setSwitchingGui(false);
+      }
+      return opened;
+   }
+
+   /**
+    * Opens the engine search results menu for an already resolved query.
+    */
+   private boolean openSearchListMenu(Player player, String query, int page, String sortMode) {
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      if (menuData == null || playerData == null) {
+         return false;
+      }
+
+      menuData.prepareList(player, ListKind.SEARCH, Math.max(1, page), sortMode, query);
+      if (this.main.getPlaceholderContextService() != null) {
+         this.main.getPlaceholderContextService().updateMenuContext(player, "SEARCH_RESULTS", (Shop) null, 0, query);
+      }
+
+      java.util.Map<String, String> args = new LinkedHashMap<String, String>();
+      args.put("page", String.valueOf(Math.max(1, page)));
+      if (sortMode != null && !sortMode.trim().isEmpty()) {
+         args.put("sort", sortMode.trim());
+      }
+      args.put("query", query == null ? "" : query);
+
+      boolean opened = this.openEngineMenu(player, playerData, ListKind.SEARCH.id, listTarget(ListKind.SEARCH, page, sortMode), args);
+      if (!opened) {
+         playerData.setSwitchingGui(false);
+      }
+      return opened;
+   }
+
+   // ------------------------------------------------------------------
+   // Search
+   // ------------------------------------------------------------------
 
    public void openSearchResults(final Player player, final String query) {
       this.openSearchResults(player, query, null, 0, false, null, null);
@@ -413,18 +521,12 @@ public class ShopManager {
          this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
          return;
       }
-      if (this.main.getMenuRegistry() == null || this.main.getMenuRegistry().get("search") == null) {
-         this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
-         return;
-      }
 
       this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
          @Override
          public void onSuccess(PlayerData playerData) {
-            CustomMenuSession session = new CustomMenuSession(player, playerData, "search", previousMenuId);
-            session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("search").getCloseActions());
             if (ShopManager.this.main.getMenuInputService() != null) {
-               ShopManager.this.main.getMenuInputService().requestSearch(player, playerData, session, forcedMode);
+               ShopManager.this.main.getMenuInputService().requestSearch(player, playerData, previousMenuId == null ? "" : previousMenuId, forcedMode);
             }
          }
 
@@ -450,203 +552,387 @@ public class ShopManager {
    public void openSearchResults(final Player player, final String query, final String requestedSortMode, final int requestedPage, final boolean compactMode, final String previousMenuId, final String scopeShopId) {
       if (!this.runtime.isShopsLoaded()) {
          this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
-      } else if (!Settings.searchEnabled) {
+         return;
+      }
+
+      if (!Settings.searchEnabled) {
          this.notice(player, NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
-      } else {
-         this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
-            public void onSuccess(PlayerData playerData) {
-               ShopSearchService.SearchResponse response = ShopManager.this.searchShopItems(player, query, scopeShopId);
-               List<ShopItem> results = response.getResults();
-               if (ShopManager.this.main.getPlaceholderContextService() != null) {
-                  ShopManager.this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SEARCH_RESULTS.name(), (Shop)null, 0, response.getQuery());
-                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search-input", response.getQuery());
-                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search-count", String.valueOf(results.size()));
-               }
-               if (results.isEmpty()) {
-                  ShopManager.this.notice(player, NotificationKey.SEARCH_NO_RESULTS, response.getMessage(ShopManager.this.main));
-               } else {
-                  SearchResultsSession session = new SearchResultsSession(player, playerData, response.getQuery());
-                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, response.getQuery());
-                  session.setMenuId("search");
-                  session.setScopeShopId(scopeShopId);
-                  session.setPreviousMenuId(previousMenuId);
-                  if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("search") != null) {
-                     session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("search").getCloseActions());
-                  }
-                  ShopManager.this.menuOpenActionService.execute(player, "search");
-                  InventoryUtils.openInventory(player, playerData, ShopManager.this.renderSearchResultsInventory(player, session, results), session);
-               }
-            }
-
-            public void onFailure(PlayerData playerData) {
-               player.sendMessage(Lang.MSG_ERROR.toMsg());
-            }
-         });
-      }
-   }
-
-   private Inventory renderSearchResultsInventory(Player player, SearchResultsSession session, List<ShopItem> results) {
-      List<ConfiguredListMenu.Entry> entries = new ArrayList<>();
-      for(ShopItem result : results) {
-         entries.add(new ConfiguredListMenu.Entry(result, null));
-      }
-
-      return (new ConfiguredListMenu(this.main, ConfiguredListMenu.Kind.SEARCH, this.resolveListMenuDefinition("search"))).render(player, session, entries);
-   }
-
-   private Inventory renderCustomMenu(Player player, CustomMenuSession session) {
-      if (this.main.getMenuRegistry() == null) {
-         return null;
-      }
-
-      net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition definition = this.main.getMenuRegistry().get(session.getMenuId());
-      if (definition == null) {
-         return null;
-      }
-
-      ConfiguredListMenu.Kind dynamicKind = ConfiguredListMenu.detectKind(definition);
-      if (dynamicKind != null) {
-         return (new ConfiguredListMenu(this.main, dynamicKind, definition)).render(player, session, ConfiguredListMenu.resolveEntries(this.main, dynamicKind, player, session.getQuery()));
-      }
-
-      return (new ConfiguredStaticMenu(this.main, definition)).render(player, session);
-   }
-
-   public void openRecentTransactions(final Player player) {
-      this.openRecentTransactions(player, null, 0, false);
-   }
-
-   public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage) {
-      this.openRecentTransactions(player, requestedSortMode, requestedPage, false);
-   }
-
-   public void openRecentTransactions(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
-      if (!this.runtime.isShopsLoaded()) {
-         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
-      } else if (!Settings.recentMenuEnabled) {
-         this.notice(player, NotificationKey.RECENT_DISABLED, Lang.MSG_RECENT_DISABLED.toMsg());
-      } else {
-         if (this.main.getPlaceholderContextService() != null) {
-            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.RECENT_TRANSACTIONS.name(), (Shop)null, 0);
-         }
-
-         this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
-            public void onSuccess(PlayerData playerData) {
-               ShopManager.this.main.getRecentTransactionService().ensureLoaded(player, () -> {
-                  if (!player.isOnline() || !ShopManager.this.main.getPlayerManager().isPlayerLoaded(player)) {
-                     return;
-                  }
-
-                  RecentTransactionsSession session = new RecentTransactionsSession(player, playerData);
-                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, null);
-                  session.setMenuId("recent");
-                  if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("recent") != null) {
-                     session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("recent").getCloseActions());
-                  }
-                  ShopManager.this.menuOpenActionService.execute(player, "recent");
-                  InventoryUtils.openInventory(player, playerData, ShopManager.this.renderRecentTransactionsInventory(player, session), session);
-               });
-            }
-
-            public void onFailure(PlayerData playerData) {
-               player.sendMessage(Lang.MSG_ERROR.toMsg());
-            }
-         });
-      }
-   }
-
-   public void openFavorites(final Player player) {
-      this.openFavorites(player, null, 0, false);
-   }
-
-   public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage) {
-      this.openFavorites(player, requestedSortMode, requestedPage, false);
-   }
-
-   public void openFavorites(final Player player, final String requestedSortMode, final int requestedPage, final boolean compactMode) {
-      if (!this.runtime.isShopsLoaded()) {
-         this.notice(player, NotificationKey.SHOP_UNAVAILABLE, this.main.hasStartupFailed() ? Lang.MSG_STARTUPFAILED.toMsg() : Lang.MSG_NOTLOADED.toMsg());
-      } else {
-         if (this.main.getPlaceholderContextService() != null) {
-            this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.FAVORITES.name(), (Shop)null, 0);
-         }
-
-         this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
-            public void onSuccess(PlayerData playerData) {
-               ShopManager.this.main.getFavoriteService().ensureLoaded(player, () -> {
-                  if (!player.isOnline() || !ShopManager.this.main.getPlayerManager().isPlayerLoaded(player)) {
-                     return;
-                  }
-
-                  FavoritesSession session = new FavoritesSession(player, playerData);
-                  ShopManager.this.applyPagedMenuState(session, requestedSortMode, requestedPage, compactMode, null);
-                  session.setMenuId("favorites");
-                  if (ShopManager.this.main.getMenuRegistry() != null && ShopManager.this.main.getMenuRegistry().get("favorites") != null) {
-                     session.setCloseActions(ShopManager.this.main.getMenuRegistry().get("favorites").getCloseActions());
-                  }
-                  ShopManager.this.menuOpenActionService.execute(player, "favorites");
-                  InventoryUtils.openInventory(player, playerData, ShopManager.this.renderFavoritesInventory(player, session), session);
-               });
-            }
-
-            public void onFailure(PlayerData playerData) {
-               player.sendMessage(Lang.MSG_ERROR.toMsg());
-            }
-         });
-      }
-   }
-
-   private Inventory renderRecentTransactionsInventory(Player player, RecentTransactionsSession session) {
-      return this.recentPurchaseService.renderRecentTransactions(player, session);
-   }
-
-   private Inventory renderFavoritesInventory(Player player, FavoritesSession session) {
-      return this.favoriteShopService.renderFavorites(player, session);
-   }
-
-   net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition resolveListMenuDefinition(String id) {
-      if (this.main.getMenuRegistry() != null) {
-         net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition definition = this.main.getMenuRegistry().get(id);
-         if (definition != null) {
-            return definition;
-         }
-      }
-
-      this.main.warning("Warning: configured menu '" + id + "' is missing from the active menu registry.");
-      return null;
-   }
-
-   private void copyCustomMenuState(CustomMenuSession target, MenuSession source) {
-      if (target == null || !(source instanceof PagedMenuSession)) {
-         if (target != null && source != null) {
-            target.setPrimaryContextShopItem(source.getPrimaryContextShopItem());
-            target.setPrimaryContextAmount(source.getPrimaryContextAmount());
-            target.setPrimaryContextAction(source.getPrimaryContextAction());
-            target.setPreviousRuntimeSession(source.getPreviousRuntimeSession());
-         }
          return;
       }
 
-      PagedMenuSession pagedSource = (PagedMenuSession)source;
-      this.applyPagedMenuState(target, pagedSource.getSortMode(), pagedSource.getPage(), pagedSource.isCompactMode(), pagedSource.getQuery());
-      target.setPrimaryContextShopItem(source.getPrimaryContextShopItem());
-      target.setPrimaryContextAmount(source.getPrimaryContextAmount());
-      target.setPrimaryContextAction(source.getPrimaryContextAction());
-      target.setPreviousRuntimeSession(source.getPreviousRuntimeSession());
+      this.main.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
+         public void onSuccess(PlayerData playerData) {
+            ShopSearchService.SearchResponse response = ShopManager.this.searchShopItems(player, query, scopeShopId);
+            List<ShopItem> results = response.getResults();
+            if (ShopManager.this.main.getPlaceholderContextService() != null) {
+               ShopManager.this.main.getPlaceholderContextService().updateMenuContext(player, "SEARCH_RESULTS", (Shop) null, 0, response.getQuery());
+               ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search-input", response.getQuery());
+               ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search-count", String.valueOf(results.size()));
+            }
+            if (results.isEmpty()) {
+               ShopManager.this.notice(player, NotificationKey.SEARCH_NO_RESULTS, response.getMessage(ShopManager.this.main));
+               return;
+            }
+
+            ShopManager.this.openSearchListMenu(player, response.getQuery(), requestedPage, requestedSortMode);
+         }
+
+         public void onFailure(PlayerData playerData) {
+            player.sendMessage(Lang.MSG_ERROR.toMsg());
+         }
+      });
    }
 
-   private void applyPagedMenuState(PagedMenuSession session, String sortMode, int page, boolean compactMode, String query) {
-      if (session == null) {
+   // ------------------------------------------------------------------
+   // Back navigation
+   // ------------------------------------------------------------------
+
+   /**
+    * Reopens the menu the player came from. The back chain target is the
+    * serialized target recorded by {@code PlayerData#advanceBackTarget};
+    * without one the shop main menu opens.
+    */
+   public void openPreviousMenu(Player player) {
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      String target = playerData == null ? null : playerData.getPreviousMenuTarget();
+      if (target == null || target.trim().isEmpty()) {
+         this.openShopMain(player, false, null);
          return;
       }
 
-      session.setSortMode(sortMode);
-      session.setPage(page);
-      session.setQuery(query);
-      if (session.isCompactMode() != compactMode) {
-         session.toggleCompactMode();
+      this.reopenMenuById(player, target);
+   }
+
+   /**
+    * Re-opens an engine menu by serialized target or plain menu id. Used by the
+    * input service to restore the menu a search or amount input was opened
+    * from.
+    *
+    * @return true when a known menu was reopened
+    */
+   public boolean reopenMenuById(Player player, String target) {
+      if (target == null || target.trim().isEmpty()) {
+         this.openShopMain(player, false, null);
+         return true;
+      }
+
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      if (playerData != null && this.reopenTarget(player, playerData, target.trim())) {
+         return true;
+      }
+
+      String normalized = target.trim().toLowerCase(Locale.ROOT);
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      if (isPendingMenuTarget(normalized) && menuData != null && menuData.getPendingTrade(player) != null) {
+         playerData = playerData == null ? this.tryLoadPlayerData(player) : playerData;
+         if (menuData.reopenPendingMenu(player, normalized)) {
+            if (playerData != null) {
+               playerData.setSwitchingGui(true);
+               playerData.setOpenMenuId(normalized);
+               ZaminShopPlugin.scheduler().runAtEntityLater(player, ignored -> {
+                  PlayerData data = this.tryLoadPlayerData(player);
+                  if (data != null && normalized.equals(data.getOpenMenuId())) {
+                     data.setSwitchingGui(false);
+                  }
+               }, 3L);
+            }
+            return true;
+         }
+      }
+
+      if (MAIN_MENU_ID.equals(normalized) || "main".equals(normalized)) {
+         this.openShopMain(player, false, null);
+         return true;
+      }
+
+      ListKind kind = ListKind.byMenuId(normalized);
+      if (kind != null) {
+         return this.openListMenu(player, kind, 1, null);
+      }
+
+      this.openShopMain(player, false, null);
+      return true;
+   }
+
+   /**
+    * Parses a serialized back-chain target and reopens it.
+    *
+    * @return true when the target matched a known menu shape and was reopened
+    */
+   private boolean reopenTarget(Player player, PlayerData playerData, String target) {
+      String[] parts = target.split(":");
+      String menu = parts[0].trim().toLowerCase(Locale.ROOT);
+
+      if (CATEGORY_MENU_ID.equals(menu) && parts.length >= 2) {
+         Shop shop = this.resolveShop(parts[1]);
+         if (shop == null) {
+            return false;
+         }
+
+         int page = parts.length >= 3 ? parsePositiveInt(parts[2], 1) : 1;
+         this.reopenShopMenu(player, shop, page);
+         return true;
+      }
+
+      ListKind kind = ListKind.byMenuId(menu);
+      if (kind != null) {
+         int page = parts.length >= 2 ? parsePositiveInt(parts[1], 1) : 1;
+         String sort = parts.length >= 3 && !parts[2].trim().isEmpty() ? parts[2].trim() : null;
+         return this.openListMenu(player, kind, page, sort);
+      }
+
+      if (MAIN_MENU_ID.equals(menu)) {
+         this.openShopMain(player, false, null);
+         return true;
+      }
+
+      return false;
+   }
+
+   private static int parsePositiveInt(String value, int fallback) {
+      try {
+         return Math.max(1, Integer.parseInt(value.trim()));
+      } catch (NumberFormatException ignored) {
+         return fallback;
       }
    }
+
+   // ------------------------------------------------------------------
+   // Pending trade menus (amount selector / bulk / purchase confirmation)
+   // ------------------------------------------------------------------
+
+   /**
+    * Registers the pending trade and opens the engine amount selector. The
+    * currency-selection stage runs first when {@code currency-selection-before-amount-selector}
+    * is enabled and more than one provider can serve the transaction.
+    *
+    * @return true when the trade flow was handled (menu opened or a terminal
+    *         notice sent); false only when the engine amount selector is
+    *         unavailable and the caller should fall back to a direct transaction
+    */
+   public boolean openAmountSelectorMenu(Player player, Shop shop, ShopItem item, ShopManager.ShopAction action, int amount) {
+      if (player == null || shop == null || item == null || action == null || !this.runtime.isShopsLoaded()) {
+         return false;
+      }
+
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      if (playerData == null) {
+         return false;
+      }
+
+      if (Settings.currencySelectionBeforeAmountSelector
+            && this.main.getCurrencySelectionService().shouldSelect(player, item, action)
+            && this.main.getCurrencySelectionService().open(player, playerData, item, action, amount, AMOUNT_SELECTOR_MENU_ID)) {
+         return true;
+      }
+
+      if (!this.main.getCurrencySelectionService().canTransact(player, item, action)) {
+         if (action == ShopManager.ShopAction.SELL) {
+            this.notice(player, NotificationKey.ITEM_CANNOT_SELL, Lang.MSG_ITEM_CANNOTSELL.toMsg());
+         } else {
+            this.notice(player, NotificationKey.ITEM_CANNOT_BUY, Lang.MSG_ITEM_CANNOTBUY.toMsg());
+         }
+         return true;
+      }
+
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      if (menuData == null) {
+         return false;
+      }
+
+      menuData.preparePendingTrade(player, shop, item, action, amount);
+      if (this.main.getPlaceholderContextService() != null) {
+         this.main.getPlaceholderContextService().updateMenuContext(player, "AMOUNT_SELECTION", shop, item.getPage(), null);
+      }
+
+      boolean opened = this.openEngineMenu(player, playerData, AMOUNT_SELECTOR_MENU_ID, AMOUNT_SELECTOR_MENU_ID, null);
+      if (!opened) {
+         playerData.setSwitchingGui(false);
+      }
+      return opened;
+   }
+
+   /**
+    * Opens the engine bulk stacks menu for the pending trade.
+    */
+   public boolean openBulkMenu(Player player, boolean buy) {
+      if (player == null || !this.runtime.isShopsLoaded()) {
+         return false;
+      }
+
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      if (menuData == null || menuData.getPendingTrade(player) == null) {
+         return false;
+      }
+
+      String menuId = buy ? BULK_BUY_MENU_ID : BULK_SELL_MENU_ID;
+      PlayerData playerData = this.tryLoadPlayerData(player);
+      if (playerData == null) {
+         return false;
+      }
+
+      if (this.main.getPlaceholderContextService() != null) {
+         this.main.getPlaceholderContextService().updateMenuContext(player,
+            buy ? "AMOUNT_SELECTION_BULK_BUY" : "AMOUNT_SELECTION_BULK_SELL",
+            menuData.getPendingTrade(player).shop, menuData.getPendingTrade(player).item.getPage(), null);
+      }
+
+      boolean opened = this.openEngineMenu(player, playerData, menuId, menuId, null);
+      if (!opened) {
+         playerData.setSwitchingGui(false);
+      }
+      return opened;
+   }
+
+   /**
+    * Registers the pending trade and opens the engine purchase confirmation
+    * menu. When the engine menu is unavailable the transaction executes
+    * immediately so the confirmation semantics never silently drop.
+    *
+    * @param sourceMenuId the serialized target of the menu the confirmation was
+    *        opened from (unused by the engine flow; kept for API stability)
+    * @return true when the flow was handled
+    */
+   public boolean openPurchaseConfirmation(final Player player, final PlayerData playerData, final ShopItem shopItem, final int amount, final ShopManager.ShopAction action, final String sourceMenuId) {
+      if (player == null || playerData == null || shopItem == null || !this.runtime.isShopsLoaded()) {
+         return false;
+      }
+
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      if (menuData == null) {
+         return false;
+      }
+
+      menuData.preparePendingTrade(player, shopItem.getShop(), shopItem, action, amount);
+      if (this.main.getPlaceholderContextService() != null) {
+         Shop shop = shopItem.getShop();
+         double price = action == ShopManager.ShopAction.SELL ? shopItem.getSellPriceForAmount(player, amount) : shopItem.getBuyPriceForAmount(player, amount);
+         this.main.getPlaceholderContextService().updateMenuContext(player, "CUSTOM", shop, shopItem.getPage(), null);
+         this.main.getPlaceholderContextService().updateItemContext(player, shopItem, amount, price, null, null);
+      }
+
+      boolean opened = this.openEngineMenu(player, playerData, PURCHASE_CONFIRMATION_MENU_ID, PURCHASE_CONFIRMATION_MENU_ID, null);
+      if (!opened) {
+         // The engine confirmation menu is missing: keep the previous behavior
+         // by executing the confirmed transaction immediately.
+         if (action == ShopManager.ShopAction.SELL) {
+            this.handleItemSell(player, shopItem, Math.max(1, amount), true, shouldNotifyTransactionFailure(), true);
+         } else {
+            this.executeEngineBuy(player, shopItem, Math.max(1, amount));
+         }
+         menuData.clearPendingContext(player);
+      }
+      return true;
+   }
+
+   /**
+    * Closes the pending trade and returns to the serialized return target of
+    * the pending trade (the category page the player started from), or the shop
+    * main menu when nothing is recorded. Used by {@code [zshop_cancel_pending]}.
+    */
+   public void cancelPendingTrade(Player player) {
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      PendingTrade trade = menuData == null ? null : menuData.clearPendingTrade(player);
+      if (menuData != null) {
+         menuData.clearPendingContext(player);
+      }
+
+      if (trade != null && trade.returnCategoryId != null && !trade.returnCategoryId.trim().isEmpty()) {
+         Shop shop = this.resolveShop(trade.returnCategoryId);
+         if (shop != null) {
+            this.reopenShopMenu(player, shop, Math.max(1, trade.returnPage));
+            return;
+         }
+      }
+
+      this.openShopMain(player, false, null);
+   }
+
+   /**
+    * Finishes a pending trade: clears the pending context and returns to the
+    * source category page when the return-to-shop preference allows it,
+    * otherwise closes the open engine menu.
+    */
+   public void finishPendingTrade(Player player, boolean returnToShop) {
+      EngineMenuDataService menuData = this.main.getEngineMenuDataService();
+      PendingTrade trade = menuData == null ? null : menuData.getPendingTrade(player);
+      if (menuData != null) {
+         menuData.clearPendingContext(player);
+      }
+
+      if (returnToShop && trade != null && trade.returnCategoryId != null && !trade.returnCategoryId.trim().isEmpty()) {
+         Shop shop = this.resolveShop(trade.returnCategoryId);
+         if (shop != null) {
+            this.reopenShopMenu(player, shop, Math.max(1, trade.returnPage));
+            return;
+         }
+      }
+
+      // Nothing to return to: close the open engine menu.
+      net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine engine = this.main.getDeluxeMenusEngine();
+      if (engine != null && Menu.isInMenu(player)) {
+         PlayerData playerData = this.tryLoadPlayerData(player);
+         if (playerData != null && this.main.getMenuNavigationService() != null) {
+            this.main.getMenuNavigationService().suppressCurrentClose(player, playerData);
+         }
+         Menu.closeMenu(engine, player, true, false);
+      }
+   }
+
+   private static boolean shouldNotifyTransactionFailure() {
+      return Settings.transactionFailureFeedback == null || Settings.transactionFailureFeedback.shouldSendMessage();
+   }
+
+   /**
+    * Runs the buy transaction through the same per-type dispatch the configured
+    * {@code [buy]} action used (item, command, permission, enchantment).
+    */
+   public void executeEngineBuy(Player player, ShopItem item, int amount) {
+      int safeAmount = Math.max(1, amount);
+      boolean notifyFailure = shouldNotifyTransactionFailure();
+      if (item.getType() == ShopItemType.ITEM) {
+         this.handleItemBuy(player, item, safeAmount, true, notifyFailure);
+      } else if (item.getType() == ShopItemType.COMMAND) {
+         this.handleCommandBuy(player, item, safeAmount, true, notifyFailure);
+      } else if (safeAmount == 1) {
+         if (item.getType() == ShopItemType.PERMISSION) {
+            this.handlePermissionBuy(player, item);
+         } else if (item.getType() == ShopItemType.ENCHANTMENT) {
+            this.handleEnchantmentBuy(player, item);
+         }
+      }
+   }
+
+   // ------------------------------------------------------------------
+   // Transaction notifications for the engine click flows
+   // ------------------------------------------------------------------
+
+   /**
+    * Sends the overwatcher blocked-item notice for the given action.
+    *
+    * @return true when the item is blocked and the notice was sent
+    */
+   public boolean notifyOverwatcherBlockedItem(Player player, ShopItem shopItem, ShopManager.ShopAction action) {
+      if (this.main.getOverwatcherService() == null || !this.main.getOverwatcherService().isItemBlocked(shopItem)) {
+         return false;
+      }
+
+      net.zaminmc.zaminshop.service.overwatcher.OverwatcherFinding finding = this.main.getOverwatcherService().getItemBlocker(shopItem);
+      if (net.zaminmc.zaminshop.security.permission.PermissionManager.hasPermission(player, "zaminshop.admin.*")) {
+         String findingId = finding == null ? "unknown" : finding.getFindingId();
+         this.notice(player, NotificationKey.OVERWATCHER_BLOCKED, Lang.MSG_OVERWATCHER_BLOCKED_ITEM.toMsg().replace("%findingId%", findingId));
+      } else if (action == ShopManager.ShopAction.SELL) {
+         this.notice(player, NotificationKey.ITEM_CANNOT_SELL, Lang.MSG_ITEM_CANNOTSELL.toMsg());
+      } else {
+         this.notice(player, NotificationKey.ITEM_CANNOT_BUY, Lang.MSG_ITEM_CANNOTBUY.toMsg());
+      }
+
+      return true;
+   }
+
+   // ------------------------------------------------------------------
+   // Command mappings
+   // ------------------------------------------------------------------
 
    public void logShopBreakdown() {
       if (this.shops.isEmpty()) {
@@ -728,34 +1014,6 @@ public class ShopManager {
 
    public boolean isShopWorldBlocked(Player player, Shop shop) {
       return this.permissionService.isWorldBlocked(player, shop);
-   }
-
-   public void openShopMenu(Player player, String shopId, boolean directAccess) {
-      this.openService.openShopMenu(player, shopId, directAccess);
-   }
-
-   public void openShopMenu(Player player, String shopId, int page, boolean directAccess) {
-      this.openService.openShopMenu(player, shopId, page, directAccess);
-   }
-
-   public void openShopMenu(Player player, String shopId, int page, boolean directAccess, MenuSession sourceSession) {
-      this.openService.openShopMenu(player, shopId, page, directAccess, sourceSession);
-   }
-
-   public void openShopMenu(Player player, Shop shop, boolean directAccess) {
-      this.openService.openShopMenu(player, shop, directAccess);
-   }
-
-   public void openShopMenu(Player player, Shop shop, int page, boolean directAccess) {
-      this.openService.openShopMenu(player, shop, page, directAccess);
-   }
-
-   public void openShopMenu(Player player, Shop shop, int page, boolean directAccess, MenuSession sourceSession) {
-      this.openService.openShopMenu(player, shop, page, directAccess, sourceSession);
-   }
-
-   public Inventory renderShopInventory(Player player, ShopMenuSession session) {
-      return (new ConfiguredShopMenuRenderer(this.main, session.getShop())).render(player, session);
    }
 
    public List<ShopItem> findShopItemsByItemStack(Player player, ItemStack itemStack) {
@@ -859,8 +1117,8 @@ public class ShopManager {
       return this.transactionActionService.buyEnchantment(player, shopItem);
    }
 
-   public ShopTransactionResult handlePermissionBuy(Player player, ShopMenuSession session, ShopItem shopItem) {
-      return this.transactionActionService.buyPermission(player, session, shopItem);
+   public ShopTransactionResult handlePermissionBuy(Player player, ShopItem shopItem) {
+      return this.transactionActionService.buyPermission(player, shopItem);
    }
 
    private void notice(Player player, NotificationKey key, String message) {

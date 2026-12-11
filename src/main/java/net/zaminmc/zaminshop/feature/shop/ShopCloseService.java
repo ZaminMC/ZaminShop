@@ -1,16 +1,16 @@
 package net.zaminmc.zaminshop.feature.shop;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
-import net.zaminmc.zaminshop.data.Callback;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
+import net.zaminmc.zaminshop.exception.player.PlayerDataNotLoadedException;
 import net.zaminmc.zaminshop.service.player.PlayerData;
-import net.zaminmc.zaminshop.util.InventoryUtils;
-import net.zaminmc.zaminshop.util.InventoryViewAccess;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.Inventory;
 
+/**
+ * Closes the menu a player currently has open. Deliberate closes suppress the
+ * back-on-close reopen; the tracking cleanup itself runs in the inventory close
+ * handling.
+ */
 public class ShopCloseService {
 
     private final ZaminShopPlugin plugin;
@@ -30,37 +30,17 @@ public class ShopCloseService {
             return;
         }
 
-        final Inventory openInventory = InventoryViewAccess.getTopInventory(player);
-        plugin.getPlayerManager().handlePlayerData(player, new Callback<PlayerData>() {
-            @Override
-            public void onSuccess(PlayerData playerData) {
-                if (!playerData.hasOpenMenu()) {
-                    return;
-                }
-
-                if (playerData.getOpenMenu().getType() != MenuSession.MenuType.SHOP) {
-                    InventoryUtils.suppressBackOnClose(player);
-                    player.closeInventory();
-                    return;
-                }
-
-                ShopMenuSession session = (ShopMenuSession) playerData.getOpenMenu();
-                if (session.getShopInventory() == null) {
-                    return;
-                }
-
-                for (Inventory shopInventory : session.getShopInventory().values()) {
-                    if (InventoryUtils.compareInventories(openInventory, shopInventory)) {
-                        InventoryUtils.suppressBackOnClose(player);
-                        player.closeInventory();
-                        return;
-                    }
-                }
+        try {
+            PlayerData playerData = plugin.getPlayerManager().getPlayerData(player);
+            if (!playerData.hasOpenMenu()) {
+                return;
             }
 
-            @Override
-            public void onFailure(PlayerData playerData) {
+            if (plugin.getMenuNavigationService() != null) {
+                plugin.getMenuNavigationService().suppressCurrentClose(player, playerData);
             }
-        });
+            player.closeInventory();
+        } catch (PlayerDataNotLoadedException ignored) {
+        }
     }
 }

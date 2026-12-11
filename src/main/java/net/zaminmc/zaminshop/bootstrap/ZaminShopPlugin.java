@@ -68,7 +68,6 @@ import net.zaminmc.zaminshop.gui.sell.SellGuiConfig;
 import net.zaminmc.zaminshop.gui.sell.SellGuiManager;
 import net.zaminmc.zaminshop.gui.menu.GuiOwnedItemService;
 import net.zaminmc.zaminshop.gui.menu.MenuNavigationService;
-import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
 import net.zaminmc.zaminshop.hook.placeholder.ZaminShopPlaceholderExpansion;
 import net.zaminmc.zaminshop.hook.language.LanguageLanguageUtilsProvider;
 import net.zaminmc.zaminshop.hook.language.LanguageProvider;
@@ -169,7 +168,6 @@ public class ZaminShopPlugin extends JavaPlugin {
    private long menuRuntimeGeneration;
    private boolean startupPhaseMode;
    private ConfigSnapshot activeConfigSnapshot;
-   private ZMenuRegistry menuRegistry;
    private SellGuiConfig sellGuiRuntimeConfig;
    private CurrencySelectionTemplate currencySelectionTemplate;
    private ZaminShopLifecycle lifecycle;
@@ -184,9 +182,9 @@ public class ZaminShopPlugin extends JavaPlugin {
    private HelpChatPasteService pasteService;
    private EconomyManager.State economyStateBeforeReload;
    private net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine deluxeMenusEngine;
+   private net.zaminmc.zaminshop.service.menu.EngineMenuDataService engineMenuDataService;
    private final Set<String> announcedHooks = new HashSet<String>();
    private final ThreadLocal<ConfigSnapshot> preparationConfigSnapshot = new ThreadLocal<ConfigSnapshot>();
-   private final ThreadLocal<ZMenuRegistry> preparationMenuRegistry = new ThreadLocal<ZMenuRegistry>();
 
    public static ZaminShopPlugin getInstance() {
       return instance;
@@ -442,21 +440,6 @@ public class ZaminShopPlugin extends JavaPlugin {
       return this.menuRuntimeGeneration;
    }
 
-   public ZMenuRegistry getMenuRegistry() {
-      ZMenuRegistry override = this.preparationMenuRegistry.get();
-      return override == null ? this.menuRegistry : override;
-   }
-
-   public void setMenuRegistry(ZMenuRegistry menuRegistry) {
-      this.menuRegistry = menuRegistry;
-   }
-
-   public void replaceMenuRuntime(ZMenuRegistry menuRegistry) {
-      SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this, menuRegistry == null ? null : menuRegistry.get("sell"));
-      CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.configCurrency == null ? null : this.configCurrency.getConfig());
-      this.activateMenuRuntime(menuRegistry, preparedSellGuiConfig, preparedCurrencySelectionTemplate, false);
-   }
-
    public void bumpMenuRuntimeGeneration() {
       ++this.menuRuntimeGeneration;
    }
@@ -496,7 +479,19 @@ public class ZaminShopPlugin extends JavaPlugin {
     *
     * @return the managed engine instance, if present
     */
-   public net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine getDeluxeMenusEngine() {
+    /**
+     * Returns the per-player menu data snapshots the engine menus are rendered
+     * from (indexed category/row/slot placeholders and pending trade state).
+     */
+    public net.zaminmc.zaminshop.service.menu.EngineMenuDataService getEngineMenuDataService() {
+        return this.engineMenuDataService;
+    }
+
+    public void setEngineMenuDataService(net.zaminmc.zaminshop.service.menu.EngineMenuDataService engineMenuDataService) {
+        this.engineMenuDataService = engineMenuDataService;
+    }
+
+    public net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine getDeluxeMenusEngine() {
       return this.deluxeMenusEngine;
    }
 
@@ -565,6 +560,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.notificationService = new NotificationService();
       this.languageManager = new LanguageManager(this);
       this.guiOwnedItemService = new GuiOwnedItemService(this);
+      this.engineMenuDataService = new net.zaminmc.zaminshop.service.menu.EngineMenuDataService(this);
       this.menuNavigationService = new MenuNavigationService(this);
       this.menuInputService = new MenuInputService(this);
       this.lifecycleAuditReporter = new LifecycleAuditReporter(this);
@@ -680,10 +676,8 @@ public class ZaminShopPlugin extends JavaPlugin {
       ConfigSnapshot snapshot = this.loadAndNormalizeConfigSnapshot();
       this.activateConfigSnapshot(snapshot);
       this.shopFileManager.loadDefaultShopConfigs();
-      ZMenuRegistry preparedMenuRegistry = ZMenuRegistry.load(this, this.menuRegistry);
-      SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this, preparedMenuRegistry == null ? null : preparedMenuRegistry.get("sell"));
-      CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.configCurrency == null ? null : this.configCurrency.getConfig());
-      this.activateMenuRuntime(preparedMenuRegistry, preparedSellGuiConfig, preparedCurrencySelectionTemplate, true);
+      this.sellGuiRuntimeConfig = SellGuiConfig.load(this);
+      this.currencySelectionTemplate = CurrencySelectionTemplate.load(this.configCurrency == null ? null : this.configCurrency.getConfig());
       Settings.load();
       this.languageManager.reload(Settings.language);
       this.startDeluxeMenusEngine();
@@ -702,10 +696,10 @@ public class ZaminShopPlugin extends JavaPlugin {
    }
 
    /**
-    * Starts the embedded DeluxeMenus engine after settings and the ZMenu menu
-    * registry are active. A failed engine start is logged but never disables
-    * ZaminShop: the shop keeps running on its own ZMenu engine, and DeluxeMenus
-    * menus only resolve while the engine is up.
+    * Starts the embedded DeluxeMenus engine after settings are active and
+    * installs ZaminShop's placeholder resolver on it. A failed engine start is
+    * logged but never disables ZaminShop: menus only fail to resolve while the
+    * engine is down.
     */
    private void startDeluxeMenusEngine() {
       try {
@@ -715,11 +709,25 @@ public class ZaminShopPlugin extends JavaPlugin {
          }
 
          if (!this.deluxeMenusEngine.isStarted() && !this.deluxeMenusEngine.start()) {
-            this.severe("The embedded DeluxeMenus engine failed to start; ZaminShop keeps running on its own menu engine.");
+            this.severe("The embedded DeluxeMenus engine failed to start; shop menus will not open until it is fixed.");
+            return;
          }
+
+         this.deluxeMenusEngine.setHostPlaceholderResolver(new net.zaminmc.zaminshop.service.menu.EngineMenuPlaceholderResolver(
+            this, this.engineMenuDataService, this.getPlaceholderService()));
       } catch (Throwable exception) {
-         this.getLogger().log(Level.SEVERE, "Unexpected error while starting the embedded DeluxeMenus engine; ZaminShop keeps running on its own menu engine.", exception);
+         this.getLogger().log(Level.SEVERE, "Unexpected error while starting the embedded DeluxeMenus engine; shop menus will not open until it is fixed.", exception);
          this.deluxeMenusEngine = null;
+      }
+   }
+
+   /**
+    * Re-loads the engine menu files ({@code shops/menus/}) after a reload of
+    * the shop configs. A missing engine is a no-op.
+    */
+   public void reloadEngineMenus() {
+      if (this.deluxeMenusEngine != null && this.deluxeMenusEngine.isStarted()) {
+         this.deluxeMenusEngine.reloadMenus();
       }
    }
 
@@ -824,14 +832,14 @@ public class ZaminShopPlugin extends JavaPlugin {
          null,
          new ZaminConfig(this, "gui-settings.yml", "gui-settings.yml"),
          null,
-         new ZaminConfig(this, "shops/shared_menus/amount-selectors/default.yml", "shops/shared_menus/amount-selectors/default.yml"),
-         new ZaminConfig(this, "shops/shared_menus/bulk-buy/default.yml", "shops/shared_menus/bulk-buy/default.yml"),
-         new ZaminConfig(this, "shops/shared_menus/bulk-sell/default.yml", "shops/shared_menus/bulk-sell/default.yml"),
-         new ZaminConfig(this, "menus/recent_menu.yml", "menus/recent_menu.yml"),
-         new ZaminConfig(this, "menus/favorites_menu.yml", "menus/favorites_menu.yml"),
-         new ZaminConfig(this, "menus/search_menu.yml", "menus/search_menu.yml"),
-         new ZaminConfig(this, "menus/sell_menu.yml", "menus/sell_menu.yml"),
-         new ZaminConfig(this, "shops/shared_menus/purchase-confirmation/default.yml", "shops/shared_menus/purchase-confirmation/default.yml"),
+         new ZaminConfig(this, "shops/menus/amount-selector.yml", "shops/menus/amount-selector.yml"),
+         new ZaminConfig(this, "shops/menus/bulk-buy.yml", "shops/menus/bulk-buy.yml"),
+         new ZaminConfig(this, "shops/menus/bulk-sell.yml", "shops/menus/bulk-sell.yml"),
+         new ZaminConfig(this, "shops/menus/recent.yml", "shops/menus/recent.yml"),
+         new ZaminConfig(this, "shops/menus/favorites.yml", "shops/menus/favorites.yml"),
+         new ZaminConfig(this, "shops/menus/search.yml", "shops/menus/search.yml"),
+         new ZaminConfig(this, "sell-gui.yml", "sell-gui.yml"),
+         new ZaminConfig(this, "shops/menus/purchase-confirmation.yml", "shops/menus/purchase-confirmation.yml"),
          new ShopConfigBundle(this, mainConfig)
       );
    }
@@ -881,7 +889,6 @@ public class ZaminShopPlugin extends JavaPlugin {
    public RuntimeState captureRuntimeState() {
       return new RuntimeState(
          this.activeConfigSnapshot,
-         this.menuRegistry,
          this.sellGuiRuntimeConfig,
          this.currencySelectionTemplate,
          Settings.getSnapshot(),
@@ -897,43 +904,38 @@ public class ZaminShopPlugin extends JavaPlugin {
       SettingsSnapshot preparedSettingsSnapshot = Settings.loadSnapshot(snapshot).getSnapshot();
       return this.withCandidatePreparationState(snapshot, preparedSettingsSnapshot, () -> {
          this.shopFileManager.loadDefaultShopConfigs();
-         ZMenuRegistry previousMenuRegistry = activeRuntime == null ? this.menuRegistry : activeRuntime.getMenuRegistry();
-         ZMenuRegistry preparedMenuRegistry = ZMenuRegistry.load(this, previousMenuRegistry);
-         return this.withCandidateMenuRegistry(preparedMenuRegistry, () -> {
-            SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this, preparedMenuRegistry == null ? null : preparedMenuRegistry.get("sell"));
-            CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.getConfigCurrency() == null ? null : this.getConfigCurrency().getConfig());
-            this.itemManager.setup();
-            this.spawnerManager.setup();
-            Settings.loadItemStacks(snapshot);
-            ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
-            ConfigCompatibilityReport compatibilityReport = new ConfigCompatibilityValidator(this, capabilities).validate();
-            if (!this.menuSettingsValidator.validateMenus()) {
-               MenuValidationReport menuReport = this.menuSettingsValidator.getLastReport();
-               this.lifecycleAuditReporter.report(
-                  compatibilityReport,
-                  menuReport,
-                  null,
-                  java.util.Collections.<net.zaminmc.zaminshop.service.overwatcher.OverwatcherFinding>emptyList()
-               );
-               throw new RuntimePreparationException("Menu validation failed.", null, menuReport, null);
-            }
-
-            ShopReloadService.PreparedShopRuntime preparedShopRuntime = this.shopManager.getReloadService().prepareFullRuntime();
-            if (preparedShopRuntime.getReport().hasErrors()) {
-               throw new RuntimePreparationException("Shop runtime preparation failed.", preparedShopRuntime.getReport(), null, null);
-            }
-
-            return new RuntimeState(
-               snapshot,
-               preparedMenuRegistry,
-               preparedSellGuiConfig,
-               preparedCurrencySelectionTemplate,
-               preparedSettingsSnapshot,
-               preparedShopRuntime,
+         SellGuiConfig preparedSellGuiConfig = SellGuiConfig.load(this);
+         CurrencySelectionTemplate preparedCurrencySelectionTemplate = CurrencySelectionTemplate.load(this.getConfigCurrency() == null ? null : this.getConfigCurrency().getConfig());
+         this.itemManager.setup();
+         this.spawnerManager.setup();
+         Settings.loadItemStacks(snapshot);
+         ServerCapabilities capabilities = new ServerCapabilityDetector().detect();
+         ConfigCompatibilityReport compatibilityReport = new ConfigCompatibilityValidator(this, capabilities).validate();
+         if (!this.menuSettingsValidator.validateMenus()) {
+            MenuValidationReport menuReport = this.menuSettingsValidator.getLastReport();
+            this.lifecycleAuditReporter.report(
                compatibilityReport,
-               true
+               menuReport,
+               null,
+               java.util.Collections.<net.zaminmc.zaminshop.service.overwatcher.OverwatcherFinding>emptyList()
             );
-         });
+            throw new RuntimePreparationException("Menu validation failed.", null, menuReport, null);
+         }
+
+         ShopReloadService.PreparedShopRuntime preparedShopRuntime = this.shopManager.getReloadService().prepareFullRuntime();
+         if (preparedShopRuntime.getReport().hasErrors()) {
+            throw new RuntimePreparationException("Shop runtime preparation failed.", preparedShopRuntime.getReport(), null, null);
+         }
+
+         return new RuntimeState(
+            snapshot,
+            preparedSellGuiConfig,
+            preparedCurrencySelectionTemplate,
+            preparedSettingsSnapshot,
+            preparedShopRuntime,
+            compatibilityReport,
+            true
+         );
       });
    }
 
@@ -948,7 +950,8 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.setupPermissions();
       this.setupLanguage();
       this.setupPlaceholderApi();
-      this.activateMenuRuntime(runtimeState.getMenuRegistry(), runtimeState.getSellGuiRuntimeConfig(), runtimeState.getCurrencySelectionTemplate(), false);
+      this.sellGuiRuntimeConfig = runtimeState.getSellGuiRuntimeConfig();
+      this.currencySelectionTemplate = runtimeState.getCurrencySelectionTemplate();
       this.shopManager.getReloadService().activateFullRuntime(runtimeState.getShopRuntime());
       this.refreshAfterScopedReload();
       this.reloadSellCommandRegistration();
@@ -980,7 +983,8 @@ public class ZaminShopPlugin extends JavaPlugin {
       }
 
       this.restorePreviousSnapshot(runtimeState.getSnapshot());
-      this.restoreMenuRuntime(runtimeState.getMenuRegistry(), runtimeState.getSellGuiRuntimeConfig(), runtimeState.getCurrencySelectionTemplate());
+      this.sellGuiRuntimeConfig = runtimeState.getSellGuiRuntimeConfig();
+      this.currencySelectionTemplate = runtimeState.getCurrencySelectionTemplate();
       if (runtimeState.getShopRuntime() != null) {
          this.shopManager.getReloadService().activateFullRuntime(runtimeState.getShopRuntime());
       }
@@ -1005,7 +1009,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.blockLinkService.reload();
       this.currencySelectionService.clearAll();
       if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
-         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopCatalog(), this.menuRegistry, this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
+         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopCatalog(), this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
       }
    }
 
@@ -1050,19 +1054,6 @@ public class ZaminShopPlugin extends JavaPlugin {
       }
    }
 
-   private <T> T withCandidateMenuRegistry(ZMenuRegistry candidateMenuRegistry, java.util.concurrent.Callable<T> action) {
-      try {
-         this.preparationMenuRegistry.set(candidateMenuRegistry);
-         return action.call();
-      } catch (RuntimeException exception) {
-         throw exception;
-      } catch (Exception exception) {
-         throw new RuntimePreparationException("Failed to prepare candidate menu runtime.", null, null, exception);
-      } finally {
-         this.preparationMenuRegistry.remove();
-      }
-   }
-
    private void restorePreparationState(RuntimeState runtimeState) {
       if (runtimeState == null || runtimeState.getSnapshot() == null) {
          return;
@@ -1074,19 +1065,6 @@ public class ZaminShopPlugin extends JavaPlugin {
       } else {
          Settings.load();
       }
-   }
-
-   private void activateMenuRuntime(ZMenuRegistry menuRegistry, SellGuiConfig sellGuiRuntimeConfig, CurrencySelectionTemplate currencySelectionTemplate, boolean incrementGeneration) {
-      this.menuRegistry = menuRegistry;
-      this.sellGuiRuntimeConfig = sellGuiRuntimeConfig;
-      this.currencySelectionTemplate = currencySelectionTemplate;
-      if (incrementGeneration) {
-         ++this.menuRuntimeGeneration;
-      }
-   }
-
-   private void restoreMenuRuntime(ZMenuRegistry menuRegistry, SellGuiConfig sellGuiRuntimeConfig, CurrencySelectionTemplate currencySelectionTemplate) {
-      this.activateMenuRuntime(menuRegistry, sellGuiRuntimeConfig, currencySelectionTemplate, false);
    }
 
    private void restorePreviousSnapshot(ConfigSnapshot snapshot) {
@@ -1620,7 +1598,6 @@ public class ZaminShopPlugin extends JavaPlugin {
             try {
                net.zaminmc.zaminshop.service.player.PlayerData playerData = this.playerManager.getPlayerData(player);
                if (playerData.hasOpenMenu()) {
-                  playerData.getOpenMenu().markClosed();
                   playerData.resetOpenMenu();
                   player.closeInventory();
                }

@@ -92,14 +92,16 @@ Only use page states that the menu's pagination layout actually uses.
 
 | Menu ID | File |
 | ------- | ---- |
-| `amount-selector` | `shops/shared_menus/amount-selectors/default.yml` |
-| `bulk-buy` | `shops/shared_menus/bulk-buy/default.yml` |
-| `bulk-sell` | `shops/shared_menus/bulk-sell/default.yml` |
-| `purchase-confirmation` | `shops/shared_menus/purchase-confirmation/default.yml` |
-| `favorites` | `menus/favorites_menu.yml` |
-| `recent` | `menus/recent_menu.yml` |
-| `search` | `menus/search_menu.yml` |
-| `sell` | `menus/sell_menu.yml` |
+| `shop-main` | `shops/menus/shop-main.yml` |
+| `category` | `shops/menus/category.yml` |
+| `amount-selector` | `shops/menus/amount-selector.yml` |
+| `bulk-buy` | `shops/menus/bulk-buy.yml` |
+| `bulk-sell` | `shops/menus/bulk-sell.yml` |
+| `purchase-confirmation` | `shops/menus/purchase-confirmation.yml` |
+| `favorites` | `shops/menus/favorites.yml` |
+| `recent` | `shops/menus/recent.yml` |
+| `search` | `shops/menus/search.yml` |
+| `sell` | `sell-gui.yml` (ZaminShop-built sell GUI layout) |
 
 For the bundled standalone menus, `[openguimenu]` accepts the file-style IDs without `.yml`:
 

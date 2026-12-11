@@ -9,9 +9,7 @@ import net.zaminmc.zaminshop.platform.sound.SoundResolver;
 import net.zaminmc.zaminshop.service.sound.SoundManager;
 import net.zaminmc.zaminshop.platform.item.VersionedItemFeatureSupport;
 import net.zaminmc.zaminshop.gui.sell.SellGuiConfig;
-import net.zaminmc.zaminshop.gui.menu.ZMenuActionParser;
-import net.zaminmc.zaminshop.gui.menu.model.ZAction;
-import net.zaminmc.zaminshop.gui.menu.model.ZActionType;
+import net.zaminmc.zaminshop.libs.deluxemenus.action.ActionType;
 import net.zaminmc.zaminshop.service.economy.EconomyType;
 import net.zaminmc.zaminshop.service.economy.ItemCurrencyDefinition;
 import java.util.ArrayList;
@@ -240,8 +238,12 @@ public class ConfigCompatibilityValidator {
          return;
       }
 
-      ZAction action = ZMenuActionParser.parse(raw);
-      if (action.getType() == ZActionType.UNKNOWN) {
+      if (this.isSellGuiActionPath(path)) {
+         this.validateSellGuiAction(path, raw, report);
+         return;
+      }
+
+      if (ActionType.getByStart(raw) == null) {
          String token = raw;
          int end = raw.indexOf(']');
          if (end > 1) {
@@ -254,9 +256,32 @@ public class ConfigCompatibilityValidator {
       }
    }
 
+   private boolean isSellGuiActionPath(String path) {
+      return path != null && path.startsWith("sell-gui.yml");
+   }
+
+   private static final Set<String> SELL_GUI_ACTIONS = new HashSet<>(Arrays.asList(
+      "close", "open", "message", "broadcast", "console", "player", "chat", "sound", "rawsound"));
+
+   private void validateSellGuiAction(String path, String raw, ConfigCompatibilityReport report) {
+      int end = raw.indexOf(']');
+      if (end <= 1) {
+         report.warn(path, "invalid sell GUI action syntax '" + raw + "'");
+         return;
+      }
+
+      String token = raw.substring(1, end).toLowerCase(Locale.ROOT);
+      if (!SELL_GUI_ACTIONS.contains(token)) {
+         report.warn(path, "unknown sell GUI action '" + token + "'");
+      }
+   }
+
    private boolean isActionKey(String key) {
       String normalized = key.toLowerCase(Locale.ROOT).replace('_', '-');
-      return normalized.equals("actions") || normalized.equals("click-actions") || normalized.equals("open-actions") || normalized.equals("close-actions") || normalized.equals("deny-actions") || normalized.endsWith("-click-actions") || normalized.endsWith("-requirement");
+      return normalized.equals("actions") || normalized.equals("click-actions") || normalized.equals("click-commands")
+         || normalized.equals("open-actions") || normalized.equals("open-commands") || normalized.equals("close-actions") || normalized.equals("close-commands")
+         || normalized.equals("deny-actions") || normalized.endsWith("-click-actions") || normalized.endsWith("-click-commands")
+         || normalized.endsWith("-requirement") || normalized.endsWith("-requirements");
    }
 
    private void validateSlots(String name, ConfigurationSection root, ConfigCompatibilityReport report) {
@@ -391,14 +416,13 @@ public class ConfigCompatibilityValidator {
    }
 
    private static boolean isAmountSelectorStateOverlap(String firstPath, String secondPath) {
-      if (!firstPath.contains("amount-selectors/default.yml") || !secondPath.contains("amount-selectors/default.yml")) {
+      if (!firstPath.contains("amount-selector.yml") || !secondPath.contains("amount-selector.yml")) {
          return false;
       }
       if (firstPath.contains(".items.fill-empty-") || secondPath.contains(".items.fill-empty-")) {
          return true;
       }
-      return isPair(firstPath, secondPath, ".items.set16.", ".items.set64.")
-         || isPair(firstPath, secondPath, ".items.buyMore.", ".items.sellMore.")
+      return isPair(firstPath, secondPath, ".items.control-set-16.", ".items.control-set-64.")
          || isPair(firstPath, secondPath, ".items.open-bulk-buy-action.", ".items.open-bulk-sell-action.")
          || isPair(firstPath, secondPath, ".items.confirm-buy-action.", ".items.confirm-sell-action.");
    }

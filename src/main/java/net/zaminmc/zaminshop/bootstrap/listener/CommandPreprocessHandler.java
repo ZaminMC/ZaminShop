@@ -13,7 +13,7 @@ final class CommandPreprocessHandler {
    }
 
    void handle(PlayerCommandPreprocessEvent event) {
-      if (event == null || event.getMessage() == null || this.plugin.getMenuRegistry() == null || !this.plugin.getShopManager().areShopsLoaded()) {
+      if (event == null || event.getMessage() == null || !this.plugin.getShopManager().areShopsLoaded()) {
          return;
       }
 
@@ -32,63 +32,15 @@ final class CommandPreprocessHandler {
          return;
       }
 
+      // Engine menu commands are handled by the embedded engine itself; only
+      // the shop-category command shortcuts still need interception here.
       String[] args = parts.length > 1 ? java.util.Arrays.copyOfRange(parts, 1, parts.length) : new String[0];
       org.bukkit.entity.Player player = event.getPlayer();
-      String menuId = this.plugin.getMenuRegistry().findMenuByCommand(rootLabel, args);
-      if (menuId != null && !menuId.isEmpty()) {
-         event.setCancelled(true);
-         this.openPreprocessedMenu(player, menuId, args);
-         return;
-      }
 
       Shop shop = this.plugin.getShopManager().resolveShopByCommand(rootLabel, args);
       if (shop != null) {
          event.setCancelled(true);
          this.plugin.getShopManager().openShopMenu(player, shop, false);
-         return;
       }
-
-      menuId = this.plugin.getMenuRegistry().findMenuByRootCommand(rootLabel);
-      if (menuId != null && !menuId.isEmpty()) {
-         event.setCancelled(true);
-         this.openPreprocessedMenu(player, menuId, args);
-      }
-   }
-
-   private void openPreprocessedMenu(org.bukkit.entity.Player player, String menuId, String[] args) {
-      if (player == null || menuId == null || menuId.trim().isEmpty()) {
-         return;
-      }
-
-      if ("favorites".equalsIgnoreCase(menuId)) {
-         this.plugin.getShopManager().openFavorites(player);
-         return;
-      }
-
-      if ("recent".equalsIgnoreCase(menuId)) {
-         this.plugin.getShopManager().openRecentTransactions(player);
-         return;
-      }
-
-      if ("sell".equalsIgnoreCase(menuId)) {
-         this.plugin.getSellGuiManager().open(player);
-         return;
-      }
-
-      if ("search".equalsIgnoreCase(menuId)) {
-         if (args != null && args.length > 0) {
-            this.plugin.getShopManager().openSearchResults(player, String.join(" ", args), null, 0);
-         } else {
-            this.plugin.getShopManager().requestSearchInput(player, null, null);
-         }
-         return;
-      }
-
-      if (net.zaminmc.zaminshop.feature.shop.ShopCatalog.MAIN_MENU_ID.equalsIgnoreCase(menuId)) {
-         this.plugin.getShopManager().openShopMain(player, false, null);
-         return;
-      }
-
-      this.plugin.getShopManager().openConfiguredMenu(player, menuId, null);
    }
 }

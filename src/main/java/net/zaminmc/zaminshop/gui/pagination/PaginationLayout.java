@@ -1,6 +1,5 @@
 package net.zaminmc.zaminshop.gui.pagination;
 
-import net.zaminmc.zaminshop.gui.menu.ZMenuLoader;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -30,7 +29,7 @@ public final class PaginationLayout {
          if (value instanceof MemorySection) {
             families.put(normalizeKey(key), SlotFamily.fromSection((ConfigurationSection)value));
          } else if (value instanceof List) {
-            families.put(normalizeKey(key), SlotFamily.uniform(ZMenuLoader.parseSlotTokens((List<?>)value)));
+            families.put(normalizeKey(key), SlotFamily.uniform(parseSlotTokens((List<?>)value)));
          }
       }
 
@@ -183,7 +182,7 @@ public final class PaginationLayout {
          if (section == null || !section.isList(path)) {
             return Collections.emptyList();
          }
-         return ZMenuLoader.parseSlotTokens(section.getList(path));
+         return parseSlotTokens(section.getList(path));
       }
 
       @SafeVarargs
@@ -231,5 +230,53 @@ public final class PaginationLayout {
       public List<Integer> getSlots() {
          return this.slots;
       }
+   }
+
+   /** Parses {@code slot}/list tokens like "10-16" or "12" into slot numbers. */
+   public static List<Integer> parseSlotTokensPublic(List<?> tokens) {
+      return parseSlotTokens(tokens);
+   }
+
+   private static List<Integer> parseSlotTokens(List<?> tokens) {
+      List<Integer> slots = new ArrayList<>();
+      if (tokens == null) {
+         return slots;
+      }
+
+      for (Object token : tokens) {
+         if (token instanceof Number) {
+            slots.add(((Number) token).intValue());
+            continue;
+         }
+
+         if (token == null) {
+            continue;
+         }
+
+         String value = String.valueOf(token).trim();
+         if (value.isEmpty()) {
+            continue;
+         }
+
+         int separator = value.indexOf('-');
+         if (separator > 0) {
+            try {
+               int start = Integer.parseInt(value.substring(0, separator).trim());
+               int end = Integer.parseInt(value.substring(separator + 1).trim());
+               int step = start <= end ? 1 : -1;
+               for (int slot = start; slot != end + step; slot += step) {
+                  slots.add(slot);
+               }
+            } catch (NumberFormatException ignored) {
+            }
+         } else {
+            try {
+               slots.add(Integer.parseInt(value));
+            } catch (NumberFormatException ignored) {
+            }
+         }
+      }
+
+      return slots;
    }
 }

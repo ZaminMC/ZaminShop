@@ -7,7 +7,6 @@ import net.zaminmc.zaminshop.feature.shop.Shop;
 import net.zaminmc.zaminshop.feature.shop.ShopTransactionResult;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItemPermission;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
 import net.zaminmc.zaminshop.hook.economy.EconomyTransactionResult;
 import net.zaminmc.zaminshop.service.currency.CurrencyService;
 import net.zaminmc.zaminshop.service.notification.NotificationKey;
@@ -22,12 +21,12 @@ final class PermissionPurchaseHandler {
       this.transactionService = transactionService;
    }
 
-   ShopTransactionResult handle(Player player, ShopMenuSession session, ShopItem shopItem) {
+   ShopTransactionResult handle(Player player, ShopItem shopItem) {
       int requestedAmount = shopItem.getPermissions() == null ? 1 : shopItem.getPermissions().size();
-      return this.transactionService.executeLocked(player, net.zaminmc.zaminshop.feature.shop.ShopManager.ShopAction.BUY, shopItem, requestedAmount, (context) -> this.executeDirect(context, player, session, shopItem));
+      return this.transactionService.executeLocked(player, net.zaminmc.zaminshop.feature.shop.ShopManager.ShopAction.BUY, shopItem, requestedAmount, (context) -> this.executeDirect(context, player, shopItem));
    }
 
-   ShopTransactionResult executeDirect(TransactionContext context, Player player, ShopMenuSession session, ShopItem shopItem) {
+   ShopTransactionResult executeDirect(TransactionContext context, Player player, ShopItem shopItem) {
       Shop shop = shopItem.getShop();
       if (shop != null && !shop.hasBuyAccess(player)) {
          this.transactionService.notice(player, NotificationKey.ITEM_ACCESS_DENIED, Lang.MSG_ITEM_NOACCESS.toMsg());
@@ -92,7 +91,13 @@ final class PermissionPurchaseHandler {
       }
 
       if (!Settings.returnToShop) {
-         net.zaminmc.zaminshop.util.InventoryUtils.suppressBackOnClose(player);
+         net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin plugin = net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
+         if (plugin != null && plugin.getMenuNavigationService() != null && plugin.getPlayerManager() != null && plugin.getPlayerManager().isPlayerLoaded(player)) {
+            try {
+               plugin.getMenuNavigationService().suppressCurrentClose(player, plugin.getPlayerManager().getPlayerData(player));
+            } catch (net.zaminmc.zaminshop.exception.player.PlayerDataNotLoadedException ignored) {
+            }
+         }
          player.closeInventory();
       }
 
@@ -112,10 +117,6 @@ final class PermissionPurchaseHandler {
 
       // Delivery is complete; the emergency rollback must not touch it anymore.
       context.clearRollbackData();
-
-      if (session != null) {
-         this.transactionService.getPlugin().getShopManager().openShopMenu(player, session.getShop(), session.getCurrentPage(), true);
-      }
 
       String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_PERMISSION_BOUGHTFREE.toMsg() : Lang.MSG_PERMISSION_BOUGHT.toMsg());
       this.transactionService.sendMessage(player, message.replace("%prefix%", this.transactionService.messagePrefix()).replace("%price%", this.transactionService.formatPrice(context, price)).replace("%permission%", this.transactionService.formatShopItemName(shopItem, shopItem.getItem(), player)));

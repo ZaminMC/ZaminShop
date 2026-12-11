@@ -1,40 +1,15 @@
 package net.zaminmc.zaminshop.config;
 
-import net.zaminmc.zaminshop.config.menu.MenuSettings;
-import net.zaminmc.zaminshop.config.menu.MenuWithItemSettings;
 import org.bukkit.inventory.ItemStack;
 
+/** Holder of the menu-related runtime settings. */
 final class MenuRuntimeSettingsLoadResult {
-   private final MenuWithItemSettings amountSelectorSettings;
-   private final MenuSettings bulkBuySettings;
-   private final MenuSettings bulkSellSettings;
    private final TransactionFailureFeedbackSettings transactionFailureFeedback;
    private final ItemStack shopMenuFillItem;
 
-   MenuRuntimeSettingsLoadResult(
-      MenuWithItemSettings amountSelectorSettings,
-      MenuSettings bulkBuySettings,
-      MenuSettings bulkSellSettings,
-      TransactionFailureFeedbackSettings transactionFailureFeedback,
-      ItemStack shopMenuFillItem
-   ) {
-      this.amountSelectorSettings = amountSelectorSettings;
-      this.bulkBuySettings = bulkBuySettings;
-      this.bulkSellSettings = bulkSellSettings;
+   MenuRuntimeSettingsLoadResult(TransactionFailureFeedbackSettings transactionFailureFeedback, ItemStack shopMenuFillItem) {
       this.transactionFailureFeedback = transactionFailureFeedback;
       this.shopMenuFillItem = shopMenuFillItem;
-   }
-
-   MenuWithItemSettings getAmountSelectorSettings() {
-      return this.amountSelectorSettings;
-   }
-
-   MenuSettings getBulkBuySettings() {
-      return this.bulkBuySettings;
-   }
-
-   MenuSettings getBulkSellSettings() {
-      return this.bulkSellSettings;
    }
 
    TransactionFailureFeedbackSettings getTransactionFailureFeedback() {

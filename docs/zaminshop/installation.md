@@ -22,7 +22,7 @@ plugins/ZaminShop/
 ├── gui-settings.yml
 ├── shops_registration.yml
 ├── lang/
-├── menus/
+├── sell-gui.yml
 ├── shops/
 └── webhooks/
 ```

@@ -28,7 +28,7 @@ public class ShopCatalog {
 
    public ShopCatalog(File shopsDirectory, String mainFileName) {
       this.shopsDirectory = shopsDirectory;
-      this.mainFileName = mainFileName == null || mainFileName.trim().isEmpty() ? "main-menu.yml" : mainFileName.trim();
+      this.mainFileName = mainFileName == null || mainFileName.trim().isEmpty() ? "menus/shop-main.yml" : mainFileName.trim();
       this.mainFile = new File(shopsDirectory, this.mainFileName);
    }
 
@@ -44,7 +44,7 @@ public class ShopCatalog {
       return this.mainFile;
    }
 
-   /** Owner-facing label of the main menu file, e.g. {@code shops/main-menu.yml}. */
+   /** Owner-facing label of the main menu file, e.g. {@code shops/menus/shop-main.yml}. */
    public String getFileLabel() {
       return "shops/" + this.mainFileName;
    }

@@ -19,10 +19,6 @@ public final class ShopRegistry {
 
       ShopCatalog catalog = runtime.getCatalog();
       if (catalog != null) {
-         if (this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(catalog.getMenuId()) != null) {
-            catalog.replaceCommandLabels(new LinkedHashSet<String>(this.plugin.getMenuRegistry().get(catalog.getMenuId()).getOpenCommands()));
-         }
-
          for(String commandLabel : catalog.getCommandLabels()) {
             if (commandLabel == null || commandLabel.trim().isEmpty()) {
                continue;
@@ -40,20 +36,8 @@ public final class ShopRegistry {
       }
 
       for(Shop shop : runtime.getShops()) {
-         if (shop == null || shop.getMenuDefinition() == null) {
+         if (shop == null) {
             continue;
-         }
-
-         for(String openCommand : shop.getMenuDefinition().getOpenCommands()) {
-            String normalizedCommand = normalizeOpenCommand(openCommand);
-            if (normalizedCommand.isEmpty()) {
-               continue;
-            }
-
-            String existingShopId = runtime.getShopByCommand().putIfAbsent(normalizedCommand, shop.getId());
-            if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
-               this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_SHOP_DUPLICATE, normalizedCommand, existingShopId, shop.getId()));
-            }
          }
 
          if (catalog == null || catalog.getCommandLabels().isEmpty() || shop.getOpenSubCommands().isEmpty()) {

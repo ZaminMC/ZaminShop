@@ -75,8 +75,10 @@ final class PlayerConnectionHandler {
       try {
          PlayerData playerData = this.plugin.getPlayerManager().getPlayerData(player);
          if (playerData.hasOpenMenu()) {
-            playerData.getOpenMenu().markClosed();
             playerData.resetOpenMenu();
+         }
+         if (this.plugin.getEngineMenuDataService() != null) {
+            this.plugin.getEngineMenuDataService().clearPendingTrade(player);
          }
       } catch (PlayerDataNotLoadedException exception) {
          this.plugin.debug("Skipping quit menu cleanup for unloaded player " + player.getName());

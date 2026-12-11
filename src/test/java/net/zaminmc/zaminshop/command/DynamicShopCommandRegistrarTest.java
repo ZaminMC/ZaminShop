@@ -1,46 +1,42 @@
 package net.zaminmc.zaminshop.command;
 
-import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
-import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
-import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
-import net.zaminmc.zaminshop.gui.pagination.PaginationLayout;
-import java.io.File;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import org.bukkit.command.Command;
-import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
+import java.io.File;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
+import net.zaminmc.zaminshop.feature.shop.Shop;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
+import org.bukkit.command.Command;
+import org.junit.jupiter.api.Test;
+
+/** Ports the registrar test onto the engine-menu command model: only the
+ * catalog root commands are registered by ZaminShop; engine menus register
+ * their own commands. */
 class DynamicShopCommandRegistrarTest {
    @Test
-   void startupOnlyCommandsAreUnregisteredOnReloadAndDisable() {
+   void startupCommandsAreUnregisteredOnReloadAndDisable() {
       RecordingCommandBackend backend = new RecordingCommandBackend();
       DynamicShopCommandRegistrar registrar = new DynamicShopCommandRegistrar(mock(ZaminShopPlugin.class), backend);
       ZaminShopCommand executor = mock(ZaminShopCommand.class);
       ZaminShopTabCompleterService tabCompleter = mock(ZaminShopTabCompleterService.class);
-
-      ShopCatalog catalog = new ShopCatalog(new File("shops"), "main-menu.yml");
+      ShopCatalog catalog = new ShopCatalog(new File("shops"), "menus/shop-main.yml");
       catalog.replaceCommandLabels(Collections.singleton("shop"));
 
-      Map<String, ZMenuDefinition> menuDefinitions = new LinkedHashMap<String, ZMenuDefinition>();
-      menuDefinitions.put(ShopCatalog.MAIN_MENU_ID, new ZMenuDefinition(ShopCatalog.MAIN_MENU_ID, "Shop", 54, false, 0, true, Collections.singletonList("shop"), Collections.<String>emptyList(), Collections.<String>emptyList(), null, Collections.emptyMap(), PaginationLayout.empty()));
-      ZMenuRegistry menuRegistry = ZMenuRegistry.replaceMenus(null, menuDefinitions, Collections.<String>emptyList());
-
-      registrar.reload(catalog, menuRegistry, Collections.emptySet(), executor, tabCompleter);
+      registrar.reload(catalog, Collections.emptySet(), executor, tabCompleter);
       Command reloadCommand = backend.registered.get("shop");
       assertEquals(Collections.singletonList("shop"), registrar.getRegisteredLabels());
 
-      registrar.reload(null, null, Collections.emptySet(), executor, tabCompleter);
+      registrar.reload(null, Collections.emptySet(), executor, tabCompleter);
       assertSame(reloadCommand, backend.unregistered.get("shop"));
       assertTrue(registrar.getRegisteredLabels().isEmpty());
 
-      registrar.reload(catalog, menuRegistry, Collections.emptySet(), executor, tabCompleter);
+      registrar.reload(catalog, Collections.emptySet(), executor, tabCompleter);
       Command disableCommand = backend.registered.get("shop");
       registrar.unregisterAll();
       assertSame(disableCommand, backend.unregistered.get("shop"));

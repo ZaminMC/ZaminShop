@@ -121,7 +121,7 @@ class ZShopCommerceActionsTest {
         actions.openCategory(player, "main");
 
         verify(shopManager, org.mockito.Mockito.times(2)).openShopMain(player, false, null);
-        verify(shopManager, never()).openShopMenu(any(Player.class), any(Shop.class), anyInt(), anyBoolean(), any());
+        verify(shopManager, never()).openShopMenu(any(Player.class), any(Shop.class), anyInt(), anyBoolean());
     }
 
     @Test
@@ -131,7 +131,7 @@ class ZShopCommerceActionsTest {
 
         actions.openCategory(player, "food");
 
-        verify(shopManager).openShopMenu(player, shop, 1, false, null);
+        verify(shopManager).openShopMenu(player, shop, 1, false);
     }
 
     @Test
@@ -141,7 +141,7 @@ class ZShopCommerceActionsTest {
         actions.openCategory(player, "nope");
 
         verify(player).sendMessage(any(String.class));
-        verify(shopManager, never()).openShopMenu(any(Player.class), any(Shop.class), anyInt(), anyBoolean(), any());
+        verify(shopManager, never()).openShopMenu(any(Player.class), any(Shop.class), anyInt(), anyBoolean());
         verify(shopManager, never()).openShopMain(any(Player.class), anyBoolean(), any());
     }
 
@@ -267,22 +267,22 @@ class ZShopCommerceActionsTest {
     // ------------------------------------------------------------------
 
     @Test
-    void openBackWithoutARecordedSessionFallsBackToTheShopDirectory() {
+    void openBackWithoutARecordedTargetFallsBackToTheShopMainMenu() {
         when(host.getPlayerManager()).thenReturn(null);
 
         actions.openBack(player);
 
-        verify(shopManager).openShopDirectory(player);
+        verify(shopManager).openPreviousMenu(player);
     }
 
     @Test
     void favoritesRecentAndSearchDelegateToShopManager() {
-        actions.openFavorites(player);
-        actions.openRecent(player);
+        actions.openFavorites(player, null);
+        actions.openRecent(player, null);
         actions.openSearch(player);
 
-        verify(shopManager).openFavorites(player);
-        verify(shopManager).openRecentTransactions(player);
+        verify(shopManager).openFavorites(player, null, 1, false);
+        verify(shopManager).openRecentTransactions(player, null, 1, false);
         verify(shopManager).requestSearchInput(player, null, null);
     }
 
@@ -294,7 +294,7 @@ class ZShopCommerceActionsTest {
         actions.openAmountSelector(player, "sideways food bread");
 
         verify(player, never()).sendMessage(any(String.class));
-        verify(shopManager, never()).getAmountSelectorSettings(any(Shop.class));
+        verify(shopManager, never()).openAmountSelectorMenu(any(Player.class), any(Shop.class), any(ShopItem.class), any(ShopManager.ShopAction.class), anyInt());
     }
 
     @Test
@@ -307,7 +307,7 @@ class ZShopCommerceActionsTest {
         actions.openAmountSelector(player, "buy food nope");
 
         verify(player, org.mockito.Mockito.times(2)).sendMessage(any(String.class));
-        verify(shopManager, never()).getAmountSelectorSettings(any(Shop.class));
+        verify(shopManager, never()).openAmountSelectorMenu(any(Player.class), any(Shop.class), any(ShopItem.class), any(ShopManager.ShopAction.class), anyInt());
     }
 
     // ------------------------------------------------------------------

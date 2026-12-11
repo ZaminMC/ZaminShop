@@ -82,7 +82,13 @@ final class CommandPurchaseHandler {
       }
 
       if (!Settings.returnToShop) {
-         net.zaminmc.zaminshop.util.InventoryUtils.suppressBackOnClose(player);
+         net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin plugin = net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
+         if (plugin != null && plugin.getMenuNavigationService() != null && plugin.getPlayerManager() != null && plugin.getPlayerManager().isPlayerLoaded(player)) {
+            try {
+               plugin.getMenuNavigationService().suppressCurrentClose(player, plugin.getPlayerManager().getPlayerData(player));
+            } catch (net.zaminmc.zaminshop.exception.player.PlayerDataNotLoadedException ignored) {
+            }
+         }
          player.closeInventory();
       }
 

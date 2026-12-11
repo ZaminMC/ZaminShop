@@ -23,7 +23,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
  * Converts legacy multi-shop-pack data folders to the single-shop layout.
  *
  * Legacy layout: {@code shops_registration.yml} plus {@code shops/packs/<folder>}
- * trees. Single-shop layout: {@code shops/main-menu.yml} plus
+ * trees. Single-shop layout: {@code shops/menus/shop-main.yml} plus
  * {@code shops/categories/<id>.yml}.
  *
  * Guarantees:
@@ -40,7 +40,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public class LegacyPackLayoutMigrator {
    private static final String LEGACY_PACKS_DIRECTORY = "packs";
    private static final String LEGACY_REGISTRATION_FILE = "shops_registration.yml";
-   private static final String SINGLE_SHOP_MAIN_MENU = "main-menu.yml";
+   private static final String SINGLE_SHOP_MAIN_MENU = "menus/shop-main.yml";
    private static final String SINGLE_SHOP_CATEGORIES = "categories";
    private static final String BACKUP_ROOT = "migration-backup";
 

@@ -21,6 +21,7 @@ import net.zaminmc.zaminshop.libs.deluxemenus.listener.PlayerListener;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.Menu;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.HeadType;
 import net.zaminmc.zaminshop.libs.deluxemenus.persistentmeta.PersistentMetaHandler;
+import net.zaminmc.zaminshop.libs.deluxemenus.placeholder.EnginePlaceholderResolver;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.DebugLevel;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.Messages;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.VersionHelper;
@@ -185,6 +186,9 @@ public class DeluxeMenusEngine {
      */
     public void stop() {
         this.started = false;
+        // Remove the host placeholder resolver so a stopped engine never keeps
+        // resolving placeholders against a stale host state.
+        net.zaminmc.zaminshop.libs.deluxemenus.utils.StringUtils.setHostPlaceholderResolver(null);
 
         try {
             this.tearDownBungeeCordMessaging();
@@ -444,6 +448,20 @@ public class DeluxeMenusEngine {
     // ------------------------------------------------------------------
     // ZaminShop commerce bridge
     // ------------------------------------------------------------------
+
+    /**
+     * Installs (or removes) the host placeholder resolver used by
+     * {@code StringUtils#replacePlaceholders}. ZaminShop sets its own resolver
+     * after {@link #start()} so its internal context and {@code %zshop_*%}
+     * menu placeholders resolve inside engine menus even without
+     * PlaceholderAPI; {@code null} restores the engine's plain PlaceholderAPI
+     * behavior.
+     *
+     * @param resolver the resolver, or {@code null} to clear it
+     */
+    public void setHostPlaceholderResolver(@Nullable final EnginePlaceholderResolver resolver) {
+        net.zaminmc.zaminshop.libs.deluxemenus.utils.StringUtils.setHostPlaceholderResolver(resolver);
+    }
 
     /**
      * Returns the bridge that runs the {@code [zshop_*]} click actions against

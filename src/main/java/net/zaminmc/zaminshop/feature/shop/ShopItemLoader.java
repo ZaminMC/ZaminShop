@@ -14,7 +14,6 @@ import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import net.zaminmc.zaminshop.config.canonical.CompatibilityWarning;
 import net.zaminmc.zaminshop.gui.element.special.GuiSpecialElement;
 import net.zaminmc.zaminshop.gui.element.special.GuiSpecialElementType;
-import net.zaminmc.zaminshop.gui.menu.ZMenuLoader;
 import net.zaminmc.zaminshop.gui.pagination.PaginationLayout;
 import net.zaminmc.zaminshop.model.enchantment.EnchantmentNames;
 import net.zaminmc.zaminshop.platform.capability.ServerCapabilityDetector;
@@ -214,7 +213,27 @@ public final class ShopItemLoader {
    }
 
    private List<Integer> readShopItemSlots(ConfigurationSection itemSection) {
-      return ZMenuLoader.parseSlots(itemSection);
+      return parseItemSlots(itemSection);
+   }
+
+   /** Slot candidates of an item section: "slot" plus the "slots" list. */
+   private static java.util.List<Integer> parseItemSlots(org.bukkit.configuration.ConfigurationSection section) {
+      java.util.List<Integer> slots = new ArrayList<>();
+      if (section == null) {
+         return slots;
+      }
+
+      if (section.isInt("slot")) {
+         slots.add(section.getInt("slot"));
+      } else if (section.isString("slot")) {
+         slots.addAll(net.zaminmc.zaminshop.gui.pagination.PaginationLayout.parseSlotTokensPublic(java.util.Collections.singletonList(section.getString("slot"))));
+      }
+
+      if (section.isList("slots")) {
+         slots.addAll(net.zaminmc.zaminshop.gui.pagination.PaginationLayout.parseSlotTokensPublic(section.getList("slots")));
+      }
+
+      return slots;
    }
 
    private ShopItem createShopItemTemplate(Shop shop, String itemId, ShopItemType itemType, ItemStack itemStack, ConfigurationSection itemSection, int firstPage, ShopConfigSource source, ShopLoadReport report) {
@@ -617,7 +636,7 @@ public final class ShopItemLoader {
          return;
       }
 
-      PaginationLayout layout = shop.getMenuDefinition() == null ? PaginationLayout.empty() : shop.getMenuDefinition().getPaginationLayout();
+      PaginationLayout layout = shop.getPaginationLayout();
       PaginationLayout.PageWindow initialWindow = layout.windowFor("shop-item-slots", 0, paginatedShopItems.size(), Collections.emptyList());
       if (initialWindow.getSlots().isEmpty()) {
          return;
@@ -650,7 +669,7 @@ public final class ShopItemLoader {
    }
 
    private boolean usesPaginatedShopLayout(Shop shop, ShopItemType itemType) {
-      return itemType != null && this.isPaginatedTransactionalType(itemType) && shop != null && shop.getMenuDefinition() != null && shop.getMenuDefinition().getPaginationLayout().hasFamily("shop-item-slots");
+      return itemType != null && this.isPaginatedTransactionalType(itemType) && shop != null && shop.getPaginationLayout().hasFamily("shop-item-slots");
    }
 
    private boolean isPaginatedTransactionalType(ShopItemType itemType) {

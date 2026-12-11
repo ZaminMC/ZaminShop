@@ -461,15 +461,101 @@ public class ClickActionTask extends BukkitRunnable {
                 break;
 
             case ZSHOP_FAVORITES:
-                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openFavorites(p));
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openFavorites(p, exec));
                 break;
 
             case ZSHOP_RECENT:
-                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openRecent(p));
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openRecent(p, exec));
                 break;
 
             case ZSHOP_SEARCH:
                 executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openSearch(p));
+                break;
+
+            case ZSHOP_CATEGORY_PAGE:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openCategoryPage(p, exec));
+                break;
+
+            case ZSHOP_SEARCH_RESULTS:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openSearchResults(p, exec));
+                break;
+
+            case ZSHOP_SORT_NEXT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.cycleSort(p, 1));
+                break;
+
+            case ZSHOP_SORT_PREV:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.cycleSort(p, -1));
+                break;
+
+            case ZSHOP_SORT_RESET:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.cycleSort(p, 0));
+                break;
+
+            case ZSHOP_AMOUNT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.mutateAmount(p, exec));
+                break;
+
+            case ZSHOP_AMOUNT_INPUT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.requestAmountInput(p));
+                break;
+
+            case ZSHOP_AMOUNT_BUY:
+            case ZSHOP_CONFIRM_BUY:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.confirmPendingBuy(p));
+                break;
+
+            case ZSHOP_AMOUNT_SELL:
+            case ZSHOP_CONFIRM_SELL:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.confirmPendingSell(p));
+                break;
+
+            case ZSHOP_AMOUNT_SELLALL:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.sellPendingAll(p));
+                break;
+
+            case ZSHOP_BULK_BUY:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.bulkPending(p, exec, true));
+                break;
+
+            case ZSHOP_BULK_SELL:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.bulkPending(p, exec, false));
+                break;
+
+            case ZSHOP_BULK_BUY_MENU:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openBulkMenu(p, true));
+                break;
+
+            case ZSHOP_BULK_SELL_MENU:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.openBulkMenu(p, false));
+                break;
+
+            case ZSHOP_CANCEL_PENDING:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.cancelPending(p));
+                break;
+
+            case ZSHOP_FAVORITE_TOGGLE:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.toggleFavoriteAction(p, exec));
+                break;
+
+            case ZSHOP_SLOT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.slotClick(p, "left", exec));
+                break;
+
+            case ZSHOP_SLOT_RIGHT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.slotClick(p, "right", exec));
+                break;
+
+            case ZSHOP_SLOT_SHIFT_LEFT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.slotClick(p, "shift_left", exec));
+                break;
+
+            case ZSHOP_SLOT_SHIFT_RIGHT:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.slotClick(p, "shift_right", exec));
+                break;
+
+            case ZSHOP_SLOT_MIDDLE:
+                executeZShopAction(player, executable, (commerce, p, exec) -> commerce.slotClick(p, "middle", exec));
                 break;
 
             case BROADCAST_SOUND:

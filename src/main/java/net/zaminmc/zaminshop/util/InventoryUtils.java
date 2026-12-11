@@ -2,12 +2,6 @@ package net.zaminmc.zaminshop.util;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.common.support.ZaminInventoryHolder;
-import net.zaminmc.zaminshop.gui.menu.FavoritesSession;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.RecentTransactionsSession;
-import net.zaminmc.zaminshop.gui.menu.ShopDirectorySession;
-import net.zaminmc.zaminshop.gui.menu.CustomMenuSession;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
 import net.zaminmc.zaminshop.service.player.PlayerData;
 import com.tcoded.folialib.impl.PlatformScheduler;
 import org.bukkit.Material;
@@ -20,7 +14,6 @@ public class InventoryUtils {
    private static final int ARMOR_START_SLOT = 36;
    private static final int ARMOR_END_SLOT = 39;
    private static final int OFFHAND_SLOT = 40;
-   private static final int OPEN_INVENTORY_VERIFICATION_RETRIES = 2;
 
    private static PlatformScheduler scheduler = ZaminShopPlugin.scheduler();
 
@@ -47,118 +40,43 @@ public class InventoryUtils {
             && firstInventory.getHolder() == secondInventory.getHolder();
    }
 
-   public static void openInventory(Player player, PlayerData playerData, Inventory inventory, MenuSession session) {
-      if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getMenuNavigationService() != null) {
-         ZaminShopPlugin.getInstance().getMenuNavigationService().prepareTransition(player, playerData, session);
+   /**
+    * Opens a ZaminShop-built inventory (sell GUI, currency selection) and
+    * records it as the player's open menu. Engine menus track themselves
+    * through {@code ShopManager} instead.
+    */
+   public static void openInventory(Player player, PlayerData playerData, Inventory inventory, String menuId) {
+      if (player == null || playerData == null || inventory == null) {
+         return;
       }
+
       playerData.setSwitchingGui(true);
-      if (inventory != null && inventory.getHolder() instanceof net.zaminmc.zaminshop.common.support.ZaminInventoryHolder) {
-         ((net.zaminmc.zaminshop.common.support.ZaminInventoryHolder)inventory.getHolder())
-            .bindSession(player.getUniqueId(), session.getSessionId());
-      }
-      if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getGuiOwnedItemService() != null) {
-         ZaminShopPlugin.getInstance().getGuiOwnedItemService().markInventory(inventory);
+      if (inventory.getHolder() instanceof ZaminInventoryHolder) {
+         ((ZaminInventoryHolder) inventory.getHolder()).bindSession(player.getUniqueId(), menuId);
       }
 
       runTaskSynchronously(player, () -> {
          player.openInventory(inventory);
-         // Keep the session live immediately. Modern Paper can expose a transient
-         // null top inventory or a swapped wrapper for a tick after openInventory.
-         session.setOpenInventory(inventory);
-         playerData.setOpenMenu(session);
-         verifyOpenedInventory(player, playerData, inventory, session, OPEN_INVENTORY_VERIFICATION_RETRIES);
+         playerData.setOpenMenuId(menuId);
       });
+
+      ZaminShopPlugin.scheduler().runAtEntityLater(player, ignored -> {
+         if (player.isOnline() && menuId.equals(playerData.getOpenMenuId())) {
+            playerData.setSwitchingGui(false);
+         }
+      }, 2L);
    }
 
    public static void updateInventory(Player player, PlayerData playerData) {
       runTaskSynchronously(player, () -> {
-         if (!playerData.hasOpenMenu()) {
+         if (player != null && !playerData.hasOpenMenu()) {
             player.updateInventory();
          }
-
       });
-   }
-
-   public static void suppressBackOnClose(Player player) {
-      if (player == null || ZaminShopPlugin.getInstance() == null || ZaminShopPlugin.getInstance().getMenuNavigationService() == null) {
-         return;
-      }
-
-      ZaminShopPlugin.getInstance().getMenuNavigationService().suppressCurrentClose(player);
    }
 
    private static void runTaskSynchronously(Player player, Runnable task) {
       scheduler.runAtEntityLater(player, task, 1L);
-   }
-
-   private static void verifyOpenedInventory(Player player, PlayerData playerData, Inventory inventory, MenuSession session, int retriesRemaining) {
-      runTaskSynchronously(player, () -> {
-         Inventory topInventory = InventoryViewAccess.getTopInventory(player);
-         if (topInventory == null) {
-            if (retriesRemaining > 0) {
-               verifyOpenedInventory(player, playerData, inventory, session, retriesRemaining - 1);
-               return;
-            }
-
-            session.cancelRefreshTask();
-            playerData.resetOpenMenu();
-            playerData.setSwitchingGui(false);
-            player.closeInventory();
-            updateInventory(player, playerData);
-            return;
-         }
-
-         if (compareInventories(inventory, topInventory)) {
-            if (playerData.hasOpenMenu() && playerData.getOpenMenu() != null && playerData.getOpenMenu() != session) {
-               playerData.getOpenMenu().cancelRefreshTask();
-            }
-
-            session.setOpenInventory(topInventory);
-            playerData.setSwitchingGui(false);
-            playerData.setOpenMenu(session);
-            scheduleMenuRefresh(player, playerData, session);
-            return;
-         }
-
-         session.cancelRefreshTask();
-         playerData.resetOpenMenu();
-         playerData.setSwitchingGui(false);
-         player.closeInventory();
-         updateInventory(player, playerData);
-      });
-   }
-
-   private static void scheduleMenuRefresh(Player player, PlayerData playerData, MenuSession session) {
-      if (player == null || playerData == null || session == null || ZaminShopPlugin.getInstance() == null || ZaminShopPlugin.getInstance().getMenuRegistry() == null) {
-         return;
-      }
-
-      ZMenuDefinition definition = ZaminShopPlugin.getInstance().getMenuRegistry().get(session.getMenuId());
-      if (definition == null || definition.getUpdateInterval() <= 0) {
-         session.cancelRefreshTask();
-         return;
-      }
-
-      if (!(session instanceof ShopDirectorySession) && !(session instanceof RecentTransactionsSession) && !(session instanceof FavoritesSession) && !(session instanceof CustomMenuSession)) {
-         session.cancelRefreshTask();
-         return;
-      }
-
-      session.setRefreshTask(scheduler.runAtEntityTimer(player, () -> {
-         Inventory topInventory = InventoryViewAccess.getTopInventory(player);
-         if (!player.isOnline()
-            || session.isClosed()
-            || !session.isMenuRuntimeValid(ZaminShopPlugin.getInstance().getMenuRuntimeGeneration())
-            || !session.isSnapshotValid(ZaminShopPlugin.getInstance().getConfigSnapshotVersion())
-            || !playerData.hasOpenMenu()
-            || playerData.getOpenMenu() != session
-            || !session.matchesTopInventory(topInventory)) {
-            session.cancelRefreshTask();
-            return;
-         }
-
-         ZaminShopPlugin.getInstance().getShopManager().refreshConfiguredMenu(player, session);
-      }, definition.getUpdateInterval(), definition.getUpdateInterval()));
    }
 
    public static boolean canPlayerCarryItem(Player player, ItemStack itemStack, boolean checkMaterial, boolean checkDurability, boolean checkName, boolean checkLore, boolean checkEnchantments, int maxStackSize) {

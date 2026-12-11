@@ -6,13 +6,9 @@ import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.feature.shop.Shop;
 import net.zaminmc.zaminshop.feature.shop.ShopManager;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
-import net.zaminmc.zaminshop.gui.menu.AmountSelectorMenu;
-import net.zaminmc.zaminshop.gui.menu.CustomMenuSession;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
-import net.zaminmc.zaminshop.gui.menu.SearchResultsSession;
-import net.zaminmc.zaminshop.gui.menu.ShopDirectorySession;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
 import net.zaminmc.zaminshop.hook.economy.EconomyProvider;
+import net.zaminmc.zaminshop.service.menu.EngineMenuDataService;
+import net.zaminmc.zaminshop.service.menu.EngineMenuDataService.PendingTrade;
 import net.zaminmc.zaminshop.service.currency.CurrencyResolutionService;
 import net.zaminmc.zaminshop.service.notification.NotificationKey;
 import net.zaminmc.zaminshop.service.player.PlayerData;
@@ -94,40 +90,62 @@ public final class MenuInputService {
       return this.plugin;
    }
 
-   public boolean requestSearch(Player player, PlayerData playerData, MenuSession session, String forcedMode) {
-      if (player == null || playerData == null || session == null) {
-         return false;
-      }
-
-      Shop scopeShop = session instanceof ShopMenuSession ? ((ShopMenuSession)session).getShop() : session.getShop();
-      if (scopeShop == null && !(session instanceof ShopDirectorySession) && !(session instanceof CustomMenuSession)) {
-         this.notice(player, NotificationKey.INVALID_COMMAND, Lang.MSG_SEARCH_DISABLED.toMsg());
+   public boolean requestSearch(Player player, PlayerData playerData, String sourceMenuId, String forcedMode) {
+      if (player == null || playerData == null) {
          return false;
       }
 
       this.applySearchPlaceholderState(player, this.guiValue("input.search.empty-text", "&cNo search entered"));
-      return this.open(new InputSession(player, playerData, session, InputPurpose.SEARCH, this.resolveRequestedMode(player, InputPurpose.SEARCH, forcedMode), scopeShop, null, 0));
+      return this.open(new InputSession(player, playerData, InputPurpose.SEARCH, this.resolveRequestedMode(player, InputPurpose.SEARCH, forcedMode), null, null, 0, ShopManager.ShopAction.BUY, sourceMenuId));
    }
 
-   public boolean requestAmount(Player player, PlayerData playerData, AmountSelectorMenu session, String forcedMode) {
-      if (player == null || playerData == null || session == null || session.getShopItem() == null || session.getShop() == null) {
+   /**
+    * Opens the typed amount input for the player's pending trade (engine
+    * amount-selector flow). The exact UX (sign or chat) is resolved by the
+    * configured input backends, unchanged from the ZMenu flow.
+    */
+   public boolean requestEngineAmountInput(Player player, String forcedMode) {
+      if (player == null) {
          return false;
       }
 
-      Integer selected = this.getSelectedAmount(player, session.getShop(), session.getShopItem(), session.getActionType());
-      int currentAmount = selected == null ? session.getItemAmount() : selected.intValue();
+      EngineMenuDataService menuData = this.plugin.getEngineMenuDataService();
+      PendingTrade trade = menuData == null ? null : menuData.getPendingTrade(player);
+      if (trade == null) {
+         return false;
+      }
+
+      PlayerData playerData = this.loadedPlayerData(player);
+      if (playerData == null) {
+         return false;
+      }
+
+      Integer selected = this.getSelectedAmount(player, trade.shop, trade.item, trade.action);
+      int currentAmount = selected == null ? trade.amount : selected.intValue();
       return this.open(
          new InputSession(
             player,
             playerData,
-            session,
             InputPurpose.AMOUNT,
             this.resolveRequestedMode(player, InputPurpose.AMOUNT, forcedMode),
-            session.getShop(),
-            session.getShopItem(),
-            currentAmount
+            trade.shop,
+            trade.item,
+            currentAmount,
+            trade.action,
+            "amount-selector"
          )
       );
+   }
+
+   private PlayerData loadedPlayerData(Player player) {
+      if (this.plugin.getPlayerManager() == null || !this.plugin.getPlayerManager().isPlayerLoaded(player)) {
+         return null;
+      }
+      try {
+         return this.plugin.getPlayerManager().getPlayerData(player);
+      } catch (net.zaminmc.zaminshop.exception.player.PlayerDataNotLoadedException ignored) {
+         return null;
+      }
    }
 
    private boolean open(InputSession session) {
@@ -423,23 +441,24 @@ public final class MenuInputService {
          new InputSession(
             session.getPlayer(),
             session.getPlayerData(),
-            session.getSourceSession(),
             session.getPurpose(),
             requested,
             session.getScopeShop(),
             session.getShopItem(),
-            session.getCurrentAmount()
+            session.getCurrentAmount(),
+            session.getAction(),
+            session.getSourceMenuId()
          )
       );
    }
 
-   public void handleMenuClosed(Player player, MenuSession session) {
-      if (player == null || session == null) {
+   public void handleEngineMenuClosed(Player player) {
+      if (player == null) {
          return;
       }
 
       InputSession active = this.activeSessions.get(player.getUniqueId());
-      if (active != null && active.getSourceSession() == session) {
+      if (active != null && active.getPurpose() == InputPurpose.AMOUNT) {
          return;
       }
 
@@ -526,7 +545,7 @@ public final class MenuInputService {
             null,
             0,
             false,
-            session.getSourceSession().getMenuId(),
+            session.getSourceMenuId().isEmpty() ? null : session.getSourceMenuId(),
             session.getScopeShop() == null ? null : session.getScopeShop().getId()
          );
    }
@@ -534,7 +553,7 @@ public final class MenuInputService {
    private void completeAmountRequest(InputSession session, String rawInput) {
       AmountValidationResult validation = this.validateAmountInput(session, rawInput);
       int maxAllowed = this.resolveAmountMax(session);
-      this.storeAmountState(session.getPlayer().getUniqueId(), key(session.getScopeShop(), session.getShopItem(), session.action()), validation.state);
+      this.storeAmountState(session.getPlayer().getUniqueId(), key(session.getScopeShop(), session.getShopItem(), session.getAction()), validation.state);
       if (this.plugin.getPlaceholderContextService() != null) {
          String value = validation.state.state == AmountInputVisualState.VALID
             ? String.valueOf(validation.state.amount)
@@ -547,22 +566,19 @@ public final class MenuInputService {
          this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "amount-max", String.valueOf(maxAllowed));
       }
 
-      AmountSelectorMenu amountSession = this.resolveAmountSourceSession(session);
-      if (amountSession == null) {
-         if (Settings.debug) {
-            this.plugin.debug("Amount input submit rejected | player=" + session.getPlayer().getName() + " reason=amount menu could not be restored");
-         }
-         this.notice(session.getPlayer(), NotificationKey.INVALID_COMMAND, ChatUtils.fixColors(this.plugin.getLanguageManager().get("MSG.INPUT.STALE")));
-         return;
+      if (validation.state.state != AmountInputVisualState.VALID) {
+         this.notice(session.getPlayer(), NotificationKey.INVALID_COMMAND, validation.message);
       }
 
-      if (validation.state.state == AmountInputVisualState.VALID) {
-         amountSession.setItemAmount(session.getPlayerData(), validation.state.amount);
-      } else {
-         this.notice(session.getPlayer(), NotificationKey.INVALID_COMMAND, validation.message);
-         amountSession.refreshDisplay();
-      }
-      InventoryUtils.openInventory(session.getPlayer(), session.getPlayerData(), amountSession.getInventory(), amountSession);
+      // Reopen the engine amount selector (fresh pending context); the stored
+      // amount state drives the displayed value either way.
+      this.plugin.getShopManager().openAmountSelectorMenu(
+         session.getPlayer(),
+         session.getScopeShop(),
+         session.getShopItem(),
+         session.getAction(),
+         validation.state.state == AmountInputVisualState.VALID ? validation.state.amount : Math.max(1, session.getCurrentAmount())
+      );
    }
 
    private AmountValidationResult validateAmountInput(InputSession session, String rawInput) {
@@ -602,7 +618,7 @@ public final class MenuInputService {
    }
 
    private int resolveAmountMax(InputSession session) {
-      return session == null ? 1 : this.resolveAmountMax(session.getPlayer(), session.getScopeShop(), session.getShopItem(), session.action());
+      return session == null ? 1 : this.resolveAmountMax(session.getPlayer(), session.getScopeShop(), session.getShopItem(), session.getAction());
    }
 
    private int resolveAmountMax(Player player, Shop shop, ShopItem item, ShopManager.ShopAction action) {
@@ -725,143 +741,35 @@ public final class MenuInputService {
       }
 
       if (Settings.debug) {
-         this.plugin.debug("Input restore target | player=" + session.getPlayer().getName() + " purpose=" + session.getPurpose() + " source=" + session.getSourceSession().getClass().getSimpleName());
+         this.plugin.debug("Input restore target | player=" + session.getPlayer().getName() + " purpose=" + session.getPurpose() + " source=" + session.getSourceMenuId());
       }
 
-      if (session.getSourceSession() instanceof AmountSelectorMenu) {
-         AmountSelectorMenu menu = this.resolveAmountSourceSession(session);
-         if (menu == null) {
-            if (Settings.debug) {
-               this.plugin.debug("Input restore failed for amount selector | player=" + session.getPlayer().getName() + " reason=amount menu could not be rebuilt");
-            }
-            return;
-         }
-         menu.refreshDisplay();
-         InventoryUtils.openInventory(session.getPlayer(), session.getPlayerData(), menu.getInventory(), menu);
+      if (session.getPurpose() == InputPurpose.AMOUNT) {
+         Integer selected = this.getSelectedAmount(session.getPlayer(), session.getScopeShop(), session.getShopItem(), session.getAction());
+         this.plugin.getShopManager().openAmountSelectorMenu(
+            session.getPlayer(),
+            session.getScopeShop(),
+            session.getShopItem(),
+            session.getAction(),
+            selected == null ? Math.max(1, session.getCurrentAmount()) : selected.intValue()
+         );
          return;
       }
 
-      if (session.getSourceSession() instanceof ShopMenuSession) {
-         ShopMenuSession shopSession = (ShopMenuSession)session.getSourceSession();
-         Shop targetShop = shopSession.getShop() == null ? session.getScopeShop() : shopSession.getShop();
-         if (targetShop == null) {
-            if (Settings.debug) {
-               this.plugin.debug("Input restore failed for shop menu | player=" + session.getPlayer().getName() + " reason=shop context missing");
-            }
-            return;
-         }
-         this.plugin.getShopManager().openShopMenu(session.getPlayer(), targetShop, shopSession.getCurrentPage(), false, shopSession);
-         return;
-      }
-
-      if (session.getSourceSession() instanceof CustomMenuSession) {
-         CustomMenuSession customSession = (CustomMenuSession)session.getSourceSession();
-         this.plugin.getShopManager().openConfiguredMenu(session.getPlayer(), customSession.getMenuId(), customSession.getPreviousMenuId(), customSession);
-         return;
-      }
-
-      if (session.getSourceSession() instanceof SearchResultsSession) {
-         SearchResultsSession searchSession = (SearchResultsSession)session.getSourceSession();
-         this.plugin
-            .getShopManager()
-            .openSearchResults(
-               session.getPlayer(),
-               searchSession.getQuery(),
-               searchSession.getSortMode(),
-               searchSession.getPage(),
-               searchSession.isCompactMode(),
-               searchSession.getPreviousMenuId(),
-               searchSession.getScopeShopId()
-            );
-         return;
-      }
-
-      this.plugin.getShopManager().openShopDirectory(session.getPlayer());
+      // Search: reopen whatever engine menu the search was started from.
+      this.plugin.getShopManager().reopenMenuById(session.getPlayer(), session.getSourceMenuId());
    }
 
    private boolean isSourceContextStillValid(InputSession session) {
-      MenuSession source = session.getSourceSession();
-      if (source == null) {
+      if (session == null || session.getPlayer() == null || session.getPlayerData() == null) {
          return false;
       }
 
-      boolean generationValid = source.getConfigSnapshotVersion() == session.getSourceConfigSnapshotVersion()
-         && source.getMenuRuntimeGeneration() == session.getSourceMenuRuntimeGeneration()
-         && source.getSessionId().equals(session.getSourceSessionId())
-         && source.isSnapshotValid(this.plugin.getConfigSnapshotVersion())
-         && source.isMenuRuntimeValid(this.plugin.getMenuRuntimeGeneration());
-      if (!generationValid) {
-         return false;
+      if (session.getPurpose() == InputPurpose.AMOUNT) {
+         return session.getScopeShop() != null && session.getShopItem() != null;
       }
 
-      if (source instanceof AmountSelectorMenu) {
-         return session.getPlayer() != null
-            && session.getPlayerData() != null
-            && session.getScopeShop() != null
-            && session.getShopItem() != null
-            && session.action() != null;
-      }
-
-      if (source instanceof ShopMenuSession) {
-         return session.getPlayer() != null
-            && session.getPlayerData() != null
-            && (source.getShop() != null || session.getScopeShop() != null);
-      }
-
-      if (source instanceof SearchResultsSession) {
-         return session.getPlayer() != null
-            && session.getPlayerData() != null
-            && ((SearchResultsSession)source).getQuery() != null;
-      }
-
-      if (source instanceof CustomMenuSession) {
-         return session.getPlayer() != null
-            && session.getPlayerData() != null
-            && source.getMenuId() != null
-            && !source.getMenuId().trim().isEmpty();
-      }
-
-      if (source instanceof ShopDirectorySession) {
-         return session.getPlayer() != null && session.getPlayerData() != null;
-      }
-
-      return !source.isClosed() && source.getPlayer() != null && source.getPlayerData() != null && source.getInventory() != null;
-   }
-
-   private AmountSelectorMenu resolveAmountSourceSession(InputSession session) {
-      if (session == null || !(session.getSourceSession() instanceof AmountSelectorMenu)) {
-         return null;
-      }
-
-      AmountSelectorMenu source = (AmountSelectorMenu)session.getSourceSession();
-      if (!source.isClosed() && source.getPlayer() != null && source.getPlayerData() != null && source.getInventory() != null) {
-         return source;
-      }
-      if (session.getPlayer() == null || session.getPlayerData() == null || session.getScopeShop() == null || session.getShopItem() == null) {
-         return null;
-      }
-
-      ItemStack sourceItem = source.getItemStack();
-      if (sourceItem == null) {
-         ItemStack reference = session.getShopItem().getPlaceholder() == null ? session.getShopItem().getItem() : session.getShopItem().getPlaceholder();
-         sourceItem = reference == null ? null : reference.clone();
-      }
-
-      AmountSelectorMenu rebuilt = new AmountSelectorMenu(
-         session.getPlayer(),
-         session.getPlayerData(),
-         source.getType() == null ? MenuSession.MenuType.AMOUNT_SELECTION : source.getType(),
-         session.getScopeShop(),
-         source.getActionType(),
-         session.getShopItem(),
-         sourceItem,
-         source.getMenuSettings()
-      );
-      Integer selectedAmount = this.getSelectedAmount(session.getPlayer(), session.getScopeShop(), session.getShopItem(), source.getActionType());
-      if (selectedAmount != null && selectedAmount.intValue() > 0) {
-         rebuilt.setItemAmount(session.getPlayerData(), selectedAmount.intValue());
-      }
-      return rebuilt;
+      return true;
    }
 
    private void cancelSession(UUID playerId, InputCancelReason reason, boolean preservePlaceholderState) {
@@ -1103,12 +1011,6 @@ public final class MenuInputService {
          return;
       }
 
-      MenuSession sourceSession = session.getSourceSession();
-      if (sourceSession != null) {
-         sourceSession.cancelRefreshTask();
-         sourceSession.setOpenInventory(null);
-      }
-      session.getPlayerData().setOpenMenu(null);
       session.getPlayerData().setSwitchingGui(true);
    }
 

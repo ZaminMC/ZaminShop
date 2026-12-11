@@ -3,7 +3,7 @@ package net.zaminmc.zaminshop.feature.shop;
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Lang;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
+import net.zaminmc.zaminshop.gui.pagination.PaginationLayout;
 import net.zaminmc.zaminshop.hook.economy.EconomyProvider;
 import net.zaminmc.zaminshop.security.permission.PermissionManager;
 import net.zaminmc.zaminshop.service.economy.EconomyType;
@@ -37,7 +37,7 @@ public class Shop {
    private List<String> worldsWhitelist;
    private List<String> worldsBlacklist;
    private List<ShopItem> shopItems;
-   private ZMenuDefinition menuDefinition;
+   private PaginationLayout paginationLayout = PaginationLayout.empty();
    private List<String> openSubCommands = Collections.emptyList();
    private List<String> requiredPermissions = Collections.emptyList();
    private List<String> buyPermissions = Collections.emptyList();
@@ -218,12 +218,12 @@ public class Shop {
       return null;
    }
 
-   public ZMenuDefinition getMenuDefinition() {
-      return this.menuDefinition;
+   public PaginationLayout getPaginationLayout() {
+      return this.paginationLayout;
    }
 
-   public void setMenuDefinition(ZMenuDefinition menuDefinition) {
-      this.menuDefinition = menuDefinition;
+   public void setPaginationLayout(PaginationLayout paginationLayout) {
+      this.paginationLayout = paginationLayout == null ? PaginationLayout.empty() : paginationLayout;
    }
 
    public List<String> getOpenSubCommands() {

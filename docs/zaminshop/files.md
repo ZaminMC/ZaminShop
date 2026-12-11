@@ -10,7 +10,7 @@ plugins/ZaminShop/
 ├── shops_registration.yml
 ├── lang/
 │   └── en_US.yml
-├── menus/
+├── sell-gui.yml
 │   ├── favorites_menu.yml
 │   ├── recent_menu.yml
 │   ├── search_menu.yml
@@ -28,7 +28,7 @@ plugins/ZaminShop/
 │   │           ├── mob_drops.yml
 │   │           ├── redstone_items.yml
 │   │           └── spawners.yml
-│   └── shared_menus/
+│   └── menus/
 │       ├── amount-selectors/
 │       ├── bulk-buy/
 │       ├── bulk-sell/

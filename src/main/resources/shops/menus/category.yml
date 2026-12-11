@@ -1,0 +1,737 @@
+# ZaminShop engine menu (embedded DeluxeMenus syntax).
+# Loaded from shops/menus/<file-name>.yml; the menu id is the file name.
+# %zshop_*% values are prepared per player by EngineMenuDataService; the
+# [zshop_*] actions delegate to ZaminShop's commerce services.
+menu_title: "&#E8B54AZaminShop &8>> &7%zshop_category_name% &8(%zshop_page%/%zshop_max_page%)"
+size: 54
+args: ["category", "page"]
+
+items:
+  'slot-10':
+    material: "placeholder-%zshop_slot_10_material%"
+    slot: 10
+    priority: 1
+    dynamic_amount: "%zshop_slot_10_amount%"
+    display_name: "%zshop_slot_10_name%"
+    lore:
+      - "%zshop_slot_10_lore%"
+    left_click_commands:
+      - "[zshop_slot] 10"
+    right_click_commands:
+      - "[zshop_slot_right] 10"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 10"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 10"
+    middle_click_commands:
+      - "[zshop_slot_middle] 10"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_10_exists%"
+          output: "true"
+  'slot-11':
+    material: "placeholder-%zshop_slot_11_material%"
+    slot: 11
+    priority: 1
+    dynamic_amount: "%zshop_slot_11_amount%"
+    display_name: "%zshop_slot_11_name%"
+    lore:
+      - "%zshop_slot_11_lore%"
+    left_click_commands:
+      - "[zshop_slot] 11"
+    right_click_commands:
+      - "[zshop_slot_right] 11"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 11"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 11"
+    middle_click_commands:
+      - "[zshop_slot_middle] 11"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_11_exists%"
+          output: "true"
+  'slot-12':
+    material: "placeholder-%zshop_slot_12_material%"
+    slot: 12
+    priority: 1
+    dynamic_amount: "%zshop_slot_12_amount%"
+    display_name: "%zshop_slot_12_name%"
+    lore:
+      - "%zshop_slot_12_lore%"
+    left_click_commands:
+      - "[zshop_slot] 12"
+    right_click_commands:
+      - "[zshop_slot_right] 12"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 12"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 12"
+    middle_click_commands:
+      - "[zshop_slot_middle] 12"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_12_exists%"
+          output: "true"
+  'slot-13':
+    material: "placeholder-%zshop_slot_13_material%"
+    slot: 13
+    priority: 1
+    dynamic_amount: "%zshop_slot_13_amount%"
+    display_name: "%zshop_slot_13_name%"
+    lore:
+      - "%zshop_slot_13_lore%"
+    left_click_commands:
+      - "[zshop_slot] 13"
+    right_click_commands:
+      - "[zshop_slot_right] 13"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 13"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 13"
+    middle_click_commands:
+      - "[zshop_slot_middle] 13"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_13_exists%"
+          output: "true"
+  'slot-14':
+    material: "placeholder-%zshop_slot_14_material%"
+    slot: 14
+    priority: 1
+    dynamic_amount: "%zshop_slot_14_amount%"
+    display_name: "%zshop_slot_14_name%"
+    lore:
+      - "%zshop_slot_14_lore%"
+    left_click_commands:
+      - "[zshop_slot] 14"
+    right_click_commands:
+      - "[zshop_slot_right] 14"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 14"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 14"
+    middle_click_commands:
+      - "[zshop_slot_middle] 14"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_14_exists%"
+          output: "true"
+  'slot-15':
+    material: "placeholder-%zshop_slot_15_material%"
+    slot: 15
+    priority: 1
+    dynamic_amount: "%zshop_slot_15_amount%"
+    display_name: "%zshop_slot_15_name%"
+    lore:
+      - "%zshop_slot_15_lore%"
+    left_click_commands:
+      - "[zshop_slot] 15"
+    right_click_commands:
+      - "[zshop_slot_right] 15"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 15"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 15"
+    middle_click_commands:
+      - "[zshop_slot_middle] 15"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_15_exists%"
+          output: "true"
+  'slot-16':
+    material: "placeholder-%zshop_slot_16_material%"
+    slot: 16
+    priority: 1
+    dynamic_amount: "%zshop_slot_16_amount%"
+    display_name: "%zshop_slot_16_name%"
+    lore:
+      - "%zshop_slot_16_lore%"
+    left_click_commands:
+      - "[zshop_slot] 16"
+    right_click_commands:
+      - "[zshop_slot_right] 16"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 16"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 16"
+    middle_click_commands:
+      - "[zshop_slot_middle] 16"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_16_exists%"
+          output: "true"
+  'slot-19':
+    material: "placeholder-%zshop_slot_19_material%"
+    slot: 19
+    priority: 1
+    dynamic_amount: "%zshop_slot_19_amount%"
+    display_name: "%zshop_slot_19_name%"
+    lore:
+      - "%zshop_slot_19_lore%"
+    left_click_commands:
+      - "[zshop_slot] 19"
+    right_click_commands:
+      - "[zshop_slot_right] 19"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 19"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 19"
+    middle_click_commands:
+      - "[zshop_slot_middle] 19"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_19_exists%"
+          output: "true"
+  'slot-20':
+    material: "placeholder-%zshop_slot_20_material%"
+    slot: 20
+    priority: 1
+    dynamic_amount: "%zshop_slot_20_amount%"
+    display_name: "%zshop_slot_20_name%"
+    lore:
+      - "%zshop_slot_20_lore%"
+    left_click_commands:
+      - "[zshop_slot] 20"
+    right_click_commands:
+      - "[zshop_slot_right] 20"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 20"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 20"
+    middle_click_commands:
+      - "[zshop_slot_middle] 20"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_20_exists%"
+          output: "true"
+  'slot-21':
+    material: "placeholder-%zshop_slot_21_material%"
+    slot: 21
+    priority: 1
+    dynamic_amount: "%zshop_slot_21_amount%"
+    display_name: "%zshop_slot_21_name%"
+    lore:
+      - "%zshop_slot_21_lore%"
+    left_click_commands:
+      - "[zshop_slot] 21"
+    right_click_commands:
+      - "[zshop_slot_right] 21"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 21"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 21"
+    middle_click_commands:
+      - "[zshop_slot_middle] 21"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_21_exists%"
+          output: "true"
+  'slot-22':
+    material: "placeholder-%zshop_slot_22_material%"
+    slot: 22
+    priority: 1
+    dynamic_amount: "%zshop_slot_22_amount%"
+    display_name: "%zshop_slot_22_name%"
+    lore:
+      - "%zshop_slot_22_lore%"
+    left_click_commands:
+      - "[zshop_slot] 22"
+    right_click_commands:
+      - "[zshop_slot_right] 22"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 22"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 22"
+    middle_click_commands:
+      - "[zshop_slot_middle] 22"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_22_exists%"
+          output: "true"
+  'slot-23':
+    material: "placeholder-%zshop_slot_23_material%"
+    slot: 23
+    priority: 1
+    dynamic_amount: "%zshop_slot_23_amount%"
+    display_name: "%zshop_slot_23_name%"
+    lore:
+      - "%zshop_slot_23_lore%"
+    left_click_commands:
+      - "[zshop_slot] 23"
+    right_click_commands:
+      - "[zshop_slot_right] 23"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 23"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 23"
+    middle_click_commands:
+      - "[zshop_slot_middle] 23"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_23_exists%"
+          output: "true"
+  'slot-24':
+    material: "placeholder-%zshop_slot_24_material%"
+    slot: 24
+    priority: 1
+    dynamic_amount: "%zshop_slot_24_amount%"
+    display_name: "%zshop_slot_24_name%"
+    lore:
+      - "%zshop_slot_24_lore%"
+    left_click_commands:
+      - "[zshop_slot] 24"
+    right_click_commands:
+      - "[zshop_slot_right] 24"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 24"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 24"
+    middle_click_commands:
+      - "[zshop_slot_middle] 24"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_24_exists%"
+          output: "true"
+  'slot-25':
+    material: "placeholder-%zshop_slot_25_material%"
+    slot: 25
+    priority: 1
+    dynamic_amount: "%zshop_slot_25_amount%"
+    display_name: "%zshop_slot_25_name%"
+    lore:
+      - "%zshop_slot_25_lore%"
+    left_click_commands:
+      - "[zshop_slot] 25"
+    right_click_commands:
+      - "[zshop_slot_right] 25"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 25"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 25"
+    middle_click_commands:
+      - "[zshop_slot_middle] 25"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_25_exists%"
+          output: "true"
+  'slot-28':
+    material: "placeholder-%zshop_slot_28_material%"
+    slot: 28
+    priority: 1
+    dynamic_amount: "%zshop_slot_28_amount%"
+    display_name: "%zshop_slot_28_name%"
+    lore:
+      - "%zshop_slot_28_lore%"
+    left_click_commands:
+      - "[zshop_slot] 28"
+    right_click_commands:
+      - "[zshop_slot_right] 28"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 28"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 28"
+    middle_click_commands:
+      - "[zshop_slot_middle] 28"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_28_exists%"
+          output: "true"
+  'slot-29':
+    material: "placeholder-%zshop_slot_29_material%"
+    slot: 29
+    priority: 1
+    dynamic_amount: "%zshop_slot_29_amount%"
+    display_name: "%zshop_slot_29_name%"
+    lore:
+      - "%zshop_slot_29_lore%"
+    left_click_commands:
+      - "[zshop_slot] 29"
+    right_click_commands:
+      - "[zshop_slot_right] 29"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 29"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 29"
+    middle_click_commands:
+      - "[zshop_slot_middle] 29"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_29_exists%"
+          output: "true"
+  'slot-30':
+    material: "placeholder-%zshop_slot_30_material%"
+    slot: 30
+    priority: 1
+    dynamic_amount: "%zshop_slot_30_amount%"
+    display_name: "%zshop_slot_30_name%"
+    lore:
+      - "%zshop_slot_30_lore%"
+    left_click_commands:
+      - "[zshop_slot] 30"
+    right_click_commands:
+      - "[zshop_slot_right] 30"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 30"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 30"
+    middle_click_commands:
+      - "[zshop_slot_middle] 30"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_30_exists%"
+          output: "true"
+  'slot-31':
+    material: "placeholder-%zshop_slot_31_material%"
+    slot: 31
+    priority: 1
+    dynamic_amount: "%zshop_slot_31_amount%"
+    display_name: "%zshop_slot_31_name%"
+    lore:
+      - "%zshop_slot_31_lore%"
+    left_click_commands:
+      - "[zshop_slot] 31"
+    right_click_commands:
+      - "[zshop_slot_right] 31"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 31"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 31"
+    middle_click_commands:
+      - "[zshop_slot_middle] 31"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_31_exists%"
+          output: "true"
+  'slot-32':
+    material: "placeholder-%zshop_slot_32_material%"
+    slot: 32
+    priority: 1
+    dynamic_amount: "%zshop_slot_32_amount%"
+    display_name: "%zshop_slot_32_name%"
+    lore:
+      - "%zshop_slot_32_lore%"
+    left_click_commands:
+      - "[zshop_slot] 32"
+    right_click_commands:
+      - "[zshop_slot_right] 32"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 32"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 32"
+    middle_click_commands:
+      - "[zshop_slot_middle] 32"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_32_exists%"
+          output: "true"
+  'slot-33':
+    material: "placeholder-%zshop_slot_33_material%"
+    slot: 33
+    priority: 1
+    dynamic_amount: "%zshop_slot_33_amount%"
+    display_name: "%zshop_slot_33_name%"
+    lore:
+      - "%zshop_slot_33_lore%"
+    left_click_commands:
+      - "[zshop_slot] 33"
+    right_click_commands:
+      - "[zshop_slot_right] 33"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 33"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 33"
+    middle_click_commands:
+      - "[zshop_slot_middle] 33"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_33_exists%"
+          output: "true"
+  'slot-34':
+    material: "placeholder-%zshop_slot_34_material%"
+    slot: 34
+    priority: 1
+    dynamic_amount: "%zshop_slot_34_amount%"
+    display_name: "%zshop_slot_34_name%"
+    lore:
+      - "%zshop_slot_34_lore%"
+    left_click_commands:
+      - "[zshop_slot] 34"
+    right_click_commands:
+      - "[zshop_slot_right] 34"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 34"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 34"
+    middle_click_commands:
+      - "[zshop_slot_middle] 34"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_34_exists%"
+          output: "true"
+  'slot-37':
+    material: "placeholder-%zshop_slot_37_material%"
+    slot: 37
+    priority: 1
+    dynamic_amount: "%zshop_slot_37_amount%"
+    display_name: "%zshop_slot_37_name%"
+    lore:
+      - "%zshop_slot_37_lore%"
+    left_click_commands:
+      - "[zshop_slot] 37"
+    right_click_commands:
+      - "[zshop_slot_right] 37"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 37"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 37"
+    middle_click_commands:
+      - "[zshop_slot_middle] 37"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_37_exists%"
+          output: "true"
+  'slot-38':
+    material: "placeholder-%zshop_slot_38_material%"
+    slot: 38
+    priority: 1
+    dynamic_amount: "%zshop_slot_38_amount%"
+    display_name: "%zshop_slot_38_name%"
+    lore:
+      - "%zshop_slot_38_lore%"
+    left_click_commands:
+      - "[zshop_slot] 38"
+    right_click_commands:
+      - "[zshop_slot_right] 38"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 38"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 38"
+    middle_click_commands:
+      - "[zshop_slot_middle] 38"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_38_exists%"
+          output: "true"
+  'slot-39':
+    material: "placeholder-%zshop_slot_39_material%"
+    slot: 39
+    priority: 1
+    dynamic_amount: "%zshop_slot_39_amount%"
+    display_name: "%zshop_slot_39_name%"
+    lore:
+      - "%zshop_slot_39_lore%"
+    left_click_commands:
+      - "[zshop_slot] 39"
+    right_click_commands:
+      - "[zshop_slot_right] 39"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 39"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 39"
+    middle_click_commands:
+      - "[zshop_slot_middle] 39"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_39_exists%"
+          output: "true"
+  'slot-40':
+    material: "placeholder-%zshop_slot_40_material%"
+    slot: 40
+    priority: 1
+    dynamic_amount: "%zshop_slot_40_amount%"
+    display_name: "%zshop_slot_40_name%"
+    lore:
+      - "%zshop_slot_40_lore%"
+    left_click_commands:
+      - "[zshop_slot] 40"
+    right_click_commands:
+      - "[zshop_slot_right] 40"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 40"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 40"
+    middle_click_commands:
+      - "[zshop_slot_middle] 40"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_40_exists%"
+          output: "true"
+  'slot-41':
+    material: "placeholder-%zshop_slot_41_material%"
+    slot: 41
+    priority: 1
+    dynamic_amount: "%zshop_slot_41_amount%"
+    display_name: "%zshop_slot_41_name%"
+    lore:
+      - "%zshop_slot_41_lore%"
+    left_click_commands:
+      - "[zshop_slot] 41"
+    right_click_commands:
+      - "[zshop_slot_right] 41"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 41"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 41"
+    middle_click_commands:
+      - "[zshop_slot_middle] 41"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_41_exists%"
+          output: "true"
+  'slot-42':
+    material: "placeholder-%zshop_slot_42_material%"
+    slot: 42
+    priority: 1
+    dynamic_amount: "%zshop_slot_42_amount%"
+    display_name: "%zshop_slot_42_name%"
+    lore:
+      - "%zshop_slot_42_lore%"
+    left_click_commands:
+      - "[zshop_slot] 42"
+    right_click_commands:
+      - "[zshop_slot_right] 42"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 42"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 42"
+    middle_click_commands:
+      - "[zshop_slot_middle] 42"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_42_exists%"
+          output: "true"
+  'slot-43':
+    material: "placeholder-%zshop_slot_43_material%"
+    slot: 43
+    priority: 1
+    dynamic_amount: "%zshop_slot_43_amount%"
+    display_name: "%zshop_slot_43_name%"
+    lore:
+      - "%zshop_slot_43_lore%"
+    left_click_commands:
+      - "[zshop_slot] 43"
+    right_click_commands:
+      - "[zshop_slot_right] 43"
+    shift_left_click_commands:
+      - "[zshop_slot_shift_left] 43"
+    shift_right_click_commands:
+      - "[zshop_slot_shift_right] 43"
+    middle_click_commands:
+      - "[zshop_slot_middle] 43"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_slot_43_exists%"
+          output: "true"
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - '0-9'
+      - '17-18'
+      - '26-27'
+      - '35-36'
+      - '44-53'
+    display_name: "&r"
+    priority: 100
+
+  'back':
+    material: BARRIER
+    slot: 45
+    priority: 1
+    display_name: "&c&lBack"
+    lore:
+      - "&7Return to the previous menu."
+    click_commands:
+      - "[zshop_back]"
+
+  'previous-page':
+    material: ARROW
+    slot: 48
+    priority: 1
+    display_name: "&e&lPrevious page"
+    click_commands:
+      - "[zshop_category_page] prev"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_has_prev%"
+          output: "true"
+
+  'next-page':
+    material: ARROW
+    slot: 50
+    priority: 1
+    display_name: "&e&lNext page"
+    click_commands:
+      - "[zshop_category_page] next"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_has_next%"
+          output: "true"
+
+  'close':
+    material: REDSTONE_BLOCK
+    slot: 53
+    priority: 1
+    display_name: "&c&lClose"
+    click_commands:
+      - "[close]"

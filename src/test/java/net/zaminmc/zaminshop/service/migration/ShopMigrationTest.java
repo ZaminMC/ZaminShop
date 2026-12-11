@@ -100,28 +100,17 @@ class ShopMigrationTest {
          List<ShopPackWriter.MigratedCategory> categories = ShopGuiPlusMigrator.migrate(this.fixture("migration/shopguiplus/shops"), report);
          File categoriesFolder = ShopPackWriter.write(dataFolder, "shopguiplus", "&3&lShop", categories);
 
-         assertTrue(new File(dataFolder, "shops/main-menu.yml").isFile(), "the shop main menu is created when missing");
+         // The engine main menu shows every catalog category automatically;
+         // the writer only drops category files, no main-menu merge.
+         assertFalse(new File(dataFolder, "shops/main-menu.yml").exists(), "the engine main menu is not synthesized by the writer");
          assertTrue(new File(categoriesFolder, "shopguiplus-food.yml").isFile());
          assertTrue(new File(categoriesFolder, "shopguiplus-blocks.yml").isFile());
          assertFalse(new File(dataFolder, "shops_registration.yml").exists(), "the legacy registration file stays out of the single-shop layout");
 
-         YamlConfiguration mainMenu = YamlConfiguration.loadConfiguration(new File(dataFolder, "shops/main-menu.yml"));
-         assertEquals("shop", mainMenu.getString("open_command"));
-         // ShopGUIPlus shop files carry no section icon, so the button falls back to CHEST.
-         assertEquals("CHEST", mainMenu.getString("items.category_shopguiplus-blocks.material"));
-         assertEquals("SHOP_CATEGORY", mainMenu.getString("items.category_shopguiplus-food.type"));
-         assertEquals("shopguiplus-food", mainMenu.getString("items.category_shopguiplus-food.shop"));
-         int buttonSlot = mainMenu.getInt("items.category_shopguiplus-food.slot");
-         int secondSlot = mainMenu.getInt("items.category_shopguiplus-blocks.slot");
-         assertTrue(buttonSlot != secondSlot, "each migrated category gets its own grid slot");
-
-         // A second migration run must not overwrite the first one's files and
-         // must still wire its categories into the main menu.
+         // A second migration run must not overwrite the first one's files.
          List<ShopPackWriter.MigratedCategory> secondRun = ShopGuiPlusMigrator.migrate(this.fixture("migration/shopguiplus/shops"), report);
          ShopPackWriter.write(dataFolder, "shopguiplus", "&3&lShop", secondRun);
          assertTrue(new File(categoriesFolder, "shopguiplus-food-2.yml").isFile(), "colliding category files get a suffix");
-         YamlConfiguration afterSecond = YamlConfiguration.loadConfiguration(new File(dataFolder, "shops/main-menu.yml"));
-         assertEquals("shopguiplus-food-2", afterSecond.getString("items.category_shopguiplus-food-2.shop"), "the second run's buttons are merged into the main menu");
 
          YamlConfiguration category = YamlConfiguration.loadConfiguration(new File(categoriesFolder, "shopguiplus-food.yml"));
          assertEquals("&2&lFood", category.getString("menu_title"));

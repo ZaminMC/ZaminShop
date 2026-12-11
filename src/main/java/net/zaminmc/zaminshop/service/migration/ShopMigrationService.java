@@ -87,7 +87,7 @@ public class ShopMigrationService {
          : readEconomyShopGuiMenuTitle(sourceFolder);
 
       File categoriesFolder = ShopPackWriter.write(this.plugin.getDataFolder(), sourcePrefix, mainMenuTitle, categories);
-      report.note("Categories written to " + categoriesFolder.getPath() + " and added to shops/main-menu.yml.");
+      report.note("Categories written to " + categoriesFolder.getPath() + "; they appear in the engine main menu grid automatically.");
       report.note("The migrated items use the vault currency; section-specific economies from the source are not carried over.");
       return report;
    }

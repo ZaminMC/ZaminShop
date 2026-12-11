@@ -29,8 +29,6 @@ import net.zaminmc.zaminshop.gui.element.button.GuiButton;
 import net.zaminmc.zaminshop.gui.element.special.GuiSpecialElement;
 import net.zaminmc.zaminshop.gui.element.special.GuiSpecialElementType;
 import net.zaminmc.zaminshop.service.modifier.PriceModifierType;
-import net.zaminmc.zaminshop.config.menu.MenuSettings;
-import net.zaminmc.zaminshop.config.menu.MenuWithItemSettings;
 import net.zaminmc.zaminshop.platform.item.ItemRuntimeSupport;
 import net.zaminmc.zaminshop.platform.item.RuntimeMaterialMatcher;
 import net.zaminmc.zaminshop.util.ChatUtils;
@@ -250,9 +248,6 @@ public class Settings {
    public static boolean backOnCloseDebug;
    public static int backOnCloseMaxDepth;
    public static GuiClickActions clickActions = new GuiClickActions();
-   private static MenuWithItemSettings amountSelectionGUISettings;
-   private static MenuSettings amountSelectionGUISettingsBulkBuy;
-   private static MenuSettings amountSelectionGUISettingsBulkSell;
    public static TransactionFailureFeedbackSettings transactionFailureFeedback;
    public static DataManager.DatabaseType databaseType;
    private static RoundType priceRoundType;
@@ -504,15 +499,7 @@ public class Settings {
       buttonNextPage = null;
       itemStackSizeCappedAt.clear();
       itemStackSizeCappedAt.addAll(StackSizeLimitSettingsLoader.load(guiConfiguration));
-      MenuRuntimeSettingsLoadResult runtimeSettings = MenuRuntimeSettingsLoader.load(
-         guiConfiguration,
-         amountSelectorConfiguration,
-         bulkBuyConfiguration,
-         bulkSellConfiguration
-      );
-      amountSelectionGUISettings = runtimeSettings.getAmountSelectorSettings();
-      amountSelectionGUISettingsBulkBuy = runtimeSettings.getBulkBuySettings();
-      amountSelectionGUISettingsBulkSell = runtimeSettings.getBulkSellSettings();
+      MenuRuntimeSettingsLoadResult runtimeSettings = MenuRuntimeSettingsLoader.load(guiConfiguration);
       transactionFailureFeedback = runtimeSettings.getTransactionFailureFeedback();
       shopMenuFillItem = runtimeSettings.getShopMenuFillItem();
    }

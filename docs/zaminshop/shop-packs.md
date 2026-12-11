@@ -8,7 +8,7 @@ Shop content lives in:
 plugins/ZaminShop/shops/
   main-menu.yml            # the shop menu (category grid, /shop command)
   categories/              # one file per category
-  shared_menus/            # amount selector, bulk buy/sell, purchase confirmation
+  menus/                   # engine menus (shop-main, category, lists, pending-trade menus)
 ```
 
 ## Categories
@@ -96,13 +96,13 @@ purchase-confirmation:
 
 ## Shared Menus
 
-The shared menus load from `shops/shared_menus/`:
+The engine menus load from `shops/menus/`:
 
 ```text
-plugins/ZaminShop/shops/shared_menus/amount-selectors/default.yml
-plugins/ZaminShop/shops/shared_menus/bulk-buy/default.yml
-plugins/ZaminShop/shops/shared_menus/bulk-sell/default.yml
-plugins/ZaminShop/shops/shared_menus/purchase-confirmation/default.yml
+plugins/ZaminShop/shops/menus/amount-selector.yml
+plugins/ZaminShop/shops/menus/bulk-buy.yml
+plugins/ZaminShop/shops/menus/bulk-sell.yml
+plugins/ZaminShop/shops/menus/purchase-confirmation.yml
 ```
 
 ## Legacy Multi-Pack Layout

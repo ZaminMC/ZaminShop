@@ -2,10 +2,6 @@ package net.zaminmc.zaminshop.gui.sell;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.exception.item.ItemLoadException;
-import net.zaminmc.zaminshop.gui.menu.ConfiguredItemRenderer;
-import net.zaminmc.zaminshop.gui.menu.ZMenuLoader;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import net.zaminmc.zaminshop.util.ItemUtils;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,9 +27,8 @@ public class SellGuiConfig {
    private final boolean allowDragIntoSellSlots;
    private final Map<Integer, CustomItem> customItems;
    private final Map<String, GuiSound> sounds;
-   private final ZMenuDefinition definition;
 
-   private SellGuiConfig(boolean enabled, String permission, String title, int rows, Set<Integer> sellSlots, boolean sellOnClose, boolean returnInvalidItemsOnClose, boolean allowShiftClick, boolean allowDragIntoSellSlots, Map<Integer, CustomItem> customItems, Map<String, GuiSound> sounds, ZMenuDefinition definition) {
+   private SellGuiConfig(boolean enabled, String permission, String title, int rows, Set<Integer> sellSlots, boolean sellOnClose, boolean returnInvalidItemsOnClose, boolean allowShiftClick, boolean allowDragIntoSellSlots, Map<Integer, CustomItem> customItems, Map<String, GuiSound> sounds) {
       this.enabled = enabled;
       this.permission = permission;
       this.title = title;
@@ -45,20 +40,26 @@ public class SellGuiConfig {
       this.allowDragIntoSellSlots = allowDragIntoSellSlots;
       this.customItems = customItems;
       this.sounds = sounds;
-      this.definition = definition;
    }
 
-   public static SellGuiConfig load(ZaminShopPlugin main, ZMenuDefinition definition) {
-      ConfigurationSection root = main.getConfigSellGui().getConfig();
-      ConfigurationSection behavior = main.getConfigGuiSettings().getConfig().getConfigurationSection("sell-gui");
-      if (behavior == null) {
+   /**
+    * Loads the sell GUI layout from {@code sell-gui.yml}. The sell GUI stays a
+    * ZaminShop-built inventory (players place items into it), so its layout is
+    * a ZaminShop-native config instead of an engine menu file.
+    */
+   public static SellGuiConfig load(ZaminShopPlugin main) {
+      ConfigurationSection root = main.getConfigSellGui() == null ? null : main.getConfigSellGui().getConfig();
+      ConfigurationSection behavior = main.getConfigGuiSettings() == null || main.getConfigGuiSettings().getConfig() == null
+         ? null
+         : main.getConfigGuiSettings().getConfig().getConfigurationSection("sell-gui");
+      if (behavior == null && main.getConfigGuiSettings() != null && main.getConfigGuiSettings().getConfig() != null) {
          behavior = main.getConfigGuiSettings().getConfig().getConfigurationSection("sellGui");
       }
       if (behavior == null) {
          behavior = new org.bukkit.configuration.file.YamlConfiguration();
       }
 
-      int size = definition == null ? Math.max(9, Math.min(54, root.getInt("size", root.getInt("rows", 54)))) : definition.getSize();
+      int size = root == null ? 54 : Math.max(9, Math.min(54, root.getInt("size", root.getInt("rows", 54) * 9)));
       if (size % 9 != 0) {
          size = ((size / 9) + 1) * 9;
       }
@@ -67,41 +68,41 @@ public class SellGuiConfig {
       Set<Integer> sellSlots = new LinkedHashSet<>();
       Map<String, GuiSound> sounds = loadSounds(behavior.getConfigurationSection("sounds"));
       Map<Integer, CustomItem> customItems = new LinkedHashMap<>();
-      Map<Integer, Integer> priorities = new LinkedHashMap<>();
-      if (definition != null) {
-         for(ZMenuItemDefinition item : definition.getItems().values()) {
-            String type = item.getType().toUpperCase(Locale.ROOT);
-            if ("SELL_SLOT".equals(type) || "SELL_ITEM".equals(type)) {
-               sellSlots.addAll(item.getSlots());
-               continue;
-            }
-
-            if (item.getItemSpec() == null || item.getSlots().isEmpty()) {
-               continue;
-            }
-
-            try {
-               ItemStack itemStack = compileItem(item);
-               for(int slot : item.getSlots()) {
-                  if (slot < 0 || slot >= size) {
-                     continue;
-                  }
-
-                  Integer existingPriority = priorities.get(slot);
-                  if (existingPriority != null && existingPriority <= item.getPriority()) {
-                     continue;
-                  }
-
-                  priorities.put(slot, item.getPriority());
-                  customItems.put(slot, new CustomItem(item.getId(), type, slot, itemStack.clone(), item.getClickActions(), item));
+      if (root != null) {
+         ConfigurationSection items = root.getConfigurationSection("items");
+         if (items != null) {
+            for(String itemId : items.getKeys(false)) {
+               ConfigurationSection item = items.getConfigurationSection(itemId);
+               if (item == null) {
+                  continue;
                }
-            } catch (RuntimeException exception) {
-               main.warning("Warning: sell GUI item '" + item.getId() + "' was skipped. " + exception.getMessage());
+
+               String type = item.getString("type", "CUSTOM").trim().toUpperCase(Locale.ROOT);
+               Set<Integer> slots = parseItemSlots(item, size);
+               if ("SELL_SLOT".equals(type) || "SELL_ITEM".equals(type)) {
+                  sellSlots.addAll(slots);
+                  continue;
+               }
+
+               if (slots.isEmpty() || item.getString("material") == null) {
+                  continue;
+               }
+
+               try {
+                  ItemStack itemStack = compileItem(item, "");
+                  Map<String, List<String>> clickActions = loadClickActions(item);
+                  for (int slot : slots) {
+                     customItems.put(slot, new CustomItem(itemId, type, slot, itemStack.clone(), clickActions));
+                  }
+               } catch (RuntimeException exception) {
+                  main.warning("Warning: sell GUI item '" + itemId + "' was skipped. " + exception.getMessage());
+               }
             }
          }
       }
 
-      return new SellGuiConfig(getBoolean(behavior, "enabled", true), getString(behavior, "permission", "zaminshop.player.sell-gui"), definition == null ? root.getString("menu_title", "&8Sell Items") : definition.getTitle(), rows, Collections.unmodifiableSet(sellSlots), getBoolean(behavior, "sell-on-close", true), getBoolean(behavior, "return-invalid-items-on-close", true), getBoolean(behavior, "allow-shift-click", true), getBoolean(behavior, "allow-drag-into-sell-slots", true), Collections.unmodifiableMap(customItems), sounds, definition);
+      String title = root == null ? "&8Sell Items" : root.getString("menu_title", root.getString("title", "&8Sell Items"));
+      return new SellGuiConfig(getBoolean(behavior, "enabled", true), getString(behavior, "permission", "zaminshop.player.sell-gui"), title, rows, Collections.unmodifiableSet(sellSlots), getBoolean(behavior, "sell-on-close", true), getBoolean(behavior, "return-invalid-items-on-close", true), getBoolean(behavior, "allow-shift-click", true), getBoolean(behavior, "allow-drag-into-sell-slots", true), Collections.unmodifiableMap(customItems), sounds);
    }
 
    private static boolean getBoolean(ConfigurationSection section, String key, boolean fallback) {
@@ -215,16 +216,40 @@ public class SellGuiConfig {
       }
    }
 
-   private static ItemStack compileItem(ZMenuItemDefinition definition) {
-      try {
-         return ConfiguredItemRenderer.render(null, definition.getSourceSection(), definition.getItemSpec(), Collections.emptyMap());
-      } catch (RuntimeException exception) {
-         throw new ItemLoadException(exception.getMessage());
+   /**
+    * Reads the per-click-type action lists of a sell GUI item. Accepts both
+    * hyphen and underscore key spellings ({@code left-click-actions} /
+    * {@code left_click_actions}); plain {@code click-actions} applies to every
+    * click type.
+    */
+   private static Map<String, List<String>> loadClickActions(ConfigurationSection section) {
+      Map<String, List<String>> actions = new LinkedHashMap<>();
+      if (section == null) {
+         return actions;
       }
+
+      putClickActions(actions, section, "click");
+      putClickActions(actions, section, "left");
+      putClickActions(actions, section, "right");
+      putClickActions(actions, section, "shift-left");
+      putClickActions(actions, section, "shift-right");
+      putClickActions(actions, section, "middle");
+      return actions;
    }
 
-   private static Map<String, List<String>> loadClickActions(ConfigurationSection section) {
-      return ZMenuLoader.parseClickActions(section);
+   private static void putClickActions(Map<String, List<String>> actions, ConfigurationSection section, String click) {
+      List<String> values = null;
+      if (section.isList(click + "-actions")) {
+         values = section.getStringList(click + "-actions");
+      } else if (section.isList(click.replace('-', '_') + "_actions")) {
+         values = section.getStringList(click.replace('-', '_') + "_actions");
+      } else if (section.isString(click + "-actions")) {
+         values = Collections.singletonList(section.getString(click + "-actions"));
+      }
+
+      if (values != null && !values.isEmpty()) {
+         actions.put(click, values);
+      }
    }
 
    private static Map<String, GuiSound> loadSounds(ConfigurationSection section) {
@@ -313,25 +338,19 @@ public class SellGuiConfig {
       return normalized.toLowerCase(Locale.ROOT);
    }
 
-   public ZMenuDefinition getDefinition() {
-      return this.definition;
-   }
-
    public static final class CustomItem {
       private final String id;
       private final String type;
       private final int slot;
       private final ItemStack item;
       private final Map<String, List<String>> clickActions;
-      private final ZMenuItemDefinition definition;
 
-      private CustomItem(String id, String type, int slot, ItemStack item, Map<String, List<String>> clickActions, ZMenuItemDefinition definition) {
+      private CustomItem(String id, String type, int slot, ItemStack item, Map<String, List<String>> clickActions) {
          this.id = id;
          this.type = type == null ? "CUSTOM" : type.toUpperCase(Locale.ROOT);
          this.slot = slot;
          this.item = item;
          this.clickActions = clickActions;
-         this.definition = definition;
       }
 
       public String getId() {
@@ -348,10 +367,6 @@ public class SellGuiConfig {
 
       public ItemStack getItem() {
          return this.item;
-      }
-
-      public ZMenuItemDefinition getDefinition() {
-         return this.definition;
       }
 
       public List<String> getClickActions(String click) {

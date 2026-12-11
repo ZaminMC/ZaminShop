@@ -5,6 +5,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import me.clip.placeholderapi.PlaceholderAPI;
+import net.zaminmc.zaminshop.libs.deluxemenus.placeholder.EnginePlaceholderResolver;
 import org.bukkit.Color;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -118,11 +119,41 @@ public class StringUtils {
 
     @NotNull
     public static String replacePlaceholders(final @NotNull String input, final @NotNull Player player) {
+        // Host-provided resolver (installed by ZaminShop for its internal and
+        // %zshop_*% placeholders). It handles the full placeholder pipeline
+        // including PlaceholderAPI; returning null falls through to the plain
+        // PlaceholderAPI pass so hosts without a resolver keep upstream behavior.
+        final EnginePlaceholderResolver hostResolver = HostResolverHolder.RESOLVER;
+        if (hostResolver != null) {
+            final String resolved = hostResolver.resolve(player, input);
+            if (resolved != null) {
+                return resolved;
+            }
+        }
+
         if (!PlaceholderApiHolder.PRESENT) {
             // PAPI is not installed: placeholder strings are passed through untouched.
             return input;
         }
         return PlaceholderAPI.setPlaceholders(player, input);
+    }
+
+    /**
+     * Holder for the optional host resolver. Kept in a holder class so the
+     * resolver can be swapped at engine start/stop without touching every call
+     * site.
+     */
+    private static final class HostResolverHolder {
+        private static volatile EnginePlaceholderResolver RESOLVER;
+    }
+
+    /**
+     * Installs (or replaces) the host placeholder resolver.
+     *
+     * @param resolver the resolver, or {@code null} to remove it again
+     */
+    public static void setHostPlaceholderResolver(@Nullable final EnginePlaceholderResolver resolver) {
+        HostResolverHolder.RESOLVER = resolver;
     }
 
     @NotNull

@@ -3,8 +3,6 @@ package net.zaminmc.zaminshop.service.input;
 import net.zaminmc.zaminshop.feature.shop.Shop;
 import net.zaminmc.zaminshop.feature.shop.ShopManager;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
-import net.zaminmc.zaminshop.gui.menu.AmountSelectorMenu;
-import net.zaminmc.zaminshop.gui.menu.MenuSession;
 import net.zaminmc.zaminshop.service.player.PlayerData;
 import java.util.concurrent.CompletableFuture;
 import org.bukkit.Location;
@@ -14,15 +12,15 @@ import org.bukkit.inventory.Inventory;
 final class InputSession {
    private final Player player;
    private final PlayerData playerData;
-   private final MenuSession sourceSession;
    private final InputPurpose purpose;
    private final InputMode requestedMode;
    private final Shop scopeShop;
    private final ShopItem shopItem;
    private final int currentAmount;
-   private final long sourceConfigSnapshotVersion;
-   private final long sourceMenuRuntimeGeneration;
-   private final String sourceSessionId;
+   /** The trade direction of an AMOUNT session (BUY or SELL). */
+   private final ShopManager.ShopAction action;
+   /** Engine menu id the input was requested from (used to restore the view). */
+   private final String sourceMenuId;
    private CompletableFuture<Void> timeoutTask;
    private InputMode resolvedMode;
    private Inventory backendInventory;
@@ -31,18 +29,16 @@ final class InputSession {
    private boolean paperVirtualSign;
    private boolean completed;
 
-   InputSession(Player player, PlayerData playerData, MenuSession sourceSession, InputPurpose purpose, InputMode requestedMode, Shop scopeShop, ShopItem shopItem, int currentAmount) {
+   InputSession(Player player, PlayerData playerData, InputPurpose purpose, InputMode requestedMode, Shop scopeShop, ShopItem shopItem, int currentAmount, ShopManager.ShopAction action, String sourceMenuId) {
       this.player = player;
       this.playerData = playerData;
-      this.sourceSession = sourceSession;
       this.purpose = purpose;
       this.requestedMode = requestedMode;
       this.scopeShop = scopeShop;
       this.shopItem = shopItem;
       this.currentAmount = currentAmount;
-      this.sourceConfigSnapshotVersion = sourceSession == null ? 0L : sourceSession.getConfigSnapshotVersion();
-      this.sourceMenuRuntimeGeneration = sourceSession == null ? 0L : sourceSession.getMenuRuntimeGeneration();
-      this.sourceSessionId = sourceSession == null ? "" : sourceSession.getSessionId();
+      this.action = action == null ? ShopManager.ShopAction.BUY : action;
+      this.sourceMenuId = sourceMenuId == null ? "" : sourceMenuId;
       this.latestText = "";
    }
 
@@ -54,8 +50,12 @@ final class InputSession {
       return this.playerData;
    }
 
-   MenuSession getSourceSession() {
-      return this.sourceSession;
+   ShopManager.ShopAction getAction() {
+      return this.action;
+   }
+
+   String getSourceMenuId() {
+      return this.sourceMenuId;
    }
 
    InputPurpose getPurpose() {
@@ -76,18 +76,6 @@ final class InputSession {
 
    int getCurrentAmount() {
       return this.currentAmount;
-   }
-
-   long getSourceConfigSnapshotVersion() {
-      return this.sourceConfigSnapshotVersion;
-   }
-
-   long getSourceMenuRuntimeGeneration() {
-      return this.sourceMenuRuntimeGeneration;
-   }
-
-   String getSourceSessionId() {
-      return this.sourceSessionId;
    }
 
    CompletableFuture<Void> getTimeoutTask() {
@@ -161,7 +149,4 @@ final class InputSession {
       this.cancelTimeout();
    }
 
-   ShopManager.ShopAction action() {
-      return this.sourceSession instanceof AmountSelectorMenu ? ((AmountSelectorMenu)this.sourceSession).getActionType() : ShopManager.ShopAction.BUY;
-   }
 }

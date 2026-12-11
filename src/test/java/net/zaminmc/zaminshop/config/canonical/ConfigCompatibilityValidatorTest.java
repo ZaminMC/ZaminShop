@@ -59,22 +59,22 @@ class ConfigCompatibilityValidatorTest {
    @Test
    void acceptsMutuallyExclusiveAmountSelectorControls() {
       ConfigCompatibilityReport report = this.validate(
-         "shops/amount-selectors/default.yml",
+         "shops/menus/amount-selector.yml",
          "config-version: 2\n"
-            + "size: 36\n"
+            + "size: 54\n"
             + "items:\n"
-            + "  set16:\n"
+            + "  control-set-16:\n"
             + "    material: STONE\n"
             + "    slot: 17\n"
             + "    priority: 1\n"
-            + "  set64:\n"
+            + "  control-set-64:\n"
             + "    material: STONE\n"
             + "    slot: 17\n"
-            + "    priority: 1\n"
-            + "  buyMore:\n"
+            + "    priority: 0\n"
+            + "  open-bulk-buy-action:\n"
             + "    material: CHEST\n"
             + "    slot: 31\n"
-            + "  sellMore:\n"
+            + "  open-bulk-sell-action:\n"
             + "    material: CHEST\n"
             + "    slot: 31\n"
       );
@@ -133,21 +133,22 @@ class ConfigCompatibilityValidatorTest {
    }
 
    @Test
-   void acceptsPreviousAndNextGuiActionAliases() {
+   void acceptsEngineCategoryPageActions() {
       ConfigCompatibilityReport report = this.validate(
+         "shops/menus/category.yml",
          "config-version: 2\n"
-            + "size: 9\n"
+            + "size: 54\n"
             + "items:\n"
-            + "  previous:\n"
+            + "  previous-page:\n"
             + "    material: ARROW\n"
-            + "    slot: 0\n"
-            + "    click_actions:\n"
-            + "      - \"[PREVIOUS]\"\n"
-            + "  next:\n"
+            + "    slot: 48\n"
+            + "    click_commands:\n"
+            + "      - \"[zshop_category_page] prev\"\n"
+            + "  next-page:\n"
             + "    material: ARROW\n"
-            + "    slot: 1\n"
-            + "    click_actions:\n"
-            + "      - \"[NEXT]\"\n"
+            + "    slot: 50\n"
+            + "    click_commands:\n"
+            + "      - \"[zshop_category_page] next\"\n"
       );
 
       assertTrue(report.getWarnings().isEmpty());
@@ -156,20 +157,20 @@ class ConfigCompatibilityValidatorTest {
    @Test
    void acceptsBulkBuyAndBulkSellGuiActions() {
       ConfigCompatibilityReport report = this.validate(
-         "shops/shared_menus/bulk-buy/default.yml",
+         "shops/menus/bulk-buy.yml",
          "config-version: 2\n"
             + "size: 9\n"
             + "items:\n"
             + "  buy:\n"
             + "    material: CHEST\n"
             + "    slot: 0\n"
-            + "    click_actions:\n"
-            + "      - \"[BULK_BUY] 1\"\n"
+            + "    click_commands:\n"
+            + "      - \"[zshop_bulk_buy] 1\"\n"
             + "  sell:\n"
             + "    material: CHEST\n"
             + "    slot: 1\n"
-            + "    click_actions:\n"
-            + "      - \"[BULK_SELL] 1\"\n"
+            + "    click_commands:\n"
+            + "      - \"[zshop_bulk_sell] 1\"\n"
       );
 
       assertTrue(report.getWarnings().isEmpty());

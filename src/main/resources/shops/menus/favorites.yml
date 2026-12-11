@@ -1,0 +1,434 @@
+# ZaminShop engine menu (embedded DeluxeMenus syntax).
+# Loaded from shops/menus/<file-name>.yml; the menu id is the file name.
+# %zshop_*% values are prepared per player by EngineMenuDataService; the
+# [zshop_*] actions delegate to ZaminShop's commerce services.
+menu_title: "&#E8B54AZaminShop &8>> &7Favorites &8(%zshop_favorite_page%/%zshop_favorite_max_page%)"
+size: 54
+args: ["page", "sort"]
+
+items:
+  'row-1':
+    material: "placeholder-%zshop_favorite_1_icon%"
+    slot: 10
+    priority: 1
+    display_name: "%zshop_favorite_1_name%"
+    lore:
+      - "%zshop_favorite_1_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_1_shop% %zshop_favorite_1_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_1_shop% %zshop_favorite_1_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_1_exists%"
+          output: "true"
+  'row-2':
+    material: "placeholder-%zshop_favorite_2_icon%"
+    slot: 11
+    priority: 1
+    display_name: "%zshop_favorite_2_name%"
+    lore:
+      - "%zshop_favorite_2_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_2_shop% %zshop_favorite_2_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_2_shop% %zshop_favorite_2_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_2_exists%"
+          output: "true"
+  'row-3':
+    material: "placeholder-%zshop_favorite_3_icon%"
+    slot: 12
+    priority: 1
+    display_name: "%zshop_favorite_3_name%"
+    lore:
+      - "%zshop_favorite_3_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_3_shop% %zshop_favorite_3_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_3_shop% %zshop_favorite_3_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_3_exists%"
+          output: "true"
+  'row-4':
+    material: "placeholder-%zshop_favorite_4_icon%"
+    slot: 13
+    priority: 1
+    display_name: "%zshop_favorite_4_name%"
+    lore:
+      - "%zshop_favorite_4_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_4_shop% %zshop_favorite_4_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_4_shop% %zshop_favorite_4_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_4_exists%"
+          output: "true"
+  'row-5':
+    material: "placeholder-%zshop_favorite_5_icon%"
+    slot: 14
+    priority: 1
+    display_name: "%zshop_favorite_5_name%"
+    lore:
+      - "%zshop_favorite_5_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_5_shop% %zshop_favorite_5_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_5_shop% %zshop_favorite_5_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_5_exists%"
+          output: "true"
+  'row-6':
+    material: "placeholder-%zshop_favorite_6_icon%"
+    slot: 15
+    priority: 1
+    display_name: "%zshop_favorite_6_name%"
+    lore:
+      - "%zshop_favorite_6_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_6_shop% %zshop_favorite_6_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_6_shop% %zshop_favorite_6_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_6_exists%"
+          output: "true"
+  'row-7':
+    material: "placeholder-%zshop_favorite_7_icon%"
+    slot: 16
+    priority: 1
+    display_name: "%zshop_favorite_7_name%"
+    lore:
+      - "%zshop_favorite_7_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_7_shop% %zshop_favorite_7_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_7_shop% %zshop_favorite_7_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_7_exists%"
+          output: "true"
+  'row-8':
+    material: "placeholder-%zshop_favorite_8_icon%"
+    slot: 19
+    priority: 1
+    display_name: "%zshop_favorite_8_name%"
+    lore:
+      - "%zshop_favorite_8_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_8_shop% %zshop_favorite_8_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_8_shop% %zshop_favorite_8_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_8_exists%"
+          output: "true"
+  'row-9':
+    material: "placeholder-%zshop_favorite_9_icon%"
+    slot: 20
+    priority: 1
+    display_name: "%zshop_favorite_9_name%"
+    lore:
+      - "%zshop_favorite_9_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_9_shop% %zshop_favorite_9_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_9_shop% %zshop_favorite_9_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_9_exists%"
+          output: "true"
+  'row-10':
+    material: "placeholder-%zshop_favorite_10_icon%"
+    slot: 21
+    priority: 1
+    display_name: "%zshop_favorite_10_name%"
+    lore:
+      - "%zshop_favorite_10_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_10_shop% %zshop_favorite_10_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_10_shop% %zshop_favorite_10_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_10_exists%"
+          output: "true"
+  'row-11':
+    material: "placeholder-%zshop_favorite_11_icon%"
+    slot: 22
+    priority: 1
+    display_name: "%zshop_favorite_11_name%"
+    lore:
+      - "%zshop_favorite_11_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_11_shop% %zshop_favorite_11_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_11_shop% %zshop_favorite_11_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_11_exists%"
+          output: "true"
+  'row-12':
+    material: "placeholder-%zshop_favorite_12_icon%"
+    slot: 23
+    priority: 1
+    display_name: "%zshop_favorite_12_name%"
+    lore:
+      - "%zshop_favorite_12_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_12_shop% %zshop_favorite_12_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_12_shop% %zshop_favorite_12_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_12_exists%"
+          output: "true"
+  'row-13':
+    material: "placeholder-%zshop_favorite_13_icon%"
+    slot: 24
+    priority: 1
+    display_name: "%zshop_favorite_13_name%"
+    lore:
+      - "%zshop_favorite_13_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_13_shop% %zshop_favorite_13_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_13_shop% %zshop_favorite_13_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_13_exists%"
+          output: "true"
+  'row-14':
+    material: "placeholder-%zshop_favorite_14_icon%"
+    slot: 25
+    priority: 1
+    display_name: "%zshop_favorite_14_name%"
+    lore:
+      - "%zshop_favorite_14_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_14_shop% %zshop_favorite_14_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_14_shop% %zshop_favorite_14_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_14_exists%"
+          output: "true"
+  'row-15':
+    material: "placeholder-%zshop_favorite_15_icon%"
+    slot: 28
+    priority: 1
+    display_name: "%zshop_favorite_15_name%"
+    lore:
+      - "%zshop_favorite_15_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_15_shop% %zshop_favorite_15_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_15_shop% %zshop_favorite_15_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_15_exists%"
+          output: "true"
+  'row-16':
+    material: "placeholder-%zshop_favorite_16_icon%"
+    slot: 29
+    priority: 1
+    display_name: "%zshop_favorite_16_name%"
+    lore:
+      - "%zshop_favorite_16_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_16_shop% %zshop_favorite_16_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_16_shop% %zshop_favorite_16_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_16_exists%"
+          output: "true"
+  'row-17':
+    material: "placeholder-%zshop_favorite_17_icon%"
+    slot: 30
+    priority: 1
+    display_name: "%zshop_favorite_17_name%"
+    lore:
+      - "%zshop_favorite_17_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_17_shop% %zshop_favorite_17_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_17_shop% %zshop_favorite_17_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_17_exists%"
+          output: "true"
+  'row-18':
+    material: "placeholder-%zshop_favorite_18_icon%"
+    slot: 31
+    priority: 1
+    display_name: "%zshop_favorite_18_name%"
+    lore:
+      - "%zshop_favorite_18_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_18_shop% %zshop_favorite_18_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_18_shop% %zshop_favorite_18_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_18_exists%"
+          output: "true"
+  'row-19':
+    material: "placeholder-%zshop_favorite_19_icon%"
+    slot: 32
+    priority: 1
+    display_name: "%zshop_favorite_19_name%"
+    lore:
+      - "%zshop_favorite_19_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_19_shop% %zshop_favorite_19_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_19_shop% %zshop_favorite_19_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_19_exists%"
+          output: "true"
+  'row-20':
+    material: "placeholder-%zshop_favorite_20_icon%"
+    slot: 33
+    priority: 1
+    display_name: "%zshop_favorite_20_name%"
+    lore:
+      - "%zshop_favorite_20_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_20_shop% %zshop_favorite_20_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_20_shop% %zshop_favorite_20_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_20_exists%"
+          output: "true"
+  'row-21':
+    material: "placeholder-%zshop_favorite_21_icon%"
+    slot: 34
+    priority: 1
+    display_name: "%zshop_favorite_21_name%"
+    lore:
+      - "%zshop_favorite_21_lore%"
+    left_click_commands:
+      - "[zshop_amount_selector] buy %zshop_favorite_21_shop% %zshop_favorite_21_id%"
+    right_click_commands:
+      - "[zshop_amount_selector] sell %zshop_favorite_21_shop% %zshop_favorite_21_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_21_exists%"
+          output: "true"
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - '0-9'
+      - '17-18'
+      - '26-27'
+      - '35-53'
+    display_name: "&r"
+    priority: 100
+
+  'sort':
+    material: HOPPER
+    slot: 49
+    priority: 1
+    display_name: "&e&lSort: &f%zshop_favorite_sort%"
+    lore:
+      - "&7Next: &f%zshop_favorite_next_sort%"
+      - ""
+      - "&eClick &fto switch mode"
+      - "&8Right click to go backwards"
+    left_click_commands:
+      - "[zshop_sort_next]"
+    right_click_commands:
+      - "[zshop_sort_prev]"
+
+  'back':
+    material: BARRIER
+    slot: 45
+    priority: 1
+    display_name: "&c&lBack"
+    click_commands:
+      - "[zshop_back]"
+
+  'previous-page':
+    material: ARROW
+    slot: 48
+    priority: 1
+    display_name: "&e&lPrevious page"
+    click_commands:
+      - "[zshop_favorites] %zshop_favorite_prev_page% %zshop_favorite_sort%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_has_prev%"
+          output: "true"
+
+  'next-page':
+    material: ARROW
+    slot: 50
+    priority: 1
+    display_name: "&e&lNext page"
+    click_commands:
+      - "[zshop_favorites] %zshop_favorite_next_page% %zshop_favorite_sort%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_favorite_has_next%"
+          output: "true"
+
+  'close':
+    material: REDSTONE_BLOCK
+    slot: 53
+    priority: 1
+    display_name: "&c&lClose"
+    click_commands:
+      - "[close]"

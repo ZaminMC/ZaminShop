@@ -2,7 +2,6 @@ package net.zaminmc.zaminshop.feature.shop;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
-import net.zaminmc.zaminshop.gui.menu.ShopMenuSession;
 import org.bukkit.entity.Player;
 
 final class ShopTransactionActionService {
@@ -52,7 +51,7 @@ final class ShopTransactionActionService {
       return this.plugin.getTransactionService().handleEnchantmentBuy(player, shopItem);
    }
 
-   ShopTransactionResult buyPermission(Player player, ShopMenuSession session, ShopItem shopItem) {
-      return this.plugin.getTransactionService().handlePermissionBuy(player, session, shopItem);
+   ShopTransactionResult buyPermission(Player player, ShopItem shopItem) {
+      return this.plugin.getTransactionService().handlePermissionBuy(player, shopItem);
    }
 }
