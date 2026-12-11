@@ -5,7 +5,7 @@ ZaminShop exposes a small API package for plugin developers.
 Use the public API package instead of internal runtime classes:
 
 ```text
-com.zamin.zaminshop.api
+net.zaminmc.zaminshop.api
 ```
 
 ## API Entry Points

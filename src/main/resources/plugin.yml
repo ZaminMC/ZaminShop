@@ -1,6 +1,6 @@
 name: ZaminShop
 version: ${project.version}
-main: com.zamin.zaminshop.bootstrap.ZaminShopPlugin
+main: net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin
 api-version: '1.13'
 folia-supported: true
 description: The All in one Shop plugin

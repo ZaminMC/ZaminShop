@@ -3,7 +3,7 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.zamin</groupId>
+    <groupId>net.zaminmc</groupId>
     <artifactId>ZaminShop</artifactId>
     <version>0.7.0</version>
     <name>ZaminShop</name>
@@ -69,15 +69,15 @@
                     <relocations>
                         <relocation>
                             <pattern>de.tr7zw.changeme.nbtapi</pattern>
-                            <shadedPattern>com.zamin.zaminshop.libs.nbtapi</shadedPattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.nbtapi</shadedPattern>
                         </relocation>
                         <relocation>
                             <pattern>com.tcoded.folialib</pattern>
-                            <shadedPattern>com.zamin.zaminshop.libs.folialib</shadedPattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.folialib</shadedPattern>
                         </relocation>
                         <relocation>
                             <pattern>de.rapha149.signgui</pattern>
-                            <shadedPattern>com.zamin.zaminshop.libs.signgui</shadedPattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.signgui</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
