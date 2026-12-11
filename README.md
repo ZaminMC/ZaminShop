@@ -390,9 +390,13 @@ The test suite covers configuration parsing, material compatibility, menu behavi
 - Report reproducible bugs through [GitHub Issues](https://github.com/ZaminMC/ZaminShop/issues).
 - Request features through the provided feature request form.
 - Include the server version, Java version, ZaminShop version, relevant configuration, and complete error output when reporting a problem.
-- Open pull requests against `main`; CI must pass before changes are reviewed for merge.
+- Open pull requests against `develop`; CI must pass before changes are reviewed for merge.
 
 Before deploying an update to a production network, test the release with a copy of the server's actual plugins and configuration.
+
+## License
+
+ZaminShop is free software licensed under the [GNU Lesser General Public License v3.0 or later](LICENSE) (LGPL-3.0-or-later). You may use, inspect, modify, fork, and redistribute it — including on commercial servers — under those terms. Source provenance and third-party attribution are documented in [docs/PROVENANCE.md](docs/PROVENANCE.md) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 ---
 
