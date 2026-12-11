@@ -2,16 +2,14 @@ package net.zaminmc.zaminshop.feature.shop.runtime;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.feature.shop.Shop;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import net.zaminmc.zaminshop.feature.shop.ShopDefinitionLoader;
-import net.zaminmc.zaminshop.feature.shop.ShopFileManager;
 import net.zaminmc.zaminshop.feature.shop.ShopItemLoader;
 import net.zaminmc.zaminshop.feature.shop.ShopLoadStats;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopConfigSource;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -30,12 +28,12 @@ public final class ShopLoader {
 
    public ShopRuntimeBuildResult prepareFullRuntime() {
       ShopLoadReport report = new ShopLoadReport();
-      List<ShopPackDefinition> shopPacks = this.plugin.getShopFileManager().getShopPacks(report);
+      ShopCatalog catalog = this.plugin.getShopFileManager().getShopCatalog(report);
       Set<Shop> compiledShops = new LinkedHashSet<Shop>();
       Map<String, ShopConfigSource> loadedSources = new LinkedHashMap<String, ShopConfigSource>();
 
-      for(ShopPackDefinition shopPack : shopPacks) {
-         for(ShopConfigSource source : this.plugin.getShopFileManager().getCategorySources(shopPack, report)) {
+      if (catalog != null) {
+         for(ShopConfigSource source : this.plugin.getShopFileManager().getCategorySources(catalog, report)) {
             String shopId = source.getShopId();
             if (findShop(compiledShops, shopId) != null) {
                report.incrementSkippedShops();
@@ -56,8 +54,8 @@ public final class ShopLoader {
       }
 
       loadItems(compiledShops, loadedSources, report);
-      this.validationService.validateCommandMappings(compiledShops, shopPacks, report);
-      return new ShopRuntimeBuildResult(shopPacks, compiledShops, report);
+      this.validationService.validateCommandMappings(compiledShops, catalog, report);
+      return new ShopRuntimeBuildResult(catalog, compiledShops, report);
    }
 
    private void loadItems(Set<Shop> compiledShops, Map<String, ShopConfigSource> loadedSources, ShopLoadReport report) {

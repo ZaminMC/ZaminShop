@@ -1,7 +1,7 @@
 package net.zaminmc.zaminshop.feature.shop.runtime;
 
 import net.zaminmc.zaminshop.feature.shop.Shop;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,19 +13,12 @@ import java.util.Map;
 import java.util.Set;
 
 public final class ShopValidationService {
-   public void validateCommandMappings(Set<Shop> compiledShops, List<ShopPackDefinition> shopPacks, ShopLoadReport report) {
-      Map<String, String> rootOwnerByCommand = new LinkedHashMap<String, String>();
-      for(ShopPackDefinition shopPack : shopPacks) {
-         for(String commandLabel : shopPack.getCommandLabels()) {
+   public void validateCommandMappings(Set<Shop> compiledShops, ShopCatalog catalog, ShopLoadReport report) {
+      if (catalog != null) {
+         for(String commandLabel : catalog.getCommandLabels()) {
             String normalizedCommand = normalizeCommand(commandLabel);
             if (normalizedCommand.isEmpty()) {
-               report.error(shopPack.describeMainFile(), "shop pack command labels must not be empty.");
-               continue;
-            }
-
-            String existingOwner = rootOwnerByCommand.putIfAbsent(normalizedCommand, "shop pack '" + shopPack.getId() + "'");
-            if (existingOwner != null && !existingOwner.equals("shop pack '" + shopPack.getId() + "'")) {
-               report.error(shopPack.describeMainFile(), "command '" + normalizedCommand + "' is already claimed by " + existingOwner + ".");
+               report.error(catalog.getFileLabel(), "main menu command labels must not be empty.");
             }
          }
       }
@@ -46,8 +39,7 @@ public final class ShopValidationService {
             }
          }
 
-         Collection<String> packCommands = shop.getPackId() == null ? Collections.<String>emptyList() : resolvePackCommands(shopPacks, shop.getPackId());
-         if (packCommands.isEmpty() || shop.getOpenSubCommands().isEmpty()) {
+         if (shop.getOpenSubCommands().isEmpty()) {
             continue;
          }
 
@@ -62,15 +54,6 @@ public final class ShopValidationService {
             report.error(shop.getId(), "open_sub_commands contains empty values: " + invalidSubCommands);
          }
       }
-   }
-
-   private Collection<String> resolvePackCommands(List<ShopPackDefinition> shopPacks, String packId) {
-      for(ShopPackDefinition shopPack : shopPacks) {
-         if (shopPack != null && shopPack.getId() != null && shopPack.getId().equalsIgnoreCase(packId)) {
-            return shopPack.getCommandLabels();
-         }
-      }
-      return Collections.emptyList();
    }
 
    private String normalizeCommand(String command) {

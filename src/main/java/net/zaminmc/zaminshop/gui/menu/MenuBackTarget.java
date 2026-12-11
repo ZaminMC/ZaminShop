@@ -268,7 +268,6 @@ public final class MenuBackTarget {
          }
 
          ShopMenuSession shopSession = new ShopMenuSession(player, playerData, MenuSession.MenuType.SHOP, shop, Collections.emptyMap(), Math.max(1, this.page));
-         shopSession.setShopPackId(this.shopPackId);
          shopSession.setPreviousMenuType(this.previousMenuType);
          shopSession.setPreviousMenuId(this.previousMenuId);
          shopSession.setPreviousShopId(this.previousShopId);
@@ -278,7 +277,6 @@ public final class MenuBackTarget {
       case SEARCH_RESULTS:
          SearchResultsSession searchSession = new SearchResultsSession(player, playerData, this.query == null ? "" : this.query);
          searchSession.setMenuId(this.menuId);
-         searchSession.setShopPackId(this.shopPackId);
          searchSession.setScopeShopId(this.scopeShopId);
          searchSession.setPreviousMenuId(this.previousMenuId);
          searchSession.setSortMode(this.sortMode);
@@ -289,7 +287,6 @@ public final class MenuBackTarget {
          return searchSession;
       case CUSTOM:
          CustomMenuSession customSession = new CustomMenuSession(player, playerData, this.menuId, this.previousMenuId);
-         customSession.setShopPackId(this.shopPackId);
          customSession.setSortMode(this.sortMode);
          customSession.setPage(this.page);
          customSession.setQuery(this.query);

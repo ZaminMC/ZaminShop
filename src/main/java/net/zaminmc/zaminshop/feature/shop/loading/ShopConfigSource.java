@@ -12,8 +12,6 @@ public class ShopConfigSource {
    private final String rootPath;
    private final ConfigurationSection section;
    private final String shopId;
-   private final String shopPackId;
-   private final String localShopId;
    private final List<String> viewPermissions;
    private final List<String> buyPermissions;
 
@@ -22,21 +20,15 @@ public class ShopConfigSource {
    }
 
    public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section, String shopId) {
-      this(file, fileLabel, rootPath, section, shopId, "", shopId);
+      this(file, fileLabel, rootPath, section, shopId, Collections.<String>emptyList(), Collections.<String>emptyList());
    }
 
-   public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section, String shopId, String shopPackId, String localShopId) {
-      this(file, fileLabel, rootPath, section, shopId, shopPackId, localShopId, Collections.<String>emptyList(), Collections.<String>emptyList());
-   }
-
-   public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section, String shopId, String shopPackId, String localShopId, List<String> viewPermissions, List<String> buyPermissions) {
+   public ShopConfigSource(File file, String fileLabel, String rootPath, ConfigurationSection section, String shopId, List<String> viewPermissions, List<String> buyPermissions) {
       this.file = file;
       this.fileLabel = fileLabel;
       this.rootPath = rootPath;
       this.section = section;
       this.shopId = shopId == null ? "" : shopId;
-      this.shopPackId = shopPackId == null ? "" : shopPackId;
-      this.localShopId = localShopId == null ? "" : localShopId;
       this.viewPermissions = immutableCopy(viewPermissions);
       this.buyPermissions = immutableCopy(buyPermissions);
    }
@@ -59,14 +51,6 @@ public class ShopConfigSource {
 
    public String getShopId() {
       return this.shopId;
-   }
-
-   public String getShopPackId() {
-      return this.shopPackId;
-   }
-
-   public String getLocalShopId() {
-      return this.localShopId;
    }
 
     public List<String> getViewPermissions() {

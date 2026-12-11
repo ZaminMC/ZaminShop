@@ -868,7 +868,6 @@ public final class MenuInputService {
          sourceItem,
          source.getMenuSettings()
       );
-      rebuilt.setShopPackId(session.getShopPackId());
       Integer selectedAmount = this.getSelectedAmount(session.getPlayer(), session.getScopeShop(), session.getShopItem(), source.getActionType());
       if (selectedAmount != null && selectedAmount.intValue() > 0) {
          rebuilt.setItemAmount(session.getPlayerData(), selectedAmount.intValue());

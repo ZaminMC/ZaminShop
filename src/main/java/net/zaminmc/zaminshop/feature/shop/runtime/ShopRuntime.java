@@ -1,18 +1,16 @@
 package net.zaminmc.zaminshop.feature.shop.runtime;
 
 import net.zaminmc.zaminshop.feature.shop.Shop;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 public final class ShopRuntime {
    private final Set<Shop> shops = new LinkedHashSet<Shop>();
-   private final Map<String, ShopPackDefinition> shopPacksById = new LinkedHashMap<String, ShopPackDefinition>();
-   private final Map<String, String> shopPackByCommand = new LinkedHashMap<String, String>();
+   private ShopCatalog catalog;
    private final Map<String, String> shopByCommand = new LinkedHashMap<String, String>();
    private ShopLoadReport lastLoadReport = new ShopLoadReport();
    private boolean shopsLoaded;
@@ -21,12 +19,8 @@ public final class ShopRuntime {
       return this.shops;
    }
 
-   public Map<String, ShopPackDefinition> getShopPacksById() {
-      return this.shopPacksById;
-   }
-
-   public Map<String, String> getShopPackByCommand() {
-      return this.shopPackByCommand;
+   public ShopCatalog getCatalog() {
+      return this.catalog;
    }
 
    public Map<String, String> getShopByCommand() {
@@ -49,17 +43,8 @@ public final class ShopRuntime {
       this.shopsLoaded = shopsLoaded;
    }
 
-   public void replaceShopPacks(List<ShopPackDefinition> shopPacks) {
-      this.shopPacksById.clear();
-      if (shopPacks == null) {
-         return;
-      }
-
-      for(ShopPackDefinition shopPack : shopPacks) {
-         if (shopPack != null && shopPack.getId() != null) {
-            this.shopPacksById.put(shopPack.getId().toLowerCase(java.util.Locale.ROOT), shopPack);
-         }
-      }
+   public void replaceCatalog(ShopCatalog catalog) {
+      this.catalog = catalog;
    }
 
    public void replaceShops(Set<Shop> shops) {
@@ -69,8 +54,8 @@ public final class ShopRuntime {
       }
    }
 
-   public void replaceAll(List<ShopPackDefinition> shopPacks, Set<Shop> shops, ShopLoadReport report) {
-      this.replaceShopPacks(shopPacks);
+   public void replaceAll(ShopCatalog catalog, Set<Shop> shops, ShopLoadReport report) {
+      this.replaceCatalog(catalog);
       this.replaceShops(shops);
       this.setLastLoadReport(report);
       this.shopsLoaded = true;

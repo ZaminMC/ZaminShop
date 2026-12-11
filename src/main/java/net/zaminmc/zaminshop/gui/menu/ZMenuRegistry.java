@@ -58,10 +58,10 @@ public class ZMenuRegistry {
          }
       }
       for(net.zaminmc.zaminshop.feature.shop.ShopPackDefinition pack : packs) {
-         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.AMOUNT_SELECTOR, "shops/shared_menus/amount-selectors/" + pack.getAmountSelectorFileName());
-         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.BULK_BUY, "shops/shared_menus/bulk-buy/" + pack.getBulkBuyFileName());
-         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.BULK_SELL, "shops/shared_menus/bulk-sell/" + pack.getBulkSellFileName());
-         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.PURCHASE_CONFIRMATION, "shops/shared_menus/purchase-confirmation/" + pack.getPurchaseConfirmationFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopCatalog.AMOUNT_SELECTOR, "shops/shared_menus/amount-selectors/" + pack.getAmountSelectorFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopCatalog.BULK_BUY, "shops/shared_menus/bulk-buy/" + pack.getBulkBuyFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopCatalog.BULK_SELL, "shops/shared_menus/bulk-sell/" + pack.getBulkSellFileName());
+         loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, pack, net.zaminmc.zaminshop.feature.shop.ShopCatalog.PURCHASE_CONFIRMATION, "shops/shared_menus/purchase-confirmation/" + pack.getPurchaseConfirmationFileName());
       }
 
       java.util.List<File> guiFolders = new java.util.ArrayList<File>();
@@ -161,10 +161,10 @@ public class ZMenuRegistry {
          definitions.put(menuId, definition);
       }
 
-      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.AMOUNT_SELECTOR, "shops/shared_menus/amount-selectors/" + source.getPack().getAmountSelectorFileName());
-      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.BULK_BUY, "shops/shared_menus/bulk-buy/" + source.getPack().getBulkBuyFileName());
-      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.BULK_SELL, "shops/shared_menus/bulk-sell/" + source.getPack().getBulkSellFileName());
-      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopPackDefinition.PURCHASE_CONFIRMATION, "shops/shared_menus/purchase-confirmation/" + source.getPack().getPurchaseConfirmationFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopCatalog.AMOUNT_SELECTOR, "shops/shared_menus/amount-selectors/" + source.getPack().getAmountSelectorFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopCatalog.BULK_BUY, "shops/shared_menus/bulk-buy/" + source.getPack().getBulkBuyFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopCatalog.BULK_SELL, "shops/shared_menus/bulk-sell/" + source.getPack().getBulkSellFileName());
+      loadSharedMenu(plugin, previousRegistry, definitions, loader, validator, source.getPack(), net.zaminmc.zaminshop.feature.shop.ShopCatalog.PURCHASE_CONFIRMATION, "shops/shared_menus/purchase-confirmation/" + source.getPack().getPurchaseConfirmationFileName());
       return definitions;
    }
 

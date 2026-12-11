@@ -359,10 +359,10 @@ public class ShopReloadService {
          return false;
       }
 
-      return packMenus.containsKey(pack.getScopedMenuId(ShopPackDefinition.AMOUNT_SELECTOR))
-         && packMenus.containsKey(pack.getScopedMenuId(ShopPackDefinition.BULK_BUY))
-         && packMenus.containsKey(pack.getScopedMenuId(ShopPackDefinition.BULK_SELL))
-         && packMenus.containsKey(pack.getScopedMenuId(ShopPackDefinition.PURCHASE_CONFIRMATION));
+      return packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.AMOUNT_SELECTOR))
+         && packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.BULK_BUY))
+         && packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.BULK_SELL))
+         && packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.PURCHASE_CONFIRMATION));
    }
 
    private static String normalizeCommand(String value) {

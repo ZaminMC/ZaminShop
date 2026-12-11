@@ -102,7 +102,6 @@ public class ShopOpenService {
 
         plugin.getSoundManager().playSound(player, SoundAction.SHOP_OPEN);
         ShopMenuSession session = new ShopMenuSession(player, playerData, MenuSession.MenuType.SHOP, shop, Collections.emptyMap(), page);
-        session.setShopPackId(shop.getPackId());
         this.applyBackTarget(session, sourceSession);
         InventoryUtils.openInventory(player, playerData, shopManager.renderShopInventory(player, session), session);
     }

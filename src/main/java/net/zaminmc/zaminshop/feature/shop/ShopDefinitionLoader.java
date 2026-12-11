@@ -27,18 +27,42 @@ public final class ShopDefinitionLoader {
 
       String menuTitle = ConfigurationKeys.getString(shopSection, "menu-title", shopSection.getString("name"));
       Shop shop = new Shop(shopId, ChatUtils.fixColors(PlaceholderUtils.apply(null, menuTitle)), inventorySize, economyType, worldsWhitelist, worldsBlacklist);
-      shop.setPackId(source.getShopPackId());
-      shop.setLocalId(source.getLocalShopId());
-      ShopPackDefinition pack = ZaminShopPlugin.getInstance().getShopManager().getShopPack(source.getShopPackId());
-      if (pack != null) {
-         shop.setCurrencyProviderIds(pack.getCurrencyProviderIds());
-      }
+      shop.setCurrencyProviderIds(this.readCurrencyProviderIds(shopSection));
       shop.setMenuDefinition((new ZMenuLoader()).load(shopId, shopSection));
       shop.setOpenSubCommands(this.readStringList(shopSection, "open-sub-command"));
       this.applyShopOptions(shop, shopSection);
-      shop.setRequiredPermissions(source.getViewPermissions());
-      shop.setBuyPermissions(source.getBuyPermissions());
+      shop.setRequiredPermissions(this.mergeUnique(source.getViewPermissions(), this.readCategoryPermission(shopSection, "view-permission", "permission")));
+      shop.setBuyPermissions(this.mergeUnique(source.getBuyPermissions(), this.readCategoryPermission(shopSection, "buy-permission")));
       return shop;
+   }
+
+   /** Category files may carry their own permission keys; they combine with any file-level permissions from the loader. */
+   private List<String> readCategoryPermission(ConfigurationSection shopSection, String... keys) {
+      for (String key : keys) {
+         String value = shopSection.getString(key);
+         if (value != null && !value.trim().isEmpty()) {
+            List<String> permissions = new ArrayList<String>();
+            permissions.add(value.trim());
+            return permissions;
+         }
+      }
+
+      return Collections.emptyList();
+   }
+
+   private List<String> mergeUnique(List<String> first, List<String> second) {
+      List<String> merged = new ArrayList<String>();
+      for (String value : first) {
+         if (!merged.contains(value)) {
+            merged.add(value);
+         }
+      }
+      for (String value : second) {
+         if (!merged.contains(value)) {
+            merged.add(value);
+         }
+      }
+      return merged;
    }
 
    private int readInventorySize(ConfigurationSection shopSection, ShopConfigSource source, ShopLoadReport report) {
@@ -64,6 +88,24 @@ public final class ShopDefinitionLoader {
          report.warn(source.describe("economy"), "invalid economy provider. Valid values are " + ChatUtils.getValuesList(EconomyType.class) + ".");
          return null;
       }
+   }
+
+   /** Optional category-level currency scoping: restricts this category to the listed enabled providers. */
+   private List<String> readCurrencyProviderIds(ConfigurationSection shopSection) {
+      List<String> configured = shopSection.getStringList("currencies");
+      List<String> result = new ArrayList<String>();
+      for (String providerId : configured) {
+         if (providerId == null || providerId.trim().isEmpty()) {
+            continue;
+         }
+
+         String normalized = providerId.trim().toLowerCase(Locale.ROOT).replace('_', '-');
+         if (Settings.currencyProviderTypes.containsKey(normalized) && !result.contains(normalized)) {
+            result.add(normalized);
+         }
+      }
+
+      return result;
    }
 
    private void readWorldFilters(ConfigurationSection shopSection, List<String> worldsWhitelist, List<String> worldsBlacklist) {

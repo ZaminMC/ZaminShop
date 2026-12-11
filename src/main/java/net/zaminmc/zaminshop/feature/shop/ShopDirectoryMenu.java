@@ -234,7 +234,7 @@ public class ShopDirectoryMenu {
          if (actions.isEmpty()) {
             String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
             if ("SHOP_CATEGORY".equalsIgnoreCase(item.getType()) && shopId != null) {
-               targetShop = ZaminShopPlugin.getInstance() == null ? null : ZaminShopPlugin.getInstance().getShopManager().resolveShop(shopId, null);
+               targetShop = ZaminShopPlugin.getInstance() == null ? null : ZaminShopPlugin.getInstance().getShopManager().resolveShop(shopId);
                if (targetShop != null && targetShop.hasAccess(player)) {
                   actions.put("left", Collections.singletonList("[shop] " + shopId));
                }

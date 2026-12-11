@@ -3,7 +3,7 @@ package net.zaminmc.zaminshop.feature.shop.runtime;
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Lang;
 import net.zaminmc.zaminshop.feature.shop.Shop;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import java.util.LinkedHashSet;
 import java.util.Locale;
 
@@ -15,27 +15,27 @@ public final class ShopRegistry {
    }
 
    public void refreshCommandMappings(ShopRuntime runtime) {
-      runtime.getShopPackByCommand().clear();
       runtime.getShopByCommand().clear();
-      for(ShopPackDefinition shopPack : runtime.getShopPacksById().values()) {
-         if (this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(shopPack.getMenuId()) != null) {
-            shopPack.replaceCommandLabels(new LinkedHashSet<String>(this.plugin.getMenuRegistry().get(shopPack.getMenuId()).getOpenCommands()));
+
+      ShopCatalog catalog = runtime.getCatalog();
+      if (catalog != null) {
+         if (this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(catalog.getMenuId()) != null) {
+            catalog.replaceCommandLabels(new LinkedHashSet<String>(this.plugin.getMenuRegistry().get(catalog.getMenuId()).getOpenCommands()));
          }
 
-         if (shopPack.getCommandLabels() == null) {
-            continue;
-         }
-
-         for(String commandLabel : shopPack.getCommandLabels()) {
+         for(String commandLabel : catalog.getCommandLabels()) {
             if (commandLabel == null || commandLabel.trim().isEmpty()) {
                continue;
             }
 
             String normalizedLabel = commandLabel.trim().toLowerCase(Locale.ROOT);
-            String existingPackId = runtime.getShopPackByCommand().putIfAbsent(normalizedLabel, shopPack.getId());
-            if (existingPackId != null && !existingPackId.equalsIgnoreCase(shopPack.getId())) {
-               this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_PACK_DUPLICATE, normalizedLabel, existingPackId, shopPack.getId()));
+            if (this.isReservedRootCommand(normalizedLabel)) {
+               this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_PACK_DUPLICATE, normalizedLabel, "built-in command", catalog.getMenuId()));
+               continue;
             }
+
+            // The main menu command is not a category shortcut; it is registered
+            // separately by the dynamic command registrar.
          }
       }
 
@@ -56,14 +56,13 @@ public final class ShopRegistry {
             }
          }
 
-         ShopPackDefinition shopPack = shop.getPackId() == null ? null : runtime.getShopPacksById().get(shop.getPackId().toLowerCase(Locale.ROOT));
-         if (shopPack == null || shopPack.getCommandLabels().isEmpty() || shop.getOpenSubCommands().isEmpty()) {
+         if (catalog == null || catalog.getCommandLabels().isEmpty() || shop.getOpenSubCommands().isEmpty()) {
             continue;
          }
 
-         for(String packCommand : shopPack.getCommandLabels()) {
-            String normalizedPackCommand = normalizeOpenCommand(packCommand);
-            if (normalizedPackCommand.isEmpty()) {
+         for(String mainCommand : catalog.getCommandLabels()) {
+            String normalizedMainCommand = normalizeOpenCommand(mainCommand);
+            if (normalizedMainCommand.isEmpty()) {
                continue;
             }
 
@@ -73,7 +72,7 @@ public final class ShopRegistry {
                   continue;
                }
 
-               String fullCommand = normalizedPackCommand + " " + normalizedSubCommand;
+               String fullCommand = normalizedMainCommand + " " + normalizedSubCommand;
                String existingShopId = runtime.getShopByCommand().putIfAbsent(fullCommand, shop.getId());
                if (existingShopId != null && !existingShopId.equalsIgnoreCase(shop.getId())) {
                   this.plugin.warning(this.formatWarning(Lang.WARN_COMMAND_SHOP_SUB_DUPLICATE, fullCommand, existingShopId, shop.getId()));
@@ -81,6 +80,10 @@ public final class ShopRegistry {
             }
          }
       }
+   }
+
+   private boolean isReservedRootCommand(String command) {
+      return "shop".equals(command) || "zaminshop".equals(command) || "zshop".equals(command) || "zhop".equals(command);
    }
 
    private String formatWarning(Lang key, String command, String existingOwner, String targetOwner) {
