@@ -183,6 +183,7 @@ public class ZaminShopPlugin extends JavaPlugin {
    private ShopWebhookService webhookService;
    private HelpChatPasteService pasteService;
    private EconomyManager.State economyStateBeforeReload;
+   private net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine deluxeMenusEngine;
    private final Set<String> announcedHooks = new HashSet<String>();
    private final ThreadLocal<ConfigSnapshot> preparationConfigSnapshot = new ThreadLocal<ConfigSnapshot>();
    private final ThreadLocal<ZMenuRegistry> preparationMenuRegistry = new ThreadLocal<ZMenuRegistry>();
@@ -488,6 +489,17 @@ public class ZaminShopPlugin extends JavaPlugin {
       return this.menuSettingsValidator;
    }
 
+   /**
+    * Returns the embedded DeluxeMenus engine, or {@code null} before it was
+    * started. Menus from {@code shops/menus/} only resolve while the engine is
+    * up; a failed engine start never disables the shop itself.
+    *
+    * @return the managed engine instance, if present
+    */
+   public net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine getDeluxeMenusEngine() {
+      return this.deluxeMenusEngine;
+   }
+
    public String getBundledConfigProfile() {
       return this.bundledConfigProfile;
    }
@@ -674,6 +686,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.activateMenuRuntime(preparedMenuRegistry, preparedSellGuiConfig, preparedCurrencySelectionTemplate, true);
       Settings.load();
       this.languageManager.reload(Settings.language);
+      this.startDeluxeMenusEngine();
       this.startupFailed = false;
       this.taskManager.scheduleInitialShopsLoad();
    }
@@ -686,6 +699,41 @@ public class ZaminShopPlugin extends JavaPlugin {
       Bukkit.getPluginManager().callEvent(new ZaminShopPostEnableEvent());
       this.taskManager.cancelShopsLoadTask();
       this.reloadPluginState(true);
+   }
+
+   /**
+    * Starts the embedded DeluxeMenus engine after settings and the ZMenu menu
+    * registry are active. A failed engine start is logged but never disables
+    * ZaminShop: the shop keeps running on its own ZMenu engine, and DeluxeMenus
+    * menus only resolve while the engine is up.
+    */
+   private void startDeluxeMenusEngine() {
+      try {
+         File engineMenusDirectory = new File(this.getDataFolder(), "shops" + File.separator + "menus");
+         if (this.deluxeMenusEngine == null) {
+            this.deluxeMenusEngine = new net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine(this, engineMenusDirectory);
+         }
+
+         if (!this.deluxeMenusEngine.isStarted() && !this.deluxeMenusEngine.start()) {
+            this.severe("The embedded DeluxeMenus engine failed to start; ZaminShop keeps running on its own menu engine.");
+         }
+      } catch (Throwable exception) {
+         this.getLogger().log(Level.SEVERE, "Unexpected error while starting the embedded DeluxeMenus engine; ZaminShop keeps running on its own menu engine.", exception);
+         this.deluxeMenusEngine = null;
+      }
+   }
+
+   private void stopDeluxeMenusEngine() {
+      if (this.deluxeMenusEngine == null) {
+         return;
+      }
+
+      try {
+         this.deluxeMenusEngine.stop();
+      } catch (Throwable exception) {
+         this.getLogger().log(Level.WARNING, "Failed to stop the embedded DeluxeMenus engine cleanly.", exception);
+      }
+      this.deluxeMenusEngine = null;
    }
 
    private void reloadSellCommandRegistration() {
@@ -1084,6 +1132,9 @@ public class ZaminShopPlugin extends JavaPlugin {
       if (this.logger != null) {
          this.information("Shutdown", "stopping runtime services");
       }
+
+      this.stopDeluxeMenusEngine();
+
       // bStats 3.x metrics stop with the server; there is no explicit shutdown hook.
 
       if (this.dynamicShopCommandRegistrar != null) {

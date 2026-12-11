@@ -1,0 +1,281 @@
+# DeluxeMenus embedding — provenance & modifications
+
+This file records how the DeluxeMenus menu engine was embedded into ZaminShop, what was
+removed, and every functional deviation from upstream. It complements
+[`deluxemenus-LICENSE.txt`](./deluxemenus-LICENSE.txt) (the upstream MIT license text).
+
+## Source
+
+- Upstream project: DeluxeMenus by HelpChat (extended_clip), https://github.com/HelpChat/DeluxeMenus
+- License: MIT (full text in `docs/third-party/deluxemenus-LICENSE.txt`)
+- Pinned upstream revision: `bac8d8d2c92a`
+- Snapshot actually checked out and embedded from `/home/z/my-project/work/deluxemenus/`:
+  commit `20d483d55cadc601c68eed61a76cc21385e40a30` (the working copy's history was rewritten
+  with UUID commit messages; it is the tree referenced by the pin above, and its content is
+  the basis of every change listed here)
+- 89 upstream Java files; 68 were kept, 21 deleted (list below), 2 new files added
+  (`utils/ModernItemMetaReflect.java`, `dupe/marker/impl/NBTMenuItemMarker.java`) — 70 files
+  total.
+
+## Relocation
+
+All files were copied from `com/extendedclip/deluxemenus/...` to
+`src/main/java/net/zaminmc/zaminshop/libs/deluxemenus/...` (preserving the subpackage
+structure: `action`, `cache`, `config`, `cooldown`, `dupe`, `events`, `hooks`, `listener`,
+`menu`, `persistentmeta`, `requirement`, `utils`). Every `package` declaration and internal
+`import` referencing `com.extendedclip.deluxemenus` was rewritten to
+`net.zaminmc.zaminshop.libs.deluxemenus`. Imports of external libraries (org.bukkit,
+net.kyori, me.clip, com.google, net.md_5, org.jetbrains, etc.) were left untouched.
+
+Nothing was added to the ZaminShop `pom.xml`: the engine compiles against the existing
+compile/provided dependencies (spigot-api 1.20.4, paper-api 1.20.4, VaultAPI, placeholderapi,
+HeadDatabase-API, oraxen, nexo, bungeecord-chat, item-nbt-api, gson, FoliaLib, ...). The
+engine was not committed; all changes are left uncommitted in the `wip/single-shop-conversion`
+worktree.
+
+## Deleted files (21) and reasons
+
+| File (under the engine root) | Reason |
+| --- | --- |
+| `command/DeluxeMenusCommand.java` | `/dm` command tree removed — ZaminShop provides its own commands (per embedding policy). Also used Paper lifecycle API (`LifecycleEvents`) unavailable on the compile classpath. |
+| `command/subcommand/DumpCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/ExecuteCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/HelpCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/ListCommand.java` | `/dm` command tree removed (also heavy Adventure text usage). |
+| `command/subcommand/MetaCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/OpenCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/RefreshCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/ReloadCommand.java` | `/dm` command tree removed. |
+| `command/subcommand/SubCommand.java` | `/dm` command tree removed. |
+| `placeholder/Expansion.java` | PAPI expansion and its own `%deluxemenus_<menu>%` placeholder namespace — ZaminShop owns placeholder registration. |
+| `updatechecker/UpdateChecker.java` | Phones home to SpigotMC to compare versions — removed per embedding policy (ZaminShop handles its own update checks). |
+| `utils/DumpUtils.java` | Only used by the deleted `DumpCommand` (verified by grep). |
+| `hooks/CraftEngineHook.java` | Imports `net.momirealms.craftengine.*` — dependency not in ZaminShop's pom. ZaminShop will re-add such hooks through its own provider layer. |
+| `hooks/EcoItemsHook.java` | EcoItems API not in ZaminShop's pom. |
+| `hooks/ExecutableBlocksHook.java` | SCore API not in ZaminShop's pom. |
+| `hooks/ExecutableItemsHook.java` | SCore API not in ZaminShop's pom. |
+| `hooks/HeadDBHook.java` | `io.github.silentdevelopment.headdb` (Silent's HeadDB) API not in ZaminShop's pom; only `com.arcaniax:HeadDatabase-API` is present. |
+| `hooks/ItemsAdderHook.java` | ItemsAdder API not in ZaminShop's pom. |
+| `hooks/MMOItemsHook.java` | MMOItems/MythicLib API not in ZaminShop's pom. |
+| `hooks/SimpleItemGeneratorHook.java` | SimpleItemGenerator API not in ZaminShop's pom. |
+
+Kept hooks (compile deps exist in the pom): `ItemHook`, `BaseHeadHook`, `NamedHeadHook`,
+`TextureHeadHook`, `HeadDatabaseHook` (`me.arcaniax.hdb`), `NexoHook`, `OraxenHook`,
+`VaultHook`. References to the deleted hooks were removed from
+`DeluxeMenus#setUpItemHooks()`.
+
+## Java 8 language backport
+
+`maven.compiler.release=8` + animal-sniffer `java18` signature (runs during `verify`) — all
+verified clean:
+
+- `List.of(...)` → `Arrays.asList(...)` / `Collections.emptyList()` (`DataType`, `Constants`,
+  `MenuOptions`, `VersionHelper`)
+- `Collectors.toUnmodifiableMap(...)` → `Collectors.toMap(...)` (with `LinkedHashMap` or a
+  merge function: `DeluxeMenus.MATERIALS`, `DataAction.BY_NAME`)
+- `Map.entry(k, v)` → `new AbstractMap.SimpleEntry<>(k, v)` (`Menu#getPathSortedMenus`,
+  `DebugLevel.LEVELS`)
+- `Optional.isEmpty()` → `!isPresent()` (`Menu`, `MenuHolder`, `PlayerListener`,
+  `ClickActionTask`, `MenuItem`, `HasItemRequirement` follow-ups)
+- `List.getFirst()` → `get(0)` (`RegistrableMenuCommand`)
+- `String.strip()` → `trim()` (`DeluxeMenusConfig#addEnchantmentsOptionToBuilder`)
+- `String.isBlank()` → `trim().isEmpty()` (`ClickActionTask` LOG action)
+- `var` → explicit type (`ClickAction#getDelay`)
+- Pattern-matching `instanceof` → cast (`SkullUtils`, `RegistrableMenuCommand`)
+- `Matcher#appendReplacement(StringBuilder)` → `StringBuffer` (the StringBuilder overload is
+  Java 9+) in `StringUtils#legacyColor`
+- `Objects.requireNonNullElse` → ternary (`MenuItem` lore)
+- No records / switch expressions / text blocks were present upstream.
+
+## Adventure (kyori) removal — legacy-safe text handling
+
+ZaminShop must run on Spigot 1.8.8 where any loaded class referencing `net.kyori.adventure`
+fails to link. Zero classes under the engine root import `net.kyori` anymore (verified with
+grep; the only textual mention is a javadoc comment explaining the shim).
+
+- `utils/AdventureUtils.java` was rewritten as a legacy shim keeping the engine's entry
+  points: `sendJson(CommandSender, String)` parses component JSON via
+  `net.md_5.bungee.chat.ComponentSerializer` and sends it with
+  `Player#spigot()#sendMessage(BaseComponent[])` (available on every supported Spigot version
+  from 1.8.8), falling back to raw text on parse failure; `broadcast(String)` and
+  `broadcastJson(String)` send to online players. `[json]`/`[jsonbroadcast]` actions route
+  through it.
+- `utils/Messages.java` now stores legacy section-coded strings (`§6§lDeluxe§eMenus`,
+  ...) with identical message names/placeholder tokens; `message()` returns `String`.
+- `utils/StringUtils.java`: `color(String)` returns the `&`→`§`-translated string;
+  `colorItemText(String, boolean)` keeps the upstream signature but the
+  `suppressDefaultItalics` flag is a no-op on legacy (legacy `setDisplayName(String)` text is
+  non-italic by default). The `legacy(Component)` serializer was removed.
+- `Menu` inventory titles use `Bukkit.createInventory(holder, type/size, String title)`.
+- `MenuItem` / `MenuHolder` use `ItemMeta.setDisplayName(String)` /
+  `setLore(List<String>)` (deprecated on 1.20, functional on 1.8.8+).
+- `[minimessage]` / `[minibroadcast]` actions no longer parse MiniMessage tags (kyori
+  MiniMessage is Paper-only); the text is treated as a legacy `&`-coded string.
+  `[actionbar]` sends through the bungee `ChatMessageType.ACTION_BAR` channel on 1.9+ and
+  falls back to a plain chat message on 1.8.8.
+- Menu config text is treated as legacy `&`-coded strings throughout.
+
+## Paper-only / modern-only API guards
+
+- `io.papermc.paper` imports: none remain (the lifecycle command registrar was in the deleted
+  command tree; grep for `io.papermc` is clean).
+- `DeluxeMenus#getPluginMeta()` (Paper-only, absent from the compile classpath) →
+  `getDescription().getVersion()` in `DeluxeMenusConfig`.
+- `ItemMeta.getCustomModelDataComponent()` (1.21.4+), `setTooltipStyle`/`setItemModel`
+  (1.21.2+), `setHideTooltip`/`setEnchantmentGlintOverride`/`setRarity` (1.20.5+): these
+  methods do not exist on the Spigot/Paper 1.20.4 compile classpath either, so
+  `utils/ModernItemMetaReflect.java` (new file) provides reflection bridges that no-op when
+  the API is missing — semantically correct because the corresponding item components did not
+  exist in those Minecraft versions.
+- `RegistryUtils` iterates a registry via a reflective `Registry#getKey(T)` (missing from
+  Spigot 1.20.4) and `NamespacedKey#getKey()`; `SoundUtils` uses `Sound.valueOf` below 1.21.3
+  and the registry path only on 1.21.3+ (when `Sound` became an interface); banner
+  `PatternType` uses `valueOf` below 1.20.5 and `Registry.BANNER_PATTERN` above.
+- Armor trim resolution is gated on `>= 1.19.4` (`VersionHelper#hasArmorTrim`).
+- Head hooks (`NamedHeadHook`/`TextureHeadHook`/`BaseHeadHook`/`HeadDatabaseHook`) are only
+  registered when `VersionHelper#hasPaperProfileApi()` (>= 1.16.5) — they rely on
+  `Material.PLAYER_HEAD` and the Paper `PlayerProfile` API. `SkullUtils` accesses the Paper
+  profile API reflectively (Spigot-api shadows shared Bukkit classes on the compile
+  classpath) with a `setOwningPlayer` fallback.
+- `Constants.INVENTORY_ITEM_ACCESSORS` selects `getItemInMainHand`/`getItemInOffHand`
+  accessors on 1.9+ and `getItemInHand` on 1.8.x at class-init time, so the modern method
+  references are never bootstrapped on a legacy server.
+- `ItemUtils`: `hasArmorMeta` (`instanceof ArmorMeta`) gated on >= 1.13 (a `instanceof`
+  against a missing class throws `NoClassDefFoundError`), `isShield` gated on >= 1.9,
+  water bottles use `setBasePotionData(new PotionData(PotionType.WATER))` (works 1.9 through
+  current; `setBasePotionType` is 1.20.5+ only).
+- `MenuItem` gates `instanceof Damageable` (>= 1.13), `setAttributeModifiers` (>= 1.17),
+  `setUnbreakable` (>= 1.11), the light-level `BlockDataMeta`/`Light` path (>= 1.17).
+- `DupeFixer` (references `EntityPickupItemEvent`, 1.12+) is only registered on >= 1.12.
+- `RegistrableMenuCommand` resolves Paper's `Bukkit#getCommandMap()` /
+  `CommandMap#getKnownCommands()` reflectively and degrades gracefully (debug + stacktrace
+  log) when unavailable; menu `open_command` handling still works via the
+  `PlayerCommandPreprocessEvent` listener in `PlayerListener`.
+
+## PDC item marking & persistent meta (1.14+ guard with legacy fallback)
+
+- `dupe/MenuItemMarker` selects the backing implementation at runtime:
+  `PDCMenuItemMarker` on >= 1.16, `NBTMenuItemMarker` (new file, based on ZaminShop's shaded
+  item-nbt-api, 1.8.8-compatible) below. The PDC class is never loaded on legacy servers.
+- `PDCMenuItemMarker` lowercases the mark before constructing the `NamespacedKey` (upstream
+  passed `"DM"`, which `NamespacedKey` rejects; defensive fix, same behavior otherwise).
+- `PersistentMetaHandler` is only constructed on >= 1.16 (`VersionHelper.IS_PDC_AVAILABLE`);
+  the `[meta]` action already logs "Meta action not supported" when the handler is null, and
+  `HasMetaRequirement` returns `invert` when PDC is unavailable (also gated so `DataType`,
+  which loads `PersistentDataType` constants, is never class-initialized on 1.8.8).
+- `Messages#META_TYPE_UNSUPPORTED` inlines the supported type names instead of calling
+  `DataType.getSupportedTypeNames()` so loading the `Messages` enum stays 1.8.8-safe.
+
+## Other deviations
+
+- **Javascript requirement**: upstream shaded `org.openjdk.nashorn` and registered its
+  `NashornScriptEngineFactory`. The dependency was not added; `JavascriptRequirement` now
+  resolves a `javax.script` engine by name (`JavaScript`/`javascript`/`nashorn`) through the
+  shared `ScriptEngineManager`. On Java 8 servers (including Spigot 1.8.8) the built-in
+  Nashorn provides the engine; on Java 15+ servers without a JS provider the requirement
+  logs once and always evaluates to `false` (graceful degradation, no crash).
+- **Update checker**: deleted (see table) — ZaminShop handles update notifications.
+- **bStats**: the `Metrics`/chart initialization in `DeluxeMenus#onEnable` was removed;
+  ZaminShop already ships its own `ZaminShopMetrics`. bStats remains a compile dependency of
+  ZaminShop itself (untouched).
+- **PAPI expansion**: deleted (see table) — ZaminShop owns placeholder registration.
+- `DeluxeMenus` remains a `JavaPlugin` subclass so the engine can still be driven standalone;
+  engine integration (instantiation/registration from ZaminShop's own plugin) is a later
+  subtask, as are the commerce actions.
+- Upstream resources (`gui_menus/*.yml` examples, `paper-plugin.yml`) were not copied —
+  ZaminShop provides its own resources/config layout.
+
+## Build status at time of embedding
+
+- `mvn compile` — BUILD SUCCESS (release 8)
+- `mvn test` — 433 tests, 0 failures, 0 errors (unchanged; no existing ZaminShop test was
+  modified and no new tests were required)
+- `mvn verify -DskipTests` (includes animal-sniffer `java18` signature check) — BUILD SUCCESS
+
+## Build/tooling note
+
+The repository `.gitignore` rule `libs/` also matched the engine source path
+`src/main/java/net/zaminmc/zaminshop/libs/` and would have silently excluded the embedded
+engine from version control. It was anchored to the repository root (`/libs/`, which does not
+exist) so the engine source stays trackable. No other build configuration was touched and no
+dependency was added to `pom.xml`.
+
+## Phase D part 2 — managed engine entry + ZaminShop commerce actions
+
+### Engine entry (DeluxeMenus -> DeluxeMenusEngine)
+
+- `DeluxeMenus` (a `JavaPlugin` subclass) was refactored into **`DeluxeMenusEngine`**, a plain
+  managed class that is no longer a `Plugin`. It is constructed with
+  `new DeluxeMenusEngine(ZaminShopPlugin host, File menusDirectory)` and is owned/lifecycle-managed
+  by `ZaminShopPlugin` (`getDeluxeMenusEngine()`).
+- Lifecycle: `boolean start()` (engine-equivalent of `onEnable`: load engine config, marker/dupe
+  fixer, cooldown sweep task, Vault/item hooks, load menus, register listeners, BungeeCord channel)
+  and `stop()` (engine-equivalent of `onDisable`: close open engine menus, unregister engine
+  listeners by reference, stop the sweep task, clear caches). `reloadMenus()` reloads config + menus.
+- Host-provided environment: `getLogger()`, `getServer()`, `getDataFolder()`, `getHostPlugin()`,
+  `getVersion()`, `getResource(path)` (reads from the shaded jar via the classloader); scheduler
+  helpers (`runTask`, `runTaskLater`, `runTaskAsynchronously`, `runTaskTimerAsynchronously`) route
+  through the host plugin so the engine itself never appears to Bukkit as a plugin owner.
+- Engine-owned config: `gui/deluxemenus/config.yml` inside the host data folder (never ZaminShop's
+  own `config.yml`). Minimal option set: `debug`, `max_ephemeral_cooldown_seconds`,
+  `suppress_default_italics` (the options still used by engine code; update checker / menus-list
+  options died with their features). GeneralConfig was reduced accordingly.
+- Menus directory: caller-provided; ZaminShop passes `<dataFolder>/shops/menus/`. New
+  `DeluxeMenusConfig#loadMenusFromDirectory()` loads every `*.yml` directly in that directory; the
+  legacy `gui_menus` section of the engine config is still honoured (`loadGUIMenus`).
+- Wiring: `ZaminShopPlugin.load()` starts the engine after settings/language load and the ZMenu
+  registry activation (so `shops/menus/example-menu.yml` is copied first). A failed engine start is
+  logged severe but does **not** disable ZaminShop; DeluxeMenus menus only resolve while the engine
+  is up. `onDisable()` stops the engine first.
+- Default content: `shops/menus/example-menu.yml` ships in `src/main/resources` and is copied on
+  first start by `ShopFileManager.copyDeluxeMenusMenuDefaults(...)` (same pattern as the bundled
+  categories/shared menus).
+- PlaceholderAPI is now optional: upstream hard-required it (and disabled without it). The engine
+  skips that check; `StringUtils.replacePlaceholders` detects PAPI presence via a lazy holder and
+  passes strings through untouched when it is absent.
+- Shutdown hardening (deviation from upstream, needed because the engine is not a `Plugin`):
+  `Menu.unloadForShutdown` now also unregisters menu commands and stops refresh tasks;
+  `EphemeralCooldownManager` gained `stopSweepTask()`; the engine never calls
+  `Bukkit.getScheduler().cancelTasks(host)` (it would cancel ZaminShop's own tasks).
+- `ActionType.getByStart` now matches the longest identifier. Upstream iterated a HashMap and could
+  nondeterministically resolve `[broadcastsound]` to `[broadcast]`; this became load-bearing with the
+  new `[zshop_sell]` / `[zshop_sellall]` pair.
+
+### New commerce click actions (`[zshop_*]`)
+
+Registered in `ActionType`, implemented in `ClickActionTask` (same delay/chance chaining and
+placeholder parsing as every upstream action) delegating to **`ZShopCommerceActions`**
+(`net.zaminmc.zaminshop.libs.deluxemenus.action`), which calls the same `ShopManager` services
+ZaminShop's own configured action handler uses:
+
+| Action | Syntax | Behavior |
+| --- | --- | --- |
+| `ZSHOP_OPEN` | `[zshop_open] <category>` | resolve + `openShopMenu(directAccess=false)`; empty/`main`/`main-menu` opens `openShopMain`; unknown category sends ZaminShop's invalid-shop notice |
+| `ZSHOP_BACK` | `[zshop_back]` | reopens the previous ZaminShop runtime session via the host session manager; falls back to `openShopDirectory` |
+| `ZSHOP_BUY` | `[zshop_buy] <category> <itemId> [amount]` | `handleItemBuy` / `handleCommandBuy` / `handlePermissionBuy` / `handleEnchantmentBuy` per item type (amount defaults to 1) |
+| `ZSHOP_SELL` | `[zshop_sell] <category> <itemId> [amount]` | `handleItemSell(..., sellAll=true)` for ITEM items (amount defaults to 1) |
+| `ZSHOP_SELL_ALL` | `[zshop_sellall] [category] [itemId]` | without arguments opens the sell-all GUI (`SellGuiManager.open`); with arguments `handleItemSellAll` |
+| `ZSHOP_AMOUNT_SELECTOR` | `[zshop_amount_selector] <buy|sell> <category> <itemId>` | opens ZaminShop's `AmountSelectorMenu` (same constructor path as its own item clicks) |
+| `ZSHOP_FAVORITES` | `[zshop_favorites]` | `openFavorites` |
+| `ZSHOP_RECENT` | `[zshop_recent]` | `openRecentTransactions` |
+| `ZSHOP_SEARCH` | `[zshop_search]` | `requestSearchInput` |
+
+Category resolution always goes through `ShopManager.resolveShop`, items through
+`shop.getShopItem(itemId)`; unknown targets notify the player (notification service, plain-text
+fallback when the service is absent) and never open a menu or transact. Pricing/limits/permissions
+are never reimplemented: transactions run through the ShopManager exactly as ZaminShop's own
+`[buy]`/`[sell]` actions do, with the same `transactionFailureFeedback` notification settings. Menu
+opens are deferred one tick via the Folia scheduler (mirroring ZaminShop click handling); a
+`[zshop_back]` from an engine menu can usually only fall back to the shop directory because
+ZaminShop closes (and resets) its own session when the engine menu takes over the inventory.
+
+### Tests
+
+- `ActionTypeTest` — registration/parsing of the nine `[zshop_*]` types, no prefix overlap with the
+  legacy types, deterministic longest-prefix resolution (`[zshop_sell]` vs `[zshop_sellall]`).
+- `ZShopCommerceActionsTest` — argument parsing (split/main-menu/amount/selector-mode) and
+  transaction delegation against a mocked `ShopManager` (Mockito, following existing ZaminShop test
+  style; the Folia scheduler static is stubbed so one-tick opens run inside the test).
+- `EngineConfigTest` — engine-owned config file location/defaults, GeneralConfig reads, legacy
+  `debug: true/false` normalization, invalid-value fallback.
+- Suite status: **467 tests, 0 failures, 0 errors** (433 existing + 34 new).

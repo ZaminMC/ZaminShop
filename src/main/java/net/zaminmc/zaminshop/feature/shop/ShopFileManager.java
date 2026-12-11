@@ -29,9 +29,12 @@ import org.bukkit.configuration.file.YamlConfiguration;
 public class ShopFileManager {
    private static final String SHOPS_DIRECTORY = "shops";
    private static final String SHARED_MENUS_DIRECTORY = "shared_menus";
+   private static final String DELUXE_MENUS_DIRECTORY = "menus";
    public static final String SINGLE_SHOP_MAIN_MENU = "main-menu.yml";
    public static final String SINGLE_SHOP_CATEGORIES = "categories";
+   public static final String DELUXE_MENUS_EXAMPLE_MENU = "example-menu.yml";
    private static final String BUNDLED_SINGLE_SHOP_MAIN = "shops/main-menu.yml";
+   private static final String BUNDLED_DELUXE_MENUS_EXAMPLE = "shops/menus/" + DELUXE_MENUS_EXAMPLE_MENU;
    private static final String[] BUNDLED_CATEGORY_FILES = new String[]{"building_blocks.yml", "colorful_blocks.yml", "food.yml", "minerals.yml", "miscellaneous.yml", "mob_drops.yml", "redstone_items.yml", "spawners.yml"};
    private final ZaminShopPlugin main;
    private final LegacyPackLayoutMigrator legacyPackLayoutMigrator;
@@ -54,6 +57,7 @@ public class ShopFileManager {
       this.legacyPackLayoutMigrator.migrateIfNeeded(shopsDirectory);
 
       this.copySingleShopDefaults(shopsDirectory);
+      this.copyDeluxeMenusMenuDefaults(shopsDirectory);
    }
 
    private void copySingleShopDefaults(File shopsDirectory) {
@@ -69,6 +73,19 @@ public class ShopFileManager {
          if (!target.isFile()) {
             this.copyBundledResource("shops/categories/" + categoryFile, target);
          }
+      }
+   }
+
+   /**
+    * Ships the example menu for the embedded DeluxeMenus engine, so
+    * {@code shops/menus/} exists and contains a working sample after the first run.
+    */
+   private void copyDeluxeMenusMenuDefaults(File shopsDirectory) {
+      File engineMenusDirectory = new File(shopsDirectory, DELUXE_MENUS_DIRECTORY);
+      FileUtils.mkdir(engineMenusDirectory);
+      File exampleMenuFile = new File(engineMenusDirectory, DELUXE_MENUS_EXAMPLE_MENU);
+      if (!exampleMenuFile.isFile()) {
+         this.copyBundledResource(BUNDLED_DELUXE_MENUS_EXAMPLE, exampleMenuFile);
       }
    }
 
