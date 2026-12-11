@@ -12,7 +12,6 @@ public class ShopMenuSession extends MenuSession {
    private MenuSession.MenuType previousMenuType;
    private String previousMenuId;
    private String previousShopId;
-   private String previousShopPackId;
    private int previousShopPage;
 
    public ShopMenuSession(Player player, PlayerData playerData, MenuSession.MenuType type, Shop shop, Map<Integer, Inventory> shopInventory, int currentPage) {
@@ -61,13 +60,7 @@ public class ShopMenuSession extends MenuSession {
       this.previousShopId = previousShopId;
    }
 
-   public String getPreviousShopPackId() {
-      return this.previousShopPackId;
-   }
 
-   public void setPreviousShopPackId(String previousShopPackId) {
-      this.previousShopPackId = previousShopPackId;
-   }
 
    public int getPreviousShopPage() {
       return this.previousShopPage;

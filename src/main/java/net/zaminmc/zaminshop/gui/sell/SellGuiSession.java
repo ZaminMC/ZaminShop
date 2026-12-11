@@ -10,16 +10,14 @@ public class SellGuiSession {
    private final UUID sessionId;
    private final Inventory inventory;
    private final Set<Integer> sellSlots;
-   private final String sourceShopPackId;
    private final String sourceMenuId;
    private final AtomicBoolean processing = new AtomicBoolean(false);
 
-   public SellGuiSession(UUID playerId, UUID sessionId, Inventory inventory, Set<Integer> sellSlots, String sourceShopPackId, String sourceMenuId) {
+   public SellGuiSession(UUID playerId, UUID sessionId, Inventory inventory, Set<Integer> sellSlots, String sourceMenuId) {
       this.playerId = playerId;
       this.sessionId = sessionId;
       this.inventory = inventory;
       this.sellSlots = sellSlots;
-      this.sourceShopPackId = sourceShopPackId == null ? "" : sourceShopPackId;
       this.sourceMenuId = sourceMenuId == null ? "" : sourceMenuId;
    }
 
@@ -41,10 +39,6 @@ public class SellGuiSession {
 
    public Set<Integer> getSellSlots() {
       return this.sellSlots;
-   }
-
-   public String getSourceShopPackId() {
-      return this.sourceShopPackId;
    }
 
    public String getSourceMenuId() {

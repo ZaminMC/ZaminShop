@@ -15,6 +15,11 @@ import java.util.Set;
 public class ShopCatalog {
    /** Stable menu id of the shop main menu in the menu registry. */
    public static final String MAIN_MENU_ID = "shop-main";
+   /** Shared menu family ids registered in the menu registry. */
+   public static final String AMOUNT_SELECTOR = "amount-selector";
+   public static final String BULK_BUY = "bulk-buy";
+   public static final String BULK_SELL = "bulk-sell";
+   public static final String PURCHASE_CONFIRMATION = "purchase-confirmation";
    private final File shopsDirectory;
    private final String mainFileName;
    private final File mainFile;

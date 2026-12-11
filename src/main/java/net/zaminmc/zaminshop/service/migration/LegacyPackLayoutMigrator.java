@@ -304,6 +304,24 @@ public class LegacyPackLayoutMigrator {
       return result;
    }
 
+   /** Copies one file into the single-shop layout; returns false when the copy failed. */
+   private boolean copyFile(File source, File target) {
+      if (source == null || !source.isFile()) {
+         return false;
+      }
+
+      try {
+         FileUtils.mkdir(target.getParentFile());
+         try (InputStream input = new FileInputStream(source)) {
+            FileUtils.copy(input, target);
+         }
+         return true;
+      } catch (IOException exception) {
+         this.migrationWarnings.add("Could not copy " + source.getName() + ": " + exception.getMessage());
+         return false;
+      }
+   }
+
    private void copyToBackup(File source, File target) throws IOException {
       FileUtils.mkdir(target.getParentFile());
       try (InputStream input = new FileInputStream(source)) {

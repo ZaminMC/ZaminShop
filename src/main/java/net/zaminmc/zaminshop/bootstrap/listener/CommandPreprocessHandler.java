@@ -48,13 +48,6 @@ final class CommandPreprocessHandler {
          return;
       }
 
-      String packId = this.plugin.getShopManager().resolveShopPackIdByCommand(rootLabel);
-      if (packId != null && args.length == 0) {
-         event.setCancelled(true);
-         this.plugin.getShopManager().openShopPackMain(player, packId, false, null);
-         return;
-      }
-
       menuId = this.plugin.getMenuRegistry().findMenuByRootCommand(rootLabel);
       if (menuId != null && !menuId.isEmpty()) {
          event.setCancelled(true);
@@ -84,15 +77,15 @@ final class CommandPreprocessHandler {
 
       if ("search".equalsIgnoreCase(menuId)) {
          if (args != null && args.length > 0) {
-            this.plugin.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, null, null);
+            this.plugin.getShopManager().openSearchResults(player, String.join(" ", args), null, 0);
          } else {
-            this.plugin.getShopManager().requestSearchInput(player, null, null, null);
+            this.plugin.getShopManager().requestSearchInput(player, null, null);
          }
          return;
       }
 
-      if (menuId.startsWith("shop-pack:")) {
-         this.plugin.getShopManager().openShopPackMain(player, menuId.substring("shop-pack:".length()), false, null);
+      if (net.zaminmc.zaminshop.feature.shop.ShopCatalog.MAIN_MENU_ID.equalsIgnoreCase(menuId)) {
+         this.plugin.getShopManager().openShopMain(player, false, null);
          return;
       }
 

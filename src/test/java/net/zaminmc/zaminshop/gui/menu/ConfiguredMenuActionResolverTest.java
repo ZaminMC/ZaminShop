@@ -73,17 +73,16 @@ class ConfiguredMenuActionResolverTest {
 
       ZMenuDefinition definition = this.loader.load("survival_shop/main", yaml);
       ZMenuItemDefinition item = definition.getItems().get("category_building_blocks");
-      CustomMenuSession session = new CustomMenuSession(null, null, "survival_shop/main", null);
-      session.setShopPackId("survival_shop");
+      CustomMenuSession session = new CustomMenuSession(null, null, "shop-main", null);
 
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       ShopManager shopManager = mock(ShopManager.class);
       Shop shop = mock(Shop.class);
       when(plugin.getShopManager()).thenReturn(shopManager);
-      when(shopManager.resolveShop("building_blocks", "survival_shop")).thenReturn(shop);
+      when(shopManager.resolveShop("building_blocks")).thenReturn(shop);
 
-      Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(plugin, null, "survival_shop/main", item, session, new MenuDiagnostics(null));
+      Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(plugin, null, "shop-main", item, session, new MenuDiagnostics(null));
 
-      assertEquals(Collections.singletonList("[openshopcategory] survival_shop building_blocks"), actions.get("left"));
+      assertEquals(Collections.singletonList("[shop] building_blocks"), actions.get("left"));
    }
 }

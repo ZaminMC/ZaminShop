@@ -415,7 +415,7 @@ public class ShopSearchService {
 
         List<Shop> scoped = new ArrayList<Shop>();
         for (Shop shop : shops) {
-            if (scopeShopId.equalsIgnoreCase(shop.getId()) || scopeShopId.equalsIgnoreCase(shop.getLocalId())) {
+            if (scopeShopId.equalsIgnoreCase(shop.getId())) {
                 scoped.add(shop);
             }
         }
@@ -430,7 +430,7 @@ public class ShopSearchService {
         List<Shop> filtered = new ArrayList<Shop>();
         String normalizedFilter = normalize(categoryFilter);
         for (Shop shop : shops) {
-            if (normalize(shop.getLocalId()).equals(normalizedFilter) || normalize(shop.getId()).equals(normalizedFilter)) {
+            if (normalize(shop.getId()).equals(normalizedFilter)) {
                 filtered.add(shop);
             }
         }

@@ -56,10 +56,10 @@ public class SellGuiManager {
    }
 
    public void open(Player player, MenuSession sourceSession) {
-      this.open(player, sourceSession == null ? null : sourceSession.getShopPackId(), sourceSession == null ? null : sourceSession.getMenuId());
+      this.open(player, sourceSession == null ? null : sourceSession.getMenuId());
    }
 
-   public void open(Player player, String sourceShopPackId, String sourceMenuId) {
+   public void open(Player player, String sourceMenuId) {
       SellGuiConfig config = this.getRuntimeConfig();
       if (config == null) {
          this.main.warning("Warning: sell GUI is unavailable because the active menu runtime does not contain 'sell'.");
@@ -87,7 +87,7 @@ public class SellGuiManager {
       Inventory inventory = Bukkit.createInventory(holder, config.getSize(), title);
       holder.setInventory(inventory);
       this.renderStaticItems(player, inventory, config);
-      SellGuiSession session = new SellGuiSession(player.getUniqueId(), sessionId, inventory, config.getSellSlots(), sourceShopPackId, sourceMenuId);
+      SellGuiSession session = new SellGuiSession(player.getUniqueId(), sessionId, inventory, config.getSellSlots(), sourceMenuId);
       this.sessions.put(player.getUniqueId(), session);
       this.refreshSummaryItems(player, session, config);
       if (this.main.getGuiOwnedItemService() != null) {
@@ -695,17 +695,13 @@ public class SellGuiManager {
          } else if ("recent".equalsIgnoreCase(normalized) || "history".equalsIgnoreCase(normalized) || "transactions".equalsIgnoreCase(normalized)) {
             this.main.getShopManager().openRecentTransactions(player);
          } else if ("main".equalsIgnoreCase(normalized) || "shop".equalsIgnoreCase(normalized) || "shop-directory".equalsIgnoreCase(normalized) || "categories".equalsIgnoreCase(normalized)) {
-            if (session != null && session.getSourceShopPackId() != null && !session.getSourceShopPackId().trim().isEmpty()) {
-               this.main.getShopManager().openShopPackMain(player, session.getSourceShopPackId(), false, session.getSourceMenuId());
-            } else {
-               this.main.getShopManager().openShopDirectory(player);
-            }
+            this.main.getShopManager().openShopDirectory(player);
          } else if ("sell".equalsIgnoreCase(normalized)) {
-            this.open(player, session == null ? null : session.getSourceShopPackId(), session == null ? null : session.getSourceMenuId());
+            this.open(player, session == null ? null : session.getSourceMenuId());
          } else if (this.main.getMenuRegistry() != null && this.main.getMenuRegistry().get(normalized.toLowerCase(Locale.ROOT)) != null) {
             this.main.getShopManager().openConfiguredMenu(player, normalized.toLowerCase(Locale.ROOT), session == null ? "sell" : session.getSourceMenuId());
-         } else if (this.main.getShopManager().resolveShop(normalized, session == null ? this.main.getShopManager().getDefaultShopPackId() : session.getSourceShopPackId()) != null) {
-            this.main.getShopManager().openShopMenu(player, normalized, session == null ? this.main.getShopManager().getDefaultShopPackId() : session.getSourceShopPackId(), true);
+         } else if (this.main.getShopManager().resolveShop(normalized) != null) {
+            this.main.getShopManager().openShopMenu(player, normalized, true);
          }
       });
    }

@@ -148,7 +148,7 @@ class MenuInputServiceChatSchedulingTest {
       TestContext context = new TestContext();
       PlayerData playerData = new PlayerData(context.playerId, "Zamin", null);
       CustomMenuSession sourceSession = new CustomMenuSession(context.player, playerData, "search", null);
-      InputSession session = new InputSession(context.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, "", null, 0);
+      InputSession session = new InputSession(context.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, null, 0);
 
       assertTrue(context.isSourceContextStillValid(session));
    }
@@ -163,7 +163,7 @@ class MenuInputServiceChatSchedulingTest {
       sourceSession.setPlayer(null);
       sourceSession.setPlayerData(null);
       sourceSession.setShop(null);
-      InputSession session = new InputSession(context.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, shop, "", null, 0);
+      InputSession session = new InputSession(context.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, shop, null, 0);
 
       assertTrue(context.isSourceContextStillValid(session));
    }
@@ -211,7 +211,7 @@ class MenuInputServiceChatSchedulingTest {
       private void trackChatSession() throws Exception {
          PlayerData playerData = new PlayerData(this.playerId, "Zamin", null);
          MenuSession sourceSession = new MenuSession(this.player, playerData, MenuSession.MenuType.MAIN, null);
-         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, "", null, 0);
+         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, null, 0);
          session.setResolvedMode(InputMode.CHAT);
          activeSessions(this.service).put(this.playerId, session);
       }
@@ -219,7 +219,7 @@ class MenuInputServiceChatSchedulingTest {
       private void trackSignSession() throws Exception {
          PlayerData playerData = new PlayerData(this.playerId, "Zamin", null);
          MenuSession sourceSession = new MenuSession(this.player, playerData, MenuSession.MenuType.MAIN, null);
-         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.SIGN, null, "", null, 0);
+         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.SIGN, null, null, 0);
          session.setResolvedMode(InputMode.SIGN);
          activeSessions(this.service).put(this.playerId, session);
       }

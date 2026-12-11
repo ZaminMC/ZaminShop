@@ -28,6 +28,19 @@ public class ShopLoadReport {
       return Collections.unmodifiableList(this.diagnostics);
    }
 
+   /** Merges diagnostics and counters from another report into this one. */
+   public void merge(ShopLoadReport other) {
+      if (other == null) {
+         return;
+      }
+
+      this.diagnostics.addAll(other.diagnostics);
+      this.loadedShops += other.loadedShops;
+      this.skippedShops += other.skippedShops;
+      this.loadedItems += other.loadedItems;
+      this.skippedItems += other.skippedItems;
+   }
+
    public int getLoadedShops() {
       return this.loadedShops;
    }

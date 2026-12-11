@@ -64,6 +64,8 @@
                             <include>de.tr7zw:item-nbt-api</include>
                             <include>com.tcoded:FoliaLib</include>
                             <include>de.rapha149.signgui:signgui</include>
+                            <include>org.bstats:bstats-bukkit</include>
+                            <include>org.bstats:bstats-base</include>
                         </includes>
                     </artifactSet>
                     <relocations>
@@ -78,6 +80,10 @@
                         <relocation>
                             <pattern>de.rapha149.signgui</pattern>
                             <shadedPattern>net.zaminmc.zaminshop.libs.signgui</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>org.bstats</pattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.metrics</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
@@ -292,6 +298,11 @@
                     <artifactId>*</artifactId>
                 </exclusion>
             </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.bstats</groupId>
+            <artifactId>bstats-bukkit</artifactId>
+            <version>3.0.0</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

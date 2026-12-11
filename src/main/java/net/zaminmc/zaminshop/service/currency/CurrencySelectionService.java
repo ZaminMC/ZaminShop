@@ -85,14 +85,12 @@ public final class CurrencySelectionService {
 
    private static final class Selection {
       private final String shopId;
-      private final String packId;
       private final String itemId;
       private final ShopManager.ShopAction action;
       private final String providerId;
 
       private Selection(ShopItem item, ShopManager.ShopAction action, String providerId) {
          this.shopId = item.getShop().getId();
-         this.packId = item.getShop().getPackId();
          this.itemId = item.getId();
          this.action = action;
          this.providerId = providerId;
@@ -101,7 +99,6 @@ public final class CurrencySelectionService {
       private boolean matches(ShopItem item, ShopManager.ShopAction requestedAction) {
          return item != null && item.getShop() != null && requestedAction == this.action
             && this.shopId.equalsIgnoreCase(item.getShop().getId())
-            && this.packId.equalsIgnoreCase(item.getShop().getPackId())
             && this.itemId.equalsIgnoreCase(item.getId());
       }
    }

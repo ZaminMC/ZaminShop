@@ -18,7 +18,7 @@ class ZaminShopTabCompleterServiceTest {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       ShopManager shopManager = mock(ShopManager.class);
       when(plugin.getShopManager()).thenReturn(shopManager);
-      when(shopManager.isShopPackCommand("zaminshop")).thenReturn(false);
+      when(shopManager.isShopCatalogCommand("zaminshop")).thenReturn(false);
       when(plugin.getLanguageManager()).thenReturn(mock(LanguageManager.class));
 
       CommandSender sender = mock(CommandSender.class);

@@ -95,10 +95,7 @@ public class SetPriceSubcommand extends ZaminSubCommand {
       }
       this.msg("&7Note: comments in " + categoryFile.getName() + " are not preserved by this edit.");
 
-      String[] parts = source.getShopId().split(":", 2);
-      ReloadResult result = parts.length == 2
-         ? this.main.getLifecycle().reloadScoped(ReloadScope.category(parts[0], parts[1]))
-         : this.main.getLifecycle().reloadFull(false);
+      ReloadResult result = this.main.getLifecycle().reloadScoped(ReloadScope.category(source.getShopId()));
       if (result == null || !result.isSuccess()) {
          this.msg("&eThe file was saved but the reload reported problems. Run /zaminshop check for details.");
       }

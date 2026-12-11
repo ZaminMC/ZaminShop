@@ -99,15 +99,14 @@ public final class MenuInputService {
          return false;
       }
 
-      String shopPackId = session.getShopPackId();
       Shop scopeShop = session instanceof ShopMenuSession ? ((ShopMenuSession)session).getShop() : session.getShop();
-      if (scopeShop == null && (shopPackId == null || shopPackId.trim().isEmpty()) && !(session instanceof ShopDirectorySession) && !(session instanceof CustomMenuSession)) {
+      if (scopeShop == null && !(session instanceof ShopDirectorySession) && !(session instanceof CustomMenuSession)) {
          this.notice(player, NotificationKey.INVALID_COMMAND, Lang.MSG_SEARCH_DISABLED.toMsg());
          return false;
       }
 
       this.applySearchPlaceholderState(player, this.guiValue("input.search.empty-text", "&cNo search entered"));
-      return this.open(new InputSession(player, playerData, session, InputPurpose.SEARCH, this.resolveRequestedMode(player, InputPurpose.SEARCH, forcedMode), scopeShop, shopPackId, null, 0));
+      return this.open(new InputSession(player, playerData, session, InputPurpose.SEARCH, this.resolveRequestedMode(player, InputPurpose.SEARCH, forcedMode), scopeShop, null, 0));
    }
 
    public boolean requestAmount(Player player, PlayerData playerData, AmountSelectorMenu session, String forcedMode) {
@@ -125,7 +124,6 @@ public final class MenuInputService {
             InputPurpose.AMOUNT,
             this.resolveRequestedMode(player, InputPurpose.AMOUNT, forcedMode),
             session.getShop(),
-            session.getShopPackId(),
             session.getShopItem(),
             currentAmount
          )
@@ -429,7 +427,6 @@ public final class MenuInputService {
             session.getPurpose(),
             requested,
             session.getScopeShop(),
-            session.getShopPackId(),
             session.getShopItem(),
             session.getCurrentAmount()
          )
@@ -511,7 +508,6 @@ public final class MenuInputService {
          .searchShopItems(
             session.getPlayer(),
             rawInput,
-            session.getShopPackId(),
             session.getScopeShop() == null ? null : session.getScopeShop().getId()
          );
       if (!response.isAccepted()) {
@@ -530,7 +526,6 @@ public final class MenuInputService {
             null,
             0,
             false,
-            session.getShopPackId(),
             session.getSourceSession().getMenuId(),
             session.getScopeShop() == null ? null : session.getScopeShop().getId()
          );
@@ -775,15 +770,9 @@ public final class MenuInputService {
                searchSession.getSortMode(),
                searchSession.getPage(),
                searchSession.isCompactMode(),
-               searchSession.getShopPackId(),
                searchSession.getPreviousMenuId(),
                searchSession.getScopeShopId()
             );
-         return;
-      }
-
-      if (session.getShopPackId() != null && !session.getShopPackId().trim().isEmpty()) {
-         this.plugin.getShopManager().openShopPackMain(session.getPlayer(), session.getShopPackId(), false, null);
          return;
       }
 

@@ -22,7 +22,7 @@ public class SearchSubcommand extends ZaminSubCommand {
       if (!searchEnabled) {
          this.notice(NotificationKey.SEARCH_DISABLED, Lang.MSG_SEARCH_DISABLED.toMsg());
       } else if (this.args.length < 1) {
-         this.main.getShopManager().requestSearchInput(this.player, null, null, null);
+         this.main.getShopManager().requestSearchInput(this.player, null, null);
       } else if (!PermissionManager.hasPermission(this.player, "zaminshop.player.bypass.gamemode") && Settings.disableShopsInGamemodes.contains(this.player.getGameMode())) {
          this.notice(NotificationKey.SHOP_GAMEMODE_BLOCKED, Lang.MSG_GAMEMODEBANNED.toMsg().replace("%gamemode%", this.player.getGameMode().toString().toLowerCase()));
       } else if (!PermissionManager.hasPermission(this.player, "zaminshop.player.bypass.world") && Settings.disableShopsInWorlds.contains(this.player.getLocation().getWorld().getName())) {

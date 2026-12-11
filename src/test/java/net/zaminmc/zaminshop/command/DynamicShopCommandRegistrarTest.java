@@ -1,7 +1,7 @@
 package net.zaminmc.zaminshop.command;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
 import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
 import net.zaminmc.zaminshop.gui.pagination.PaginationLayout;
@@ -25,24 +25,22 @@ class DynamicShopCommandRegistrarTest {
       ZaminShopCommand executor = mock(ZaminShopCommand.class);
       ZaminShopTabCompleterService tabCompleter = mock(ZaminShopTabCompleterService.class);
 
-      ShopPackDefinition pack = new ShopPackDefinition("survival", "Survival", "survival", "main.yml", new File("survival"));
-      pack.replaceCommandLabels(Collections.singleton("shop"));
-      Map<String, ShopPackDefinition> packs = new LinkedHashMap<String, ShopPackDefinition>();
-      packs.put(pack.getId(), pack);
+      ShopCatalog catalog = new ShopCatalog(new File("shops"), "main-menu.yml");
+      catalog.replaceCommandLabels(Collections.singleton("shop"));
 
       Map<String, ZMenuDefinition> menuDefinitions = new LinkedHashMap<String, ZMenuDefinition>();
-      menuDefinitions.put(pack.getMenuId(), new ZMenuDefinition(pack.getMenuId(), "Shop", 54, false, 0, true, Collections.singletonList("shop"), Collections.<String>emptyList(), Collections.<String>emptyList(), null, Collections.emptyMap(), PaginationLayout.empty()));
+      menuDefinitions.put(ShopCatalog.MAIN_MENU_ID, new ZMenuDefinition(ShopCatalog.MAIN_MENU_ID, "Shop", 54, false, 0, true, Collections.singletonList("shop"), Collections.<String>emptyList(), Collections.<String>emptyList(), null, Collections.emptyMap(), PaginationLayout.empty()));
       ZMenuRegistry menuRegistry = ZMenuRegistry.replaceMenus(null, menuDefinitions, Collections.<String>emptyList());
 
-      registrar.reload(packs, menuRegistry, Collections.emptySet(), executor, tabCompleter);
+      registrar.reload(catalog, menuRegistry, Collections.emptySet(), executor, tabCompleter);
       Command reloadCommand = backend.registered.get("shop");
       assertEquals(Collections.singletonList("shop"), registrar.getRegisteredLabels());
 
-      registrar.reload(Collections.emptyMap(), null, Collections.emptySet(), executor, tabCompleter);
+      registrar.reload(null, null, Collections.emptySet(), executor, tabCompleter);
       assertSame(reloadCommand, backend.unregistered.get("shop"));
       assertTrue(registrar.getRegisteredLabels().isEmpty());
 
-      registrar.reload(packs, menuRegistry, Collections.emptySet(), executor, tabCompleter);
+      registrar.reload(catalog, menuRegistry, Collections.emptySet(), executor, tabCompleter);
       Command disableCommand = backend.registered.get("shop");
       registrar.unregisterAll();
       assertSame(disableCommand, backend.unregistered.get("shop"));

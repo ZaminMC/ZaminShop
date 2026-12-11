@@ -136,7 +136,7 @@ final class ConfiguredMenuActionHandler {
             this.openConfiguredTarget(player, parsed.getArgument(), session);
             return;
          case OPEN_SHOP_MENU:
-            this.openShopPackTarget(player, parsed.getArgument(), session);
+            this.openShopMainTarget(player, session);
             return;
          case OPEN_SHOP_CATEGORY:
             this.openShopCategoryTarget(player, parsed.getArgument(), session);
@@ -279,7 +279,7 @@ final class ConfiguredMenuActionHandler {
          case SHOP:
          case CATEGORY:
             if (!parsed.getArgument().isEmpty()) {
-               this.plugin.getShopManager().openShopMenu(player, parsed.getArgument(), this.resolveShopPackId(session), 1, true, session);
+               this.plugin.getShopManager().openShopMenu(player, parsed.getArgument(), 1, true, session);
             }
             return;
          default:
@@ -382,34 +382,28 @@ final class ConfiguredMenuActionHandler {
          } else if ("recent".equalsIgnoreCase(resolvedTarget) || "history".equalsIgnoreCase(resolvedTarget) || "transactions".equalsIgnoreCase(resolvedTarget)) {
             this.plugin.getShopManager().openRecentTransactions(player);
          } else if ("main".equalsIgnoreCase(resolvedTarget) || "shop".equalsIgnoreCase(resolvedTarget) || "shop-directory".equalsIgnoreCase(resolvedTarget)) {
-            String shopPackId = this.resolveShopPackId(sourceSession);
-            if (shopPackId == null) {
-               this.plugin.getShopManager().openShopDirectory(player);
-            } else {
-               this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
-            }
+            this.plugin.getShopManager().openShopDirectory(player);
          } else if ("sell".equalsIgnoreCase(resolvedTarget) && this.plugin.getSellGuiManager() != null) {
             this.plugin.getSellGuiManager().open(player, sourceSession);
          } else if (resolvedTarget != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(resolvedTarget.toLowerCase(Locale.ROOT)) != null) {
             this.openRegisteredMenu(player, resolvedTarget, sourceSession);
-         } else if (resolvedTarget != null && this.plugin.getShopManager().resolveShop(resolvedTarget, this.resolveShopPackId(sourceSession)) != null) {
-            this.plugin.getShopManager().openShopMenu(player, resolvedTarget, this.resolveShopPackId(sourceSession), true);
+         } else if (resolvedTarget != null && this.plugin.getShopManager().resolveShop(resolvedTarget) != null) {
+            this.plugin.getShopManager().openShopMenu(player, resolvedTarget, true);
          }
       }, 1L);
    }
 
-   private void openShopPackTarget(Player player, String argument, MenuSession sourceSession) {
+   /**
+    * The legacy {@code [openshopmenu] <pack>} action opened a shop pack main
+    * menu; with a single shop catalog it simply opens the shop main menu.
+    */
+   private void openShopMainTarget(Player player, MenuSession sourceSession) {
       if (player == null) {
          return;
       }
 
-      String shopPackId = this.firstToken(argument);
-      if (shopPackId == null) {
-         return;
-      }
-
       String previousMenuId = sourceSession == null ? null : sourceSession.getMenuId();
-      this.scheduler.runAtEntityLater(player, () -> this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, previousMenuId), 1L);
+      this.scheduler.runAtEntityLater(player, () -> this.plugin.getShopManager().openShopMain(player, false, previousMenuId), 1L);
    }
 
    private void openShopCategoryTarget(Player player, String argument, MenuSession sourceSession) {
@@ -418,13 +412,12 @@ final class ConfiguredMenuActionHandler {
       }
 
       String[] parts = this.splitActionArguments(argument, 2);
-      String shopPackId;
       String categoryId;
       if (parts.length >= 2) {
-         shopPackId = parts[0];
+         // Legacy "<pack> <category>" arguments still resolve: the first token
+         // is ignored and the second token is the category id.
          categoryId = parts[1];
       } else if (parts.length == 1) {
-         shopPackId = this.resolveShopPackId(sourceSession);
          categoryId = parts[0];
       } else {
          return;
@@ -434,8 +427,7 @@ final class ConfiguredMenuActionHandler {
          return;
       }
 
-      String resolvedPackId = shopPackId == null || shopPackId.trim().isEmpty() ? this.resolveShopPackId(sourceSession) : shopPackId;
-      this.scheduler.runAtEntityLater(player, () -> this.plugin.getShopManager().openShopMenu(player, categoryId, resolvedPackId, 1, true, sourceSession), 1L);
+      this.scheduler.runAtEntityLater(player, () -> this.plugin.getShopManager().openShopMenu(player, categoryId, 1, true, sourceSession), 1L);
    }
 
    private void executeActions(Player player, PlayerData playerData, List<String> actions, int slot, ClickType clickType, MenuSession session, ShopItem shopItem) {
@@ -495,12 +487,7 @@ final class ConfiguredMenuActionHandler {
       } else if (this.getPagedSession(session) != null && this.getPagedSession(session).getPreviousMenuId() != null && this.plugin.getMenuRegistry() != null && this.plugin.getMenuRegistry().get(this.getPagedSession(session).getPreviousMenuId()) != null) {
          this.plugin.getShopManager().openConfiguredMenu(player, this.getPagedSession(session).getPreviousMenuId(), null, session);
       } else if (session instanceof RecentTransactionsSession || session instanceof FavoritesSession || session instanceof SearchResultsSession || session instanceof ShopDirectorySession) {
-         String shopPackId = this.resolveShopPackId(session);
-         if (shopPackId == null) {
-            this.plugin.getShopManager().openShopDirectory(player);
-         } else {
-            this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
-         }
+         this.plugin.getShopManager().openShopDirectory(player);
       }
    }
 
@@ -527,7 +514,7 @@ final class ConfiguredMenuActionHandler {
 
       if (previousSession instanceof SearchResultsSession) {
          SearchResultsSession searchSession = (SearchResultsSession)previousSession;
-         this.plugin.getShopManager().openSearchResults(player, searchSession.getQuery(), searchSession.getSortMode(), searchSession.getPage(), searchSession.isCompactMode(), searchSession.getShopPackId(), searchSession.getPreviousMenuId(), searchSession.getScopeShopId());
+         this.plugin.getShopManager().openSearchResults(player, searchSession.getQuery(), searchSession.getSortMode(), searchSession.getPage(), searchSession.isCompactMode(), searchSession.getPreviousMenuId(), searchSession.getScopeShopId());
          return true;
       }
 
@@ -554,21 +541,12 @@ final class ConfiguredMenuActionHandler {
 
    private void openShopBackTarget(Player player, ShopMenuSession session) {
       if (session.getPreviousShopId() != null && !session.getPreviousShopId().trim().isEmpty()) {
-         this.plugin.getShopManager().openShopMenu(player, session.getPreviousShopId(), session.getPreviousShopPackId(), Math.max(1, session.getPreviousShopPage()), false);
+         this.plugin.getShopManager().openShopMenu(player, session.getPreviousShopId(), Math.max(1, session.getPreviousShopPage()), false);
          return;
       }
 
       if (session.getPreviousMenuType() == MenuSession.MenuType.MAIN) {
-         String shopPackId = session.getPreviousShopPackId();
-         if (shopPackId == null || shopPackId.trim().isEmpty()) {
-            shopPackId = this.resolveShopPackId(session);
-         }
-
-         if (shopPackId == null || shopPackId.trim().isEmpty()) {
-            this.plugin.getShopManager().openShopDirectory(player);
-         } else {
-            this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
-         }
+         this.plugin.getShopManager().openShopDirectory(player);
          return;
       }
 
@@ -577,12 +555,7 @@ final class ConfiguredMenuActionHandler {
          return;
       }
 
-      String shopPackId = this.resolveShopPackId(session);
-      if (shopPackId == null || shopPackId.trim().isEmpty()) {
-         this.plugin.getShopManager().openShopDirectory(player);
-      } else {
-         this.plugin.getShopManager().openShopPackMain(player, shopPackId, false, null);
-      }
+      this.plugin.getShopManager().openShopDirectory(player);
    }
 
    private void refreshConfiguredMenu(Player player, MenuSession session) {
@@ -599,7 +572,7 @@ final class ConfiguredMenuActionHandler {
             this.plugin.getShopManager().openRecentTransactions(player, sortMode, safePage, compactMode);
          } else if (session instanceof SearchResultsSession) {
             SearchResultsSession searchResultsSession = (SearchResultsSession)session;
-            this.plugin.getShopManager().openSearchResults(player, searchResultsSession.getQuery(), sortMode, safePage, compactMode, searchResultsSession.getShopPackId(), searchResultsSession.getPreviousMenuId(), searchResultsSession.getScopeShopId());
+            this.plugin.getShopManager().openSearchResults(player, searchResultsSession.getQuery(), sortMode, safePage, compactMode, searchResultsSession.getPreviousMenuId(), searchResultsSession.getScopeShopId());
          } else if (session instanceof FavoritesSession) {
             this.plugin.getShopManager().openFavorites(player, sortMode, safePage, compactMode);
          } else if (session instanceof CustomMenuSession) {
@@ -1022,20 +995,6 @@ final class ConfiguredMenuActionHandler {
 
    private static String stripLeadingSlash(String command) {
       return command != null && command.startsWith("/") ? command.substring(1) : command;
-   }
-
-   private String resolveShopPackId(MenuSession session) {
-      if (session == null) {
-         return null;
-      }
-
-      String shopPackId = session.getShopPackId();
-      return shopPackId == null || shopPackId.trim().isEmpty() ? null : shopPackId;
-   }
-
-   private String firstToken(String argument) {
-      String[] parts = this.splitActionArguments(argument, 1);
-      return parts.length == 0 ? null : parts[0];
    }
 
    private String[] splitActionArguments(String argument, int maxParts) {

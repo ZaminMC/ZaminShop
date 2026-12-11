@@ -72,7 +72,7 @@ import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
 import net.zaminmc.zaminshop.hook.placeholder.ZaminShopPlaceholderExpansion;
 import net.zaminmc.zaminshop.hook.language.LanguageLanguageUtilsProvider;
 import net.zaminmc.zaminshop.hook.language.LanguageProvider;
-import net.zaminmc.zaminshop.libs.metrics.bukkit.Metrics;
+import org.bstats.bukkit.Metrics;
 import net.zaminmc.zaminshop.config.menu.MenuSettingsValidator;
 import net.zaminmc.zaminshop.config.menu.MenuValidationReport;
 import net.zaminmc.zaminshop.feature.shop.ShopFileManager;
@@ -957,7 +957,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.blockLinkService.reload();
       this.currencySelectionService.clearAll();
       if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
-         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopPacksById(), this.menuRegistry, this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
+         this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopCatalog(), this.menuRegistry, this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
       }
    }
 
@@ -1084,9 +1084,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       if (this.logger != null) {
          this.information("Shutdown", "stopping runtime services");
       }
-      if (this.metrics != null) {
-         this.metrics.shutdown();
-      }
+      // bStats 3.x metrics stop with the server; there is no explicit shutdown hook.
 
       if (this.dynamicShopCommandRegistrar != null) {
          this.dynamicShopCommandRegistrar.unregisterAll();
@@ -1313,7 +1311,7 @@ public class ZaminShopPlugin extends JavaPlugin {
          + " | placeholders " + (this.placeholderExpansion == null ? "inactive" : "active")
          + " | items " + this.countReadyItemProviders());
       if (shops != null) {
-         lines.add("Content: " + net.zaminmc.zaminshop.util.StringUtils.pluralize(this.shopManager.getShopPacksById().size(), "pack") + " | "
+         lines.add("Content: " + net.zaminmc.zaminshop.util.StringUtils.pluralize(this.shopManager.shops.size(), "category") + " | "
             + net.zaminmc.zaminshop.util.StringUtils.pluralize(shops.getLoadedShops(), "shop") + " | " + net.zaminmc.zaminshop.util.StringUtils.pluralize(shops.getLoadedItems(), "item") + " | "
             + net.zaminmc.zaminshop.util.StringUtils.pluralize(shops.getSkippedShops() + shops.getSkippedItems(), "skipped entry"));
       }

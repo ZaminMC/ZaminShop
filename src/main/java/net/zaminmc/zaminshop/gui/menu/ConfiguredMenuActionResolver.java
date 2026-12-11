@@ -27,15 +27,14 @@ final class ConfiguredMenuActionResolver {
             return actions;
          }
 
-         String shopPackId = session == null ? null : session.getShopPackId();
          if (plugin == null || plugin.getShopManager() == null) {
-            actions.put("left", Collections.singletonList(shopPackId == null ? "[shop] " + categoryId : "[openshopcategory] " + shopPackId + " " + categoryId));
+            actions.put("left", Collections.singletonList("[shop] " + categoryId));
             return actions;
          }
 
-         Shop targetShop = plugin.getShopManager().resolveShop(categoryId, shopPackId);
+         Shop targetShop = plugin.getShopManager().resolveShop(categoryId);
          if (targetShop == null) {
-            String warningKey = menuId + ":" + item.getId() + ":" + categoryId + ":" + (shopPackId == null ? "" : shopPackId);
+            String warningKey = menuId + ":" + item.getId() + ":" + categoryId;
             diagnostics.warningOnce(warningKey, net.zaminmc.zaminshop.config.Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", menuId, "%item%", item.getId(), "%shop%", categoryId));
             return actions;
          }
@@ -44,7 +43,7 @@ final class ConfiguredMenuActionResolver {
             return Collections.emptyMap();
          }
 
-         actions.put("left", Collections.singletonList(shopPackId == null ? "[shop] " + categoryId : "[openshopcategory] " + shopPackId + " " + categoryId));
+         actions.put("left", Collections.singletonList("[shop] " + categoryId));
          return actions;
       }
 

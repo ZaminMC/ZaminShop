@@ -241,7 +241,7 @@ public class ShopDirectoryMenu {
             }
          }
 
-         rendered = accessPresentationService == null ? rendered : accessPresentationService.applyCategoryAccessState(player, rendered, item, null, commonPlaceholders, actions);
+         rendered = accessPresentationService == null ? rendered : accessPresentationService.applyCategoryAccessState(player, rendered, item, commonPlaceholders, actions);
 
          List<String> playerCommands = castStringList(item.getMetadata().get("commandsOnClick"));
          if (!playerCommands.isEmpty()) {

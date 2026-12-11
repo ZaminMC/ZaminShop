@@ -4,7 +4,6 @@ import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.config.settings.BlockLinkSettings;
 import net.zaminmc.zaminshop.feature.shop.Shop;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
 import net.zaminmc.zaminshop.security.permission.PermissionManager;
 import java.io.File;
 import java.io.IOException;
@@ -219,11 +218,8 @@ public final class BlockLinkService {
    }
 
    public boolean targetExists(String target) {
-      if (this.plugin.getShopManager().getShopPack(target) != null) {
-         return true;
-      }
       for(Shop shop : this.plugin.getShopManager().shops) {
-         if (shop.getId().equalsIgnoreCase(target) || shop.getLocalId().equalsIgnoreCase(target)) {
+         if (shop.getId().equalsIgnoreCase(target)) {
             return true;
          }
       }
@@ -231,13 +227,8 @@ public final class BlockLinkService {
    }
 
    public boolean open(Player player, String target) {
-      ShopPackDefinition pack = this.plugin.getShopManager().getShopPack(target);
-      if (pack != null) {
-         this.plugin.getShopManager().openShopPackMain(player, pack.getId(), false, null);
-         return true;
-      }
       for(Shop shop : this.plugin.getShopManager().shops) {
-         if (shop.getId().equalsIgnoreCase(target) || shop.getLocalId().equalsIgnoreCase(target)) {
+         if (shop.getId().equalsIgnoreCase(target)) {
             this.plugin.getShopManager().openShopMenu(player, shop, false);
             return true;
          }

@@ -27,23 +27,15 @@ public class ShopOpenService {
     }
 
     public void openShopMenu(Player player, String shopId, boolean directAccess) {
-        openShopMenu(player, shopId, null, 1, directAccess);
+        openShopMenu(player, shopId, 1, directAccess);
     }
 
     public void openShopMenu(Player player, String shopId, int page, boolean directAccess) {
-        openShopMenu(player, shopId, null, page, directAccess);
+        openShopMenu(player, shopId, page, directAccess, null);
     }
 
-    public void openShopMenu(Player player, String shopId, String shopPackId, boolean directAccess) {
-        openShopMenu(player, shopId, shopPackId, 1, directAccess);
-    }
-
-    public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess) {
-        openShopMenu(player, shopId, shopPackId, page, directAccess, null);
-    }
-
-    public void openShopMenu(Player player, String shopId, String shopPackId, int page, boolean directAccess, MenuSession sourceSession) {
-        Shop shop = shopManager.resolveShop(shopId, shopPackId);
+    public void openShopMenu(Player player, String shopId, int page, boolean directAccess, MenuSession sourceSession) {
+        Shop shop = shopManager.resolveShop(shopId);
         if (shop == null) {
             this.notice(player, NotificationKey.INVALID_SHOP, Lang.MSG_INVALIDSHOP.toMsg().replace("%shop%", shopId));
             return;
@@ -116,25 +108,21 @@ public class ShopOpenService {
             ShopMenuSession sourceShopSession = (ShopMenuSession)sourceSession;
             if (sourceShopSession.getShop() != null) {
                 if (targetSession.getShop() != null
-                    && targetSession.getShop().getId().equalsIgnoreCase(sourceShopSession.getShop().getId())
-                    && equalsIgnoreCase(targetSession.getShop().getPackId(), sourceShopSession.getShopPackId())) {
+                    && targetSession.getShop().getId().equalsIgnoreCase(sourceShopSession.getShop().getId())) {
                     targetSession.setPreviousMenuType(sourceShopSession.getPreviousMenuType());
                     targetSession.setPreviousMenuId(sourceShopSession.getPreviousMenuId());
                     targetSession.setPreviousShopId(sourceShopSession.getPreviousShopId());
-                    targetSession.setPreviousShopPackId(sourceShopSession.getPreviousShopPackId());
                     targetSession.setPreviousShopPage(sourceShopSession.getPreviousShopPage());
                     return;
                 }
 
                 targetSession.setPreviousShopId(sourceShopSession.getShop().getId());
-                targetSession.setPreviousShopPackId(sourceShopSession.getShopPackId());
                 targetSession.setPreviousShopPage(sourceShopSession.getCurrentPage());
                 return;
             }
         }
 
         targetSession.setPreviousMenuId(sourceSession.getMenuId());
-        targetSession.setPreviousShopPackId(sourceSession.getShopPackId());
     }
 
     private boolean equalsIgnoreCase(String left, String right) {

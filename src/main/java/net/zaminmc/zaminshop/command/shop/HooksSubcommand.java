@@ -104,8 +104,7 @@ public final class HooksSubcommand extends ZaminSubCommand {
          this.sendHook(
             "Runtime/shop-content",
             true,
-            net.zaminmc.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getShopPacksById().size(), "pack") + ", "
-               + net.zaminmc.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getLastLoadReport().getLoadedShops(), "shop") + ", "
+            net.zaminmc.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getLastLoadReport().getLoadedShops(), "shop") + ", "
                + net.zaminmc.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getLastLoadReport().getLoadedItems(), "item")
          );
       }

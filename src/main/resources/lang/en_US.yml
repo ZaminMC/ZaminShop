@@ -48,8 +48,8 @@ messages:
     support-hint: "%prefix%If this was unexpected, check startup errors in the console: &ehttps://github.com/ZaminMC/ZaminShop"
   reload:
     denied-active-transactions: "%prefix%Reload denied while %count% transaction(s) are active."
-    usage-shop: "%prefix%Usage: /zaminshop reload shop <shop>"
-    usage-category: "%prefix%Usage: /zaminshop reload category <shop> <category>"
+    usage-shop: "%prefix%Usage: /zaminshop reload shop"
+    usage-category: "%prefix%Usage: /zaminshop reload category <category>"
 
   usage:
     subcommand: "%prefix%Invalid command. Use %help%."
@@ -250,7 +250,7 @@ messages:
 
   block-link:
     disabled: "%prefix%Shop block links are disabled."
-    shop-missing: "%prefix%Shop or shop pack '%shop%' was not found."
+    shop-missing: "%prefix%Shop or category '%shop%' was not found."
     waiting-add: "%prefix%Right-click a block to link it to '%shop%'."
     waiting-remove: "%prefix%Right-click a linked block to remove its link."
     added: "%prefix%This block now opens '%shop%'."

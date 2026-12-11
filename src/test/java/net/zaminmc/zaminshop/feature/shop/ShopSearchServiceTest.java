@@ -98,8 +98,7 @@ class ShopSearchServiceTest {
       when(player.getWorld()).thenReturn(world);
 
       Shop matchingShop = mock(Shop.class);
-      when(matchingShop.getId()).thenReturn("survival:building_blocks");
-      when(matchingShop.getLocalId()).thenReturn("building_blocks");
+      when(matchingShop.getId()).thenReturn("building_blocks");
       when(matchingShop.getName()).thenReturn("Building Blocks");
       when(matchingShop.hasAccess(player)).thenReturn(true);
       when(matchingShop.getWorldsWhitelist()).thenReturn(Collections.emptyList());
@@ -107,7 +106,6 @@ class ShopSearchServiceTest {
 
       Shop otherShop = mock(Shop.class);
       when(otherShop.getId()).thenReturn("survival:food");
-      when(otherShop.getLocalId()).thenReturn("food");
       when(otherShop.getName()).thenReturn("Food");
       when(otherShop.hasAccess(player)).thenReturn(true);
       when(otherShop.getWorldsWhitelist()).thenReturn(Collections.emptyList());
@@ -175,7 +173,6 @@ class ShopSearchServiceTest {
 
       Shop shop = mock(Shop.class);
       when(shop.getId()).thenReturn("survival:food");
-      when(shop.getLocalId()).thenReturn("food");
       when(shop.getName()).thenReturn("Food");
       when(shop.hasAccess(player)).thenReturn(true);
       when(shop.getWorldsWhitelist()).thenReturn(Collections.emptyList());
@@ -212,7 +209,6 @@ class ShopSearchServiceTest {
 
       Shop shop = mock(Shop.class);
       when(shop.getId()).thenReturn("survival:minerals");
-      when(shop.getLocalId()).thenReturn("minerals");
       when(shop.getName()).thenReturn("Minerals");
       when(shop.hasAccess(player)).thenReturn(true);
       when(shop.getWorldsWhitelist()).thenReturn(Collections.emptyList());
@@ -249,7 +245,6 @@ class ShopSearchServiceTest {
 
       Shop foodShop = mock(Shop.class);
       when(foodShop.getId()).thenReturn("survival:food");
-      when(foodShop.getLocalId()).thenReturn("food");
       when(foodShop.getName()).thenReturn("Food");
       when(foodShop.hasAccess(player)).thenReturn(true);
       when(foodShop.getWorldsWhitelist()).thenReturn(Collections.emptyList());
@@ -257,7 +252,6 @@ class ShopSearchServiceTest {
 
       Shop otherShop = mock(Shop.class);
       when(otherShop.getId()).thenReturn("survival:misc");
-      when(otherShop.getLocalId()).thenReturn("misc");
       when(otherShop.getName()).thenReturn("Misc");
       when(otherShop.hasAccess(player)).thenReturn(true);
       when(otherShop.getWorldsWhitelist()).thenReturn(Collections.emptyList());

@@ -34,7 +34,6 @@ import net.zaminmc.zaminshop.service.notification.NotificationKey;
 import net.zaminmc.zaminshop.feature.shop.ShopDirectoryEntry;
 import net.zaminmc.zaminshop.feature.shop.Shop;
 import net.zaminmc.zaminshop.feature.shop.ShopManager;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
 import net.zaminmc.zaminshop.feature.shop.ShopTransactionResult;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItem;
 import net.zaminmc.zaminshop.feature.shop.item.ShopItemPermission;
@@ -283,7 +282,7 @@ public class PlayerListener implements Listener {
       values.put("shop", shopDisplayName);
       values.put("shop_id", shop == null ? "unknown" : shop.getId());
       values.put("category", categoryDisplayName);
-      values.put("category_id", shop == null || shop.getLocalId() == null ? "unknown" : shop.getLocalId());
+      values.put("category_id", shop == null || shop.getId() == null ? "unknown" : shop.getId());
       values.put("reason", result.getResult().name().toLowerCase(Locale.ROOT).replace('_', '-'));
       values.put("finding_id", this.priceSafetyFindingId(item));
       values.put("transaction_id", result.getTransactionId() == null ? "" : result.getTransactionId());
@@ -344,12 +343,6 @@ public class PlayerListener implements Listener {
       if (shop == null) {
          return "unknown";
       }
-      if (shop.getPackId() != null && !shop.getPackId().trim().isEmpty() && this.main.getShopManager() != null) {
-         ShopPackDefinition pack = this.main.getShopManager().getShopPack(shop.getPackId());
-         if (pack != null && pack.getDisplayName() != null && !pack.getDisplayName().trim().isEmpty()) {
-            return pack.getDisplayName().trim();
-         }
-      }
       return this.prettifyWebhookId(shop.getId());
    }
 
@@ -364,7 +357,7 @@ public class PlayerListener implements Listener {
             return cleaned;
          }
       }
-      return this.prettifyWebhookId(shop.getLocalId());
+      return this.prettifyWebhookId(shop.getId());
    }
 
    private String prettifyWebhookId(String value) {
@@ -531,7 +524,7 @@ public class PlayerListener implements Listener {
 
             if (shopItem.getType() == ShopItemType.SHOP_LINK) {
                ShopLink shopLink = shopItem.getShopLink();
-               this.main.getShopManager().openShopMenu(player, shopLink.getShopId(), shopSession.getShopPackId(), shopLink.getPage(), true, shopSession);
+               this.main.getShopManager().openShopMenu(player, shopLink.getShopId(), shopLink.getPage(), true, shopSession);
             } else if (shopItem.isCloseGuiOnClick()) {
                this.main.getShopManager().closeGui(player);
             } else if (shopItem.getType() != ShopItemType.SPECIAL) {
@@ -555,7 +548,7 @@ public class PlayerListener implements Listener {
             if (directoryEntry.getType() == ShopManager.DirectoryEntryType.SHOP) {
                String shopId = directoryEntry.getShopId();
                directoryEntry.executeAllCommands(player);
-               this.main.getShopManager().openShopMenu(player, shopId, this.main.getShopManager().getDefaultShopPackId(), 1, true, session);
+               this.main.getShopManager().openShopMenu(player, shopId, 1, true, session);
             } else if (directoryEntry.getType() == ShopManager.DirectoryEntryType.DUMMY) {
                directoryEntry.executeAllCommands(player);
             }

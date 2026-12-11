@@ -3,7 +3,7 @@ package net.zaminmc.zaminshop.command.shop;
 import net.zaminmc.zaminshop.common.support.ZaminSubCommand;
 import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.config.menu.MenuValidationDiagnostic;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopConfigSource;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadDiagnostic;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
@@ -27,7 +27,7 @@ public final class DumpSubcommand extends ZaminSubCommand {
 
    public DumpSubcommand() {
       this.aliases.add("dump");
-      this.correctUsage = "/zaminshop dump [shop <pack>|category <category>]";
+      this.correctUsage = "/zaminshop dump [shop|category <category>]";
       this.permission = "zaminshop.admin.diagnostics";
       this.senderMustBePlayer = false;
    }
@@ -64,16 +64,17 @@ public final class DumpSubcommand extends ZaminSubCommand {
          return new DumpContent(this.buildGeneralDump(), true);
       }
       if ("shop".equalsIgnoreCase(this.args[0])) {
-         if (this.args.length < 2) {
+         if (this.args.length >= 2) {
             this.sendCorrectUsage();
             return null;
          }
-         ShopPackDefinition pack = this.findPack(this.args[1]);
-         if (pack == null) {
-            this.notice(NotificationKey.INVALID_SHOP, ChatUtils.fixColors("&cUnknown shop pack: &f" + this.args[1]));
+         ShopCatalog catalog = this.main.getShopFileManager().getShopCatalog(new ShopLoadReport());
+         File mainFile = catalog == null ? null : catalog.getMainFile();
+         if (mainFile == null) {
+            this.notice(NotificationKey.INVALID_SHOP, ChatUtils.fixColors("&cThe shop main menu file is not available."));
             return null;
          }
-         return new DumpContent(this.buildYamlExport(pack.getMainFile(), "shop pack " + pack.getId()), true);
+         return new DumpContent(this.buildYamlExport(mainFile, "shop main menu"), true);
       }
       if ("category".equalsIgnoreCase(this.args[0])) {
          if (this.args.length < 2) {
@@ -197,28 +198,14 @@ public final class DumpSubcommand extends ZaminSubCommand {
       return dump.toString();
    }
 
-   private ShopPackDefinition findPack(String input) {
-      String normalized = normalize(input);
-      for (ShopPackDefinition pack : this.main.getShopFileManager().getShopPacks()) {
-         if (normalize(pack.getId()).equals(normalized)
-            || normalize(pack.getFolderName()).equals(normalized)
-            || normalize(pack.getMainFile().getName()).equals(normalized)
-            || normalize(pack.getFolderName() + "/" + pack.getMainFileName()).equals(normalized)) {
-            return pack;
-         }
-      }
-      return null;
-   }
-
    private ShopConfigSource findCategory(String input) {
       String normalized = normalize(input);
       ShopConfigSource match = null;
       for (ShopConfigSource source : this.main.getShopFileManager().getShopSources()) {
          if (normalize(source.getShopId()).equals(normalized)
-            || normalize(source.getLocalShopId()).equals(normalized)
             || normalize(source.getFile().getName()).equals(normalized)) {
             if (match != null && !match.getShopId().equalsIgnoreCase(source.getShopId())) {
-               this.notice(NotificationKey.INVALID_COMMAND, ChatUtils.fixColors("&cThat category name is ambiguous. Use the full pack:category id."));
+               this.notice(NotificationKey.INVALID_COMMAND, ChatUtils.fixColors("&cThat category name is ambiguous. Use the full category id."));
                return null;
             }
             match = source;

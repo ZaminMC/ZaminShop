@@ -22,12 +22,12 @@ public final class MenuAccessPresentationService {
       this.plugin = plugin;
    }
 
-   public ItemStack applyCategoryAccessState(Player player, ItemStack rendered, ZMenuItemDefinition item, String shopPackId, Map<String, String> placeholders, Map<String, List<String>> actions) {
+   public ItemStack applyCategoryAccessState(Player player, ItemStack rendered, ZMenuItemDefinition item, Map<String, String> placeholders, Map<String, List<String>> actions) {
       if (!"SHOP_CATEGORY".equalsIgnoreCase(item.getType()) || !actions.isEmpty()) {
          return rendered;
       } else {
          String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
-         Shop targetShop = shopId == null || this.plugin == null ? null : this.plugin.getShopManager().resolveShop(shopId, shopPackId);
+         Shop targetShop = shopId == null || this.plugin == null ? null : this.plugin.getShopManager().resolveShop(shopId);
          return this.appendDeniedLore(rendered, player, placeholders, targetShop);
       }
    }

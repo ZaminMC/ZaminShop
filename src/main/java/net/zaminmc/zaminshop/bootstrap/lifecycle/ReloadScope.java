@@ -4,46 +4,40 @@ public final class ReloadScope {
    public static enum Kind {
       STARTUP,
       FULL,
-      SHOP_PACK,
+      SHOP,
       CATEGORY
    }
 
    private final Kind kind;
-   private final String shopPackId;
-   private final String categoryId;
+   private final String targetId;
 
-   private ReloadScope(Kind kind, String shopPackId, String categoryId) {
+   private ReloadScope(Kind kind, String targetId) {
       this.kind = kind;
-      this.shopPackId = shopPackId == null ? "" : shopPackId;
-      this.categoryId = categoryId == null ? "" : categoryId;
+      this.targetId = targetId == null ? "" : targetId;
    }
 
    public static ReloadScope startup() {
-      return new ReloadScope(Kind.STARTUP, "", "");
+      return new ReloadScope(Kind.STARTUP, "");
    }
 
    public static ReloadScope full() {
-      return new ReloadScope(Kind.FULL, "", "");
+      return new ReloadScope(Kind.FULL, "");
    }
 
-   public static ReloadScope shopPack(String shopPackId) {
-      return new ReloadScope(Kind.SHOP_PACK, shopPackId, "");
+   public static ReloadScope shop() {
+      return new ReloadScope(Kind.SHOP, "");
    }
 
-   public static ReloadScope category(String shopPackId, String categoryId) {
-      return new ReloadScope(Kind.CATEGORY, shopPackId, categoryId);
+   public static ReloadScope category(String categoryId) {
+      return new ReloadScope(Kind.CATEGORY, categoryId);
    }
 
    public Kind getKind() {
       return this.kind;
    }
 
-   public String getShopPackId() {
-      return this.shopPackId;
-   }
-
-   public String getCategoryId() {
-      return this.categoryId;
+   public String getTargetId() {
+      return this.targetId;
    }
 
    public boolean isStartup() {
@@ -60,18 +54,10 @@ public final class ReloadScope {
          return "startup";
       case FULL:
          return "all";
-      case SHOP_PACK:
-         return this.shopPackId.isEmpty() ? "shop" : "shop " + this.shopPackId;
+      case SHOP:
+         return "shop";
       case CATEGORY:
-         if (this.shopPackId.isEmpty() && this.categoryId.isEmpty()) {
-            return "category";
-         }
-
-         if (this.categoryId.isEmpty()) {
-            return "category " + this.shopPackId;
-         }
-
-         return "category " + this.shopPackId + "/" + this.categoryId;
+         return this.targetId.isEmpty() ? "category" : "category " + this.targetId;
       default:
          return this.kind.name().toLowerCase(java.util.Locale.ROOT);
       }

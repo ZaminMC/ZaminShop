@@ -8,18 +8,20 @@ import net.zaminmc.zaminshop.feature.shop.runtime.ShopLoader;
 import net.zaminmc.zaminshop.feature.shop.runtime.ShopRuntimeBuildResult;
 import net.zaminmc.zaminshop.feature.shop.runtime.ShopValidationService;
 import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
-import net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.bukkit.Bukkit;
 
+/**
+ * Prepares and activates shop runtime snapshots. The shop is a single catalog:
+ * a full runtime always replaces the whole catalog, while a category reload
+ * swaps one category in place.
+ */
 public class ShopReloadService {
    private final ZaminShopPlugin plugin;
    private final ShopManager shopManager;
@@ -45,12 +47,12 @@ public class ShopReloadService {
 
    public PreparedShopRuntime prepareFullRuntime() {
       ShopRuntimeBuildResult result = this.shopLoader.prepareFullRuntime();
-      return new PreparedShopRuntime(result.getShopPacks(), result.getShops(), result.getReport());
+      return new PreparedShopRuntime(result.getCatalog(), result.getShops(), result.getReport());
    }
 
    public PreparedShopRuntime captureCurrentRuntime() {
       return new PreparedShopRuntime(
-         new ArrayList<ShopPackDefinition>(this.shopManager.getShopPacksById().values()),
+         this.shopManager.getShopCatalog(),
          new LinkedHashSet<Shop>(this.shopManager.shops),
          this.shopManager.getLastLoadReport()
       );
@@ -61,86 +63,55 @@ public class ShopReloadService {
          return;
       }
 
-      this.shopManager.applyPreparedRuntime(preparedRuntime.getShopPacks(), preparedRuntime.getShops(), preparedRuntime.getReport());
+      this.shopManager.applyPreparedRuntime(preparedRuntime.getCatalog(), preparedRuntime.getShops(), preparedRuntime.getReport());
       Bukkit.getPluginManager().callEvent(new ShopsPostLoadEvent());
    }
 
-   public ShopLoadReport reloadShopPack(String packId) {
-      PreparedPackReload preparedReload = this.prepareShopPackReload(packId);
-      if (preparedReload == null || preparedReload.getReport().hasErrors()) {
-         return preparedReload == null ? new ShopLoadReport() : preparedReload.getReport();
+   /**
+    * Scoped reload of the shop surface: the main menu, the shared menus and
+    * every category. Settings and other built-in GUIs are not reloaded.
+    */
+   public ShopLoadReport reloadShop() {
+      PreparedShopReload preparedReload = this.prepareShopReload();
+      if (preparedReload.getReport().hasErrors()) {
+         return preparedReload.getReport();
       }
 
-      this.activateShopPackReload(preparedReload);
+      this.plugin.replaceMenuRuntime(preparedReload.getMenuRegistry());
+      this.activateFullRuntime(preparedRuntimeFrom(preparedReload));
       return preparedReload.getReport();
    }
 
-   public PreparedPackReload prepareShopPackReload(String packId) {
-      ShopLoadReport report = new ShopLoadReport();
-      ShopPackDefinition pack = this.plugin.getShopFileManager().getShopPack(packId, report);
-      if (pack == null) {
-         report.error("shops", "shop pack was not found.");
-         return new PreparedPackReload(null, Collections.<Shop>emptySet(), this.plugin.getMenuRegistry(), report);
-      }
-
-      ShopFileManager.ShopMenuSource menuSource = this.plugin.getShopFileManager().getShopMenuSource(pack.getId(), report);
-      if (menuSource == null) {
-         report.error(pack.getFileLabel(), "shop pack menu could not be loaded.");
-         return new PreparedPackReload(pack, Collections.<Shop>emptySet(), this.plugin.getMenuRegistry(), report);
-      }
-
-      Map<String, ZMenuDefinition> packMenus = ZMenuRegistry.loadPackMenus(this.plugin, this.plugin.getMenuRegistry(), menuSource);
-      if (!hasRequiredPackMenus(packMenus, pack)) {
-         report.error(pack.getFileLabel(), "shop pack menus could not be prepared.");
-         return new PreparedPackReload(pack, Collections.<Shop>emptySet(), this.plugin.getMenuRegistry(), report);
-      }
-
-      Set<Shop> compiledShops = new LinkedHashSet<Shop>();
-      Map<String, ShopConfigSource> loadedSources = new LinkedHashMap<String, ShopConfigSource>();
-      for(ShopConfigSource source : this.plugin.getShopFileManager().getCategorySources(pack, report)) {
-         if (this.findShop(compiledShops, source.getShopId()) != null) {
-            report.incrementSkippedShops();
-            report.error(source.describe(""), "duplicate shop id '" + source.getShopId() + "', shop skipped.");
-            continue;
-         }
-
-         try {
-            Shop shop = this.definitionLoader.load(source, report);
-            compiledShops.add(shop);
-            loadedSources.put(shop.getId(), source);
-            report.incrementLoadedShops();
-         } catch (RuntimeException exception) {
-            report.incrementSkippedShops();
-            report.error(source.describe(""), "shop not loaded: " + exception.getMessage());
-         }
-      }
-
-      this.loadItems(compiledShops, loadedSources, report);
-      this.validationService.validateCommandMappings(this.mergePackReloadShops(compiledShops, pack.getId()), this.mergePackReloadPacks(pack), report);
-      if (report.hasErrors()) {
-         return new PreparedPackReload(pack, compiledShops, this.plugin.getMenuRegistry(), report);
-      }
-
-      ZMenuRegistry preparedRegistry = ZMenuRegistry.replaceMenus(this.plugin.getMenuRegistry(), packMenus, Collections.<String>emptyList());
-      return new PreparedPackReload(pack, compiledShops, preparedRegistry, report);
+   private PreparedShopRuntime preparedRuntimeFrom(PreparedShopReload preparedReload) {
+      return new PreparedShopRuntime(this.shopManager.getShopCatalog(), preparedReload.getShops(), preparedReload.getReport());
    }
 
-   public void activateShopPackReload(PreparedPackReload preparedReload) {
-      if (preparedReload == null || preparedReload.getPack() == null) {
+   public PreparedShopReload prepareShopReload() {
+      ShopLoadReport report = new ShopLoadReport();
+      ZMenuRegistry preparedRegistry = ZMenuRegistry.load(this.plugin, this.plugin.getMenuRegistry());
+      ShopRuntimeBuildResult result = this.shopLoader.prepareFullRuntime();
+      report.merge(result.getReport());
+      if (report.hasErrors()) {
+         return new PreparedShopReload(this.shopManager.shops, this.plugin.getMenuRegistry(), report);
+      }
+
+      return new PreparedShopReload(result.getShops(), preparedRegistry, report);
+   }
+
+   public void activateShopReload(PreparedShopReload preparedReload) {
+      if (preparedReload == null) {
          return;
       }
 
-      this.shopManager.replaceShopPack(preparedReload.getPack());
-      removePackShops(this.shopManager.shops, preparedReload.getPack().getId());
-      this.shopManager.shops.addAll(preparedReload.getShops());
       this.plugin.replaceMenuRuntime(preparedReload.getMenuRegistry());
-      this.shopManager.refreshCommandMappings();
+      this.shopManager.replaceShops(preparedReload.getShops());
+      this.shopManager.refreshCommandMappingsInternal();
       this.shopManager.updateLastLoadReport(preparedReload.getReport());
       Bukkit.getPluginManager().callEvent(new ShopsPostLoadEvent());
    }
 
-   public ShopLoadReport reloadCategory(String packId, String categoryId) {
-      PreparedCategoryReload preparedReload = this.prepareCategoryReload(packId, categoryId);
+   public ShopLoadReport reloadCategory(String categoryId) {
+      PreparedCategoryReload preparedReload = this.prepareCategoryReload(categoryId);
       if (preparedReload == null || preparedReload.getReport().hasErrors() || preparedReload.getShop() == null) {
          return preparedReload == null ? new ShopLoadReport() : preparedReload.getReport();
       }
@@ -149,9 +120,9 @@ public class ShopReloadService {
       return preparedReload.getReport();
    }
 
-   public PreparedCategoryReload prepareCategoryReload(String packId, String categoryId) {
+   public PreparedCategoryReload prepareCategoryReload(String categoryId) {
       ShopLoadReport report = new ShopLoadReport();
-      ShopConfigSource source = this.plugin.getShopFileManager().getCategorySource(packId, categoryId, report);
+      ShopConfigSource source = this.plugin.getShopFileManager().getCategorySource(categoryId, report);
       if (source == null) {
          report.error("shops", "category was not found.");
          return new PreparedCategoryReload(null, report);
@@ -172,7 +143,7 @@ public class ShopReloadService {
       this.loadItems(compiled, loadedSources, report);
       if (!compiled.isEmpty()) {
          Shop reloadedShop = compiled.iterator().next();
-         this.validationService.validateCommandMappings(this.mergeCategoryReloadShops(reloadedShop), new ArrayList<ShopPackDefinition>(this.shopManager.getShopPacksById().values()), report);
+         this.validationService.validateCommandMappings(this.mergeCategoryReloadShops(reloadedShop), this.shopManager.getShopCatalog(), report);
       }
       if (report.hasErrors() || compiled.isEmpty()) {
          return new PreparedCategoryReload(null, report);
@@ -189,7 +160,7 @@ public class ShopReloadService {
       Shop reloadedShop = preparedReload.getShop();
       removeShop(this.shopManager.shops, reloadedShop.getId());
       this.shopManager.shops.add(reloadedShop);
-      this.shopManager.refreshCommandMappings();
+      this.shopManager.refreshCommandMappingsInternal();
       this.shopManager.updateLastLoadReport(preparedReload.getReport());
       Bukkit.getPluginManager().callEvent(new ShopsPostLoadEvent());
    }
@@ -203,89 +174,13 @@ public class ShopReloadService {
             continue;
          }
 
-         ShopLoadStats stats = this.itemLoader.loadShopItems(shop, source, report, compiledShops);
+         net.zaminmc.zaminshop.feature.shop.ShopLoadStats stats = this.itemLoader.loadShopItems(shop, source, report, compiledShops);
          loadedItems += stats.getLoadedItems();
          skippedItems += stats.getSkippedItems();
       }
 
       report.addLoadedItems(loadedItems);
       report.addSkippedItems(skippedItems);
-   }
-
-   private void validateCommandMappings(Set<Shop> compiledShops, List<ShopPackDefinition> shopPacks, ShopLoadReport report) {
-      Map<String, String> rootOwnerByCommand = new LinkedHashMap<String, String>();
-      for(ShopPackDefinition shopPack : shopPacks) {
-         for(String commandLabel : shopPack.getCommandLabels()) {
-            String normalizedCommand = normalizeCommand(commandLabel);
-            if (normalizedCommand.isEmpty()) {
-               report.warn(shopPack.getFileLabel(), "shop pack command labels must not be empty.");
-               continue;
-            }
-
-            String existingOwner = rootOwnerByCommand.putIfAbsent(normalizedCommand, "shop pack '" + shopPack.getId() + "'");
-            if (existingOwner != null && !existingOwner.equals("shop pack '" + shopPack.getId() + "'")) {
-               report.warn(shopPack.getFileLabel(), "command '" + normalizedCommand + "' is already claimed by " + existingOwner + ".");
-            }
-         }
-      }
-
-      Map<String, String> shopOwnerByCommand = new LinkedHashMap<String, String>();
-      for(Shop shop : compiledShops) {
-         List<String> invalidSubCommands = new ArrayList<String>();
-         for(String openCommand : shop.getMenuDefinition() == null ? Collections.<String>emptyList() : shop.getMenuDefinition().getOpenCommands()) {
-            String normalizedCommand = normalizeCommand(openCommand);
-            if (normalizedCommand.isEmpty()) {
-               report.warn(shop.getId(), "open_command entries must not be empty.");
-               continue;
-            }
-
-            String existingOwner = shopOwnerByCommand.putIfAbsent(normalizedCommand, shop.getId());
-            if (existingOwner != null && !existingOwner.equalsIgnoreCase(shop.getId())) {
-               report.warn(shop.getId(), "open command '" + normalizedCommand + "' is already mapped to shop '" + existingOwner + "'.");
-            }
-         }
-
-         Set<String> seenSubCommands = new LinkedHashSet<String>();
-         for(String openSubCommand : shop.getOpenSubCommands()) {
-            String normalizedSubCommand = normalizeCommand(openSubCommand);
-            if (normalizedSubCommand.isEmpty()) {
-               invalidSubCommands.add(String.valueOf(openSubCommand));
-               continue;
-            }
-
-            if (normalizedSubCommand.contains(" ")) {
-               invalidSubCommands.add(openSubCommand);
-               continue;
-            }
-
-            if (!seenSubCommands.add(normalizedSubCommand)) {
-               report.warn(shop.getId(), "duplicate open_sub_command '" + normalizedSubCommand + "' will be ignored.");
-            }
-
-            ShopPackDefinition shopPack = this.findShopPack(shopPacks, shop.getPackId());
-            if (shopPack == null || shopPack.getCommandLabels().isEmpty()) {
-               report.warn(shop.getId(), "open_sub_command '" + normalizedSubCommand + "' cannot be reached because the owning shop pack has no root command.");
-               continue;
-            }
-
-            for(String packCommand : shopPack.getCommandLabels()) {
-               String rootCommand = normalizeCommand(packCommand);
-               if (rootCommand.isEmpty()) {
-                  continue;
-               }
-
-               String fullCommand = rootCommand + " " + normalizedSubCommand;
-               String existingOwner = shopOwnerByCommand.putIfAbsent(fullCommand, shop.getId());
-               if (existingOwner != null && !existingOwner.equalsIgnoreCase(shop.getId())) {
-                  report.warn(shop.getId(), "subcommand '" + fullCommand + "' is already mapped to shop '" + existingOwner + "'.");
-               }
-            }
-         }
-
-         if (!invalidSubCommands.isEmpty()) {
-            report.warn(shop.getId(), "open_sub_command values must be single subcommand tokens. Invalid values: " + String.join(", ", invalidSubCommands));
-         }
-      }
    }
 
    private Shop findShop(Set<Shop> shops, String shopId) {
@@ -295,46 +190,6 @@ public class ShopReloadService {
          }
       }
       return null;
-   }
-
-   private ShopPackDefinition findShopPack(List<ShopPackDefinition> shopPacks, String packId) {
-      if (shopPacks == null || packId == null) {
-         return null;
-      }
-
-      for(ShopPackDefinition shopPack : shopPacks) {
-         if (shopPack != null && packId.equalsIgnoreCase(shopPack.getId())) {
-            return shopPack;
-         }
-      }
-
-      return null;
-   }
-
-   private Set<Shop> mergePackReloadShops(Set<Shop> preparedPackShops, String packId) {
-      Set<Shop> merged = new LinkedHashSet<Shop>();
-      for(Shop activeShop : this.shopManager.shops) {
-         if (activeShop == null || activeShop.getPackId() == null || !activeShop.getPackId().equalsIgnoreCase(packId)) {
-            merged.add(activeShop);
-         }
-      }
-      if (preparedPackShops != null) {
-         merged.addAll(preparedPackShops);
-      }
-      return merged;
-   }
-
-   private List<ShopPackDefinition> mergePackReloadPacks(ShopPackDefinition preparedPack) {
-      List<ShopPackDefinition> merged = new ArrayList<ShopPackDefinition>();
-      for(ShopPackDefinition activePack : this.shopManager.getShopPacksById().values()) {
-         if (activePack == null || preparedPack == null || !activePack.getId().equalsIgnoreCase(preparedPack.getId())) {
-            merged.add(activePack);
-         }
-      }
-      if (preparedPack != null) {
-         merged.add(preparedPack);
-      }
-      return merged;
    }
 
    private Set<Shop> mergeCategoryReloadShops(Shop preparedShop) {
@@ -350,33 +205,6 @@ public class ShopReloadService {
       return merged;
    }
 
-   private boolean hasRequiredPackMenus(Map<String, ZMenuDefinition> packMenus, ShopPackDefinition pack) {
-      if (pack == null || packMenus == null) {
-         return false;
-      }
-
-      if (!packMenus.containsKey(pack.getMenuId())) {
-         return false;
-      }
-
-      return packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.AMOUNT_SELECTOR))
-         && packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.BULK_BUY))
-         && packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.BULK_SELL))
-         && packMenus.containsKey(pack.getScopedMenuId(ShopCatalog.PURCHASE_CONFIRMATION));
-   }
-
-   private static String normalizeCommand(String value) {
-      return value == null ? "" : value.trim().replaceFirst("^/", "").replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-   }
-
-   private static void removePackShops(Set<Shop> shops, String packId) {
-      if (shops == null || packId == null) {
-         return;
-      }
-
-      shops.removeIf((shop) -> packId.equalsIgnoreCase(shop.getPackId()));
-   }
-
    private static void removeShop(Set<Shop> shops, String shopId) {
       if (shops == null || shopId == null) {
          return;
@@ -386,18 +214,18 @@ public class ShopReloadService {
    }
 
    public static final class PreparedShopRuntime {
-      private final List<ShopPackDefinition> shopPacks;
+      private final ShopCatalog catalog;
       private final Set<Shop> shops;
       private final ShopLoadReport report;
 
-      private PreparedShopRuntime(List<ShopPackDefinition> shopPacks, Set<Shop> shops, ShopLoadReport report) {
-         this.shopPacks = shopPacks == null ? Collections.<ShopPackDefinition>emptyList() : new ArrayList<ShopPackDefinition>(shopPacks);
+      private PreparedShopRuntime(ShopCatalog catalog, Set<Shop> shops, ShopLoadReport report) {
+         this.catalog = catalog;
          this.shops = shops == null ? Collections.<Shop>emptySet() : new LinkedHashSet<Shop>(shops);
          this.report = report == null ? new ShopLoadReport() : report;
       }
 
-      public List<ShopPackDefinition> getShopPacks() {
-         return this.shopPacks;
+      public ShopCatalog getCatalog() {
+         return this.catalog;
       }
 
       public Set<Shop> getShops() {
@@ -409,21 +237,15 @@ public class ShopReloadService {
       }
    }
 
-   public static final class PreparedPackReload {
-      private final ShopPackDefinition pack;
+   public static final class PreparedShopReload {
       private final Set<Shop> shops;
       private final ZMenuRegistry menuRegistry;
       private final ShopLoadReport report;
 
-      private PreparedPackReload(ShopPackDefinition pack, Set<Shop> shops, ZMenuRegistry menuRegistry, ShopLoadReport report) {
-         this.pack = pack;
+      private PreparedShopReload(Set<Shop> shops, ZMenuRegistry menuRegistry, ShopLoadReport report) {
          this.shops = shops == null ? Collections.<Shop>emptySet() : new LinkedHashSet<Shop>(shops);
          this.menuRegistry = menuRegistry;
          this.report = report == null ? new ShopLoadReport() : report;
-      }
-
-      public ShopPackDefinition getPack() {
-         return this.pack;
       }
 
       public Set<Shop> getShops() {

@@ -7,7 +7,14 @@ import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.feature.shop.Shop;
 import net.zaminmc.zaminshop.feature.shop.loading.ShopLoadReport;
 import net.zaminmc.zaminshop.hook.economy.EconomyProvider;
-import net.zaminmc.zaminshop.libs.metrics.bukkit.Metrics;
+import org.bstats.bukkit.Metrics;
+import org.bstats.charts.AdvancedBarChart;
+import org.bstats.charts.AdvancedPie;
+import org.bstats.charts.DrilldownPie;
+import org.bstats.charts.MultiLineChart;
+import org.bstats.charts.SimpleBarChart;
+import org.bstats.charts.SimplePie;
+import org.bstats.charts.SingleLineChart;
 import org.bukkit.Bukkit;
 
 public final class ZaminShopMetrics {
@@ -15,14 +22,14 @@ public final class ZaminShopMetrics {
    }
 
    public static void registerCharts(Metrics metrics, ZaminShopPlugin plugin) {
-      metrics.addCustomChart(new Metrics.SimplePie("default_economy", () -> {
+      metrics.addCustomChart(new SimplePie("default_economy", () -> {
          if (plugin.hasStartupFailed()) {
             return "startup_failed";
          } else {
             return plugin.getEconomyManager().getEnabledEconomyProviders().isEmpty() ? "none" : plugin.getEconomyManager().getDefaultEconomyProvider().getName();
          }
       }));
-      metrics.addCustomChart(new Metrics.AdvancedPie("shop_features", () -> {
+      metrics.addCustomChart(new AdvancedPie("shop_features", () -> {
          Map<String, Integer> featureMap = new LinkedHashMap<>();
          if (!plugin.getShopManager().areShopsLoaded()) {
             return featureMap;
@@ -69,15 +76,15 @@ public final class ZaminShopMetrics {
             return featureMap;
          }
       }));
-      metrics.addCustomChart(new Metrics.DrilldownPie("server_profile", () -> {
+      metrics.addCustomChart(new DrilldownPie("server_profile", () -> {
          Map<String, Map<String, Integer>> data = new LinkedHashMap<>();
          Map<String, Integer> detail = new LinkedHashMap<>();
          detail.put(Bukkit.getName() + " " + Bukkit.getVersion() + " | " + simplifyProfile(plugin.getBundledConfigProfile()), 1);
          data.put(plugin.getSchedulerModeName(), detail);
          return data;
       }));
-      metrics.addCustomChart(new Metrics.SingleLineChart("loaded_shops", () -> plugin.getShopManager().areShopsLoaded() ? plugin.getShopManager().getShops().size() : 0));
-      metrics.addCustomChart(new Metrics.MultiLineChart("shop_load_totals", () -> {
+      metrics.addCustomChart(new SingleLineChart("loaded_shops", () -> plugin.getShopManager().areShopsLoaded() ? plugin.getShopManager().getShops().size() : 0));
+      metrics.addCustomChart(new MultiLineChart("shop_load_totals", () -> {
          Map<String, Integer> values = new TreeMap<>();
          ShopLoadReport report = plugin.getShopManager().getLastLoadReport();
          values.put("loaded_shops", report.getLoadedShops());
@@ -86,7 +93,7 @@ public final class ZaminShopMetrics {
          values.put("shop_errors", report.getErrorsCount());
          return values;
       }));
-      metrics.addCustomChart(new Metrics.SimpleBarChart("enabled_economy_providers", () -> {
+      metrics.addCustomChart(new SimpleBarChart("enabled_economy_providers", () -> {
          Map<String, Integer> values = new TreeMap<>();
 
          for(EconomyProvider provider : plugin.getEconomyManager().getEnabledEconomyProviders().values()) {
@@ -95,7 +102,7 @@ public final class ZaminShopMetrics {
 
          return values;
       }));
-      metrics.addCustomChart(new Metrics.AdvancedBarChart("runtime_components", () -> {
+      metrics.addCustomChart(new AdvancedBarChart("runtime_components", () -> {
          ShopLoadReport report = plugin.getShopManager().getLastLoadReport();
          Map<String, int[]> values = new LinkedHashMap<>();
          values.put("shops", new int[]{report.getLoadedShops(), report.getSkippedShops()});

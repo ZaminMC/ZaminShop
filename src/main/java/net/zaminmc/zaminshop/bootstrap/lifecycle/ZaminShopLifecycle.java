@@ -65,19 +65,18 @@ public final class ZaminShopLifecycle {
 
       try {
          ShopReloadService reloadService = this.plugin.getShopManager().getReloadService();
-         if (scope.getKind() == ReloadScope.Kind.SHOP_PACK) {
-            ShopReloadService.PreparedPackReload preparedReload = reloadService.prepareShopPackReload(scope.getShopPackId());
-            if (preparedReload == null || preparedReload.getReport().hasErrors()) {
-               return ReloadResult.failure(scope, Lang.MSG_RELOADFAILED.toString(), null, preparedReload == null ? null : preparedReload.getReport());
+         if (scope.getKind() == ReloadScope.Kind.SHOP) {
+            ShopLoadReport report = reloadService.reloadShop();
+            if (report.hasErrors()) {
+               return ReloadResult.failure(scope, Lang.MSG_RELOADFAILED.toString(), null, report);
             }
 
-            reloadService.activateShopPackReload(preparedReload);
             this.plugin.refreshAfterScopedReload();
             this.plugin.bumpMenuRuntimeGeneration();
-            return ReloadResult.success(scope, true, preparedReload.getReport());
+            return ReloadResult.success(scope, true, report);
          }
 
-         ShopReloadService.PreparedCategoryReload preparedReload = reloadService.prepareCategoryReload(scope.getShopPackId(), scope.getCategoryId());
+         ShopReloadService.PreparedCategoryReload preparedReload = reloadService.prepareCategoryReload(scope.getTargetId());
          if (preparedReload == null || preparedReload.getReport().hasErrors() || preparedReload.getShop() == null) {
             return ReloadResult.failure(scope, Lang.MSG_RELOADFAILED.toString(), null, preparedReload == null ? null : preparedReload.getReport());
          }

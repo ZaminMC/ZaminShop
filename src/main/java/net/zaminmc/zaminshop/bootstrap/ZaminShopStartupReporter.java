@@ -38,8 +38,7 @@ final class ZaminShopStartupReporter {
          shops += " | " + net.zaminmc.zaminshop.util.StringUtils.pluralize(skippedEntries, "skipped entry");
       }
 
-      int packCount = this.plugin.getShopManager().getShopPacksById().size();
-      this.plugin.information("Loaded " + net.zaminmc.zaminshop.util.StringUtils.pluralize(packCount, "shop pack") + ", " + shops + ".");
+      this.plugin.information("Loaded " + shops + ".");
       String result = (startupPhase ? "Ready" : "Reload complete") + " in " + elapsedMillis + "ms";
       String diagnosticsSummary = this.buildStartupSummaryCounts();
       if (!diagnosticsSummary.isEmpty()) {

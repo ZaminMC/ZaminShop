@@ -25,7 +25,7 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          return Collections.emptyList();
       }
 
-      return this.main.getShopManager().isShopPackCommand(alias) ? this.completeShop(sender, args) : this.completeAdmin(sender, args);
+      return this.main.getShopManager().isShopCatalogCommand(alias) ? this.completeShop(sender, args) : this.completeAdmin(sender, args);
    }
 
    private List<String> completeShop(CommandSender sender, String[] args) {
@@ -61,14 +61,8 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          if (args.length == 2) {
             return this.filter(Arrays.asList("shop", "category"), args[1]);
          }
-         if (args.length == 3 && "shop".equalsIgnoreCase(args[1])) {
-            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
-         }
          if (args.length == 3 && "category".equalsIgnoreCase(args[1])) {
-            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
-         }
-         if (args.length == 4 && "category".equalsIgnoreCase(args[1])) {
-            return this.filter(this.categoryIds(args[2]), args[3]);
+            return this.filter(this.categoryIds(), args[2]);
          }
       }
 
@@ -76,11 +70,8 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          if (args.length == 2) {
             return this.filter(Arrays.asList("all", "shop", "category"), args[1]);
          }
-         if (args.length == 3 && ("shop".equalsIgnoreCase(args[1]) || "category".equalsIgnoreCase(args[1]))) {
-            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
-         }
-         if (args.length == 4 && "category".equalsIgnoreCase(args[1])) {
-            return this.filter(this.categoryIds(args[2]), args[3]);
+         if (args.length == 3 && "category".equalsIgnoreCase(args[1])) {
+            return this.filter(this.categoryIds(), args[2]);
          }
       }
 
@@ -95,7 +86,7 @@ public class ZaminShopTabCompleterService implements TabCompleter {
             return this.filter(values, args[1]);
          }
          if (args.length == 3 && ("add".equalsIgnoreCase(args[1]) || "list".equalsIgnoreCase(args[1]) || "clear".equalsIgnoreCase(args[1]))) {
-            return this.filter(new ArrayList<String>(this.main.getShopManager().getShopPacksById().keySet()), args[2]);
+            return this.filter(this.categoryIds(), args[2]);
          }
       }
 
@@ -143,15 +134,11 @@ public class ZaminShopTabCompleterService implements TabCompleter {
       return output;
    }
 
-   private List<String> categoryIds(String packId) {
+   private List<String> categoryIds() {
       List<String> values = new ArrayList<String>();
-      if (packId == null || packId.trim().isEmpty()) {
-         return values;
-      }
-
       for (net.zaminmc.zaminshop.feature.shop.Shop shop : this.main.getShopManager().shops) {
-         if (shop != null && packId.equalsIgnoreCase(shop.getPackId()) && shop.getLocalId() != null && !shop.getLocalId().trim().isEmpty()) {
-            values.add(shop.getLocalId());
+         if (shop != null && shop.getId() != null && !shop.getId().trim().isEmpty()) {
+            values.add(shop.getId());
          }
       }
       return values;

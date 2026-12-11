@@ -34,7 +34,6 @@ public class MenuSession {
    protected final Map<Integer, RecentTransactionAction> contextualRecentActions;
    protected final Map<Integer, String> contextualDynamicTypes;
    protected String menuId;
-   protected String shopPackId;
    protected List<String> closeActions;
    protected ShopItem primaryContextShopItem;
    protected int primaryContextAmount;
@@ -232,13 +231,7 @@ public class MenuSession {
       return suppressed;
    }
 
-   public String getShopPackId() {
-      return this.shopPackId;
-   }
 
-   public void setShopPackId(String shopPackId) {
-      this.shopPackId = shopPackId == null ? "" : shopPackId;
-   }
 
    public void registerAction(int slot, String actionId) {
       if (slot >= 0) {

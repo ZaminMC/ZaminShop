@@ -3,7 +3,7 @@ package net.zaminmc.zaminshop.command;
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Lang;
 import net.zaminmc.zaminshop.feature.shop.Shop;
-import net.zaminmc.zaminshop.feature.shop.ShopPackDefinition;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
 import net.zaminmc.zaminshop.gui.menu.ZMenuRegistry;
 import net.zaminmc.zaminshop.util.PluginUtils;
 import java.lang.reflect.Field;
@@ -32,23 +32,21 @@ public class DynamicShopCommandRegistrar {
       this.commandBackend = commandBackend;
    }
 
-   public void reload(Map<String, ShopPackDefinition> packsById, ZMenuRegistry menuRegistry, Set<Shop> shops, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
+   public void reload(ShopCatalog catalog, ZMenuRegistry menuRegistry, Set<Shop> shops, ZaminShopCommand executor, ZaminShopTabCompleterService tabCompleter) {
       this.unregisterAll();
-      if ((packsById == null || packsById.isEmpty()) && (menuRegistry == null || menuRegistry.getMenus().isEmpty()) && (shops == null || shops.isEmpty())) {
+      if ((catalog == null) && (menuRegistry == null || menuRegistry.getMenus().isEmpty()) && (shops == null || shops.isEmpty())) {
          return;
       }
 
       Map<String, String> resolvedRoots = new LinkedHashMap<>();
-      if (packsById != null) {
-         for(ShopPackDefinition pack : packsById.values()) {
-            boolean registerCommand = menuRegistry != null && menuRegistry.get(pack.getMenuId()) != null && menuRegistry.get(pack.getMenuId()).isRegisterCommand();
-            this.registerCommands(pack.getCommandLabels(), registerCommand, "shop pack '" + pack.getId() + "'", resolvedRoots, executor, tabCompleter);
-         }
+      if (catalog != null) {
+         boolean registerCommand = menuRegistry != null && menuRegistry.get(catalog.getMenuId()) != null && menuRegistry.get(catalog.getMenuId()).isRegisterCommand();
+         this.registerCommands(catalog.getCommandLabels(), registerCommand, "shop main menu '" + catalog.getMenuId() + "'", resolvedRoots, executor, tabCompleter);
       }
 
       if (menuRegistry != null) {
          for(Map.Entry<String, net.zaminmc.zaminshop.gui.menu.model.ZMenuDefinition> entry : menuRegistry.getMenus().entrySet()) {
-            if (entry.getKey() != null && entry.getKey().startsWith("shop-pack:")) {
+            if (entry.getKey() != null && catalog != null && entry.getKey().equalsIgnoreCase(catalog.getMenuId())) {
                continue;
             }
 

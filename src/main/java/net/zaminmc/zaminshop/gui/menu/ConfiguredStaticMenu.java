@@ -122,7 +122,7 @@ public class ConfiguredStaticMenu {
    }
 
    private ItemStack applyCategoryAccessLore(Player player, ItemStack rendered, ZMenuItemDefinition item, MenuSession session, Map<String, String> placeholders, Map<String, List<String>> actions) {
-      return this.accessPresentationService.applyCategoryAccessState(player, rendered, item, session == null ? null : session.getShopPackId(), placeholders, actions);
+      return this.accessPresentationService.applyCategoryAccessState(player, rendered, item, placeholders, actions);
    }
 
    public boolean canOpen(Player player) {

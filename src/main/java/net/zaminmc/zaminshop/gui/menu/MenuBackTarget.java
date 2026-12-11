@@ -15,12 +15,10 @@ public final class MenuBackTarget {
    private final MenuSession.MenuType type;
    private final String menuId;
    private final String shopId;
-   private final String shopPackId;
    private final int page;
    private final String previousMenuId;
    private final MenuSession.MenuType previousMenuType;
    private final String previousShopId;
-   private final String previousShopPackId;
    private final int previousShopPage;
    private final String sortMode;
    private final boolean compactMode;
@@ -36,12 +34,10 @@ public final class MenuBackTarget {
       MenuSession.MenuType type,
       String menuId,
       String shopId,
-      String shopPackId,
       int page,
       String previousMenuId,
       MenuSession.MenuType previousMenuType,
       String previousShopId,
-      String previousShopPackId,
       int previousShopPage,
       String sortMode,
       boolean compactMode,
@@ -56,12 +52,10 @@ public final class MenuBackTarget {
       this.type = type;
       this.menuId = normalize(menuId);
       this.shopId = normalize(shopId);
-      this.shopPackId = normalize(shopPackId);
       this.page = Math.max(0, page);
       this.previousMenuId = normalize(previousMenuId);
       this.previousMenuType = previousMenuType;
       this.previousShopId = normalize(previousShopId);
-      this.previousShopPackId = normalize(previousShopPackId);
       this.previousShopPage = Math.max(0, previousShopPage);
       this.sortMode = normalize(sortMode);
       this.compactMode = compactMode;
@@ -87,12 +81,10 @@ public final class MenuBackTarget {
             session.getType(),
             session.getMenuId(),
             shop == null ? null : shop.getId(),
-            session.getShopPackId(),
             Math.max(1, shopSession.getCurrentPage()),
             shopSession.getPreviousMenuId(),
             shopSession.getPreviousMenuType(),
             shopSession.getPreviousShopId(),
-            shopSession.getPreviousShopPackId(),
             Math.max(1, shopSession.getPreviousShopPage()),
             null,
             false,
@@ -112,10 +104,8 @@ public final class MenuBackTarget {
             session.getType(),
             session.getMenuId(),
             null,
-            session.getShopPackId(),
             searchSession.getPage(),
             searchSession.getPreviousMenuId(),
-            null,
             null,
             null,
             0,
@@ -137,10 +127,8 @@ public final class MenuBackTarget {
             session.getType(),
             session.getMenuId(),
             shop == null ? null : shop.getId(),
-            session.getShopPackId(),
             pagedSession.getPage(),
             pagedSession.getPreviousMenuId(),
-            null,
             null,
             null,
             0,
@@ -160,9 +148,7 @@ public final class MenuBackTarget {
          session.getType(),
          session.getMenuId(),
          shop == null ? null : shop.getId(),
-         session.getShopPackId(),
          session instanceof AmountSelectorMenu ? ((AmountSelectorMenu)session).resolveDisplayedAmount() : session.getPrimaryContextAmount(),
-         null,
          null,
          null,
          null,
@@ -189,12 +175,10 @@ public final class MenuBackTarget {
          target.type,
          target.menuId,
          target.shopId,
-         target.shopPackId,
          target.page,
          target.previousMenuId,
          target.previousMenuType,
          target.previousShopId,
-         target.previousShopPackId,
          target.previousShopPage,
          target.sortMode,
          target.compactMode,
@@ -229,11 +213,9 @@ public final class MenuBackTarget {
          ShopMenuSession shopSession = (ShopMenuSession)session;
          Shop sessionShop = shopSession.getShop();
          return equalsIgnoreCase(this.shopId, sessionShop == null ? null : sessionShop.getId())
-            && equalsIgnoreCase(this.shopPackId, session.getShopPackId())
             && this.page == Math.max(1, shopSession.getCurrentPage());
       case SEARCH_RESULTS:
          return session instanceof SearchResultsSession
-            && equalsIgnoreCase(this.shopPackId, session.getShopPackId())
             && equalsIgnoreCase(this.query, ((SearchResultsSession)session).getQuery())
             && equalsIgnoreCase(this.scopeShopId, ((SearchResultsSession)session).getScopeShopId());
       case FAVORITES:
@@ -271,7 +253,6 @@ public final class MenuBackTarget {
          shopSession.setPreviousMenuType(this.previousMenuType);
          shopSession.setPreviousMenuId(this.previousMenuId);
          shopSession.setPreviousShopId(this.previousShopId);
-         shopSession.setPreviousShopPackId(this.previousShopPackId);
          shopSession.setPreviousShopPage(this.previousShopPage);
          return shopSession;
       case SEARCH_RESULTS:
@@ -344,7 +325,7 @@ public final class MenuBackTarget {
          plugin.getShopManager().openShopMenu(player, shop, Math.max(1, this.page), false, (MenuSession)this.buildRuntimeSeed(plugin, player, playerData));
          return true;
       case SEARCH_RESULTS:
-         plugin.getShopManager().openSearchResults(player, this.query == null ? "" : this.query, this.sortMode, this.page, this.compactMode, this.shopPackId, this.previousMenuId, this.scopeShopId);
+         plugin.getShopManager().openSearchResults(player, this.query == null ? "" : this.query, this.sortMode, this.page, this.compactMode, this.previousMenuId, this.scopeShopId);
          return true;
       case FAVORITES:
          plugin.getShopManager().openFavorites(player, this.sortMode, this.page, this.compactMode);
@@ -420,7 +401,7 @@ public final class MenuBackTarget {
    }
 
    private Shop resolveShop(ZaminShopPlugin plugin) {
-      return plugin == null ? null : plugin.getShopManager().resolveShop(this.shopId, this.shopPackId);
+      return plugin == null ? null : plugin.getShopManager().resolveShop(this.shopId);
    }
 
    private ShopItem resolveShopItem(ZaminShopPlugin plugin) {

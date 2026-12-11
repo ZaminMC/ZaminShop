@@ -18,7 +18,6 @@ final class InputSession {
    private final InputPurpose purpose;
    private final InputMode requestedMode;
    private final Shop scopeShop;
-   private final String shopPackId;
    private final ShopItem shopItem;
    private final int currentAmount;
    private final long sourceConfigSnapshotVersion;
@@ -32,14 +31,13 @@ final class InputSession {
    private boolean paperVirtualSign;
    private boolean completed;
 
-   InputSession(Player player, PlayerData playerData, MenuSession sourceSession, InputPurpose purpose, InputMode requestedMode, Shop scopeShop, String shopPackId, ShopItem shopItem, int currentAmount) {
+   InputSession(Player player, PlayerData playerData, MenuSession sourceSession, InputPurpose purpose, InputMode requestedMode, Shop scopeShop, ShopItem shopItem, int currentAmount) {
       this.player = player;
       this.playerData = playerData;
       this.sourceSession = sourceSession;
       this.purpose = purpose;
       this.requestedMode = requestedMode;
       this.scopeShop = scopeShop;
-      this.shopPackId = shopPackId;
       this.shopItem = shopItem;
       this.currentAmount = currentAmount;
       this.sourceConfigSnapshotVersion = sourceSession == null ? 0L : sourceSession.getConfigSnapshotVersion();
@@ -70,10 +68,6 @@ final class InputSession {
 
    Shop getScopeShop() {
       return this.scopeShop;
-   }
-
-   String getShopPackId() {
-      return this.shopPackId;
    }
 
    ShopItem getShopItem() {

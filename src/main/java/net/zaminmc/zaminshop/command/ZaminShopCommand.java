@@ -95,7 +95,6 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
 
    private boolean handleShopCommand(CommandSender sender, String label, String[] args) {
       SettingsSnapshot snapshot = Settings.getSnapshot();
-      String shopPackId = this.main.getShopManager().resolveShopPackIdByCommand(label);
       if (args.length > 0) {
          ZaminSubCommand earlySubcommand = this.findSubcommand(this.shopSubcommands, args[0]);
          if (earlySubcommand instanceof HelpSubcommand) {
@@ -110,7 +109,7 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
       }
 
       if (args.length < 1) {
-         return this.openShopDirectory(sender, shopPackId);
+         return this.openShopDirectory(sender);
       }
 
       if (sender instanceof Player && this.main.getMenuRegistry() != null) {
@@ -126,7 +125,7 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
       }
 
       if ("search".equalsIgnoreCase(args[0]) || "find".equalsIgnoreCase(args[0])) {
-         return this.handleScopedSearch(sender, args, shopPackId);
+         return this.handleScopedSearch(sender, args);
       }
 
       ZaminSubCommand subcommand = this.findSubcommand(this.shopSubcommands, args[0]);
@@ -148,7 +147,7 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
       boolean searchEnabled = snapshot == null ? Settings.searchEnabled : snapshot.getMenuSettings().isSearchEnabled();
       boolean searchOnUnknown = snapshot == null ? Settings.searchOnUnknownShopCommand : snapshot.getMenuSettings().isSearchOnUnknownShopCommand();
       if (searchEnabled && searchOnUnknown) {
-         this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, shopPackId, null);
+         this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0);
       } else {
          this.notice(player, NotificationKey.INVALID_COMMAND, Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/shop <help|search|favorite|recent>").replace("%help%", "/shop help"));
       }
@@ -200,7 +199,7 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
       return true;
    }
 
-   private boolean openShopDirectory(CommandSender sender, String shopPackId) {
+   private boolean openShopDirectory(CommandSender sender) {
       if (!(sender instanceof Player)) {
          sender.sendMessage(Lang.MSG_INGAMEONLY.toMsg());
          return true;
@@ -218,16 +217,11 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
          return true;
       }
 
-      if (shopPackId == null || shopPackId.trim().isEmpty()) {
-         this.main.getShopManager().openShopDirectory(player);
-      } else {
-         this.main.getShopManager().openShopPackMain(player, shopPackId, false, null);
-      }
-
+      this.main.getShopManager().openShopDirectory(player);
       return true;
    }
 
-   private boolean handleScopedSearch(CommandSender sender, String[] args, String shopPackId) {
+   private boolean handleScopedSearch(CommandSender sender, String[] args) {
       if (!(sender instanceof Player)) {
          sender.sendMessage(Lang.MSG_INGAMEONLY.toMsg());
          return true;
@@ -246,11 +240,11 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
       }
 
       if (args.length < 2) {
-         this.main.getShopManager().requestSearchInput(player, shopPackId, null, null);
+         this.main.getShopManager().requestSearchInput(player, null, null);
          return true;
       }
 
-      this.main.getShopManager().openSearchResults(player, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)), null, 0, shopPackId, null);
+      this.main.getShopManager().openSearchResults(player, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)), null, 0);
       return true;
    }
 
@@ -344,7 +338,7 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
    }
 
    private boolean isShopLabel(String label) {
-      return this.main.getShopManager().isShopPackCommand(label);
+      return this.main.getShopManager().isShopCatalogCommand(label);
    }
 
    private boolean tryOpenMenuCommand(CommandSender sender, String label, String[] args) {
@@ -369,9 +363,9 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
       Player player = (Player)sender;
       if ("search".equalsIgnoreCase(menuId)) {
          if (args.length == 0) {
-            this.main.getShopManager().requestSearchInput(player, null, null, null);
+            this.main.getShopManager().requestSearchInput(player, null, null);
          } else {
-            this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0, null, null);
+            this.main.getShopManager().openSearchResults(player, String.join(" ", args), null, 0);
          }
          return true;
       }
@@ -400,8 +394,8 @@ public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
          return true;
       }
 
-      if (menuId.startsWith("shop-pack:")) {
-         this.main.getShopManager().openShopPackMain(player, menuId.substring("shop-pack:".length()), false, null);
+      if (net.zaminmc.zaminshop.feature.shop.ShopCatalog.MAIN_MENU_ID.equalsIgnoreCase(menuId)) {
+         this.main.getShopManager().openShopMain(player, false, null);
          return true;
       }
 
