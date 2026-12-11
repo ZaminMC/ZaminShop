@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.data.Callback;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
@@ -15,7 +15,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
-public class CheckPriceModifiersSubcommand extends BSubCommand {
+public class CheckPriceModifiersSubcommand extends ZaminSubCommand {
    public CheckPriceModifiersSubcommand() {
       this.aliases.add("viewmodifiers");
       this.aliases.add("viewmodifier");

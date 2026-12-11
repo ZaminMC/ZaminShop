@@ -1,28 +1,28 @@
 package com.zamin.zaminshop.config;
 
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 
 public class ConfigSnapshot {
    private final String bundledConfigProfile;
    private final String bundledGuiProfile;
-   private final BConfig configMain;
-   private final BConfig configLang;
-   private final BConfig configPriceModifiers;
-   private final BConfig configCurrency;
-   private final BConfig configOverwatcher;
-   private final BConfig configGuiSettings;
-   private final BConfig configShopDirectory;
-   private final BConfig configAmountSelector;
-   private final BConfig configBulkBuy;
-   private final BConfig configBulkSell;
-   private final BConfig configRecentMenu;
-   private final BConfig configFavoritesMenu;
-   private final BConfig configSearchMenu;
-   private final BConfig configSellGui;
-   private final BConfig configConfirmPurchaseMenu;
+   private final ZaminConfig configMain;
+   private final ZaminConfig configLang;
+   private final ZaminConfig configPriceModifiers;
+   private final ZaminConfig configCurrency;
+   private final ZaminConfig configOverwatcher;
+   private final ZaminConfig configGuiSettings;
+   private final ZaminConfig configShopDirectory;
+   private final ZaminConfig configAmountSelector;
+   private final ZaminConfig configBulkBuy;
+   private final ZaminConfig configBulkSell;
+   private final ZaminConfig configRecentMenu;
+   private final ZaminConfig configFavoritesMenu;
+   private final ZaminConfig configSearchMenu;
+   private final ZaminConfig configSellGui;
+   private final ZaminConfig configConfirmPurchaseMenu;
    private final ShopConfigBundle shopConfigs;
 
-   public ConfigSnapshot(String bundledConfigProfile, String bundledGuiProfile, BConfig configMain, BConfig configLang, BConfig configPriceModifiers, BConfig configCurrency, BConfig configOverwatcher, BConfig configGuiSettings, BConfig configShopDirectory, BConfig configAmountSelector, BConfig configBulkBuy, BConfig configBulkSell, BConfig configRecentMenu, BConfig configFavoritesMenu, BConfig configSearchMenu, BConfig configSellGui, BConfig configConfirmPurchaseMenu, ShopConfigBundle shopConfigs) {
+   public ConfigSnapshot(String bundledConfigProfile, String bundledGuiProfile, ZaminConfig configMain, ZaminConfig configLang, ZaminConfig configPriceModifiers, ZaminConfig configCurrency, ZaminConfig configOverwatcher, ZaminConfig configGuiSettings, ZaminConfig configShopDirectory, ZaminConfig configAmountSelector, ZaminConfig configBulkBuy, ZaminConfig configBulkSell, ZaminConfig configRecentMenu, ZaminConfig configFavoritesMenu, ZaminConfig configSearchMenu, ZaminConfig configSellGui, ZaminConfig configConfirmPurchaseMenu, ShopConfigBundle shopConfigs) {
       this.bundledConfigProfile = bundledConfigProfile;
       this.bundledGuiProfile = bundledGuiProfile;
       this.configMain = configMain;
@@ -51,63 +51,63 @@ public class ConfigSnapshot {
       return this.bundledGuiProfile;
    }
 
-   public BConfig getConfigMain() {
+   public ZaminConfig getConfigMain() {
       return this.configMain;
    }
 
-   public BConfig getConfigLang() {
+   public ZaminConfig getConfigLang() {
       return this.configLang;
    }
 
-   public BConfig getConfigPriceModifiers() {
+   public ZaminConfig getConfigPriceModifiers() {
       return this.configPriceModifiers;
    }
 
-   public BConfig getConfigCurrency() {
+   public ZaminConfig getConfigCurrency() {
       return this.configCurrency;
    }
 
-   public BConfig getConfigOverwatcher() {
+   public ZaminConfig getConfigOverwatcher() {
       return this.configOverwatcher;
    }
 
-   public BConfig getConfigGuiSettings() {
+   public ZaminConfig getConfigGuiSettings() {
       return this.configGuiSettings;
    }
 
-   public BConfig getConfigShopDirectory() {
+   public ZaminConfig getConfigShopDirectory() {
       return this.configShopDirectory;
    }
 
-   public BConfig getConfigAmountSelector() {
+   public ZaminConfig getConfigAmountSelector() {
       return this.configAmountSelector;
    }
 
-   public BConfig getConfigBulkBuy() {
+   public ZaminConfig getConfigBulkBuy() {
       return this.configBulkBuy;
    }
 
-   public BConfig getConfigBulkSell() {
+   public ZaminConfig getConfigBulkSell() {
       return this.configBulkSell;
    }
 
-   public BConfig getConfigRecentMenu() {
+   public ZaminConfig getConfigRecentMenu() {
       return this.configRecentMenu;
    }
 
-   public BConfig getConfigFavoritesMenu() {
+   public ZaminConfig getConfigFavoritesMenu() {
       return this.configFavoritesMenu;
    }
 
-   public BConfig getConfigSearchMenu() {
+   public ZaminConfig getConfigSearchMenu() {
       return this.configSearchMenu;
    }
 
-   public BConfig getConfigSellGui() {
+   public ZaminConfig getConfigSellGui() {
       return this.configSellGui;
    }
 
-   public BConfig getConfigConfirmPurchaseMenu() {
+   public ZaminConfig getConfigConfirmPurchaseMenu() {
       return this.configConfirmPurchaseMenu;
    }
 

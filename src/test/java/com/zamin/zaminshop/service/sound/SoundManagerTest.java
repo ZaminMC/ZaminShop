@@ -9,7 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.config.Settings;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,7 +27,7 @@ class SoundManagerTest {
    }
 
    @Test
-   void loadsKebabCaseSoundKeysWithoutWarnings() {
+   void loadsKebabCaseSoundKeys() {
       TestContext context = new TestContext(yaml("sounds:\n  main-menu-open: UI_BUTTON_CLICK\n"));
 
       context.manager.loadSounds();
@@ -37,7 +37,7 @@ class SoundManagerTest {
    }
 
    @Test
-   void keepsLegacyEnumStyleSoundKeysWorking() {
+   void acceptsLegacyEnumStyleSoundKeys() {
       TestContext context = new TestContext(yaml("sounds:\n  MAIN_MENU_OPEN: UI_BUTTON_CLICK\n"));
 
       context.manager.loadSounds();
@@ -92,10 +92,10 @@ class SoundManagerTest {
 
       private TestContext(YamlConfiguration guiConfig) {
          ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
-         BConfig mainConfig = config(guiConfig);
-         BConfig amountSelectorConfig = config(yaml(""));
-         BConfig bulkBuyConfig = config(yaml(""));
-         BConfig bulkSellConfig = config(yaml(""));
+         ZaminConfig mainConfig = config(guiConfig);
+         ZaminConfig amountSelectorConfig = config(yaml(""));
+         ZaminConfig bulkBuyConfig = config(yaml(""));
+         ZaminConfig bulkSellConfig = config(yaml(""));
          doAnswer(invocation -> {
             this.warnings.add(invocation.getArgument(0));
             return null;
@@ -106,8 +106,8 @@ class SoundManagerTest {
       }
    }
 
-   private static BConfig config(YamlConfiguration configuration) {
-      BConfig config = mock(BConfig.class);
+   private static ZaminConfig config(YamlConfiguration configuration) {
+      ZaminConfig config = mock(ZaminConfig.class);
       when(config.getConfig()).thenReturn(configuration);
       return config;
    }

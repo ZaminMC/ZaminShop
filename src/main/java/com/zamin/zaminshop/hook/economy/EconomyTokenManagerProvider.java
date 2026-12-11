@@ -28,12 +28,12 @@ public class EconomyTokenManagerProvider extends EconomyProvider {
 
    @Override
    protected void depositInternal(Player player, double amount) {
-      HookReflection.invoke(this.tokenManager, "addTokens", new Class[]{Player.class, Long.TYPE}, player, this.toTokenAmount(amount));
+      HookReflection.invoke(this.tokenManager, "addTokens", new Class[]{Player.class, Long.TYPE}, player, this.toTokenAmount(amount, false));
    }
 
    @Override
    protected void withdrawInternal(Player player, double amount) {
-      HookReflection.invoke(this.tokenManager, "removeTokens", new Class[]{Player.class, Long.TYPE}, player, this.toTokenAmount(amount));
+      HookReflection.invoke(this.tokenManager, "removeTokens", new Class[]{Player.class, Long.TYPE}, player, this.toTokenAmount(amount, true));
    }
 
    private long readTokens(Player player) {
@@ -41,7 +41,7 @@ public class EconomyTokenManagerProvider extends EconomyProvider {
       return tokens instanceof Number ? ((Number)tokens).longValue() : 0L;
    }
 
-   private long toTokenAmount(double amount) {
-      return (long)amount;
+   private long toTokenAmount(double amount, boolean charge) {
+      return toWholeUnitAmount(amount, charge);
    }
 }

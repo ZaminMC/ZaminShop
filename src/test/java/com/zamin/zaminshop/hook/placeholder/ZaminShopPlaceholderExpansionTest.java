@@ -3,6 +3,8 @@ package com.zamin.zaminshop.hook.placeholder;
 import java.util.UUID;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
+import com.zamin.zaminshop.hook.economy.EconomyProvider;
+import com.zamin.zaminshop.service.economy.EconomyManager;
 import com.zamin.zaminshop.service.favorite.FavoriteService;
 import com.zamin.zaminshop.service.limit.SellLimitService;
 import com.zamin.zaminshop.service.placeholder.PlaceholderContextService;
@@ -46,17 +48,21 @@ class ZaminShopPlaceholderExpansionTest {
 
       PlaceholderContextService placeholderContextService = mock(PlaceholderContextService.class);
       when(placeholderContextService.getValue(player, "query")).thenReturn("diamond blocks");
-      when(placeholderContextService.getValue(player, "searchquery")).thenReturn("diamond blocks");
-      when(placeholderContextService.getValue(player, "searchcount")).thenReturn("0");
+      when(placeholderContextService.getValue(player, "search-query")).thenReturn("diamond blocks");
+      when(placeholderContextService.getValue(player, "search-count")).thenReturn("0");
       when(placeholderContextService.getValue(player, "shop")).thenReturn("blocks");
-      when(placeholderContextService.getValue(player, "currentcategory")).thenReturn("Building Blocks");
-      when(placeholderContextService.getValue(player, "currentcategoryid")).thenReturn("building_blocks");
-      when(placeholderContextService.getValue(player, "currentitem")).thenReturn("Melon Seeds");
-      when(placeholderContextService.getValue(player, "currentitemid")).thenReturn("melon_seeds");
-      when(placeholderContextService.getValue(player, "currentshoppack")).thenReturn("survival");
-      when(placeholderContextService.getValue(player, "currentshoppackid")).thenReturn("survival_shop");
-      when(placeholderContextService.getValue(player, "transactionid")).thenReturn("A1B2C3D4");
-      when(placeholderContextService.getValue(player, "playername")).thenReturn("Abasing");
+      when(placeholderContextService.getValue(player, "current-category")).thenReturn("Building Blocks");
+      when(placeholderContextService.getValue(player, "current-category-id")).thenReturn("building_blocks");
+      when(placeholderContextService.getValue(player, "current-item")).thenReturn("Melon Seeds");
+      when(placeholderContextService.getValue(player, "current-item-id")).thenReturn("melon_seeds");
+      when(placeholderContextService.getValue(player, "selected-item")).thenReturn("qa-crossbow:65");
+      when(placeholderContextService.getValue(player, "selected-item-exact")).thenReturn("CROSSBOW");
+      when(placeholderContextService.getValue(player, "selected-item-name")).thenReturn("Flamer");
+      when(placeholderContextService.getValue(player, "storage-buyable")).thenReturn("27");
+      when(placeholderContextService.getValue(player, "current-shop-pack")).thenReturn("survival");
+      when(placeholderContextService.getValue(player, "current-shop-pack-id")).thenReturn("survival_shop");
+      when(placeholderContextService.getValue(player, "transaction-id")).thenReturn("A1B2C3D4");
+      when(placeholderContextService.getValue(player, "player-name")).thenReturn("Abasing");
       when(placeholderContextService.getValue(player, "prefix")).thenReturn("&aZaminShop > &f");
 
       PluginDescriptionFile description = new PluginDescriptionFile("ZaminShop", "1.6.0", "com.zamin.zaminshop.bootstrap.ZaminShopPlugin");
@@ -87,10 +93,49 @@ class ZaminShopPlaceholderExpansionTest {
       assertEquals("building_blocks", expansion.onPlaceholderRequest(player, "current_category_id"));
       assertEquals("Melon Seeds", expansion.onPlaceholderRequest(player, "current_item"));
       assertEquals("melon_seeds", expansion.onPlaceholderRequest(player, "current_item_id"));
+      assertEquals("qa-crossbow:65", expansion.onPlaceholderRequest(player, "selected_item"));
+      assertEquals("Flamer", expansion.onPlaceholderRequest(player, "selected_item_name"));
+      assertEquals("CROSSBOW", expansion.onPlaceholderRequest(player, "selected_item_exact"));
+      assertEquals("27", expansion.onPlaceholderRequest(player, "storage_buyable"));
       assertEquals("survival", expansion.onPlaceholderRequest(player, "current_shop_pack"));
       assertEquals("survival_shop", expansion.onPlaceholderRequest(player, "current_shop_pack_id"));
       assertEquals("A1B2C3D4", expansion.onPlaceholderRequest(player, "transaction_id"));
       assertEquals("Abasing", expansion.onPlaceholderRequest(player, "player_name"));
       assertEquals("&aZaminShop > &f", expansion.onPlaceholderRequest(player, "prefix"));
+   }
+
+   @Test
+   void formatsActiveEconomyBalancePlaceholders() {
+      Settings.numberFormatEnableShortScale = false;
+      Settings.numberFormatHideFraction = false;
+      Settings.numberFormatDecimalSeparator = ".";
+      Settings.numberFormatGroupingSeparator = ",";
+      Settings.numberFormatMinimumIntegerDigits = 1;
+      Settings.numberFormatMaximumIntegerDigits = 40;
+      Settings.numberFormatMinimumFractionDigits = 0;
+      Settings.numberFormatMaximumFractionDigits = 2;
+
+      Player player = mock(Player.class);
+
+      EconomyProvider provider = mock(EconomyProvider.class);
+      when(provider.getBalance(player)).thenReturn(1747229.1D);
+      when(provider.getCurrencyPrefix()).thenReturn("$");
+      when(provider.getCurrencySuffix()).thenReturn("");
+
+      EconomyManager economyManager = mock(EconomyManager.class);
+      when(economyManager.getDefaultEconomyProvider()).thenReturn(provider);
+
+      PluginDescriptionFile description = new PluginDescriptionFile("ZaminShop", "0.6.8", "com.zamin.zaminshop.bootstrap.ZaminShopPlugin");
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      when(plugin.getDescription()).thenReturn(description);
+      when(plugin.getEconomyManager()).thenReturn(economyManager);
+
+      ZaminShopPlaceholderExpansion expansion = new ZaminShopPlaceholderExpansion(plugin);
+
+      assertEquals("1747229.1", expansion.onPlaceholderRequest(player, "eco_balance"));
+      assertEquals("1747229.10", expansion.onPlaceholderRequest(player, "eco_balance_fixed"));
+      assertEquals("1747229.100", expansion.onPlaceholderRequest(player, "eco_balance_3dp"));
+      assertEquals("1,747,229.10", expansion.onPlaceholderRequest(player, "eco_balance_commas"));
+      assertEquals("$1,747,229.1", expansion.onPlaceholderRequest(player, "eco_balance_formatted"));
    }
 }

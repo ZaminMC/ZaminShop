@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 class InputModeResolverTest {
    @Test
-   void keepsChatAsFinalFallback() {
+   void alwaysEndsFallbackChainWithChat() {
       InputModeResolver resolver = new InputModeResolver();
 
       assertEquals(

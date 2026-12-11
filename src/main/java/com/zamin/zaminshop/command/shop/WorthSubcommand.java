@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.util.ChatUtils;
@@ -10,7 +10,7 @@ import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-public class WorthSubcommand extends BSubCommand {
+public class WorthSubcommand extends ZaminSubCommand {
    public WorthSubcommand() {
       this.aliases.add("worth");
       this.aliases.add("w");

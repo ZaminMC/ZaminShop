@@ -31,6 +31,8 @@ public class MenuSettings {
    private final Map<Integer, Map<String, List<String>>> customClickActionsBySlot = new LinkedHashMap<>();
    private final Map<Integer, Integer> customItemPrioritiesBySlot = new LinkedHashMap<>();
    private final Map<Integer, ZMenuItemDefinition> customDefinitionsBySlot = new LinkedHashMap<>();
+   private final Map<Integer, List<ConfiguredAmountControl>> amountControlsBySlot = new LinkedHashMap<>();
+   private ZMenuItemDefinition selectedItemDefinition;
    private List<String> openActions = Collections.emptyList();
    private List<String> closeActions = Collections.emptyList();
 
@@ -104,6 +106,19 @@ public class MenuSettings {
       return this.customItemsBySlot.containsKey(slot);
    }
 
+   public Map<Integer, List<ConfiguredAmountControl>> getAmountControlsBySlot() {
+      return this.amountControlsBySlot;
+   }
+
+   public List<ConfiguredAmountControl> getAmountControls(int slot) {
+      List<ConfiguredAmountControl> controls = this.amountControlsBySlot.get(slot);
+      return controls == null ? Collections.<ConfiguredAmountControl>emptyList() : Collections.unmodifiableList(controls);
+   }
+
+   public ZMenuItemDefinition getSelectedItemDefinition() {
+      return this.selectedItemDefinition;
+   }
+
    public List<String> getOpenActions() {
       return this.openActions;
    }
@@ -118,6 +133,8 @@ public class MenuSettings {
       this.customClickActionsBySlot.clear();
       this.customItemPrioritiesBySlot.clear();
       this.customDefinitionsBySlot.clear();
+      this.amountControlsBySlot.clear();
+      this.selectedItemDefinition = null;
       this.openActions = Collections.emptyList();
       this.closeActions = Collections.emptyList();
       ZMenuDefinition definition = this.resolveMenuDefinition(menuId);
@@ -135,6 +152,11 @@ public class MenuSettings {
       this.openActions = definition.getOpenActions();
       this.closeActions = definition.getCloseActions();
       this.fillItem = new ItemStack(Material.AIR, 1);
+      ZMenuItemDefinition selectedItem = definition.getItems().get("selected-item");
+      if (selectedItem != null && !selectedItem.getSlots().isEmpty()) {
+         this.selectedItemDefinition = selectedItem;
+      }
+
       ZMenuItemDefinition filler = definition.getItems().get("filler");
       if (filler != null && filler.getItemSpec() != null) {
          try {
@@ -155,6 +177,10 @@ public class MenuSettings {
          }
 
          try {
+            if (this.isExplicitAmountControl(item)) {
+               this.loadAmountControl(item);
+               continue;
+            }
             if (this.isAmountControlItem(item)) {
                this.loadGuiButton(item);
             } else {
@@ -210,6 +236,19 @@ public class MenuSettings {
       }
    }
 
+   private void loadAmountControl(ZMenuItemDefinition definition) {
+      ItemStack stack = this.compileItem(definition.getItemSpec());
+      for (int slot : definition.getSlots()) {
+         if (slot < 0) {
+            continue;
+         }
+
+         this.amountControlsBySlot
+            .computeIfAbsent(slot, ignored -> new ArrayList<ConfiguredAmountControl>())
+            .add(new ConfiguredAmountControl(definition, stack.clone()));
+      }
+   }
+
    private Map<String, List<String>> resolveCustomClickActions(ZMenuItemDefinition definition) {
       if (definition == null) {
          return Collections.emptyMap();
@@ -236,22 +275,14 @@ public class MenuSettings {
    }
 
    private boolean isAmountControlItem(ZMenuItemDefinition definition) {
-      if (!this.isAmountControlMenu()) {
-         return false;
-      }
+      return false;
+   }
 
-      String type = definition.getType();
-      if (type != null && "AMOUNT_CONTROL".equalsIgnoreCase(type.trim())) {
-         return true;
-      }
-
-      String id = definition.getId();
-      if (id == null || id.trim().isEmpty()) {
-         return false;
-      }
-
-      String normalized = id.trim();
-      return normalized.equals("set1") || normalized.equals("set16") || normalized.equals("set64") || normalized.equals("remove1") || normalized.equals("remove10") || normalized.equals("add1") || normalized.equals("add10") || normalized.equals("confirm") || normalized.equals("sellAll") || normalized.equals("buyMore") || normalized.equals("sellMore") || normalized.equals("cancel") || normalized.startsWith("buy") || normalized.startsWith("sell");
+   private boolean isExplicitAmountControl(ZMenuItemDefinition definition) {
+      // Amount controls are plain menu items with an [amount] set/add/remove
+      // click action. Item types and amount-action metadata no longer trigger
+      // amount behavior; the validator reports those old styles with a fix.
+      return com.zamin.zaminshop.gui.menu.model.AmountActionDirective.fromDefinition(definition) != null;
    }
 
    private boolean isAmountControlMenu() {
@@ -277,6 +308,10 @@ public class MenuSettings {
          return new ItemStack(Material.AIR, 1);
       }
 
+      if (this.usesRuntimePlaceholderMaterial(spec)) {
+         return new ItemStack(Material.STONE, Math.max(1, spec.getQuantity()));
+      }
+
       YamlConfiguration yaml = new YamlConfiguration();
       ConfigurationSection section = yaml.createSection("item");
       configureMaterial(section, spec.getMaterial());
@@ -291,6 +326,10 @@ public class MenuSettings {
       }
 
       return ItemUtils.loadItemStackFromConfig(yaml, "item");
+   }
+
+   private boolean usesRuntimePlaceholderMaterial(CanonicalItemSpec spec) {
+      return spec != null && spec.getMaterial() != null && spec.getMaterial().indexOf('%') >= 0;
    }
 
    private static void configureMaterial(ConfigurationSection item, String material) {
@@ -335,5 +374,23 @@ public class MenuSettings {
 
    public GuiButton getButton(int slot, String... prefixes) {
       return this.getButton(slot, this.getButtons(prefixes));
+   }
+
+   public static final class ConfiguredAmountControl {
+      private final ZMenuItemDefinition definition;
+      private final ItemStack itemStack;
+
+      ConfiguredAmountControl(ZMenuItemDefinition definition, ItemStack itemStack) {
+         this.definition = definition;
+         this.itemStack = itemStack;
+      }
+
+      public ZMenuItemDefinition getDefinition() {
+         return this.definition;
+      }
+
+      public ItemStack getItemStack() {
+         return this.itemStack;
+      }
    }
 }

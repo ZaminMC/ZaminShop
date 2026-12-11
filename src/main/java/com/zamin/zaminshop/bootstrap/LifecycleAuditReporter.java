@@ -87,10 +87,10 @@ final class LifecycleAuditReporter {
       appendAffected(affected, "menus", menuErrors, menuWarnings);
       appendAffected(affected, "shops", shopErrors, shopWarnings);
       if (errors > 0) {
-         this.plugin.failure("ZaminShop found " + errors + " configuration error(s) and "
-            + warnings + " warning(s): " + affected);
+         this.plugin.failure("ZaminShop found " + com.zamin.zaminshop.util.StringUtils.pluralize(errors, "configuration error") + " and "
+            + com.zamin.zaminshop.util.StringUtils.pluralize(warnings, "warning") + ": " + affected);
       } else {
-         this.plugin.warningStatus("ZaminShop found " + warnings + " configuration warning(s): " + affected);
+         this.plugin.warningStatus("ZaminShop found " + com.zamin.zaminshop.util.StringUtils.pluralize(warnings, "configuration warning") + ": " + affected);
       }
    }
 
@@ -98,11 +98,11 @@ final class LifecycleAuditReporter {
       if (!Settings.overwatcherEnabled) {
          return;
       } else if (critical > 0) {
-         this.plugin.failure("ZaminShop detected " + critical + " unsafe price configuration(s) and "
-            + warnings + " warning(s). Review them with /zaminshop dump.");
+         this.plugin.failure("ZaminShop detected " + com.zamin.zaminshop.util.StringUtils.pluralize(critical, "unsafe price configuration") + " and "
+            + com.zamin.zaminshop.util.StringUtils.pluralize(warnings, "warning") + ". Review them with /zaminshop dump.");
       } else if (warnings > 0) {
-         this.plugin.warningStatus("ZaminShop detected " + warnings
-            + " price configuration warning(s). Review them with /zaminshop dump.");
+         this.plugin.warningStatus("ZaminShop detected " + com.zamin.zaminshop.util.StringUtils.pluralize(warnings, "price configuration warning")
+            + ". Review them with /zaminshop dump.");
       }
    }
 

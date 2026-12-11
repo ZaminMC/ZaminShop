@@ -22,16 +22,21 @@ final class ConfiguredMenuActionResolver {
       }
 
       if ("SHOP_CATEGORY".equals(type)) {
-         String shopId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
-         if (shopId == null) {
+         String categoryId = firstNonBlank(item.getStringMetadata("shop"), item.getStringMetadata("category"));
+         if (categoryId == null) {
             return actions;
          }
 
          String shopPackId = session == null ? null : session.getShopPackId();
-         Shop targetShop = plugin.getShopManager().resolveShop(shopId, shopPackId);
+         if (plugin == null || plugin.getShopManager() == null) {
+            actions.put("left", Collections.singletonList(shopPackId == null ? "[shop] " + categoryId : "[openshopcategory] " + shopPackId + " " + categoryId));
+            return actions;
+         }
+
+         Shop targetShop = plugin.getShopManager().resolveShop(categoryId, shopPackId);
          if (targetShop == null) {
-            String warningKey = menuId + ":" + item.getId() + ":" + shopId + ":" + (shopPackId == null ? "" : shopPackId);
-            diagnostics.warningOnce(warningKey, com.zamin.zaminshop.config.Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", menuId, "%item%", item.getId(), "%shop%", shopId));
+            String warningKey = menuId + ":" + item.getId() + ":" + categoryId + ":" + (shopPackId == null ? "" : shopPackId);
+            diagnostics.warningOnce(warningKey, com.zamin.zaminshop.config.Lang.WARN_MENU_ITEM_DISABLED_TARGET.format("%menu%", menuId, "%item%", item.getId(), "%shop%", categoryId));
             return actions;
          }
 
@@ -39,7 +44,7 @@ final class ConfiguredMenuActionResolver {
             return Collections.emptyMap();
          }
 
-         actions.put("left", Collections.singletonList("[shop] " + shopId));
+         actions.put("left", Collections.singletonList(shopPackId == null ? "[shop] " + categoryId : "[openshopcategory] " + shopPackId + " " + categoryId));
          return actions;
       }
 
@@ -71,6 +76,11 @@ final class ConfiguredMenuActionResolver {
          actions.put("left", Collections.singletonList("[search] " + (configuredMode == null ? "" : configuredMode.trim().toUpperCase(Locale.ROOT))));
          return actions;
       }
+
+      // Amount behavior types (AMOUNT_CONFIRM, OPEN_BULK_BUY, ...) are no longer
+      // supported: configure click actions such as [amount_confirm] or
+      // [open_bulk_buy] directly. The validator reports the old types with this
+      // guidance.
 
       return actions;
    }

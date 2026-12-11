@@ -13,13 +13,18 @@ import com.zamin.zaminshop.command.shop.FavoritesSubcommand;
 import com.zamin.zaminshop.command.shop.HelpSubcommand;
 import com.zamin.zaminshop.command.shop.HooksSubcommand;
 import com.zamin.zaminshop.command.shop.LanguageSubcommand;
+import com.zamin.zaminshop.command.shop.LookupSubcommand;
+import com.zamin.zaminshop.command.shop.MigrateSubcommand;
+import com.zamin.zaminshop.command.shop.SetPriceSubcommand;
+import com.zamin.zaminshop.command.shop.PlaceholdersSubcommand;
 import com.zamin.zaminshop.command.shop.RecentTransactionsSubcommand;
 import com.zamin.zaminshop.command.shop.ReloadSubcommand;
+import com.zamin.zaminshop.command.shop.RenderSubcommand;
 import com.zamin.zaminshop.command.shop.ResetPriceModifierSubcommand;
 import com.zamin.zaminshop.command.shop.SearchSubcommand;
 import com.zamin.zaminshop.command.shop.SellGuiSubcommand;
-import com.zamin.zaminshop.common.support.BCommand;
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.settings.SettingsSnapshot;
@@ -34,9 +39,9 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-public class ZaminShopCommand extends BCommand implements CommandExecutor {
-   private final List<BSubCommand> shopSubcommands = new ArrayList<>();
-   private final List<BSubCommand> adminSubcommands = new ArrayList<>();
+public class ZaminShopCommand extends ZaminCommand implements CommandExecutor {
+   private final List<ZaminSubCommand> shopSubcommands = new ArrayList<>();
+   private final List<ZaminSubCommand> adminSubcommands = new ArrayList<>();
 
    public ZaminShopCommand(ZaminShopPlugin main) {
       super(main);
@@ -44,15 +49,20 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       this.shopSubcommands.add(new FavoritesSubcommand());
       this.shopSubcommands.add(new RecentTransactionsSubcommand());
       this.shopSubcommands.add(new SearchSubcommand());
+      this.shopSubcommands.add(new PlaceholdersSubcommand());
       this.shopSubcommands.add(new SellGuiSubcommand());
 
       this.adminSubcommands.add(new HelpSubcommand(true));
       this.adminSubcommands.add(new DumpSubcommand());
       this.adminSubcommands.add(new HooksSubcommand());
+      this.adminSubcommands.add(new LookupSubcommand());
+      this.adminSubcommands.add(new RenderSubcommand());
       this.adminSubcommands.add(new AddPriceModifierSubcommand());
       this.adminSubcommands.add(new CheckShopSubcommand());
       this.adminSubcommands.add(new CheckPriceModifiersSubcommand());
       this.adminSubcommands.add(new ReloadSubcommand());
+      this.adminSubcommands.add(new MigrateSubcommand());
+      this.adminSubcommands.add(new SetPriceSubcommand());
       this.adminSubcommands.add(new RecentTransactionsSubcommand());
       this.adminSubcommands.add(new BlockLinkSubcommand());
       this.adminSubcommands.add(new SearchSubcommand());
@@ -87,7 +97,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       SettingsSnapshot snapshot = Settings.getSnapshot();
       String shopPackId = this.main.getShopManager().resolveShopPackIdByCommand(label);
       if (args.length > 0) {
-         BSubCommand earlySubcommand = this.findSubcommand(this.shopSubcommands, args[0]);
+         ZaminSubCommand earlySubcommand = this.findSubcommand(this.shopSubcommands, args[0]);
          if (earlySubcommand instanceof HelpSubcommand) {
             earlySubcommand.execute(sender, args);
             return true;
@@ -119,7 +129,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return this.handleScopedSearch(sender, args, shopPackId);
       }
 
-      BSubCommand subcommand = this.findSubcommand(this.shopSubcommands, args[0]);
+      ZaminSubCommand subcommand = this.findSubcommand(this.shopSubcommands, args[0]);
       if (subcommand != null) {
          subcommand.execute(sender, args);
          return true;
@@ -169,18 +179,9 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
          return true;
       }
 
-      if ("hooks".equalsIgnoreCase(args[0])) {
-         if (sender instanceof Player) {
-            this.notice(sender, NotificationKey.INVALID_COMMAND, Lang.MSG_USAGE_SUBCOMMAND.toMsg().replace("%usage%", "/zaminshop help").replace("%help%", "/zaminshop help"));
-            return true;
-         }
-      if (!Settings.debug) {
-            sender.sendMessage(ChatUtils.fixColors(this.main.getLanguageManager().get("messages.hooks.debug-only")));
-            return true;
-         }
-      }
-
-      BSubCommand subcommand = this.findSubcommand(this.adminSubcommands, args[0]);
+      // "hooks" routes through the subcommand like everything else; the
+      // diagnostics permission gates it for console and players alike.
+      ZaminSubCommand subcommand = this.findSubcommand(this.adminSubcommands, args[0]);
       if (subcommand != null) {
          subcommand.execute(sender, args);
          return true;
@@ -328,9 +329,9 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       }
    }
 
-   private BSubCommand findSubcommand(List<BSubCommand> commands, String alias) {
+   private ZaminSubCommand findSubcommand(List<ZaminSubCommand> commands, String alias) {
       String normalized = alias.toLowerCase(Locale.ROOT);
-      for(BSubCommand subcommand : commands) {
+      for(ZaminSubCommand subcommand : commands) {
          if (this.isSubcommandDisabled(subcommand)) {
             continue;
          }
@@ -432,7 +433,7 @@ public class ZaminShopCommand extends BCommand implements CommandExecutor {
       this.main.getNotificationService().send(sender, key, message);
    }
 
-   private boolean isSubcommandDisabled(BSubCommand subcommand) {
+   private boolean isSubcommandDisabled(ZaminSubCommand subcommand) {
       for (String alias : subcommand.aliases) {
          if (Settings.isHardcodedCommandDisabled(alias)) {
             return true;

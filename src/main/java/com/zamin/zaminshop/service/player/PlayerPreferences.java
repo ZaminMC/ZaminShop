@@ -13,19 +13,21 @@ import java.util.Map;
  */
 public class PlayerPreferences {
    private boolean confirmPurchases;
+   private boolean confirmSells;
    private boolean returnToShop;
 
    public PlayerPreferences() {
-      this(false, true);
+      this(Settings.playerSettingDefaultConfirmPurchases, false, Settings.playerSettingDefaultReturnToShop);
    }
 
-   public PlayerPreferences(boolean confirmPurchases, boolean returnToShop) {
+   public PlayerPreferences(boolean confirmPurchases, boolean confirmSells, boolean returnToShop) {
       this.confirmPurchases = confirmPurchases;
+      this.confirmSells = confirmSells;
       this.returnToShop = returnToShop;
    }
 
    public static PlayerPreferences createDefaults() {
-      return new PlayerPreferences(Settings.playerSettingDefaultConfirmPurchases, Settings.playerSettingDefaultReturnToShop);
+      return new PlayerPreferences();
    }
 
    public static PlayerPreferences fromStorage(PlayerPreferences storedPreferences) {
@@ -36,6 +38,7 @@ public class PlayerPreferences {
 
       return new PlayerPreferences(
          storedPreferences.confirmPurchases,
+         storedPreferences.confirmSells,
          storedPreferences.returnToShop
       );
    }
@@ -46,6 +49,14 @@ public class PlayerPreferences {
 
    public void setConfirmPurchases(boolean confirmPurchases) {
       this.confirmPurchases = confirmPurchases;
+   }
+
+   public boolean isConfirmSells() {
+      return this.confirmSells;
+   }
+
+   public void setConfirmSells(boolean confirmSells) {
+      this.confirmSells = confirmSells;
    }
 
    public boolean isReturnToShop() {
@@ -72,6 +83,10 @@ public class PlayerPreferences {
          return this.confirmPurchases;
       }
 
+      if ("confirm-sells".equals(normalized)) {
+         return this.confirmSells;
+      }
+
       if ("return-to-shop".equals(normalized)) {
          return this.returnToShop;
       }
@@ -83,6 +98,8 @@ public class PlayerPreferences {
       String normalized = normalizeKey(key);
       if ("confirm-purchases".equals(normalized)) {
          this.confirmPurchases = value;
+      } else if ("confirm-sells".equals(normalized)) {
+         this.confirmSells = value;
       } else if ("return-to-shop".equals(normalized)) {
          this.returnToShop = value;
       }
@@ -91,6 +108,7 @@ public class PlayerPreferences {
    public Map<String, String> asPlaceholderValues() {
       Map<String, String> values = new LinkedHashMap<>();
       values.put("%zaminshop_confirm_purchases%", this.confirmPurchases ? "ON" : "OFF");
+      values.put("%zaminshop_confirm_sells%", this.confirmSells ? "ON" : "OFF");
       values.put("%zaminshop_return_to_shop%", this.returnToShop ? "ON" : "OFF");
       return values;
    }

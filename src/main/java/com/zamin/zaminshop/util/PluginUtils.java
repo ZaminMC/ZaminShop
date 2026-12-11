@@ -14,8 +14,19 @@ public final class PluginUtils {
    private PluginUtils() {
    }
 
+   private static PluginManager safePluginManager() {
+      // Bukkit.getServer() is null in headless contexts such as unit tests and
+      // very early bootstrap; treat that as "no plugins installed" instead of
+      // crashing the caller.
+      return Bukkit.getServer() == null ? null : Bukkit.getPluginManager();
+   }
+
    public static boolean isPluginInstalled(String pluginName) {
-      PluginManager pluginManager = Bukkit.getPluginManager();
+      PluginManager pluginManager = safePluginManager();
+      if (pluginManager == null) {
+         return false;
+      }
+
       if (Constants.PLUGIN_CUSTOMITEMS.equals(pluginName)) {
          return pluginManager.getPlugin(Constants.PLUGIN_CUSTOMITEMS) != null
                && classExists("com.jojodmo.customitems.api.CustomItemsAPI");
@@ -30,7 +41,12 @@ public final class PluginUtils {
    }
 
    public static boolean isPluginEnabled(String pluginName) {
-      Plugin plugin = Bukkit.getPluginManager().getPlugin(pluginName);
+      PluginManager pluginManager = safePluginManager();
+      if (pluginManager == null) {
+         return false;
+      }
+
+      Plugin plugin = pluginManager.getPlugin(pluginName);
       return plugin != null && plugin.isEnabled();
    }
 

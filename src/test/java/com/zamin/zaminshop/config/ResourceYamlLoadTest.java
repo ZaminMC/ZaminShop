@@ -29,7 +29,6 @@ class ResourceYamlLoadTest {
          "config.yml",
          "currency.yml",
          "gui-settings.yml",
-         "shops_registration.yml",
          "shops/shared_menus/amount-selectors/default.yml",
          "shops/shared_menus/bulk-buy/default.yml",
          "shops/shared_menus/bulk-sell/default.yml",
@@ -39,15 +38,15 @@ class ResourceYamlLoadTest {
          "menus/search_menu.yml",
          "menus/sell_menu.yml",
          "lang/en_US.yml",
-         "shops/packs/survival_shop/main.yml",
-         "shops/packs/survival_shop/categories/building_blocks.yml",
-         "shops/packs/survival_shop/categories/colorful_blocks.yml",
-         "shops/packs/survival_shop/categories/food.yml",
-         "shops/packs/survival_shop/categories/minerals.yml",
-         "shops/packs/survival_shop/categories/miscellaneous.yml",
-         "shops/packs/survival_shop/categories/mob_drops.yml",
-         "shops/packs/survival_shop/categories/redstone_items.yml",
-         "shops/packs/survival_shop/categories/spawners.yml"
+         "shops/main-menu.yml",
+         "shops/categories/building_blocks.yml",
+         "shops/categories/colorful_blocks.yml",
+         "shops/categories/food.yml",
+         "shops/categories/minerals.yml",
+         "shops/categories/miscellaneous.yml",
+         "shops/categories/mob_drops.yml",
+         "shops/categories/redstone_items.yml",
+         "shops/categories/spawners.yml"
       );
 
       for(String resource : resources) {
@@ -112,8 +111,8 @@ class ResourceYamlLoadTest {
       );
 
       for(String shop : shops) {
-         InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream("shops/packs/survival_shop/categories/" + shop + ".yml");
-         assertNotNull(input, "shops/packs/survival_shop/categories/" + shop + ".yml is missing");
+         InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream("shops/categories/" + shop + ".yml");
+         assertNotNull(input, "shops/categories/" + shop + ".yml is missing");
          YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
 
          assertTrue(yaml.isSet("menu_title"), shop + " must define menu_title");

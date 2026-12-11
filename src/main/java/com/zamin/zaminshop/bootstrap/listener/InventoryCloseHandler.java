@@ -2,6 +2,7 @@ package com.zamin.zaminshop.bootstrap.listener;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
+import com.zamin.zaminshop.gui.menu.MenuBackTarget;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.util.InventoryUtils;
@@ -48,11 +49,16 @@ final class InventoryCloseHandler {
 
       if (playerData.hasOpenMenu() && !playerData.isSwitchingGui()) {
          MenuSession session = playerData.getOpenMenu();
+         MenuBackTarget backOnCloseTarget = session.getBackOnCloseTarget();
+         boolean suppressed = session.consumeBackOnCloseSuppression();
          session.markClosed();
          InventoryUtils.updateInventory(player, playerData);
          playerData.resetOpenMenu();
          this.menuClosedHandler.accept(player, session);
          this.closeActionExecutor.accept(player, session);
+         if (this.plugin.getMenuNavigationService() != null) {
+            this.plugin.getMenuNavigationService().handleManualClose(player, playerData, session, backOnCloseTarget, suppressed);
+         }
       }
    }
 }

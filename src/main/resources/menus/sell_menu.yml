@@ -39,15 +39,15 @@ items:
     type: SELL_SUMMARY
     slot: 49
     material: EMERALD
-    display-name: "%zaminshop_sell_summary_name%"
+    display-name: "%zaminshop-sell-summary-name%"
 
   'info':
     slot: 51
     material: BOOK
-    display-name: "%zaminshop_sell_info_name%"
+    display-name: "%zaminshop-sell-info-name%"
     lore:
-      - "%zaminshop_sell_info_lore_1%"
-      - "%zaminshop_sell_info_lore_2%"
+      - "%zaminshop-sell-info-lore-1%"
+      - "%zaminshop-sell-info-lore-2%"
     left_click_actions:
       - "[message] &ePlace items into the empty slots."
 

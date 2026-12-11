@@ -38,7 +38,7 @@ class PlaceholderContextServiceTest {
    }
 
    @Test
-   void resolvesSearchPlaceholderAliasesAndZeroDefaults() {
+   void resolvesSearchPlaceholderDefaultsAndZeroValues() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       PlaceholderContextService service = new PlaceholderContextService(plugin);
       UUID playerId = UUID.randomUUID();
@@ -47,12 +47,12 @@ class PlaceholderContextServiceTest {
 
       service.setPlayerValue(player, "query", "");
 
-      assertEquals("", service.getValue(player, "search_query"));
-      assertEquals("0", service.getValue(player, "search_count"));
+      assertEquals("", service.getValue(player, "search-query"));
+      assertEquals("0", service.getValue(player, "search-count"));
 
-      service.setPlayerValue(player, "search_count", "0");
+      service.setPlayerValue(player, "search-count", "0");
 
-      assertEquals("0", service.getValue(player, "search_count"));
+      assertEquals("0", service.getValue(player, "search-count"));
    }
 
    @Test
@@ -102,11 +102,11 @@ class PlaceholderContextServiceTest {
 
       service.updateMenuContext(player, "SHOP", shop, 2, null);
 
-      assertEquals("Building Blocks", service.getValue(player, "current_category"));
-      assertEquals("building_blocks", service.getValue(player, "current_category_id"));
-      assertEquals("Building Blocks", service.getValue(player, "category_name"));
-      assertEquals("survival", service.getValue(player, "current_shop_pack"));
-      assertEquals("survival", service.getValue(player, "current_shop_pack_name"));
-      assertEquals("survival_shop", service.getValue(player, "current_shop_pack_id"));
+      assertEquals("Building Blocks", service.getValue(player, "current-category"));
+      assertEquals("building_blocks", service.getValue(player, "current-category-id"));
+      assertEquals("Building Blocks", service.getValue(player, "category-name"));
+      assertEquals("survival", service.getValue(player, "current-shop-pack"));
+      assertEquals("survival", service.getValue(player, "current-shop-pack-name"));
+      assertEquals("survival_shop", service.getValue(player, "current-shop-pack-id"));
    }
 }

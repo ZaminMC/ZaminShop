@@ -149,23 +149,23 @@ items:
 
   'favorite-item':
     type: FAVORITE_ITEM
-    display-name: "&e%zaminshop_item%"
+    display-name: "&e%zaminshop-item%"
     lore:
-      - "&7Shop: &f%zaminshop_shop_name%"
-      - "&7Buy: &a%zaminshop_buyprice%"
-      - "&7Sell: &c%zaminshop_sellprice%"
-      - "&7Favorited: &f%zaminshop_favorited_since%"
+      - "&7Shop: &f%zaminshop-shop-name%"
+      - "&7Buy: &a%zaminshop-buyprice%"
+      - "&7Sell: &c%zaminshop-sellprice%"
+      - "&7Favorited: &f%zaminshop-favorited-since%"
       - ""
       - "&eLeft-click &7Buy"
       - "&eRight-click &7Sell"
-      - "&bShift-click &7Favorite"
+      - "&bShift-click &7Remove favorite"
 
   'empty':
     material: NETHER_STAR
     slot: 4
     display-name: "&cNo Favorite Items"
     lore:
-      - "&7Middle-click items in shops"
+      - "&7Shift-left items in shops"
       - "&7to add them to favorites."
     show-when-empty: true
     priority: 1
@@ -209,8 +209,8 @@ items:
     slot: 4
     display-name: "&b&lProfile"
     lore:
-      - "&7Favorites: &e%zaminshop_favorites%"
-      - "&7Favorite Limit: &e%zaminshop_favorite_limit%"
+      - "&7Favorites: &e%zaminshop-favorites%"
+      - "&7Favorite Limit: &e%zaminshop-favorite-limit%"
     priority: 5
 
 

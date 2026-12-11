@@ -6,6 +6,7 @@ import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.service.input.MenuInputService;
 import com.zamin.zaminshop.platform.text.InventoryTitleResolver;
+import com.zamin.zaminshop.platform.item.MaterialNameResolver;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.ItemUtils;
 import com.zamin.zaminshop.util.PlaceholderUtils;
@@ -35,6 +36,10 @@ final class ConfiguredStatefulMenuItemRenderer {
          return null;
       }
 
+      if (this.usesSelectedItemMaterial(item)) {
+         return this.renderSelectedContextItem(player, session, shop, item, placeholders);
+      }
+
       String type = item.getType() == null ? "" : item.getType().trim().toUpperCase(Locale.ROOT);
       if ("SHOP_ITEM".equals(type)) {
          return this.renderPrimaryShopItem(player, session, shop, item, placeholders);
@@ -48,7 +53,32 @@ final class ConfiguredStatefulMenuItemRenderer {
          return this.renderAmountInputItem(player, session, item, placeholders);
       }
 
+      // Amount behavior types (AMOUNT_CONFIRM, OPEN_BULK_BUY, ...) are no longer
+      // rendered as typed controls: behavior belongs in click actions and
+      // visibility in view requirements.
+
       return null;
+   }
+
+   private boolean usesSelectedItemMaterial(com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item) {
+      if (item == null || item.getItemSpec() == null || item.getItemSpec().getMaterial() == null) {
+         return false;
+      }
+
+      String material = item.getItemSpec().getMaterial().toLowerCase(Locale.ROOT);
+      return material.contains("%selected-item%") || material.contains("%selected-item-exact%");
+   }
+
+   private ItemStack renderSelectedContextItem(Player player, MenuSession session, Shop shop, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item, Map<String, String> placeholders) {
+      if (session == null || session.getPrimaryContextShopItem() == null) {
+         return null;
+      }
+
+      return this.renderPrimaryShopItem(player, session, shop, item, placeholders);
+   }
+
+   private Player playerOf(MenuSession session) {
+      return session == null ? null : session.getPlayer();
    }
 
    private ItemStack renderPrimaryShopItem(Player player, MenuSession session, Shop shop, com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition item, Map<String, String> placeholders) {
@@ -57,7 +87,8 @@ final class ConfiguredStatefulMenuItemRenderer {
       }
 
       ShopItem contextItem = session.getPrimaryContextShopItem();
-      ItemStack display = contextItem.getPlaceholder() == null ? contextItem.getItem().clone() : contextItem.getPlaceholder().clone();
+      ItemStack sourceItem = contextItem.getPlaceholder() == null ? contextItem.getItem() : contextItem.getPlaceholder();
+      ItemStack display = sourceItem == null ? null : sourceItem.clone();
       int amount = session.getPrimaryContextAmount();
       if (display != null) {
          display.setAmount(Math.min(Math.max(1, amount), Math.max(1, display.getMaxStackSize())));
@@ -66,6 +97,10 @@ final class ConfiguredStatefulMenuItemRenderer {
       Map<String, String> merged = new HashMap<>(placeholders);
       merged.put("%amount%", String.valueOf(amount));
       merged.put("%quantity%", String.valueOf(amount));
+      String selectedItemName = display == null ? "" : ItemUtils.formatItemName(display, player);
+      merged.put("%selected-item-name%", selectedItemName);
+      merged.put("%selected-item%", this.resolveMaterialDirective(sourceItem));
+      merged.put("%selected-item-exact%", this.resolveExactMaterialId(sourceItem));
       display = ItemUtils.applyViewerPlaceholders(player, display, merged);
       Shop owningShop = contextItem.getShop() == null ? shop : contextItem.getShop();
       if (owningShop != null) {
@@ -85,8 +120,8 @@ final class ConfiguredStatefulMenuItemRenderer {
       ConfigurationSection currentSection = source.getConfigurationSection("current." + mode);
       ConfigurationSection renderSection = currentSection == null ? source : currentSection;
       Map<String, String> merged = new HashMap<>(placeholders);
-      merged.put("%zaminshop_setting_mode%", mode);
-      merged.put("%setting_mode%", mode);
+      merged.put("%zaminshop-setting-mode%", mode);
+      merged.put("%setting-mode%", mode);
       merged.putAll(resolveSettingPlaceholders(session, item));
       String material = PlaceholderUtils.apply(player, renderSection.getString("material", source.getString("material", "STONE")), merged);
       return ConfiguredItemRenderer.render(player, renderSection, material, merged);
@@ -108,7 +143,7 @@ final class ConfiguredStatefulMenuItemRenderer {
       ConfigurationSection renderSection = this.resolveAmountInputSection(section, inputView);
       Map<String, String> merged = new HashMap<String, String>(placeholders);
       merged.put("%input%", inputView.getDisplayValue());
-      merged.put("%amount_input%", inputView.getDisplayValue());
+      merged.put("%amount-input%", inputView.getDisplayValue());
       merged.put("%currency%", amountMenu.resolveCurrencyDisplayName());
       merged.put("%cost%", amountMenu.resolveActionPrice(amountMenu.resolveDisplayedAmount()));
 
@@ -163,8 +198,8 @@ final class ConfiguredStatefulMenuItemRenderer {
       Map<String, String> placeholders = new HashMap<>();
       String playerKey = resolvePlayerSettingKey(item);
       if (!playerKey.isEmpty()) {
-         placeholders.put("%zaminshop_setting_key%", playerKey);
-         placeholders.put("%setting_key%", playerKey);
+         placeholders.put("%zaminshop-setting-key%", playerKey);
+         placeholders.put("%setting-key%", playerKey);
       }
 
       if (session != null && session.getPlayerData() != null && session.getPlayerData().getPreferences() != null) {
@@ -211,7 +246,21 @@ final class ConfiguredStatefulMenuItemRenderer {
          meta.setLore(ChatUtils.fixColors(lore));
       }
 
+      if (section.isList("below-lore") || section.isList("below_lore")) {
+         List<String> currentLore = meta.getLore() == null ? new java.util.ArrayList<String>() : new java.util.ArrayList<String>(meta.getLore());
+         List<String> belowLore = PlaceholderUtils.apply(player, firstLoreList(section), placeholders);
+         currentLore.addAll(ChatUtils.fixColors(belowLore));
+         meta.setLore(currentLore);
+      }
+
       itemStack.setItemMeta(meta);
+   }
+
+   private List<String> firstLoreList(ConfigurationSection section) {
+      if (section.isList("below-lore")) {
+         return section.getStringList("below-lore");
+      }
+      return section.getStringList("below_lore");
    }
 
    private static String firstNonBlank(String... values) {
@@ -235,5 +284,31 @@ final class ConfiguredStatefulMenuItemRenderer {
          return " ";
       }
       return resolved;
+   }
+
+   private String resolveMaterialDirective(ItemStack itemStack) {
+      if (itemStack == null) {
+         return "";
+      }
+
+      if (this.plugin != null && this.plugin.getItemManager() != null) {
+         String described = this.plugin.getItemManager().describeMaterial(itemStack);
+         if (described != null && !described.trim().isEmpty()) {
+            return described;
+         }
+      }
+
+      Material material = itemStack.getType();
+      if (material == null) {
+         return "AIR";
+      }
+
+      String described = MaterialNameResolver.describeModernMaterial(material, itemStack.getDurability());
+      return described == null || described.trim().isEmpty() ? material.name() : described;
+   }
+
+   private String resolveExactMaterialId(ItemStack itemStack) {
+      Material material = itemStack == null ? null : itemStack.getType();
+      return material == null ? "AIR" : material.name();
    }
 }

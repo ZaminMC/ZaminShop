@@ -7,7 +7,6 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GuiClickActionsTest {
@@ -46,6 +45,19 @@ class GuiClickActionsTest {
 
       assertEquals(GuiClickAction.BUY, actions.getGuiClickAction(ClickType.LEFT));
       assertEquals(GuiClickAction.SELL, actions.getGuiClickAction(ClickType.RIGHT));
-      assertNull(actions.getGuiClickAction(ClickType.MIDDLE));
+      assertEquals(GuiClickAction.FAVORITE, actions.getGuiClickAction(ClickType.MIDDLE));
+   }
+
+   @Test
+   void supportsAdditionalShiftAndKeyboardStyleClickMappings() {
+      GuiClickActions actions = new GuiClickActions();
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "shift-left: Favorite\n" +
+            "drop: None\n"));
+
+      actions.load(yaml, false);
+
+      assertEquals(GuiClickAction.FAVORITE, actions.getGuiClickAction(ClickType.SHIFT_LEFT));
+      assertEquals(GuiClickAction.NONE, actions.getGuiClickAction(ClickType.DROP));
    }
 }

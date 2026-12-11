@@ -39,6 +39,7 @@ public class ShopCloseService {
                 }
 
                 if (playerData.getOpenMenu().getType() != MenuSession.MenuType.SHOP) {
+                    InventoryUtils.suppressBackOnClose(player);
                     player.closeInventory();
                     return;
                 }
@@ -50,6 +51,7 @@ public class ShopCloseService {
 
                 for (Inventory shopInventory : session.getShopInventory().values()) {
                     if (InventoryUtils.compareInventories(openInventory, shopInventory)) {
+                        InventoryUtils.suppressBackOnClose(player);
                         player.closeInventory();
                         return;
                     }

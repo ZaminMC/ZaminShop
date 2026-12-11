@@ -1,10 +1,9 @@
 package com.zamin.zaminshop.config.menu;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BConfig;
-import com.zamin.zaminshop.config.ConfigurationKeys;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.config.Settings;
-import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
+import com.zamin.zaminshop.config.yaml.YamlLoader;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import java.io.File;
 import java.nio.file.Files;
@@ -27,15 +26,6 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public class MenuSettingsValidator {
-   private static final String[][] REQUIRED_AMOUNT_CONTROLS = new String[][]{
-      new String[]{"SET", "1"},
-      new String[]{"SET", "16"},
-      new String[]{"SET", "64"},
-      new String[]{"REMOVE", "1"},
-      new String[]{"REMOVE", "10"},
-      new String[]{"ADD", "1"},
-      new String[]{"ADD", "10"}
-   };
    private final ZaminShopPlugin main;
    private final MenuSchemaValidator schemaValidator = new MenuSchemaValidator();
    private MenuValidationReport lastReport = new MenuValidationReport();
@@ -47,16 +37,14 @@ public class MenuSettingsValidator {
    public boolean validateMenus() {
       MenuValidationReport report = this.buildReport();
       this.lastReport = report;
-      this.validateAmountSelectorControls(report);
-      this.lastReport = report;
       return !report.hasErrors();
    }
 
    public MenuValidationReport buildReport() {
       MenuValidationReport report = new MenuValidationReport();
-      Map<String, BConfig> builtInMenuConfigs = this.getBuiltInMenuConfigs();
+      Map<String, ZaminConfig> builtInMenuConfigs = this.getBuiltInMenuConfigs();
       List<ValidationSource> sources = new ArrayList<>();
-      for(Map.Entry<String, BConfig> entry : builtInMenuConfigs.entrySet()) {
+      for(Map.Entry<String, ZaminConfig> entry : builtInMenuConfigs.entrySet()) {
          sources.add(new ValidationSource(entry.getKey(), entry.getValue().getConfig(), null));
          this.merge(report, this.schemaValidator.validate(entry.getKey(), entry.getValue().getConfig()));
       }
@@ -81,7 +69,7 @@ public class MenuSettingsValidator {
             }
 
             try {
-               YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(file);
+               YamlLoader.Result loadResult = YamlLoader.load(file);
                if (!loadResult.hasConfiguration()) {
                   report.addError(fullPath, "", loadResult.getError());
                   continue;
@@ -116,8 +104,8 @@ public class MenuSettingsValidator {
       return this.lastReport;
    }
 
-   private Map<String, BConfig> getBuiltInMenuConfigs() {
-      Map<String, BConfig> configs = new LinkedHashMap<>();
+   private Map<String, ZaminConfig> getBuiltInMenuConfigs() {
+      Map<String, ZaminConfig> configs = new LinkedHashMap<>();
       this.putBuiltInMenuConfig(configs, this.main.getConfigAmountSelector());
       this.putBuiltInMenuConfig(configs, this.main.getConfigBulkBuy());
       this.putBuiltInMenuConfig(configs, this.main.getConfigBulkSell());
@@ -129,7 +117,7 @@ public class MenuSettingsValidator {
       return configs;
    }
 
-   private void putBuiltInMenuConfig(Map<String, BConfig> configs, BConfig config) {
+   private void putBuiltInMenuConfig(Map<String, ZaminConfig> configs, ZaminConfig config) {
       if (config != null && config.getName() != null) {
          configs.put(config.getName().replace('\\', '/'), config);
       }
@@ -216,82 +204,6 @@ public class MenuSettingsValidator {
             }
          }
       }
-   }
-
-   private void validateAmountSelectorControls(MenuValidationReport report) {
-      BConfig amountSelector = this.main.getConfigAmountSelector();
-      if (amountSelector == null || amountSelector.getConfig() == null) {
-         return;
-      }
-
-      ConfigurationSection items = amountSelector.getConfig().getConfigurationSection("items");
-      if (items == null) {
-         report.addError("shops/shared_menus/amount-selectors/default.yml", "items", "amount selector menu is missing its items section.");
-         return;
-      }
-
-      for(String[] required : REQUIRED_AMOUNT_CONTROLS) {
-         if (!this.hasAmountControl(items, required[0], required[1])) {
-            report.addError(
-               "shops/shared_menus/amount-selectors/default.yml",
-               "items",
-               "required amount selector action is missing for " + required[0].toLowerCase(Locale.ROOT) + ' ' + required[1] + "."
-            );
-         }
-      }
-   }
-
-   private boolean hasAmountControl(ConfigurationSection items, String action, String value) {
-      for(String itemId : items.getKeys(false)) {
-         ConfigurationSection item = items.getConfigurationSection(itemId);
-         if (item == null) {
-            continue;
-         }
-
-         String type = item.getString("type", "");
-         if (!"AMOUNT_CONTROL".equalsIgnoreCase(type) && !this.matchesLegacyAmountControl(itemId, action, value, type)) {
-            continue;
-         }
-
-         if (!"AMOUNT_CONTROL".equalsIgnoreCase(type) && this.matchesLegacyAmountControl(itemId, action, value, type)) {
-            return true;
-         }
-
-         if (!action.equalsIgnoreCase(item.getString("amount-action", ""))) {
-            continue;
-         }
-
-         String configuredValue = firstNonBlank(this.readConfiguredValue(item, "amount-value"), this.readConfiguredValue(item, "amount"));
-         if (configuredValue != null && configuredValue.trim().equals(value)) {
-            return true;
-         }
-      }
-
-      return false;
-   }
-
-   private boolean matchesLegacyAmountControl(String itemId, String action, String value, String type) {
-      if (!"CUSTOM".equalsIgnoreCase(type) || itemId == null) {
-         return false;
-      }
-
-      String normalizedId = itemId.trim().toLowerCase(Locale.ROOT);
-      return ("SET".equalsIgnoreCase(action) && "1".equals(value) && "set1".equals(normalizedId))
-         || ("SET".equalsIgnoreCase(action) && "16".equals(value) && "set16".equals(normalizedId))
-         || ("SET".equalsIgnoreCase(action) && "64".equals(value) && "set64".equals(normalizedId))
-         || ("REMOVE".equalsIgnoreCase(action) && "1".equals(value) && "remove1".equals(normalizedId))
-         || ("REMOVE".equalsIgnoreCase(action) && "10".equals(value) && "remove10".equals(normalizedId))
-         || ("ADD".equalsIgnoreCase(action) && "1".equals(value) && "add1".equals(normalizedId))
-         || ("ADD".equalsIgnoreCase(action) && "10".equals(value) && "add10".equals(normalizedId));
-   }
-
-   private String readConfiguredValue(ConfigurationSection section, String key) {
-      if (section == null || key == null) {
-         return null;
-      }
-
-      Object value = ConfigurationKeys.get(section, key);
-      return value == null ? null : String.valueOf(value);
    }
 
    private boolean hasCategoryTarget(String shopPackId, String target, Map<String, Set<String>> shopsByPack, Set<String> scopedShopIds) {

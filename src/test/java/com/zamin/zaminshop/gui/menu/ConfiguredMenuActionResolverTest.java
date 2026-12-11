@@ -2,7 +2,12 @@ package com.zamin.zaminshop.gui.menu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.feature.shop.Shop;
+import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition;
 import java.io.StringReader;
@@ -52,5 +57,33 @@ class ConfiguredMenuActionResolverTest {
       Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(null, null, "search", item, null, new MenuDiagnostics(null));
 
       assertEquals(Collections.singletonList("[search] CHAT"), actions.get("left"));
+   }
+
+   @Test
+   void shopCategoryItemsUseRegistryAwareCategoryActionWhenPackContextExists() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Shop'\n" +
+            "size: 54\n" +
+            "items:\n" +
+            "  category_building_blocks:\n" +
+            "    type: SHOP_CATEGORY\n" +
+            "    material: GRASS_BLOCK\n" +
+            "    slot: 21\n" +
+            "    shop: building_blocks\n"));
+
+      ZMenuDefinition definition = this.loader.load("survival_shop/main", yaml);
+      ZMenuItemDefinition item = definition.getItems().get("category_building_blocks");
+      CustomMenuSession session = new CustomMenuSession(null, null, "survival_shop/main", null);
+      session.setShopPackId("survival_shop");
+
+      ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
+      ShopManager shopManager = mock(ShopManager.class);
+      Shop shop = mock(Shop.class);
+      when(plugin.getShopManager()).thenReturn(shopManager);
+      when(shopManager.resolveShop("building_blocks", "survival_shop")).thenReturn(shop);
+
+      Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(plugin, null, "survival_shop/main", item, session, new MenuDiagnostics(null));
+
+      assertEquals(Collections.singletonList("[openshopcategory] survival_shop building_blocks"), actions.get("left"));
    }
 }

@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.stream.Collectors;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
@@ -26,9 +25,12 @@ import org.bukkit.entity.Player;
 public class ShopSearchService {
     private static final Map<String, String> PROVIDER_ALIASES = createProviderAliases();
 
+    // Shop id/name matches rank below every item-name signal so searching a
+    // category name no longer floods results with every item inside it.
+    private static final int SHOP_NAME_SCORE = 60;
+
     private final ZaminShopPlugin plugin;
     private final ShopPermissionService permissionService;
-    private final Map<ShopItem, List<String>> searchCandidateCache = Collections.synchronizedMap(new WeakHashMap<ShopItem, List<String>>());
     private volatile List<SearchCandidate> indexedCandidates = Collections.emptyList();
 
     public ShopSearchService(ZaminShopPlugin plugin, ShopPermissionService permissionService) {
@@ -91,7 +93,7 @@ public class ShopSearchService {
                 continue;
             }
 
-            int score = score(player, normalizedQuery, candidate);
+            int score = score(normalizedQuery, candidate);
             if (score > 0) {
                 matches.add(new SearchMatch(item, score));
             }
@@ -141,53 +143,39 @@ public class ShopSearchService {
                         continue;
                     }
 
-                    rebuilt.add(new SearchCandidate(shop, item, normalizeProviderFilter(item.getSourceProviderId()), this.baseCandidates(item)));
+                    rebuilt.add(new SearchCandidate(shop, item, normalizeProviderFilter(item.getSourceProviderId()), buildItemCandidates(item), buildShopCandidates(shop)));
                 }
             }
         }
         this.indexedCandidates = Collections.unmodifiableList(rebuilt);
     }
 
-    private int score(Player player, String normalizedQuery, SearchCandidate candidate) {
+    /**
+     * Scores a pre-normalized candidate set. All expensive work (item name
+     * formatting, color stripping) happened at index time; matching here is pure
+     * string work so a search cannot stall the server thread on large shops.
+     */
+    private int score(String normalizedQuery, SearchCandidate candidate) {
         if (normalizedQuery.isEmpty()) {
             return 1;
         }
 
         SettingsSnapshot snapshot = Settings.getSnapshot();
         Settings.SearchMode mode = snapshot == null || snapshot.getMenuSettings() == null ? (Settings.searchMode == null ? Settings.SearchMode.FUZZY : Settings.searchMode) : toLegacyMode(snapshot.getMenuSettings().getSearchMode());
-        ShopItem item = candidate.getItem();
-        List<String> candidates = new ArrayList<String>(candidate.getCandidates());
-        if (item.getPlaceholder() != null) {
-            try {
-                candidates.add(ItemUtils.formatItemName(item.getPlaceholder(), player));
-            } catch (RuntimeException ignored) {
-            }
-        } else if (item.getItem() != null) {
-            try {
-                candidates.add(ItemUtils.formatItemName(item.getItem(), player));
-            } catch (RuntimeException ignored) {
-            }
-        }
-
         String[] terms = normalizedQuery.split(" ");
         int bestScore = 0;
-        for (String candidateText : candidates) {
-            String normalizedCandidate = normalize(candidateText);
-            if (normalizedCandidate.isEmpty()) {
-                continue;
-            }
-
-            int score = scoreBaseMatch(normalizedCandidate, normalizedQuery, mode);
+        for (String candidateText : candidate.getItemCandidates()) {
+            int score = scoreBaseMatch(candidateText, normalizedQuery, mode);
             int matchedTerms = 0;
             for (String term : terms) {
                 if (term.isEmpty()) {
                     continue;
                 }
 
-                if (normalizedCandidate.contains(term)) {
+                if (candidateText.contains(term)) {
                     score += 100;
                     matchedTerms++;
-                } else if (allowsFuzzyMatching(mode) && isFuzzyTokenMatch(normalizedCandidate, term)) {
+                } else if (allowsFuzzyMatching(mode) && isFuzzyTokenMatch(candidateText, term)) {
                     score += 35;
                 }
             }
@@ -196,6 +184,14 @@ public class ShopSearchService {
                 score += 150;
             }
             bestScore = Math.max(bestScore, score);
+        }
+
+        if (bestScore == 0) {
+            for (String candidateText : candidate.getShopCandidates()) {
+                if (candidateText.contains(normalizedQuery)) {
+                    return SHOP_NAME_SCORE;
+                }
+            }
         }
 
         return bestScore;
@@ -240,63 +236,156 @@ public class ShopSearchService {
     }
 
     private boolean isFuzzyTokenMatch(String candidate, String term) {
-        if (term.length() < 2) {
+        // Short terms must match exactly; longer terms tolerate one or two typos
+        // so "daimond" still finds "diamond" without flooding results.
+        int allowedDistance = term.length() >= 7 ? 2 : (term.length() >= 4 ? 1 : 0);
+        if (allowedDistance == 0) {
             return false;
         }
 
         for (String word : candidate.split(" ")) {
-            if (word.startsWith(term) || term.length() >= 3 && word.contains(term.substring(0, term.length() - 1))) {
+            if (Math.abs(word.length() - term.length()) > allowedDistance) {
+                continue;
+            }
+
+            if (withinEditDistance(word, term, allowedDistance)) {
                 return true;
             }
         }
         return false;
     }
 
-    private String normalize(String value) {
-        if (value == null) {
-            return "";
+    /**
+     * Bounded Damerau-Levenshtein check with an early cutoff. Returns true when
+     * {@code term} needs at most {@code allowedDistance} edits (insert, delete,
+     * substitute, transpose) to turn into {@code word}.
+     */
+    private static boolean withinEditDistance(String word, String term, int allowedDistance) {
+        int wordLength = word.length();
+        int termLength = term.length();
+        int[] previousRow = new int[termLength + 1];
+        int[] currentRow = new int[termLength + 1];
+        for (int column = 0; column <= termLength; column++) {
+            previousRow[column] = column;
         }
 
-        String cleaned = value;
-        try {
-            cleaned = ChatUtils.fixColors(value);
-        } catch (RuntimeException ignored) {
+        for (int row = 1; row <= wordLength; row++) {
+            currentRow[0] = row;
+            int rowMinimum = row;
+            for (int column = 1; column <= termLength; column++) {
+                int substitutionCost = word.charAt(row - 1) == term.charAt(column - 1) ? 0 : 1;
+                int distance = Math.min(
+                    Math.min(previousRow[column] + 1, currentRow[column - 1] + 1),
+                    previousRow[column - 1] + substitutionCost
+                );
+                if (row > 1 && column > 1
+                        && word.charAt(row - 1) == term.charAt(column - 2)
+                        && word.charAt(row - 2) == term.charAt(column - 1)) {
+                    distance = Math.min(distance, previousRow[column - 2] + 1);
+                }
+
+                currentRow[column] = distance;
+                if (distance < rowMinimum) {
+                    rowMinimum = distance;
+                }
+            }
+
+            if (rowMinimum > allowedDistance) {
+                return false;
+            }
+
+            int[] swap = previousRow;
+            previousRow = currentRow;
+            currentRow = swap;
         }
 
-        return ChatColor.stripColor(cleaned)
-                .toLowerCase(Locale.ROOT)
-                .replace('_', ' ')
-                .replace('-', ' ')
-                .replaceAll("[^a-z0-9 ]", " ")
-                .replaceAll("\\s+", " ")
-                .trim();
+        return previousRow[termLength] <= allowedDistance;
     }
 
-    private List<String> baseCandidates(ShopItem item) {
-        return this.searchCandidateCache.computeIfAbsent(item, this::buildBaseCandidates);
-    }
+   private String normalize(String value) {
+      if (value == null) {
+         return "";
+      }
 
-    private List<String> buildBaseCandidates(ShopItem item) {
-        if (item == null) {
-            return Collections.emptyList();
-        }
+      String cleaned = value;
+      try {
+         cleaned = ChatUtils.fixColors(value);
+      } catch (RuntimeException ignored) {
+      }
 
-        List<String> candidates = new ArrayList<>();
-        Shop shop = item.getShop();
-        if (shop != null) {
-            candidates.add(shop.getId());
-            candidates.add(shop.getName().replace("%page%", String.valueOf(item.getPage())));
-        }
+      // Fold diacritics and keep letters and digits from every script so
+      // translated item names stay searchable on non-English servers. The old
+      // ASCII-only filter emptied Cyrillic, Greek, CJK, and Arabic names.
+      String folded = java.text.Normalizer.normalize(ChatColor.stripColor(cleaned), java.text.Normalizer.Form.NFKD)
+         .replaceAll("\\p{M}+", "")
+         .toLowerCase(Locale.ROOT);
+      StringBuilder normalized = new StringBuilder(folded.length());
+      boolean wordBoundary = false;
+      for (int index = 0; index < folded.length(); index++) {
+         char character = folded.charAt(index);
+         if (character == '_' || character == '-') {
+            wordBoundary = true;
+            continue;
+         }
 
-        candidates.add(item.getId());
+         if (Character.isLetterOrDigit(character)) {
+            if (wordBoundary && normalized.length() > 0) {
+               normalized.append(' ');
+            }
+            wordBoundary = false;
+            normalized.append(character);
+         } else if (!Character.isWhitespace(character) || normalized.length() > 0) {
+            // Symbols, emoji, and separators split words instead of becoming noise.
+            wordBoundary = normalized.length() > 0;
+         }
+      }
+
+      return normalized.toString().replaceAll("\\s+", " ").trim();
+   }
+
+    /**
+     * Builds the normalized searchable text for one item at index time: item id,
+     * material name, and the configured display name. Formatted once here instead
+     * of per player query so searching stays cheap.
+     */
+    private List<String> buildItemCandidates(ShopItem item) {
+        List<String> candidates = new ArrayList<String>();
+        candidates.add(normalize(item.getId()));
         if (item.getItem() != null && item.getItem().getType() != null) {
-            candidates.add(item.getItem().getType().name());
+            candidates.add(normalize(item.getItem().getType().name()));
             try {
-                candidates.add(ItemUtils.formatItemName(item.getItem(), null));
+                candidates.add(normalize(ItemUtils.formatItemName(item.getItem(), null)));
             } catch (RuntimeException ignored) {
+                // A broken item stack must not break the whole index rebuild.
             }
         }
 
+        if (item.getPlaceholder() != null) {
+            try {
+                candidates.add(normalize(ItemUtils.formatItemName(item.getPlaceholder(), null)));
+            } catch (RuntimeException ignored) {
+                // Same as above: display rendering problems stay isolated.
+            }
+        }
+
+        candidates.removeIf(text -> text == null || text.isEmpty());
+        return candidates;
+    }
+
+    private List<String> buildShopCandidates(Shop shop) {
+        if (shop == null) {
+            return Collections.emptyList();
+        }
+
+        List<String> candidates = new ArrayList<String>();
+        candidates.add(normalize(shop.getId()));
+        try {
+            candidates.add(normalize(shop.getName().replace("%page%", "1")));
+        } catch (RuntimeException ignored) {
+            // Shop titles with placeholders are skipped for matching only.
+        }
+
+        candidates.removeIf(text -> text == null || text.isEmpty());
         return candidates;
     }
 
@@ -357,6 +446,20 @@ public class ShopSearchService {
         aliases.put("hdb", "headdatabase");
         aliases.put("headdatabase", "headdatabase");
         aliases.put("mmoitems", "mmoitems");
+        aliases.put("qualityarmory", "qualityarmory");
+        aliases.put("qa", "qualityarmory");
+        aliases.put("craftengine", "craftengine");
+        aliases.put("brewery", "breweryx");
+        aliases.put("breweryx", "breweryx");
+        aliases.put("executableblocks", "executableblocks");
+        aliases.put("eb", "executableblocks");
+        aliases.put("executableitems", "executableitems");
+        aliases.put("ei", "executableitems");
+        aliases.put("slimefun", "slimefun");
+        aliases.put("mythicmobs", "mythicmobs");
+        aliases.put("weaponmechanics", "weaponmechanics");
+        aliases.put("wm", "weaponmechanics");
+        aliases.put("crackshot", "crackshot");
         return aliases;
     }
 
@@ -382,6 +485,33 @@ public class ShopSearchService {
         }
         if ("mmoitems".equals(providerId)) {
             return PluginUtils.isPluginInstalledAndEnabled("MMOItems");
+        }
+        if ("qualityarmory".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("QualityArmory");
+        }
+        if ("craftengine".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("CraftEngine");
+        }
+        if ("breweryx".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("BreweryX");
+        }
+        if ("executableblocks".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("ExecutableBlocks");
+        }
+        if ("executableitems".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("ExecutableItems");
+        }
+        if ("slimefun".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("Slimefun");
+        }
+        if ("mythicmobs".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("MythicMobs");
+        }
+        if ("weaponmechanics".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("WeaponMechanics");
+        }
+        if ("crackshot".equals(providerId)) {
+            return PluginUtils.isPluginInstalledAndEnabled("CrackShot");
         }
         return false;
     }
@@ -433,13 +563,13 @@ public class ShopSearchService {
         public String getMessage(ZaminShopPlugin plugin) {
             switch (this.status) {
                 case INVALID_PROVIDER:
-                    return plugin.getLanguageManager().get("MSG.SEARCH.INVALID.PROVIDER", "%query%", this.query);
+                    return plugin.getLanguageManager().get("messages.search.invalid-provider", "%query%", this.query);
                 case UNAVAILABLE_PROVIDER:
-                    return plugin.getLanguageManager().get("MSG.SEARCH.UNAVAILABLE.PROVIDER", "%query%", this.query);
+                    return plugin.getLanguageManager().get("messages.search.unavailable-provider", "%query%", this.query);
                 case INVALID_CATEGORY:
-                    return plugin.getLanguageManager().get("MSG.SEARCH.INVALID.CATEGORY", "%query%", this.query);
+                    return plugin.getLanguageManager().get("messages.search.invalid-category", "%query%", this.query);
                 case INVALID_QUERY:
-                    return plugin.getLanguageManager().get("MSG.SEARCH.INVALID.INPUT", "%query%", this.query);
+                    return plugin.getLanguageManager().get("messages.search.invalid-input", "%query%", this.query);
                 case DISABLED:
                     return com.zamin.zaminshop.config.Lang.MSG_SEARCH_DISABLED.toMsg();
                 case OK:
@@ -471,13 +601,15 @@ public class ShopSearchService {
         private final Shop shop;
         private final ShopItem item;
         private final String providerFilter;
-        private final List<String> candidates;
+        private final List<String> itemCandidates;
+        private final List<String> shopCandidates;
 
-        private SearchCandidate(Shop shop, ShopItem item, String providerFilter, List<String> candidates) {
+        private SearchCandidate(Shop shop, ShopItem item, String providerFilter, List<String> itemCandidates, List<String> shopCandidates) {
             this.shop = shop;
             this.item = item;
             this.providerFilter = providerFilter;
-            this.candidates = candidates == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<String>(candidates));
+            this.itemCandidates = itemCandidates == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<String>(itemCandidates));
+            this.shopCandidates = shopCandidates == null ? Collections.<String>emptyList() : Collections.unmodifiableList(new ArrayList<String>(shopCandidates));
         }
 
         private Shop getShop() {
@@ -492,8 +624,12 @@ public class ShopSearchService {
             return this.providerFilter;
         }
 
-        private List<String> getCandidates() {
-            return this.candidates;
+        private List<String> getItemCandidates() {
+            return this.itemCandidates;
+        }
+
+        private List<String> getShopCandidates() {
+            return this.shopCandidates;
         }
     }
 }

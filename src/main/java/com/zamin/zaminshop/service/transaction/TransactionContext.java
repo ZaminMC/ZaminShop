@@ -6,6 +6,7 @@ import java.util.List;
 import com.zamin.zaminshop.feature.shop.ShopManager;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import com.zamin.zaminshop.hook.economy.EconomyProvider;
 
 public class TransactionContext {
@@ -23,6 +24,11 @@ public class TransactionContext {
    private String originalCurrencyProviderId;
    private EconomyProvider economyProvider;
    private EconomyProvider originalEconomyProvider;
+   // Rollback data for the emergency path in ShopTransactionService. Handlers set
+   // these while the player's inventory or balance is in a mutated state and clear
+   // them once delivery completes, so an unexpected exception can be undone.
+   private ItemStack[] inventorySnapshot;
+   private double moneyPaid;
 
    public TransactionContext(String transactionId, Player player, ShopManager.ShopAction action, ShopItem shopItem, int amount) {
       this.transactionId = transactionId;
@@ -119,6 +125,27 @@ public class TransactionContext {
 
    public List<TransactionState> getTimeline() {
       return Collections.unmodifiableList(this.timeline);
+   }
+
+   public ItemStack[] getInventorySnapshot() {
+      return this.inventorySnapshot;
+   }
+
+   public void setInventorySnapshot(ItemStack[] inventorySnapshot) {
+      this.inventorySnapshot = inventorySnapshot;
+   }
+
+   public double getMoneyPaid() {
+      return this.moneyPaid;
+   }
+
+   public void markMoneyPaid(double amount) {
+      this.moneyPaid = amount;
+   }
+
+   public void clearRollbackData() {
+      this.inventorySnapshot = null;
+      this.moneyPaid = 0.0D;
    }
 
    public long getDurationMillis() {

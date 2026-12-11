@@ -41,6 +41,12 @@ public class OraxenItemProvider extends ItemProvider {
       return firstId != null && firstId.equals(secondId);
    }
 
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      Object itemId = HookReflection.invokeStatic(ITEMS_CLASS, "getIdByItem", new Class[]{ItemStack.class}, itemStack);
+      return itemId == null ? null : "oraxen-" + String.valueOf(itemId);
+   }
+
    private static void requireApi() {
       if (!HookReflection.isClassAvailable(ITEMS_CLASS)) {
          throw new IllegalStateException("Oraxen API is not available");

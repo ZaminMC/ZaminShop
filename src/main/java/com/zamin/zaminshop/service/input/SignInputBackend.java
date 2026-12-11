@@ -104,6 +104,16 @@ final class SignInputBackend implements InputBackend {
       session.cancelTimeout();
       session.setSignLocation(null);
       session.setPaperVirtualSign(false);
+      Player player = session.getPlayer();
+      if (player != null && player.isOnline()) {
+         try {
+            player.closeInventory();
+         } catch (RuntimeException exception) {
+            if (com.zamin.zaminshop.config.Settings.debug) {
+               this.service.getPlugin().debug("Input sign | close failed during cancel: " + exception.getClass().getSimpleName() + " | " + exception.getMessage());
+            }
+         }
+      }
    }
 
    @Override

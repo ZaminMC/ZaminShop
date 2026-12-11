@@ -232,7 +232,7 @@ public class ConfiguredListMenu {
       }
 
       int priority = definition.getPriority();
-      ItemStack rendered = this.createConfiguredItem(player, current, Collections.singletonMap("%zaminshop_sort_mode%", sortMode));
+      ItemStack rendered = this.createConfiguredItem(player, current, Collections.singletonMap("%zaminshop-sort-mode%", sortMode));
       if (rendered == null) {
          return;
       }
@@ -492,10 +492,10 @@ public class ConfiguredListMenu {
       YamlConfiguration synthetic = new YamlConfiguration();
       ConfigurationSection section = synthetic.createSection("item");
       if (this.kind == Kind.RECENT) {
-         section.set("display-name", firstNonBlank(Settings.recentMenuItemDisplayName, "&e%zaminshop_item%"));
+         section.set("display-name", firstNonBlank(Settings.recentMenuItemDisplayName, "&e%zaminshop-item%"));
          section.set("lore", Settings.recentMenuItemLore == null ? Collections.emptyList() : new ArrayList<String>(Settings.recentMenuItemLore));
       } else if (this.kind == Kind.FAVORITES) {
-         section.set("display-name", firstNonBlank(Settings.favoriteMenuItemDisplayName, "&e%zaminshop_item%"));
+         section.set("display-name", firstNonBlank(Settings.favoriteMenuItemDisplayName, "&e%zaminshop-item%"));
          section.set("lore", Settings.favoriteMenuItemLore == null ? Collections.emptyList() : new ArrayList<String>(Settings.favoriteMenuItemLore));
       } else {
          return null;

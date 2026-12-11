@@ -734,6 +734,10 @@ public final class ShopItemLoader {
          return true;
       }
 
+      if (isImplicitStaticMenuEntry(itemSection)) {
+         return true;
+      }
+
       if (itemSection == null || itemId == null) {
          return false;
       }
@@ -749,6 +753,38 @@ public final class ShopItemLoader {
          || ConfigurationKeys.isSet(itemSection, "shift-left-click-actions")
          || ConfigurationKeys.isSet(itemSection, "shift-right-click-actions")
          || ConfigurationKeys.isSet(itemSection, "middle-click-actions");
+   }
+
+   private static boolean isImplicitStaticMenuEntry(ConfigurationSection itemSection) {
+      if (itemSection == null) {
+         return false;
+      }
+
+      String rawType = itemSection.getString("type");
+      if (rawType != null && !rawType.trim().isEmpty()) {
+         return false;
+      }
+
+      if (!ConfigurationKeys.isSet(itemSection, "material")) {
+         return false;
+      }
+
+      if (!ConfigurationKeys.isSet(itemSection, "slot") && !ConfigurationKeys.isSet(itemSection, "slots")) {
+         return false;
+      }
+
+      return !ConfigurationKeys.isSet(itemSection, "buy-price")
+         && !ConfigurationKeys.isSet(itemSection, "sell-price")
+         && !ConfigurationKeys.isSet(itemSection, "currency-provider")
+         && !ConfigurationKeys.isSet(itemSection, "commands")
+         && !ConfigurationKeys.isSet(itemSection, "permission")
+         && !ConfigurationKeys.isSet(itemSection, "permissions")
+         && !ConfigurationKeys.isSet(itemSection, "enchantment")
+         && !ConfigurationKeys.isSet(itemSection, "special")
+         && !ConfigurationKeys.isSet(itemSection, "shop")
+         && !ConfigurationKeys.isSet(itemSection, "category")
+         && !ConfigurationKeys.isSet(itemSection, "link.shop")
+         && !ConfigurationKeys.isSet(itemSection, "link.page");
    }
 
    private void collectCompatibilityWarnings(ConfigurationSection itemSection, String path, ShopLoadReport report) {

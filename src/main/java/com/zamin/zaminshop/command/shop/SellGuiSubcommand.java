@@ -1,8 +1,8 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 
-public class SellGuiSubcommand extends BSubCommand {
+public class SellGuiSubcommand extends ZaminSubCommand {
    public SellGuiSubcommand() {
       this.aliases.add("sell");
       this.senderMustBePlayer = true;

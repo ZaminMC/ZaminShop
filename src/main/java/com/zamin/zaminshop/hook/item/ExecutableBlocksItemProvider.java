@@ -57,6 +57,14 @@ public class ExecutableBlocksItemProvider extends ItemProvider {
       return configuredId != null && configuredId.equals(playerId);
    }
 
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      Object manager = this.manager();
+      Object executableBlock = manager == null ? null : this.lookup(manager, itemStack);
+      Object blockId = HookReflection.invoke(executableBlock, "getId");
+      return blockId == null ? null : "executableblocks-" + String.valueOf(blockId);
+   }
+
    private void hook() {
       Object loadedManager = HookReflection.invokeStatic(API_CLASS, "getExecutableBlocksManager", new Class[0]);
       this.executableBlocksManager = loadedManager;
@@ -85,5 +93,4 @@ public class ExecutableBlocksItemProvider extends ItemProvider {
       return HookReflection.unwrapOptional(HookReflection.invoke(manager, "getExecutableBlock", new Class[]{String.class}, blockId));
    }
 }
-
 

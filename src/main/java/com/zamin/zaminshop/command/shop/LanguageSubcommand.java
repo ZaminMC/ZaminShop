@@ -1,12 +1,12 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.language.Language;
 import java.util.Locale;
 
-public class LanguageSubcommand extends BSubCommand {
+public class LanguageSubcommand extends ZaminSubCommand {
    public LanguageSubcommand() {
       this.aliases.add("language");
       this.aliases.add("lang");

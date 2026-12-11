@@ -47,6 +47,8 @@ public class ZaminShopTabCompleterService implements TabCompleter {
          this.addIfPermitted(values, sender, "help", "zaminshop.admin.help");
          this.addIfPermitted(values, sender, "reload", "zaminshop.admin.reload");
          this.addIfPermitted(values, sender, "dump", "zaminshop.admin.diagnostics");
+         this.addIfPermitted(values, sender, "lookup", "zaminshop.admin.lookup");
+         this.addIfPermitted(values, sender, "render", "zaminshop.admin.render");
          if (!Settings.isHardcodedCommandDisabled("blocklink") && this.hasAnyBlockLinkPermission(sender)) {
             values.add("blocklink");
          }

@@ -57,6 +57,14 @@ public class ExecutableItemsItemProvider extends ItemProvider {
       return configuredId != null && configuredId.equals(playerId);
    }
 
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      Object manager = this.manager();
+      Object executableItem = manager == null ? null : this.lookup(manager, itemStack);
+      Object itemId = HookReflection.invoke(executableItem, "getId");
+      return itemId == null ? null : "executableitems-" + String.valueOf(itemId);
+   }
+
    private void hook() {
       Object loadedManager = HookReflection.invokeStatic(API_CLASS, "getExecutableItemsManager", new Class[0]);
       this.executableItemsManager = loadedManager;
@@ -85,5 +93,4 @@ public class ExecutableItemsItemProvider extends ItemProvider {
       return HookReflection.unwrapOptional(HookReflection.invoke(manager, "getExecutableItem", new Class[]{String.class}, itemId));
    }
 }
-
 

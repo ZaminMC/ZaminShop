@@ -44,9 +44,9 @@ public final class MenuInputService {
    private final InputModeResolver modeResolver = new InputModeResolver();
    private final BedrockInputPolicyResolver bedrockInputPolicyResolver = new BedrockInputPolicyResolver();
    private final CurrencyResolutionService currencyResolver;
-   private final FloodgateBridge floodgateBridge;
+   private FloodgateBridge floodgateBridge;
    private final Set<String> warnedBackendReasons = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
-   private ChatCompletionRunner chatCompletionRunner = new ChatCompletionRunner() {
+   private ChatInputCompletionRunner chatCompletionRunner = new ChatInputCompletionRunner() {
       @Override
       public void run(Player player, Runnable completion) {
          ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> completion.run());
@@ -60,6 +60,18 @@ public final class MenuInputService {
       this.backends.put(InputMode.CHAT, new ChatInputBackend(this));
       this.backends.put(InputMode.SIGN, new SignInputBackend(this));
       this.reportStartupAvailability();
+   }
+
+   /**
+    * Re-runs the floodgate lookup after floodgate enabled late. The sign input
+    * fallback for Bedrock players stays broken without this until a reload.
+    */
+   public void rebuildFloodgateBridge() {
+      FloodgateBridge rebuilt = this.floodgateBridge.reprobe();
+      if (rebuilt != this.floodgateBridge) {
+         this.floodgateBridge = rebuilt;
+         this.plugin.information("Input backends | Floodgate detected, Bedrock sign fallback policy active.");
+      }
    }
 
    private void reportStartupAvailability() {
@@ -205,9 +217,9 @@ public final class MenuInputService {
       this.chatCompletionRunner.run(player, completion);
    }
 
-   void setChatCompletionRunner(ChatCompletionRunner chatCompletionRunner) {
+   void setChatInputCompletionRunner(ChatInputCompletionRunner chatCompletionRunner) {
       this.chatCompletionRunner = chatCompletionRunner == null
-         ? new ChatCompletionRunner() {
+         ? new ChatInputCompletionRunner() {
             @Override
             public void run(Player player, Runnable completion) {
                ZaminShopPlugin.scheduler().runAtEntity(player, ignored -> completion.run());
@@ -437,11 +449,12 @@ public final class MenuInputService {
       this.amountInputStates.remove(player.getUniqueId());
       if (this.plugin.getPlaceholderContextService() != null) {
          this.plugin.getPlaceholderContextService().setPlayerValue(player, "input", "");
-         this.plugin.getPlaceholderContextService().setPlayerValue(player, "search_input", "");
-         this.plugin.getPlaceholderContextService().setPlayerValue(player, "amount_input", "");
+         this.plugin.getPlaceholderContextService().setPlayerValue(player, "search-input", "");
+         this.plugin.getPlaceholderContextService().setPlayerValue(player, "amount-input", "");
          this.plugin.getPlaceholderContextService().setPlayerValue(player, "max", "");
-         this.plugin.getPlaceholderContextService().setPlayerValue(player, "max_buyable", "");
-         this.plugin.getPlaceholderContextService().setPlayerValue(player, "amount_max", "");
+         this.plugin.getPlaceholderContextService().setPlayerValue(player, "max-buyable", "");
+         this.plugin.getPlaceholderContextService().setPlayerValue(player, "amount-max", "");
+         this.plugin.getPlaceholderContextService().setPlayerValue(player, "storage-buyable", "");
          this.plugin.getPlaceholderContextService().setPlayerValue(player, "cost", "");
       }
    }
@@ -453,6 +466,14 @@ public final class MenuInputService {
 
       AmountInputState state = this.amountState(player.getUniqueId(), key(shop, item, action));
       return state != null && state.state == AmountInputVisualState.VALID ? Integer.valueOf(state.amount) : null;
+   }
+
+   public void setSelectedAmount(Player player, Shop shop, ShopItem item, ShopManager.ShopAction action, int amount) {
+      if (player == null || shop == null || item == null || action == null) {
+         return;
+      }
+
+      this.storeAmountState(player.getUniqueId(), key(shop, item, action), AmountInputState.valid(Math.max(1, amount)));
    }
 
    public AmountInputView describeAmountInput(Player player, Shop shop, ShopItem item, ShopManager.ShopAction action) {
@@ -525,10 +546,10 @@ public final class MenuInputService {
             : validation.state.state == AmountInputVisualState.LIMIT_EXCEEDED
                ? this.guiValue("input.amount.limit-exceeded-text", "&cLimit exceeded")
                : this.guiValue("input.amount.invalid-text", "&c-1");
-         this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "amount_input", value);
+         this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "amount-input", value);
          this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "max", String.valueOf(maxAllowed));
-         this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "max_buyable", String.valueOf(maxAllowed));
-         this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "amount_max", String.valueOf(maxAllowed));
+      this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "max-buyable", String.valueOf(maxAllowed));
+         this.plugin.getPlaceholderContextService().setPlayerValue(session.getPlayer(), "amount-max", String.valueOf(maxAllowed));
       }
 
       AmountSelectorMenu amountSession = this.resolveAmountSourceSession(session);
@@ -555,25 +576,34 @@ public final class MenuInputService {
          return new AmountValidationResult(AmountInputState.invalid(), this.plugin.getLanguageManager().get("MSG.INPUT.AMOUNT.INVALID"));
       }
 
-      long parsed;
-      try {
-         if (!trimmed.matches("[0-9]+")) {
-            throw new NumberFormatException("non-digit");
-         }
-         parsed = Long.parseLong(trimmed);
-      } catch (NumberFormatException exception) {
+      Long parsed = this.parseAmountExpression(trimmed);
+      if (parsed == null) {
          return new AmountValidationResult(AmountInputState.invalid(), this.plugin.getLanguageManager().get("MSG.INPUT.AMOUNT.INVALID"));
       }
 
       int maxAllowed = this.resolveAmountMax(session);
-      if (parsed < 1L) {
+      if (parsed.longValue() < 1L) {
          return new AmountValidationResult(AmountInputState.invalid(), this.plugin.getLanguageManager().get("MSG.INPUT.AMOUNT.INVALID"));
       }
-      if (parsed > (long)maxAllowed) {
+      if (parsed.longValue() > (long)maxAllowed) {
          return new AmountValidationResult(AmountInputState.limitExceeded(maxAllowed), this.plugin.getLanguageManager().get("MSG.INPUT.AMOUNT.LIMIT_EXCEEDED").replace("%max%", String.valueOf(maxAllowed)));
       }
 
-      return new AmountValidationResult(AmountInputState.valid((int)parsed), null);
+      return new AmountValidationResult(AmountInputState.valid(parsed.intValue()), null);
+   }
+
+   Long parseAmountExpression(String rawInput) {
+      if (rawInput == null) {
+         return null;
+      }
+
+      try {
+         AmountExpressionParser parser = new AmountExpressionParser(rawInput);
+         long value = parser.parse();
+         return value < 1L ? null : Long.valueOf(value);
+      } catch (IllegalArgumentException exception) {
+         return null;
+      }
    }
 
    private int resolveAmountMax(InputSession session) {
@@ -682,8 +712,8 @@ public final class MenuInputService {
          return Math.max(1, item.getCommandsLimit() > 0 ? item.getCommandsLimit() : Math.max(1, item.getOriginalStackSize()));
       }
 
-      ItemStack referenceItem = item.getPlaceholder() == null ? item.getItem() : item.getPlaceholder();
-      int stackCap = referenceItem == null ? Math.max(1, item.getMaxStackSize()) : Math.max(1, Settings.getMaxStackSize(referenceItem));
+      // Auto amount limits must use the real shop item stack rules, not a decorative placeholder.
+      int stackCap = Math.max(1, item.getMaxStackSize());
       int carryCap = Math.max(stackCap, stackCap * DEFAULT_AUTO_BUY_SLOT_CAPACITY);
       return Math.max(1, Math.max(carryCap, item.getOriginalStackSize()));
    }
@@ -920,6 +950,110 @@ public final class MenuInputService {
       return InputMode.fromConfig(this.guiValue(purpose == InputPurpose.SEARCH ? "input.search.fallback-mode" : "input.amount.fallback-mode", "CHAT"), InputMode.CHAT);
    }
 
+   /**
+    * Amount input accepts small integer expressions so owners can keep SIGN and
+    * CHAT input ergonomic without letting decimals or malformed math through to
+    * transaction validation.
+    */
+   private static final class AmountExpressionParser {
+      private final String input;
+      private int index;
+
+      private AmountExpressionParser(String input) {
+         this.input = input;
+      }
+
+      private long parse() {
+         long value = this.parseExpression();
+         this.skipWhitespace();
+         if (this.index != this.input.length()) {
+            throw new IllegalArgumentException("unexpected trailing characters");
+         }
+         return value;
+      }
+
+      private long parseExpression() {
+         long value = this.parseTerm();
+         while (true) {
+            this.skipWhitespace();
+            if (this.match('+')) {
+               value = Math.addExact(value, this.parseTerm());
+               continue;
+            }
+            if (this.match('-')) {
+               value = Math.subtractExact(value, this.parseTerm());
+               continue;
+            }
+            return value;
+         }
+      }
+
+      private long parseTerm() {
+         long value = this.parseFactor();
+         while (true) {
+            this.skipWhitespace();
+            if (this.match('*')) {
+               value = Math.multiplyExact(value, this.parseFactor());
+               continue;
+            }
+            if (this.match('/')) {
+               long divisor = this.parseFactor();
+               if (divisor == 0L || value % divisor != 0L) {
+                  throw new IllegalArgumentException("invalid division");
+               }
+               value /= divisor;
+               continue;
+            }
+            return value;
+         }
+      }
+
+      private long parseFactor() {
+         this.skipWhitespace();
+         if (this.match('+')) {
+            return this.parseFactor();
+         }
+         if (this.match('-')) {
+            return Math.negateExact(this.parseFactor());
+         }
+         if (this.match('(')) {
+            long value = this.parseExpression();
+            this.skipWhitespace();
+            if (!this.match(')')) {
+               throw new IllegalArgumentException("missing ')'");
+            }
+            return value;
+         }
+         return this.parseNumber();
+      }
+
+      private long parseNumber() {
+         this.skipWhitespace();
+         int start = this.index;
+         while (this.index < this.input.length() && Character.isDigit(this.input.charAt(this.index))) {
+            this.index++;
+         }
+         if (start == this.index) {
+            throw new IllegalArgumentException("expected number");
+         }
+         return Long.parseLong(this.input.substring(start, this.index));
+      }
+
+      private void skipWhitespace() {
+         while (this.index < this.input.length() && Character.isWhitespace(this.input.charAt(this.index))) {
+            this.index++;
+         }
+      }
+
+      private boolean match(char expected) {
+         if (this.index < this.input.length() && this.input.charAt(this.index) == expected) {
+            this.index++;
+            return true;
+         }
+         return false;
+      }
+   }
+
    long chatTimeoutSeconds() {
       return Math.max(5L, this.guiLong("input.chat.timeout-seconds", 30L));
    }
@@ -973,7 +1107,7 @@ public final class MenuInputService {
          return;
       }
 
-      this.plugin.getPlaceholderContextService().setPlayerValue(player, "search_input", value);
+      this.plugin.getPlaceholderContextService().setPlayerValue(player, "search-input", value);
    }
 
    void detachSourceMenu(InputSession session) {
@@ -1210,7 +1344,7 @@ public final class MenuInputService {
       CANCEL;
    }
 
-   interface ChatCompletionRunner {
+   interface ChatInputCompletionRunner {
       void run(Player player, Runnable completion);
    }
 

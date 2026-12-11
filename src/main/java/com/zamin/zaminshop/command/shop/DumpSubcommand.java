@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.menu.MenuValidationDiagnostic;
 import com.zamin.zaminshop.feature.shop.ShopPackDefinition;
@@ -22,7 +22,7 @@ import java.util.Locale;
 import java.util.TimeZone;
 import org.bukkit.configuration.file.FileConfiguration;
 
-public final class DumpSubcommand extends BSubCommand {
+public final class DumpSubcommand extends ZaminSubCommand {
    private static final int MAX_DIAGNOSTICS = 50;
 
    public DumpSubcommand() {

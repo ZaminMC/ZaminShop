@@ -4,6 +4,7 @@ import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.feature.shop.item.ShopItem;
 import com.zamin.zaminshop.feature.shop.item.ShopItemType;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
+import com.zamin.zaminshop.feature.shop.loading.ShopLoadDiagnostic;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.gui.click.GuiClickActions;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
@@ -14,7 +15,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -23,9 +23,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -137,11 +137,51 @@ class ShopItemLoaderTest {
             "    click_actions:\n" +
             "      - \"[NEXT]\"\n"));
       Shop shop = newShop("blocks");
-      ShopLoadStats stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), new ShopLoadReport(), Collections.singleton(shop));
+      ShopLoadReport report = new ShopLoadReport();
+      ShopLoadStats stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), report, Collections.singleton(shop));
 
       assertEquals(0, stats.getLoadedItems());
       assertEquals(0, stats.getSkippedItems());
       assertTrue(shop.getShopItems().isEmpty());
+      assertFalse(report.hasWarnings());
+   }
+
+   @Test
+   void staticDecorativeEntriesWithoutTypeAreIgnoredByTransactionalShopItemLoader() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Blocks'\n" +
+            "items:\n" +
+            "  spacer:\n" +
+            "    material: GRAY_STAINED_GLASS_PANE\n" +
+            "    slot: 4\n" +
+            "    display-name: ' '\n"));
+      Shop shop = newShop("blocks");
+      ShopLoadReport report = new ShopLoadReport();
+      ShopLoadStats stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), report, Collections.singleton(shop));
+
+      assertEquals(0, stats.getLoadedItems());
+      assertEquals(0, stats.getSkippedItems());
+      assertTrue(shop.getShopItems().isEmpty());
+      assertFalse(report.hasWarnings());
+   }
+
+   @Test
+   void pricedEntriesStillWarnWhenTypeIsMissing() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Blocks'\n" +
+            "items:\n" +
+            "  stone:\n" +
+            "    material: STONE\n" +
+            "    slot: 10\n" +
+            "    buy-price: 10\n"));
+      Shop shop = newShop("blocks");
+      ShopLoadReport report = new ShopLoadReport();
+      ShopLoadStats stats = new ShopItemLoader(this.plugin).loadShopItems(shop, source(yaml), report, Collections.singleton(shop));
+
+      assertEquals(0, stats.getLoadedItems());
+      assertEquals(0, stats.getSkippedItems());
+      assertTrue(report.hasWarnings());
+      assertTrue(report.getDiagnostics().stream().map(ShopLoadDiagnostic::getMessage).anyMatch(message -> message.contains("invalid or missing item type")));
    }
 
    @Test

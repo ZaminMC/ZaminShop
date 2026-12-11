@@ -55,7 +55,7 @@ public final class ConfiguredItemRenderer {
       ConfiguredItemRenderProfile renderProfile = ConfiguredItemRenderProfile.inspect(sourceSection);
       if (renderProfile.isCacheable()) {
          ItemStack cached = STATIC_RENDER_CACHE.computeIfAbsent(cacheKey, ignored -> staticCompiler.get());
-         return cached == null ? null : cached.clone();
+         return cached == null ? null : ItemUtils.applyViewerPlaceholders(player, cached.clone(), placeholders);
       }
 
       ItemStack compiled = dynamicCompiler.get();

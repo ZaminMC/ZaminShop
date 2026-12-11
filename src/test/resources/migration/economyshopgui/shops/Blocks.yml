@@ -1,0 +1,45 @@
+pages:
+  page1:
+    gui-rows: 4
+    items:
+      1:
+        material: "GRAY_STAINED_GLASS_PANE"
+        displayname: "&6Example item"
+        buy: 50
+        sell: 27.25
+      2:
+        material: "DIAMOND_SWORD"
+        name: "&b&lKnight's sword"
+        lore:
+          - "&cDon't let this fall into the wrong hands!"
+        enchantments:
+          - "SHARPNESS:10"
+          - "MENDING"
+        buy: 2099
+      3:
+        material: "DIRT"
+        buy: 2.99
+      4:
+        material: POTION
+        displayname: "&bSuperman Potion"
+        potiontypes:
+          - long_fire_resistance
+          - long_night_vision
+        buy: 5000
+      5:
+        material: "CALCITE"
+        sell: 0.99
+      6:
+        material: "HAY_BLOCK"
+        buy: -1
+        sell: -1
+      7:
+        material: "HAY_BLOCK"
+        buy: 10
+  page2:
+    gui-rows: 2
+    items:
+      1:
+        material: "BLACK_WOOL"
+        buy: 29.4
+        sell: 7.35

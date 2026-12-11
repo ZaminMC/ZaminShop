@@ -42,4 +42,10 @@ public class NexoItemProvider extends ItemProvider {
       Object secondId = HookReflection.invokeStatic(ITEMS_CLASS, "idFromItem", new Class[]{ItemStack.class}, secondItem);
       return firstId != null && firstId.equals(secondId);
    }
+
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      Object itemId = HookReflection.invokeStatic(ITEMS_CLASS, "idFromItem", new Class[]{ItemStack.class}, itemStack);
+      return itemId == null ? null : "nexo-" + String.valueOf(itemId);
+   }
 }

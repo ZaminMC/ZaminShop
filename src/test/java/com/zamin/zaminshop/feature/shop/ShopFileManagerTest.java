@@ -1,7 +1,7 @@
 package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import java.io.ByteArrayInputStream;
@@ -29,13 +29,13 @@ class ShopFileManagerTest {
    @TempDir
    File dataFolder;
    private ZaminShopPlugin plugin;
-   private BConfig mainConfig;
+   private ZaminConfig mainConfig;
    private YamlConfiguration yamlConfiguration;
 
    @BeforeEach
    void setUp() {
       this.plugin = mock(ZaminShopPlugin.class);
-      this.mainConfig = mock(BConfig.class);
+      this.mainConfig = mock(ZaminConfig.class);
       this.yamlConfiguration = new YamlConfiguration();
       when(this.plugin.getDataFolder()).thenReturn(this.dataFolder);
       when(this.plugin.getConfigMain()).thenReturn(this.mainConfig);
@@ -53,13 +53,33 @@ class ShopFileManagerTest {
    }
 
    @Test
-   void emptyDataFolderSeedsRegistryAndDefaultPack() {
+   void emptyDataFolderSeedsSingleShopLayout() {
       ShopFileManager fileManager = new ShopFileManager(this.plugin);
       fileManager.loadDefaultShopConfigs();
 
-      assertTrue(new File(this.dataFolder, "shops_registration.yml").isFile());
-      assertTrue(new File(this.dataFolder, "shops/packs/survival_shop/main.yml").isFile());
-      assertTrue(new File(this.dataFolder, "shops/packs/survival_shop/categories/building_blocks.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/main-menu.yml").isFile());
+      assertTrue(new File(this.dataFolder, "shops/categories/building_blocks.yml").isFile());
+
+      List<ShopPackDefinition> packs = fileManager.getShopPacks(new ShopLoadReport());
+      assertEquals(1, packs.size(), "the single-shop layout is exactly one pack");
+      assertEquals(ShopFileManager.DEFAULT_PACK_ID, packs.get(0).getId());
+      assertEquals(8, packs.get(0).getCategoryDefinitions().size(), "all bundled categories are auto-discovered");
+      assertTrue(packs.get(0).getCommandLabels().contains("shop"), "the bundled main menu registers /shop");
+   }
+
+   @Test
+   void singleShopCategoriesDoNotNeedRegistrationEntries() throws Exception {
+      ShopFileManager fileManager = new ShopFileManager(this.plugin);
+      fileManager.loadDefaultShopConfigs();
+
+      File extraCategory = new File(this.dataFolder, "shops/categories/custom_section.yml");
+      try (java.io.PrintWriter writer = new java.io.PrintWriter(extraCategory, "UTF-8")) {
+         writer.print("menu_title: '&8Custom'\nrows: 6\nitems:\n  'stone':\n    type: SHOP_ITEM\n    material: STONE\n    buy-price: 5\n");
+      }
+
+      List<ShopPackDefinition> packs = fileManager.getShopPacks(new ShopLoadReport());
+      assertEquals(1, packs.size());
+      assertEquals(9, packs.get(0).getCategoryDefinitions().size(), "a dropped-in category file is picked up without registration");
    }
 
    @Test

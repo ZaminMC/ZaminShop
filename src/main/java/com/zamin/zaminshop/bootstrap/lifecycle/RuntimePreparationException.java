@@ -64,6 +64,11 @@ public final class RuntimePreparationException extends RuntimeException {
          result.add(this.shopLoadReport.buildSummary());
       }
 
+      Throwable cause = this.getCause();
+      if (cause != null && (result.isEmpty() || cause.getMessage() != null && !cause.getMessage().trim().isEmpty())) {
+         result.add("Cause: " + cause.getClass().getSimpleName() + (cause.getMessage() == null || cause.getMessage().trim().isEmpty() ? "" : " - " + cause.getMessage()));
+      }
+
       return result;
    }
 }

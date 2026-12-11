@@ -271,6 +271,41 @@ public class EconomyManager {
       return this.vaultPendingRegistration;
    }
 
+   /**
+    * Re-probes configured economy providers whose backing plugin was not loaded
+    * when ZaminShop started. Without this, an economy plugin enabling after
+    * ZaminShop stays unavailable until a manual reload.
+    *
+    * @return true when provider registration or selection changed
+    */
+   public synchronized boolean refreshLateLoadedProviders() {
+      boolean registeredNewProvider = false;
+      for (Map.Entry<String, EconomyType> configured : Settings.currencyProviderTypes.entrySet()) {
+         if (configured.getValue() == EconomyType.CUSTOM || this.registeredProvidersById.containsKey(configured.getKey())) {
+            continue;
+         }
+
+         try {
+            EconomyProvider economyProvider = this.loadEconomyProvider(configured.getValue(), false);
+            this.setPrefixSuffixFromSettings(configured.getKey(), configured.getValue(), economyProvider);
+            this.registeredProvidersById.put(configured.getKey(), economyProvider);
+            this.registeredEconomyProviders.putIfAbsent(configured.getValue(), economyProvider);
+            registeredNewProvider = true;
+            this.main.information("Economy: provider '" + configured.getKey() + "' is now available.");
+         } catch (EconomyProviderLoadException stillUnavailable) {
+            // The provider's plugin is still missing; nothing to announce.
+         } catch (RuntimeException | LinkageError ignored) {
+            // Broken provider API; the next refresh retries.
+         }
+      }
+
+      if (!registeredNewProvider) {
+         return false;
+      }
+
+      return this.loadEnabledProviders();
+   }
+
    public synchronized boolean refreshVaultProviderState() {
       if (!this.isVaultConfigured()) {
          return false;

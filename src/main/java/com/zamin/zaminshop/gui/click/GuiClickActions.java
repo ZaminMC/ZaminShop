@@ -40,6 +40,10 @@ public class GuiClickActions {
 
       this.clickActions.put(ClickType.LEFT, GuiClickAction.BUY);
       this.clickActions.put(ClickType.RIGHT, GuiClickAction.SELL);
+      // Quick-trade defaults: shift-left buys one instantly, shift-right sells
+      // the whole inventory of that item. Both are remappable in gui-settings.
+      this.clickActions.put(ClickType.SHIFT_LEFT, GuiClickAction.BUY_ONE);
+      this.clickActions.put(ClickType.SHIFT_RIGHT, GuiClickAction.SELL_ALL);
    }
 
    private void registerConfiguredAction(String clickTypeName, String actionName) {

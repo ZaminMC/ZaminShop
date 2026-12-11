@@ -30,15 +30,15 @@ public class EconomyPlayerPointsProvider extends EconomyProvider {
 
    @Override
    protected void depositInternal(Player player, double amount) {
-      HookReflection.invoke(this.api, "give", new Class[]{UUID.class, Integer.TYPE}, player.getUniqueId(), this.toPointAmount(amount));
+      HookReflection.invoke(this.api, "give", new Class[]{UUID.class, Integer.TYPE}, player.getUniqueId(), this.toPointAmount(amount, false));
    }
 
    @Override
    protected void withdrawInternal(Player player, double amount) {
-      HookReflection.invoke(this.api, "take", new Class[]{UUID.class, Integer.TYPE}, player.getUniqueId(), this.toPointAmount(amount));
+      HookReflection.invoke(this.api, "take", new Class[]{UUID.class, Integer.TYPE}, player.getUniqueId(), this.toPointAmount(amount, true));
    }
 
-   private int toPointAmount(double amount) {
-      return (int)amount;
+   private int toPointAmount(double amount, boolean charge) {
+      return (int) toWholeUnitAmount(amount, charge);
    }
 }

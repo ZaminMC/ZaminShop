@@ -34,8 +34,8 @@ import com.zamin.zaminshop.config.canonical.ConfigCompatibilityReport;
 import com.zamin.zaminshop.config.canonical.ConfigCompatibilityValidator;
 import com.zamin.zaminshop.config.settings.CommandSettings;
 import com.zamin.zaminshop.config.settings.SettingsSnapshot;
-import com.zamin.zaminshop.common.support.BConfig;
-import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
+import com.zamin.zaminshop.common.support.ZaminConfig;
+import com.zamin.zaminshop.config.yaml.YamlLoader;
 import com.zamin.zaminshop.data.DataManager;
 import com.zamin.zaminshop.data.MySqlDataManager;
 import com.zamin.zaminshop.data.SqliteDataManager;
@@ -49,6 +49,8 @@ import com.zamin.zaminshop.service.modifier.PriceModifierManager;
 import com.zamin.zaminshop.service.language.LanguageManager;
 import com.zamin.zaminshop.service.notification.NotificationService;
 import com.zamin.zaminshop.service.placeholder.PlaceholderContextService;
+import com.zamin.zaminshop.service.placeholder.PlaceholderService;
+import com.zamin.zaminshop.service.placeholder.ShopPlaceholderRegistry;
 import com.zamin.zaminshop.service.player.PlayerManager;
 import com.zamin.zaminshop.service.permission.PermissionProviderBridge;
 import com.zamin.zaminshop.service.paste.HelpChatPasteService;
@@ -65,6 +67,7 @@ import com.zamin.zaminshop.service.suspicious.SuspiciousTransactionService;
 import com.zamin.zaminshop.gui.sell.SellGuiConfig;
 import com.zamin.zaminshop.gui.sell.SellGuiManager;
 import com.zamin.zaminshop.gui.menu.GuiOwnedItemService;
+import com.zamin.zaminshop.gui.menu.MenuNavigationService;
 import com.zamin.zaminshop.gui.menu.ZMenuRegistry;
 import com.zamin.zaminshop.hook.placeholder.ZaminShopPlaceholderExpansion;
 import com.zamin.zaminshop.hook.language.LanguageLanguageUtilsProvider;
@@ -100,21 +103,21 @@ public class ZaminShopPlugin extends JavaPlugin {
    private static ZaminShopPlugin instance;
    private static FoliaLib foliaLib;
    private static PlatformScheduler scheduler;
-   private BConfig configMain;
-   private BConfig configLang;
-   private BConfig configPriceModifiers;
-   private BConfig configCurrency;
-   private BConfig configOverwatcher;
-   private BConfig configGuiSettings;
-   private BConfig configShopDirectory;
-   private BConfig configAmountSelector;
-   private BConfig configBulkBuy;
-   private BConfig configBulkSell;
-   private BConfig configRecentMenu;
-   private BConfig configFavoritesMenu;
-   private BConfig configSearchMenu;
-   private BConfig configSellGui;
-   private BConfig configConfirmPurchaseMenu;
+   private ZaminConfig configMain;
+   private ZaminConfig configLang;
+   private ZaminConfig configPriceModifiers;
+   private ZaminConfig configCurrency;
+   private ZaminConfig configOverwatcher;
+   private ZaminConfig configGuiSettings;
+   private ZaminConfig configShopDirectory;
+   private ZaminConfig configAmountSelector;
+   private ZaminConfig configBulkBuy;
+   private ZaminConfig configBulkSell;
+   private ZaminConfig configRecentMenu;
+   private ZaminConfig configFavoritesMenu;
+   private ZaminConfig configSearchMenu;
+   private ZaminConfig configSellGui;
+   private ZaminConfig configConfirmPurchaseMenu;
    private SellItemsCommand sellCommand;
    private WorthCommand worthCommand;
    private ZaminShopCommand shopCommand;
@@ -141,6 +144,8 @@ public class ZaminShopPlugin extends JavaPlugin {
    private SellGuiManager sellGuiManager;
    private SuspiciousTransactionService suspiciousTransactionService;
    private PlaceholderContextService placeholderContextService;
+   private ShopPlaceholderRegistry shopPlaceholderRegistry;
+   private PlaceholderService placeholderService;
    private LanguageManager languageManager;
    private NotificationService notificationService;
    private MenuSettingsValidator menuSettingsValidator;
@@ -169,6 +174,7 @@ public class ZaminShopPlugin extends JavaPlugin {
    private CurrencySelectionTemplate currencySelectionTemplate;
    private ZaminShopLifecycle lifecycle;
    private GuiOwnedItemService guiOwnedItemService;
+   private MenuNavigationService menuNavigationService;
    private MenuInputService menuInputService;
    private LifecycleAuditReporter lifecycleAuditReporter;
    private ZaminShopStartupReporter startupReporter;
@@ -193,77 +199,77 @@ public class ZaminShopPlugin extends JavaPlugin {
       return scheduler;
    }
 
-   public BConfig getConfigMain() {
+   public ZaminConfig getConfigMain() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configMain : override.getConfigMain();
    }
 
-   public BConfig getConfigLang() {
+   public ZaminConfig getConfigLang() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configLang : override.getConfigLang();
    }
 
-   public BConfig getConfigPriceModifiers() {
+   public ZaminConfig getConfigPriceModifiers() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configPriceModifiers : override.getConfigPriceModifiers();
    }
 
-   public BConfig getConfigCurrency() {
+   public ZaminConfig getConfigCurrency() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configCurrency : override.getConfigCurrency();
    }
 
-   public BConfig getConfigOverwatcher() {
+   public ZaminConfig getConfigOverwatcher() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configOverwatcher : override.getConfigOverwatcher();
    }
 
-   public BConfig getConfigGuiSettings() {
+   public ZaminConfig getConfigGuiSettings() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configGuiSettings : override.getConfigGuiSettings();
    }
 
-   public BConfig getConfigShopDirectory() {
+   public ZaminConfig getConfigShopDirectory() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configShopDirectory : override.getConfigShopDirectory();
    }
 
-   public BConfig getConfigAmountSelector() {
+   public ZaminConfig getConfigAmountSelector() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configAmountSelector : override.getConfigAmountSelector();
    }
 
-   public BConfig getConfigBulkBuy() {
+   public ZaminConfig getConfigBulkBuy() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configBulkBuy : override.getConfigBulkBuy();
    }
 
-   public BConfig getConfigBulkSell() {
+   public ZaminConfig getConfigBulkSell() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configBulkSell : override.getConfigBulkSell();
    }
 
-   public BConfig getConfigRecentMenu() {
+   public ZaminConfig getConfigRecentMenu() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configRecentMenu : override.getConfigRecentMenu();
    }
 
-   public BConfig getConfigFavoritesMenu() {
+   public ZaminConfig getConfigFavoritesMenu() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configFavoritesMenu : override.getConfigFavoritesMenu();
    }
 
-   public BConfig getConfigSearchMenu() {
+   public ZaminConfig getConfigSearchMenu() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configSearchMenu : override.getConfigSearchMenu();
    }
 
-   public BConfig getConfigSellGui() {
+   public ZaminConfig getConfigSellGui() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configSellGui : override.getConfigSellGui();
    }
 
-   public BConfig getConfigConfirmPurchaseMenu() {
+   public ZaminConfig getConfigConfirmPurchaseMenu() {
       ConfigSnapshot override = this.preparationConfigSnapshot.get();
       return override == null ? this.configConfirmPurchaseMenu : override.getConfigConfirmPurchaseMenu();
    }
@@ -374,6 +380,22 @@ public class ZaminShopPlugin extends JavaPlugin {
       return this.placeholderContextService;
    }
 
+   public ShopPlaceholderRegistry getShopPlaceholderRegistry() {
+      if (this.shopPlaceholderRegistry == null) {
+         this.shopPlaceholderRegistry = new ShopPlaceholderRegistry(this);
+      }
+
+      return this.shopPlaceholderRegistry;
+   }
+
+   public PlaceholderService getPlaceholderService() {
+      if (this.placeholderService == null) {
+         this.placeholderService = new PlaceholderService(this);
+      }
+
+      return this.placeholderService;
+   }
+
    public LanguageManager getLanguageManager() {
       return this.languageManager;
    }
@@ -397,6 +419,10 @@ public class ZaminShopPlugin extends JavaPlugin {
 
    public boolean hasPlaceholderExpansion() {
       return this.placeholderExpansion != null;
+   }
+
+   public ZaminShopPlaceholderExpansion getPlaceholderExpansion() {
+      return this.placeholderExpansion;
    }
 
    public Gson getGson() {
@@ -454,6 +480,10 @@ public class ZaminShopPlugin extends JavaPlugin {
       return this.menuInputService;
    }
 
+   public MenuNavigationService getMenuNavigationService() {
+      return this.menuNavigationService;
+   }
+
    public MenuSettingsValidator getMenuSettingsValidator() {
       return this.menuSettingsValidator;
    }
@@ -477,52 +507,27 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.metrics = new Metrics(this, BSTATS_PLUGIN_ID);
       ZaminShopMetrics.registerCharts(this.metrics, this);
       this.beginStartupLogCycle();
-      this.init();
+      this.createServices();
       this.load();
       this.initLogger();
-      switch (Settings.databaseType) {
-         case MYSQL:
-            this.dataManager = new MySqlDataManager(this);
-            break;
-         case SQLITE:
-            this.dataManager = new SqliteDataManager(this);
-            break;
-         default:
-            throw new IllegalStateException("Unsupported database type: " + Settings.databaseType);
-      }
-
-      this.dataManager.open();
-      this.dataManager.setup();
+      this.openDataStore();
       this.webhookService = new ShopWebhookService(
          this,
          new ShopWebhookRepository(this.dataManager),
          new HttpWebhookTransport(),
          this.gson
       );
-      this.webhookDrainTask = scheduler.runTimer(() -> {
-         if (this.webhookService != null) {
-            this.webhookService.drain();
-         }
-      }, 100L, 100L);
+      this.startWebhookDrainTask();
       this.favoriteService.initialize();
       this.recentTransactionService.initialize();
       this.itemManager.registerDefaultItemProviders();
-      Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
-      Bukkit.getPluginManager().registerEvents(new EconomyServiceListener(this), this);
-      this.shopCommand = new ZaminShopCommand(this);
-      this.shopTabCompleter = new ZaminShopTabCompleterService(this);
-      scheduler.runNextTick((task) -> {
-         if (this.getCommand("zaminshop") != null) {
-            this.getCommand("zaminshop").setExecutor(this.shopCommand);
-            this.getCommand("zaminshop").setTabCompleter(this.shopTabCompleter);
-         }
-
-      });
+      this.registerCoreListeners();
+      this.registerMainCommand();
       this.reloadSellCommandRegistration();
       this.reloadWorthCommand();
    }
 
-   private void init() {
+   private void createServices() {
       this.shopFileManager = new ShopFileManager(this);
       this.shopManager = new ShopManager(this);
       this.dynamicShopCommandRegistrar = new DynamicShopCommandRegistrar(this);
@@ -548,6 +553,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.notificationService = new NotificationService();
       this.languageManager = new LanguageManager(this);
       this.guiOwnedItemService = new GuiOwnedItemService(this);
+      this.menuNavigationService = new MenuNavigationService(this);
       this.menuInputService = new MenuInputService(this);
       this.lifecycleAuditReporter = new LifecycleAuditReporter(this);
       this.startupReporter = new ZaminShopStartupReporter(this);
@@ -555,6 +561,106 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.lifecycle = new ZaminShopLifecycle(this);
       Lang.setLanguageManager(this.languageManager);
       this.menuSettingsValidator = new MenuSettingsValidator(this);
+   }
+
+   private void openDataStore() {
+      switch (Settings.databaseType) {
+         case MYSQL:
+            this.dataManager = new MySqlDataManager(this);
+            break;
+         case SQLITE:
+            this.dataManager = new SqliteDataManager(this);
+            break;
+         default:
+            throw new IllegalStateException("Unsupported database type in settings: " + Settings.databaseType);
+      }
+
+      this.dataManager.open();
+      this.dataManager.setup();
+   }
+
+   private void startWebhookDrainTask() {
+      this.webhookDrainTask = scheduler.runTimer(() -> {
+         if (this.webhookService != null) {
+            this.webhookService.drain();
+         }
+      }, 100L, 100L);
+   }
+
+   private void registerCoreListeners() {
+      Bukkit.getPluginManager().registerEvents(new PlayerListener(this), this);
+      Bukkit.getPluginManager().registerEvents(new EconomyServiceListener(this), this);
+      if (com.zamin.zaminshop.bootstrap.listener.ModernItemPickupListener.isSupported()) {
+         // 1.12+ fires the modern pickup event; the legacy event stays as a
+         // fallback for 1.8-1.11 servers.
+         Bukkit.getPluginManager().registerEvents(new com.zamin.zaminshop.bootstrap.listener.ModernItemPickupListener(this), this);
+      }
+      Bukkit.getPluginManager().registerEvents(new com.zamin.zaminshop.bootstrap.listener.HookLateLoadListener(this), this);
+   }
+
+   /**
+    * Whether an enabling plugin is one ZaminShop integrates with, so the
+    * late-load listener can trigger a hook refresh for it.
+    */
+   public boolean isHookedPluginName(String pluginName) {
+      if (pluginName == null || pluginName.isEmpty()) {
+         return false;
+      }
+
+      if (this.itemManager != null) {
+         for (com.zamin.zaminshop.hook.item.ItemProvider provider : this.itemManager.getItemProviders()) {
+            if (pluginName.equals(provider.getName())) {
+               return true;
+            }
+         }
+      }
+
+      return com.zamin.zaminshop.util.HookedPluginNames.ECONOMY_PLUGINS.contains(pluginName);
+   }
+
+   /**
+    * Re-runs hook setup after a hooked plugin enabled late. Each step is cheap
+    * and no-ops when the hook is already active.
+    */
+   public void refreshHooksForLatePlugin(String pluginName) {
+      if (!this.isEnabled()) {
+         return;
+      }
+
+      if (this.itemManager != null) {
+         this.itemManager.refreshProviderStatuses();
+      }
+
+      if (this.economyManager != null) {
+         if (this.economyManager.hasPendingVaultRegistration()) {
+            this.economyManager.refreshVaultProviderState();
+         }
+
+         this.economyManager.refreshLateLoadedProviders();
+      }
+
+      if ("PlaceholderAPI".equals(pluginName)) {
+         this.setupPlaceholderApi();
+      }
+
+      if ("floodgate".equals(pluginName) && this.menuInputService != null) {
+         this.menuInputService.rebuildFloodgateBridge();
+      }
+
+      if (this.spawnerManager != null && com.zamin.zaminshop.util.HookedPluginNames.SPAWNER_PLUGINS.contains(pluginName)) {
+         this.spawnerManager.setup();
+      }
+   }
+
+   private void registerMainCommand() {
+      this.shopCommand = new ZaminShopCommand(this);
+      this.shopTabCompleter = new ZaminShopTabCompleterService(this);
+      scheduler.runNextTick((task) -> {
+         if (this.getCommand("zaminshop") != null) {
+            this.getCommand("zaminshop").setExecutor(this.shopCommand);
+            this.getCommand("zaminshop").setTabCompleter(this.shopTabCompleter);
+         }
+      });
    }
 
    public void load() {
@@ -659,25 +765,25 @@ public class ZaminShopPlugin extends JavaPlugin {
    private ConfigSnapshot createConfigSnapshot() {
       String configResource = "config.yml";
       String guiResourceDirectory = "shops";
-      BConfig mainConfig = new BConfig(this, "config.yml", configResource);
+      ZaminConfig mainConfig = new ZaminConfig(this, "config.yml", configResource);
       return new ConfigSnapshot(
          configResource,
          guiResourceDirectory,
          mainConfig,
          null,
-         new BConfig(this, "pricemodifiers.yml"),
-         new BConfig(this, "currency.yml"),
+         new ZaminConfig(this, "pricemodifiers.yml"),
+         new ZaminConfig(this, "currency.yml"),
          null,
-         new BConfig(this, "gui-settings.yml", "gui-settings.yml"),
+         new ZaminConfig(this, "gui-settings.yml", "gui-settings.yml"),
          null,
-         new BConfig(this, "shops/shared_menus/amount-selectors/default.yml", "shops/shared_menus/amount-selectors/default.yml"),
-         new BConfig(this, "shops/shared_menus/bulk-buy/default.yml", "shops/shared_menus/bulk-buy/default.yml"),
-         new BConfig(this, "shops/shared_menus/bulk-sell/default.yml", "shops/shared_menus/bulk-sell/default.yml"),
-         new BConfig(this, "menus/recent_menu.yml", "menus/recent_menu.yml"),
-         new BConfig(this, "menus/favorites_menu.yml", "menus/favorites_menu.yml"),
-         new BConfig(this, "menus/search_menu.yml", "menus/search_menu.yml"),
-         new BConfig(this, "menus/sell_menu.yml", "menus/sell_menu.yml"),
-         new BConfig(this, "shops/shared_menus/purchase-confirmation/default.yml", "shops/shared_menus/purchase-confirmation/default.yml"),
+         new ZaminConfig(this, "shops/shared_menus/amount-selectors/default.yml", "shops/shared_menus/amount-selectors/default.yml"),
+         new ZaminConfig(this, "shops/shared_menus/bulk-buy/default.yml", "shops/shared_menus/bulk-buy/default.yml"),
+         new ZaminConfig(this, "shops/shared_menus/bulk-sell/default.yml", "shops/shared_menus/bulk-sell/default.yml"),
+         new ZaminConfig(this, "menus/recent_menu.yml", "menus/recent_menu.yml"),
+         new ZaminConfig(this, "menus/favorites_menu.yml", "menus/favorites_menu.yml"),
+         new ZaminConfig(this, "menus/search_menu.yml", "menus/search_menu.yml"),
+         new ZaminConfig(this, "menus/sell_menu.yml", "menus/sell_menu.yml"),
+         new ZaminConfig(this, "shops/shared_menus/purchase-confirmation/default.yml", "shops/shared_menus/purchase-confirmation/default.yml"),
          new ShopConfigBundle(this, mainConfig)
       );
    }
@@ -875,11 +981,11 @@ public class ZaminShopPlugin extends JavaPlugin {
       this.configSellGui = snapshot.getConfigSellGui();
       this.configConfirmPurchaseMenu = snapshot.getConfigConfirmPurchaseMenu();
       this.shopConfigs = snapshot.getShopConfigs();
-      Settings.setConfig(this.configMain);
-      Settings.setFeatureConfigs(this.configCurrency, this.configOverwatcher);
-      Settings.setGuiConfigs(this.configGuiSettings, this.configShopDirectory, this.configAmountSelector, this.configBulkBuy, this.configBulkSell);
+      this.applySettingsFiles(snapshot);
    }
 
+   // Candidate preparation must be able to read the staged config bundle without
+   // leaking it into the active runtime after validation fails.
    private <T> T withCandidatePreparationState(ConfigSnapshot snapshot, SettingsSnapshot settingsSnapshot, java.util.concurrent.Callable<T> action) {
       RuntimeState previousRuntime = this.captureRuntimeState();
       try {
@@ -889,7 +995,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       } catch (RuntimeException exception) {
          throw exception;
       } catch (Exception exception) {
-         throw new IllegalStateException("Failed to prepare candidate runtime state.", exception);
+         throw new RuntimePreparationException("Failed to prepare candidate runtime state.", null, null, exception);
       } finally {
          this.preparationConfigSnapshot.remove();
          this.restorePreparationState(previousRuntime);
@@ -903,7 +1009,7 @@ public class ZaminShopPlugin extends JavaPlugin {
       } catch (RuntimeException exception) {
          throw exception;
       } catch (Exception exception) {
-         throw new IllegalStateException("Failed to prepare candidate menu runtime.", exception);
+         throw new RuntimePreparationException("Failed to prepare candidate menu runtime.", null, null, exception);
       } finally {
          this.preparationMenuRegistry.remove();
       }
@@ -914,15 +1020,7 @@ public class ZaminShopPlugin extends JavaPlugin {
          return;
       }
 
-      Settings.setConfig(runtimeState.getSnapshot().getConfigMain());
-      Settings.setFeatureConfigs(runtimeState.getSnapshot().getConfigCurrency(), runtimeState.getSnapshot().getConfigOverwatcher());
-      Settings.setGuiConfigs(
-         runtimeState.getSnapshot().getConfigGuiSettings(),
-         runtimeState.getSnapshot().getConfigShopDirectory(),
-         runtimeState.getSnapshot().getConfigAmountSelector(),
-         runtimeState.getSnapshot().getConfigBulkBuy(),
-         runtimeState.getSnapshot().getConfigBulkSell()
-      );
+      this.applySettingsFiles(runtimeState.getSnapshot());
       if (runtimeState.getSettingsSnapshot() != null) {
          Settings.load(runtimeState.getSettingsSnapshot());
       } else {
@@ -1023,6 +1121,9 @@ public class ZaminShopPlugin extends JavaPlugin {
       }
       if (this.menuInputService != null) {
          this.menuInputService.clearAll();
+      }
+      if (this.menuNavigationService != null) {
+         this.menuNavigationService.clearAll();
       }
 
       if (this.serverLoadMonitor != null) {
@@ -1212,19 +1313,19 @@ public class ZaminShopPlugin extends JavaPlugin {
          + " | placeholders " + (this.placeholderExpansion == null ? "inactive" : "active")
          + " | items " + this.countReadyItemProviders());
       if (shops != null) {
-         lines.add("Content: " + this.shopManager.getShopPacksById().size() + " packs | "
-            + shops.getLoadedShops() + " shops | " + shops.getLoadedItems() + " items | "
-            + (shops.getSkippedShops() + shops.getSkippedItems()) + " skipped");
+         lines.add("Content: " + com.zamin.zaminshop.util.StringUtils.pluralize(this.shopManager.getShopPacksById().size(), "pack") + " | "
+            + com.zamin.zaminshop.util.StringUtils.pluralize(shops.getLoadedShops(), "shop") + " | " + com.zamin.zaminshop.util.StringUtils.pluralize(shops.getLoadedItems(), "item") + " | "
+            + com.zamin.zaminshop.util.StringUtils.pluralize(shops.getSkippedShops() + shops.getSkippedItems(), "skipped entry"));
       }
-      lines.add("Configuration: " + health.getValidationErrors() + " error(s), "
-         + health.getValidationWarnings() + " warning(s)");
+      lines.add("Configuration: " + com.zamin.zaminshop.util.StringUtils.pluralize(health.getValidationErrors(), "error") + ", "
+         + com.zamin.zaminshop.util.StringUtils.pluralize(health.getValidationWarnings(), "warning"));
       lines.add("Price safety: " + (Settings.overwatcherEnabled ? "enabled" : "disabled")
-         + " | " + health.getCriticalFindings() + " critical, "
-         + health.getOverwatcherWarnings() + " warning(s)");
+         + " | " + com.zamin.zaminshop.util.StringUtils.pluralize(health.getCriticalFindings(), "critical finding") + ", "
+         + com.zamin.zaminshop.util.StringUtils.pluralize(health.getOverwatcherWarnings(), "warning"));
       int activeTransactions = this.transactionService == null
          ? 0
          : this.transactionService.getLockService().getActiveLockCount();
-      lines.add("Runtime: " + activeTransactions + " active transaction(s) | debug "
+      lines.add("Runtime: " + com.zamin.zaminshop.util.StringUtils.pluralize(activeTransactions, "active transaction") + " | debug "
          + (Settings.debug ? "enabled" : "disabled"));
       return lines;
    }
@@ -1301,7 +1402,11 @@ public class ZaminShopPlugin extends JavaPlugin {
       if (this.placeholderExpansion != null) {
          try {
             this.placeholderExpansion.unregister();
-         } catch (Throwable ignored) {
+         } catch (Throwable ex) {
+            // Unregistering PlaceholderAPI expansion is best-effort during teardown
+            if (Settings.debug) {
+               this.getLogger().log(Level.FINE, "Failed to unregister PlaceholderAPI expansion cleanly", ex);
+            }
          }
 
          this.placeholderExpansion = null;
@@ -1388,12 +1493,12 @@ public class ZaminShopPlugin extends JavaPlugin {
          return;
       }
 
-      YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(commandsFile);
+      YamlLoader.Result loadResult = YamlLoader.load(commandsFile);
       for(String warning : loadResult.getWarnings()) {
-         this.warning("Warning: commands.yml " + warning);
+         this.warning("commands.yml: " + warning);
       }
       if (!loadResult.hasConfiguration()) {
-         this.warning("Warning: commands.yml could not be checked for command alias problems. " + loadResult.getError());
+         this.warning("commands.yml could not be checked for command alias problems. " + loadResult.getError());
          return;
       }
 
@@ -1439,6 +1544,18 @@ public class ZaminShopPlugin extends JavaPlugin {
          }
       }
 
+   }
+
+   private void applySettingsFiles(ConfigSnapshot snapshot) {
+      Settings.setConfig(snapshot.getConfigMain());
+      Settings.setFeatureConfigs(snapshot.getConfigCurrency());
+      Settings.setGuiConfigs(
+         snapshot.getConfigGuiSettings(),
+         snapshot.getConfigShopDirectory(),
+         snapshot.getConfigAmountSelector(),
+         snapshot.getConfigBulkBuy(),
+         snapshot.getConfigBulkSell()
+      );
    }
 
    public void warnWithDetails(String message, String reason, String fix) {

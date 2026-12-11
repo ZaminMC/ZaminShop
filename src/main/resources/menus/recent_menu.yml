@@ -35,17 +35,17 @@ items:
     
   'recent-item':
     type: RECENT_ITEM
-    display-name: "&e%zaminshop_item%"
+    display-name: "&e%zaminshop-item%"
     lore:
-      - "&7Shop: &f%zaminshop_shop_name%"
-      - "&7Buy: &a%zaminshop_buyprice%"
-      - "&7Sell: &c%zaminshop_sellprice%"
-      - "&7Bought: &f%zaminshop_buy_count%x"
-      - "&7Last Used: &f%zaminshop_last_used%"
+      - "&7Shop: &f%zaminshop-shop-name%"
+      - "&7Buy: &a%zaminshop-buyprice%"
+      - "&7Sell: &c%zaminshop-sellprice%"
+      - "&7Bought: &f%zaminshop-buy-count%x"
+      - "&7Last Used: &f%zaminshop-last-used%"
       - ""
       - "&eLeft-click &7Buy"
       - "&eRight-click &7Sell"
-      - "&bMiddle-click &7Favorite"
+      - "&bShift-left &7Favorite"
     
   'profile':
     material: "head-%player_name%"
@@ -53,9 +53,9 @@ items:
     display-name: "&b&lProfile"
     lore:
       - "&7Player: &f%player_name%"
-      - "&7Balance: &a%zaminshop_balance%"
-      - "&7Favorites: &e%zaminshop_favorites%"
-      - "&7Recent Items: &e%zaminshop_recent_count%"
+      - "&7Balance: &a%zaminshop-balance%"
+      - "&7Favorites: &e%zaminshop-favorites%"
+      - "&7Recent Items: &e%zaminshop-recent-count%"
     priority: 50
     
   'empty':

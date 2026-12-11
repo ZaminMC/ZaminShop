@@ -263,7 +263,14 @@ public class ShopTransactionService {
 
             context.advanceTo(TransactionState.VALIDATING);
             context.advanceTo(TransactionState.LOCKED);
-            return executor.execute(context);
+            try {
+               return executor.execute(context);
+            } catch (Throwable error) {
+               // An exception escaping a handler must never reach the click pipeline
+               // with a half-applied transaction. Handlers register their snapshot and
+               // charged amount on the context, so the rollback below can undo both.
+               return this.rollbackAbortedTransaction(context, error);
+            }
          } finally {
             if (this.main.getCurrencySelectionService() != null) {
                this.main.getCurrencySelectionService().transactionFinished(player);
@@ -271,6 +278,56 @@ public class ShopTransactionService {
             this.lockService.unlock(player, transactionId);
          }
       }
+   }
+
+   /**
+    * Undoes whatever a crashed handler left behind and reports the transaction as
+    * failed instead of throwing into menu/click code. Only mutates player state
+    * the handlers explicitly registered on the context, so a crash after successful
+    * delivery cannot take delivered items or paid-out money back.
+    */
+   private ShopTransactionResult rollbackAbortedTransaction(TransactionContext context, Throwable error) {
+      Player player = context.getPlayer();
+      ItemStack[] snapshot = context.getInventorySnapshot();
+      if (snapshot != null && player != null) {
+         context.advanceTo(TransactionState.ROLLING_BACK);
+         try {
+            InventoryUtils.restoreInventoryContents(player, snapshot);
+         } catch (Throwable restoreError) {
+            this.main.getLogger().log(Level.SEVERE, "Transaction " + context.getTransactionId() + " inventory restore failed.", restoreError);
+         }
+         context.advanceTo(TransactionState.ROLLED_BACK);
+      }
+
+      double paid = context.getMoneyPaid();
+      if (paid > 0.0D && player != null) {
+         EconomyTransactionResult refund = this.safeRefundDeposit(context, player, paid);
+         if (!refund.isSuccess()) {
+            // Providers can fail transiently right after a successful withdraw of the
+            // same account. One delayed retry resolves most of those; what survives
+            // gets a severe log with the owed amount so admins can compensate.
+            this.scheduler.runNextTick((task) -> {
+               if (!player.isOnline()) {
+                  this.main.severe("Refund owed after aborted transaction " + context.getTransactionId()
+                     + ": " + paid + " to " + player.getName() + " (" + player.getUniqueId() + "). Player is offline.");
+                  return;
+               }
+
+               EconomyTransactionResult retry = this.safeRefundDeposit(context, player, paid);
+               if (!retry.isSuccess()) {
+                  this.logEconomyFailure(context, retry, "refund retry failed after aborted transaction " + context.getTransactionId());
+               }
+            });
+         }
+      }
+
+      this.main.severe("Transaction " + context.getTransactionId() + " (" + context.getAction() + ") aborted by an unexpected error"
+         + (snapshot != null ? "; inventory was restored" : "")
+         + (paid > 0.0D ? "; charged " + this.formatPrice(context, paid) + " was refunded" : "")
+         + ". Timeline: " + context.describeTimeline());
+      this.main.getLogger().log(Level.SEVERE, "Transaction " + context.getTransactionId() + " unexpected failure.", error);
+      context.setFailureReason("unexpected error: " + error);
+      return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR);
    }
 
    ShopTransactionResult doHandleItemBuy(TransactionContext context, Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure) {
@@ -331,6 +388,7 @@ public class ShopTransactionService {
 
       context.advanceTo(TransactionState.SNAPSHOTTING);
       ItemStack[] snapshot = InventoryUtils.cloneInventoryContents(player);
+      context.setInventorySnapshot(snapshot);
       context.advanceTo(TransactionState.READY_TO_COMMIT);
       context.advanceTo(TransactionState.COMMITTING);
       int removed = InventoryUtils.removeItemFromPlayersHandExact(player, itemStack, amount, shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost());
@@ -351,6 +409,9 @@ public class ShopTransactionService {
          this.sendMessage(player, Lang.MSG_ERROR.toMsg());
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "deposit failed after hand-item removal");
       }
+
+      // Delivery is complete; the emergency rollback must not touch it anymore.
+      context.clearRollbackData();
 
       this.main.getSellLimitService().recordSell(player, shopItem, amount, price);
       this.main.getSuspiciousTransactionService().recordSell(player, shopItem, amount, price, false);
@@ -499,12 +560,12 @@ public class ShopTransactionService {
       String remainingItems = checkResult.getRemainingItems() == Integer.MAX_VALUE ? "unlimited" : String.valueOf(checkResult.getRemainingItems());
       if (this.main.getPlaceholderContextService() != null) {
          this.main.getPlaceholderContextService().setPlayerValue(player, "period", checkResult.getPeriod());
-         this.main.getPlaceholderContextService().setPlayerValue(player, "remaining_money", remainingMoney);
-         this.main.getPlaceholderContextService().setPlayerValue(player, "remaining_items", remainingItems);
+         this.main.getPlaceholderContextService().setPlayerValue(player, "remaining-money", remainingMoney);
+         this.main.getPlaceholderContextService().setPlayerValue(player, "remaining-items", remainingItems);
          this.main.getPlaceholderContextService().setPlayerValue(player, "reason", checkResult.getReason());
       }
 
-      this.notice(player, NotificationKey.SELL_LIMIT_REACHED, Lang.MSG_SELL_LIMIT_REACHED.toMsg().replace("%period%", checkResult.getPeriod()).replace("%remaining_money%", remainingMoney).replace("%remaining_items%", remainingItems));
+      this.notice(player, NotificationKey.SELL_LIMIT_REACHED, Lang.MSG_SELL_LIMIT_REACHED.toMsg().replace("%period%", checkResult.getPeriod()).replace("%remaining-money%", remainingMoney).replace("%remaining-items%", remainingItems));
       return false;
    }
 

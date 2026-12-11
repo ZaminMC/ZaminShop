@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.sell;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.data.Callback;
@@ -25,7 +25,7 @@ public class SellHandSubcommand extends SellSubcommand {
          return;
       }
 
-      if (this.assertPlayerInAllowedGamemode(this.player) || this.assertPlayerInAllowedWorld(this.player) || this.assertPlayerHasItemInHand(this.player)) {
+      if (this.assertPlayerHasSellableHand(this.player) || this.assertPlayerInAllowedGamemode(this.player) || this.assertPlayerInAllowedWorld(this.player)) {
          return;
       }
 
@@ -40,40 +40,97 @@ public class SellHandSubcommand extends SellSubcommand {
       });
    }
 
+   /**
+    * Accepts the main hand, or the offhand on 1.9+ when the main hand is empty.
+    */
+   private boolean assertPlayerHasSellableHand(org.bukkit.entity.Player player) {
+      if (this.hasItem(InventoryUtils.getItemInPlayersMainHand(player))) {
+         return false;
+      }
+
+      ItemStack offhand = InventoryUtils.getItemInPlayersOffHand(player);
+      if (this.hasItem(offhand)) {
+         return false;
+      }
+
+      this.notice(NotificationKey.INSUFFICIENT_ITEMS, Lang.MSG_SELLHAND_NOITEM.toMsg());
+      return true;
+   }
+
+   private boolean hasItem(ItemStack itemStack) {
+      return itemStack != null && itemStack.getType() != org.bukkit.Material.AIR;
+   }
+
+   private void sellHeldItem(PlayerData playerData) {
+      ItemStack heldItem = InventoryUtils.getItemInPlayersMainHand(this.player);
+      boolean usedOffhand = false;
+      if (!this.hasItem(heldItem)) {
+         ItemStack offhand = InventoryUtils.getItemInPlayersOffHand(this.player);
+         if (this.hasItem(offhand)) {
+            // The sell-hand transaction reads the main hand; presenting the
+            // offhand item there and restoring on failure keeps the command
+            // working without an offhand-aware transaction path.
+            this.player.getInventory().setItemInOffHand(null);
+            InventoryUtils.setItemInPlayersMainHand(this.player, offhand);
+            heldItem = offhand;
+            usedOffhand = true;
+         }
+      }
+
+      int amount = this.readAmount(heldItem);
+      if (amount < 1) {
+         this.restoreOffhand(usedOffhand);
+         return;
+      }
+
+      ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(this.player, heldItem, Settings.sellHandExcludeFreeItems);
+      if (shopItem == null) {
+         this.restoreOffhand(usedOffhand);
+         this.notice(NotificationKey.ITEM_CANNOT_SELL, Lang.MSG_SELLHAND_CANNOTSELL.toMsg());
+         return;
+      }
+
+      if (!Settings.sellHandAllowAllQuantities && heldItem.getAmount() % amount > 0) {
+         this.restoreOffhand(usedOffhand);
+         this.notice(NotificationKey.INVALID_COMMAND, Lang.MSG_SELLHAND_MULTIPLEQUANTITYONLY.toMsg().replace("%quantity%", String.valueOf(heldItem.getAmount())));
+         return;
+      }
+
+      com.zamin.zaminshop.feature.shop.ShopTransactionResult result = this.main.getShopManager().handleItemSellHand(this.player, shopItem, amount, true, true);
+      this.restoreOffhand(usedOffhand, result);
+   }
+
+   /**
+    * Moves the presented item back to the offhand when the sale did not
+    * complete, so a failed transaction never leaves the hand contents swapped.
+    */
+   private void restoreOffhand(boolean usedOffhand) {
+      if (usedOffhand) {
+         ItemStack presented = InventoryUtils.getItemInPlayersMainHand(this.player);
+         InventoryUtils.setItemInPlayersOffHand(this.player, presented);
+         InventoryUtils.setItemInPlayersMainHand(this.player, null);
+      }
+   }
+
+   private void restoreOffhand(boolean usedOffhand, com.zamin.zaminshop.feature.shop.ShopTransactionResult result) {
+      if (usedOffhand && (result == null || result.getResult() != com.zamin.zaminshop.feature.shop.ShopTransactionResult.ShopTransactionResultType.SUCCESS)) {
+         this.restoreOffhand(true);
+      }
+   }
+
    private boolean delegateToHandAllWhenConfigured() {
       if (!Settings.sellHandSellsAllItems) {
          return false;
       }
 
       String alias = Settings.sellHandAllCommandAliases.isEmpty() ? "handall" : Settings.sellHandAllCommandAliases.get(0);
-      Optional<BSubCommand> handAllCommand = this.main.getSellCommand().findSubcommand(alias);
+      Optional<ZaminSubCommand> handAllCommand = this.main.getSellCommand().findSubcommand(alias);
       if (!handAllCommand.isPresent()) {
          return false;
       }
 
       handAllCommand.get().execute(this.sender, this.args, false);
       return true;
-   }
-
-   private void sellHeldItem(PlayerData playerData) {
-      ItemStack heldItem = InventoryUtils.getItemInPlayersMainHand(this.player);
-      int amount = this.readAmount(heldItem);
-      if (amount < 1) {
-         return;
-      }
-
-      ShopItem shopItem = this.main.getShopManager().findShopItemByItemStack(this.player, heldItem, Settings.sellHandExcludeFreeItems);
-      if (shopItem == null) {
-         this.notice(NotificationKey.ITEM_CANNOT_SELL, Lang.MSG_SELLHAND_CANNOTSELL.toMsg());
-         return;
-      }
-
-      if (!Settings.sellHandAllowAllQuantities && heldItem.getAmount() % amount > 0) {
-         this.notice(NotificationKey.INVALID_COMMAND, Lang.MSG_SELLHAND_MULTIPLEQUANTITYONLY.toMsg().replace("%quantity%", String.valueOf(heldItem.getAmount())));
-         return;
-      }
-
-      this.main.getShopManager().handleItemSellHand(this.player, shopItem, amount, true, true);
    }
 
    private int readAmount(ItemStack heldItem) {

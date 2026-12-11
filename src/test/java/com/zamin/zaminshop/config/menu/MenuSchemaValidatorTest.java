@@ -76,11 +76,9 @@ class MenuSchemaValidatorTest {
             "size: 54\n" +
             "items:\n" +
             "  good:\n" +
-            "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 10\n" +
             "  bad:\n" +
-            "    type: CUSTOM\n" +
             "    material: NOT_A_REAL_BLOCK\n" +
             "    slot: 99\n"));
 
@@ -97,7 +95,6 @@ class MenuSchemaValidatorTest {
             "size: 54\n" +
             "items:\n" +
             "  custom:\n" +
-            "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 10\n" +
             "    display_name: '&aBroken {player'\n"));
@@ -162,7 +159,6 @@ class MenuSchemaValidatorTest {
             "size: 54\n" +
             "items:\n" +
             "  page-two:\n" +
-            "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 10\n" +
             "    display-page: 0\n"));
@@ -181,7 +177,6 @@ class MenuSchemaValidatorTest {
             "size: 54\n" +
             "items:\n" +
             "  range:\n" +
-            "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 10\n" +
             "    only-show-on-page:\n" +
@@ -202,7 +197,6 @@ class MenuSchemaValidatorTest {
             "size: 9\n" +
             "items:\n" +
             "  gated:\n" +
-            "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 0\n" +
             "    click_actions:\n" +
@@ -229,7 +223,6 @@ class MenuSchemaValidatorTest {
             "  - blocks\n" +
             "items:\n" +
             "  icon:\n" +
-            "    type: CUSTOM\n" +
             "    material: STONE\n" +
             "    slot: 0\n"));
 
@@ -242,11 +235,10 @@ class MenuSchemaValidatorTest {
    @Test
    void acceptsModernConfiguredItemOptionKeys() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
-         "menu_title: '&8Modern'\n" +
+            "menu_title: '&8Modern'\n" +
             "size: 9\n" +
             "items:\n" +
             "  icon:\n" +
-            "    type: CUSTOM\n" +
             "    material: SHIELD\n" +
             "    slot: 0\n" +
             "    dynamic_amount: '%amount%'\n" +
@@ -267,29 +259,67 @@ class MenuSchemaValidatorTest {
    }
 
    @Test
+   void allowsRuntimeSelectedItemMaterialPlaceholder() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Amount'\n" +
+            "size: 27\n" +
+            "items:\n" +
+            "  selected-item:\n" +
+            "    type: SHOP_ITEM\n" +
+            "    material: '%selected_item%'\n" +
+            "    slot: 13\n"));
+
+      MenuValidationReport report = this.validator.validate("shops/shared_menus/amount-selectors/default.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> {
+         String location = diagnostic.getLocation();
+         return location != null
+            && location.endsWith("selected-item.material")
+            && diagnostic.getMessage().contains("Unknown material");
+      }));
+   }
+
+   @Test
+   void allowsQuotedMaterialPlaceholdersForConfiguredMenuItems() {
+      YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
+         "menu_title: '&8Amount'\n" +
+            "size: 27\n" +
+            "items:\n" +
+            "  fill_empty_add:\n" +
+            "    material: '%selected_item%'\n" +
+            "    slot: 15\n"));
+
+      MenuValidationReport report = this.validator.validate("shops/shared_menus/amount-selectors/default.yml", yaml);
+
+      assertFalse(report.hasErrors());
+      assertFalse(report.getDiagnostics().stream().anyMatch(diagnostic -> {
+         String location = diagnostic.getLocation();
+         return location != null
+            && location.endsWith("fill_empty_add.material")
+            && diagnostic.getMessage().contains("Unknown material");
+      }));
+   }
+
+   @Test
    void acceptsStructuredMaterialDirectives() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
-         "menu_title: '&8Directives'\n" +
+            "menu_title: '&8Directives'\n" +
             "size: 9\n" +
             "items:\n" +
             "  oraxen:\n" +
-            "    type: CUSTOM\n" +
             "    material: oraxen-my_sword\n" +
             "    slot: 0\n" +
             "  spawner:\n" +
-            "    type: CUSTOM\n" +
             "    material: SPAWNER-ZOMBIE\n" +
             "    slot: 1\n" +
             "  head:\n" +
-            "    type: CUSTOM\n" +
             "    material: basehead-abc123\n" +
             "    slot: 2\n" +
             "  itemsa:\n" +
-            "    type: CUSTOM\n" +
             "    material: itemsadder-zamin:gem\n" +
             "    slot: 3\n" +
             "  mmo:\n" +
-            "    type: CUSTOM\n" +
             "    material: mmoitems-SWORD:starter\n" +
             "    slot: 4\n"));
 
@@ -302,11 +332,10 @@ class MenuSchemaValidatorTest {
    @Test
    void warnsOnBrokenStructuredMaterialSyntax() {
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new StringReader(
-         "menu_title: '&8Broken'\n" +
+            "menu_title: '&8Broken'\n" +
             "size: 9\n" +
             "items:\n" +
             "  mmo:\n" +
-            "    type: CUSTOM\n" +
             "    material: mmoitems-broken\n" +
             "    slot: 0\n"));
 

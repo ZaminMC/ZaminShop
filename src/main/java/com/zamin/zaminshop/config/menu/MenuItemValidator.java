@@ -42,7 +42,7 @@ final class MenuItemValidator {
 
       if (this.requiresMaterial(type, itemId, item) && !item.isString("material")) {
          report.addWarning(filePath, prefix + ".material", "material is required for item type " + type + ". This item will be skipped.");
-      } else if (item.isString("material")) {
+      } else if (item.isString("material") && !this.isRuntimeSelectedItemMaterial(type, itemId, item)) {
          this.materialValidator.validateMaterial(filePath, prefix, item, report);
       }
 
@@ -61,7 +61,79 @@ final class MenuItemValidator {
       this.validateClickActions(filePath, prefix, item, report);
       MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + ".display-name", ConfigurationKeys.getString(item, "display-name"), report, false);
       MenuValidationSupport.validatePlaceholderSyntax(filePath, prefix + ".lore", item.getStringList("lore"), report, false);
+      this.validateRemovedAmountBehavior(filePath, prefix, item, report);
+      this.validateInternalPlaceholderStyle(filePath, prefix, item, report);
       return type;
+   }
+
+   private static final Set<String> REMOVED_AMOUNT_TYPES = new java.util.HashSet<>(java.util.Arrays.asList(
+      "AMOUNT_CONTROL", "AMOUNT_CONFIRM", "AMOUNT_CANCEL", "AMOUNT_SELL_ALL", "OPEN_BULK_BUY", "OPEN_BULK_SELL", "RETURN_FROM_BULK"
+   ));
+
+   /**
+    * Amount behavior moved into click actions. Item types and amount-action
+    * metadata no longer trigger anything, so report them with the fix instead of
+    * letting menus silently lose their buttons.
+    */
+   private void validateRemovedAmountBehavior(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      String type = normalizeItemType(item.getString("type", ""));
+      if (REMOVED_AMOUNT_TYPES.contains(type)) {
+         report.addWarning(filePath, prefix + ".type",
+            "item type " + type + " no longer triggers amount behavior. Move the behavior into click actions, for example [amount] set 1, [amount_confirm], or [open_bulk_buy]. This item is now a plain static item.");
+      }
+
+      for(String key : item.getKeys(false)) {
+         String normalizedKey = MenuValidationSupport.normalizeKey(key);
+         if ("amount-action".equals(normalizedKey) || "amount-value".equals(normalizedKey)) {
+            report.addWarning(filePath, prefix + "." + key,
+               "amount-action/amount-value metadata is no longer supported. Replace it with a click action such as [amount] set 1, [amount] add 1, or [amount] remove 10.");
+         }
+      }
+   }
+
+   private static final java.util.regex.Pattern UNDERSCORE_INTERNAL_PLACEHOLDER = java.util.regex.Pattern.compile(
+      "%(?:zaminshop_)?(selected_item[a-z_]*|amount_control_max|amount_max|max_buyable|storage_buyable|menu_mode|menu_type|search_count|search_input|shop_id|shop_name|category_id|category_name|item_id|buy_price|sell_price|current_[a-z_]+)%"
+   );
+
+   /**
+    * Internal ZaminShop placeholders are kebab-case only. Underscore forms were
+    * removed, so point owners at the exact spelling that works.
+    */
+   private void validateInternalPlaceholderStyle(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
+      this.validateInternalPlaceholderStyle(filePath, prefix, "material", ConfigurationKeys.getString(item, "material"), report);
+      this.validateInternalPlaceholderStyle(filePath, prefix, "display-name", ConfigurationKeys.getString(item, "display-name"), report);
+      for(String line : item.getStringList("lore")) {
+         this.validateInternalPlaceholderStyle(filePath, prefix, "lore", line, report);
+      }
+      for(java.util.Map.Entry<String, java.util.List<String>> entry : this.readClickActionLists(item).entrySet()) {
+         for(String action : entry.getValue()) {
+            this.validateInternalPlaceholderStyle(filePath, prefix, "click-actions", action, report);
+         }
+      }
+   }
+
+   private void validateInternalPlaceholderStyle(String filePath, String prefix, String field, String value, MenuValidationReport report) {
+      if (value == null || value.isEmpty()) {
+         return;
+      }
+
+      java.util.regex.Matcher matcher = UNDERSCORE_INTERNAL_PLACEHOLDER.matcher(value);
+      while(matcher.find()) {
+         report.addWarning(filePath, prefix + "." + field,
+            "placeholder %" + matcher.group(1) + "% uses the removed underscore style. Use %" + matcher.group(1).replace('_', '-') + "%; underscore aliases are no longer supported in ZaminShop YAML.");
+      }
+   }
+
+   private static java.util.Map<String, java.util.List<String>> readClickActionLists(ConfigurationSection item) {
+      java.util.Map<String, java.util.List<String>> actionLists = new java.util.LinkedHashMap<>();
+      for(String key : new String[] {"click-actions", "click_actions", "left-click-actions", "right-click-actions", "shift-left-click-actions", "shift-right-click-actions", "middle-click-actions"}) {
+         String match = ConfigurationKeys.find(item, key);
+         if (match != null && item.isList(match)) {
+            actionLists.put(match, item.getStringList(match));
+         }
+      }
+
+      return actionLists;
    }
 
    private void validatePrices(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
@@ -112,6 +184,15 @@ final class MenuItemValidator {
       }
 
       return !"SHOP_ITEM".equals(type) || !"selected-item".equalsIgnoreCase(itemId);
+   }
+
+   private boolean isRuntimeSelectedItemMaterial(String type, String itemId, ConfigurationSection item) {
+      if (!"selected-item".equalsIgnoreCase(itemId)) {
+         return false;
+      }
+
+      String material = ConfigurationKeys.getString(item, "material");
+      return material != null && (material.contains("%selected-item%") || material.contains("%selected-item-exact%"));
    }
 
    private void validateSortCycleMaterials(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
@@ -168,7 +249,14 @@ final class MenuItemValidator {
    private static SoundResolver createSoundResolver() {
       try {
          return new SoundResolver((new com.zamin.zaminshop.platform.capability.ServerCapabilityDetector()).detect());
-      } catch (Throwable ignored) {
+      } catch (Throwable ex) {
+         // SoundResolver is optional during offline validation; fallback to null if capability detection fails
+         if (com.zamin.zaminshop.config.Settings.debug) {
+            com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
+            if (plugin != null) {
+               plugin.getLogger().log(java.util.logging.Level.FINE, "Failed to initialize SoundResolver for menu item validator", ex);
+            }
+         }
          return null;
       }
    }

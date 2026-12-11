@@ -1,7 +1,7 @@
 package com.zamin.zaminshop.bootstrap.listener;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.common.support.ZaminInventoryHolder;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.service.player.PlayerData;
@@ -29,7 +29,7 @@ final class InventoryDragHandler {
 
       if (this.plugin.getSellGuiManager() != null && this.plugin.getSellGuiManager().isSellGui(topInventory)) {
          this.plugin.getSellGuiManager().handleDrag(event);
-      } else if (event.getInventory().getHolder() instanceof BInventoryHolder) {
+      } else if (event.getInventory().getHolder() instanceof ZaminInventoryHolder) {
          event.setCancelled(true);
       } else {
          this.cancelDragIntoTrackedMenu(event);

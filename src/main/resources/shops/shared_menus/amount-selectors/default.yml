@@ -1,10 +1,11 @@
-# Amount selector menu.
-# Supported dynamic item types here are:
-# - AMOUNT_CONTROL
-# - AMOUNT_INPUT
-# Old amount input aliases are intentionally not bundled anymore.
-menu_title: "%zaminshop_current_category% ➜ %zaminshop_current_item%"
-size: 36
+############################################################
+# +------------------------------------------------------+
+# |              Classic Amount Selector                 |
+# +------------------------------------------------------+
+############################################################
+
+menu_title: "%zaminshop-current-category% ➜ %zaminshop-current-item%"
+rows: 4
 
 items:
   'filler':
@@ -18,166 +19,244 @@ items:
       - 32
       - 34-35
     display-name: "&f"
+    priority: 100
 
   'selected-item':
-    type: SHOP_ITEM
+    material: "%selected-item%"
     slot: 13
-    
-  'fill_empty_remove':
+    priority: 1
+    display-name: "%selected-item-name%"
+
+  'fill-empty-remove':
     material: RED_STAINED_GLASS_PANE
     slots:
       - 9-11
     display-name: "&r"
-    priority: 100
-    
-  'fill_empty_add':
+    priority: 50
+
+  'fill-empty-add':
     material: LIME_STAINED_GLASS_PANE
     slots:
       - 15-17
     display-name: "&r"
-    priority: 100
+    priority: 50
 
-  'set1':
-    type: AMOUNT_CONTROL
-    amount-action: SET
-    amount-value: 1
+  'control-set-1':
+    click_actions:
+      - "[amount] set 1"
     material: RED_STAINED_GLASS_PANE
     amount: 1
     slot: 9
     display-name: "&c&lSet to 1"
     priority: 1
+    view-requirement:
+      requirements:
+        amount-above-one:
+          type: ">"
+          input: "%amount%"
+          output: "1"
 
-  'remove10':
-    type: AMOUNT_CONTROL
-    amount-action: REMOVE
-    amount-value: 10
+  'control-remove-10':
+    click_actions:
+      - "[amount] remove 10"
     material: RED_STAINED_GLASS_PANE
     amount: 10
     slot: 10
     display-name: "&c&lRemove 10"
     priority: 1
+    view-requirement:
+      requirements:
+        amount-above-ten:
+          type: ">"
+          input: "%amount%"
+          output: "10"
 
-  'remove1':
-    type: AMOUNT_CONTROL
-    amount-action: REMOVE
-    amount-value: 1
+  'control-remove-1':
+    click_actions:
+      - "[amount] remove 1"
     material: RED_STAINED_GLASS_PANE
     amount: 1
     slot: 11
     display-name: "&c&lRemove 1"
     priority: 1
+    view-requirement:
+      requirements:
+        amount-above-one:
+          type: ">"
+          input: "%amount%"
+          output: "1"
 
-  'add1':
-    type: AMOUNT_CONTROL
-    amount-action: ADD
-    amount-value: 1
+  'control-max':
+    material: LIME_STAINED_GLASS_PANE
+    amount: 1
+    slot: 12
+    display-name: "&a&lMax"
+    lore:
+      - "&7Fill to the maximum"
+      - "&7allowed for this trade."
+    click_actions:
+      - "[amount] max"
+    view-requirement:
+      requirements:
+        amount-below-effective-max:
+          type: "<"
+          input: "%amount%"
+          output: "%max-buyable%"
+
+  'control-add-1':
+    click_actions:
+      - "[amount] add 1"
     material: LIME_STAINED_GLASS_PANE
     amount: 1
     slot: 15
     display-name: "&a&lAdd 1"
     priority: 1
-    
+    view-requirement:
+      requirements:
+        amount-below-control-max:
+          type: "<"
+          input: "%amount%"
+          output: "%amount-control-max%"
 
-  'add10':
-    type: AMOUNT_CONTROL
-    amount-action: ADD
-    amount-value: 10
+  'control-add-10':
+    click_actions:
+      - "[amount] add 10"
     material: LIME_STAINED_GLASS_PANE
     amount: 10
     slot: 16
     display-name: "&a&lAdd 10"
     priority: 1
+    view-requirement:
+      requirements:
+        amount-below-control-max:
+          type: "<"
+          input: "%amount%"
+          output: "%amount-control-max%"
 
-  'set16':
-    type: AMOUNT_CONTROL
-    amount-action: SET
-    amount-value: 16
+  'control-set-64':
+    click_actions:
+      - "[amount] set 64"
+    material: LIME_STAINED_GLASS_PANE
+    amount: 64
+    slot: 17
+    display-name: "&a&lSet to 64"
+    priority: 0
+    view-requirement:
+      requirements:
+        control-max-is-64:
+          type: "=="
+          input: "%amount-control-max%"
+          output: "64"
+        not-already-64:
+          type: "!="
+          input: "%amount%"
+          output: "64"
+
+  'control-set-16':
+    click_actions:
+      - "[amount] set 16"
     material: LIME_STAINED_GLASS_PANE
     amount: 16
     slot: 17
     display-name: "&a&lSet to 16"
     priority: 1
+    view-requirement:
+      requirements:
+        control-max-is-16:
+          type: "=="
+          input: "%amount-control-max%"
+          output: "16"
+        not-already-16:
+          type: "!="
+          input: "%amount%"
+          output: "16"
 
-  'set64':
-    type: AMOUNT_CONTROL
-    amount-action: SET
-    amount-value: 64
-    material: LIME_STAINED_GLASS_PANE
-    amount: 64
-    slot: 17
-    display-name: "&a&lSet to 64"
-    priority: 1
-
-  'custom_amount':
-    type: AMOUNT_INPUT
-    material: OAK_SIGN
-    slot: 23
-    display-name: "&e&lCustom Amount"
-    lore:
-      - "&7Amount: &f%amount_input%"
-      - "&7Cost: &f%cost% %currency%"
-      - "&eLeft-click &7use this amount."
-      - "&eRight-click &7change the amount."
-    current:
-      empty:
-        display-name: "&e&lCustom Amount"
-        lore:
-          - "&7Amount: &f%amount_input%"
-          - "&7Cost: &f%cost% %currency%"
-          - "&7Click to choose an amount first."
-          - "&eLeft-click &7select amount."
-          - "&eRight-click &7select amount."
-      invalid:
-        display-name: "&c&lInvalid Amount"
-        material: REDSTONE_BLOCK
-        lore:
-          - "&7Input: &f%amount_input%"
-          - "&7That amount is not valid for this item."
-          - "&eLeft-click &7try again."
-          - "&eRight-click &7change the amount."
-      limit-exceeded:
-        display-name: "&c&lLimit Exceeded"
-        material: REDSTONE_BLOCK
-        lore:
-          - "&7Input: &f%amount_input%"
-          - "&7That amount is above the allowed limit."
-          - "&eLeft-click &7try again."
-          - "&eRight-click &7change the amount."
-      valid:
-        display-name: "&a&lSelected Amount"
-        lore:
-          - "&7Amount: &f%amount_input%"
-          - "&7Cost: &f%cost% %currency%"
-          - "&eLeft-click &7confirm this amount."
-          - "&eRight-click &7change the amount."
-    priority: 1
-
-  'confirm':
-    material: GREEN_STAINED_GLASS
-    amount: 1
-    slot: 33
-    display-name: "&a&lConfirm"
-
-  'sellAll':
+  'inventory-sell-all-action':
     material: GOLD_INGOT
     slot: 22
+    priority: 0
     display-name: "&e&lSell Inventory"
-    priority: 1
+    click_actions:
+      - "[amount_sell_all]"
+    view-requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%menu-mode%"
+          output: "sell"
 
-  'cancel':
+  'back-action':
     material: RED_STAINED_GLASS
     amount: 1
     slot: 29
-    display-name: "&c&lCancel"
+    display-name: "&c&lBack"
+    click_actions:
+      - "[back]"
 
-  'buyMore':
+  'open-bulk-buy-action':
     material: CHEST
-    amount: 1
     slot: 31
+    priority: 0
     display-name: "&e&lBuy more"
+    click_actions:
+      - "[open_bulk_buy]"
+    view-requirement:
+      requirements:
+        buy-mode:
+          type: "string equals ignorecase"
+          input: "%menu-mode%"
+          output: "buy"
 
-  'sellMore':
+  'open-bulk-sell-action':
     material: CHEST
-    amount: 1
     slot: 31
+    priority: 1
     display-name: "&c&lSell more"
+    click_actions:
+      - "[open_bulk_sell]"
+    view-requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%menu-mode%"
+          output: "sell"
+
+  'confirm-buy-action':
+    material: GREEN_STAINED_GLASS
+    amount: 1
+    slot: 33
+    priority: 0
+    display-name: "&a&lConfirm"
+    lore:
+      - "&7Amount: &f%amount%"
+      - "&7Price: &f%cost%"
+      - ""
+      - "&eClick to continue"
+    click_actions:
+      - "[buy] %selected-item% %amount%"
+    view-requirement:
+      requirements:
+        buy-mode:
+          type: "string equals ignorecase"
+          input: "%menu-mode%"
+          output: "buy"
+
+  'confirm-sell-action':
+    material: GREEN_STAINED_GLASS
+    amount: 1
+    slot: 33
+    priority: 1
+    display-name: "&a&lConfirm"
+    lore:
+      - "&7Amount: &f%amount%"
+      - "&7Price: &f%cost%"
+      - ""
+      - "&eClick to continue"
+    click_actions:
+      - "[sell] %selected-item% %amount%"
+    view-requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%menu-mode%"
+          output: "sell"

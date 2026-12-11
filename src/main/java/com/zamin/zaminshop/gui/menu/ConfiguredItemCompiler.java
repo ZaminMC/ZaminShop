@@ -1,9 +1,11 @@
 package com.zamin.zaminshop.gui.menu;
 
+import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
+import com.zamin.zaminshop.service.placeholder.PlaceholderService;
+import com.zamin.zaminshop.service.placeholder.PlaceholderSurface;
 import com.zamin.zaminshop.util.ItemUtils;
-import com.zamin.zaminshop.util.PlaceholderUtils;
 import java.util.Map;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -20,9 +22,12 @@ public final class ConfiguredItemCompiler {
       } else {
          YamlConfiguration yaml = new YamlConfiguration();
          ConfigurationSection item = yaml.createSection("item");
+         PlaceholderService placeholderService = placeholderService();
+         // Material and damage are structural fields: internal placeholders only,
+         // never PlaceholderAPI or language keys.
          ConfiguredItemNormalizer.normalizeInto(item, sourceSection, player, placeholders);
-         MaterialDirectiveParser.apply(item, PlaceholderUtils.apply(player, itemSpec.getMaterial(), placeholders));
-         item.set("damage", PlaceholderUtils.apply(player, itemSpec.getDamage(), placeholders));
+         MaterialDirectiveParser.apply(item, placeholderService == null ? itemSpec.getMaterial() : placeholderService.applyTextSurface(player, itemSpec.getMaterial(), placeholders, PlaceholderSurface.MATERIAL_FIELD));
+         item.set("damage", placeholderService == null ? itemSpec.getDamage() : placeholderService.applyTextSurface(player, itemSpec.getDamage(), placeholders, PlaceholderSurface.MATERIAL_FIELD));
          item.set("quantity", ConfiguredItemNormalizer.resolveAmount(sourceSection, player, placeholders, itemSpec.getQuantity()));
          item.set("name", itemSpec.getName());
          return ItemUtils.loadItemStackFromSection(item, sourceSection.getCurrentPath());
@@ -35,5 +40,10 @@ public final class ConfiguredItemCompiler {
       ConfiguredItemNormalizer.normalizeInto(item, sourceSection, player, placeholders);
       MaterialDirectiveParser.apply(item, resolvedMaterial);
       return ItemUtils.loadItemStackFromSection(item, sourceSection == null ? "item" : sourceSection.getCurrentPath());
+   }
+
+   private static PlaceholderService placeholderService() {
+      ZaminShopPlugin plugin = ZaminShopPlugin.getInstance();
+      return plugin == null ? null : plugin.getPlaceholderService();
    }
 }

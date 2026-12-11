@@ -1,9 +1,11 @@
 package com.zamin.zaminshop.data;
 
 import java.io.File;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.logging.Level;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import org.bukkit.Bukkit;
@@ -13,7 +15,15 @@ public class SqliteDataManager extends DataManager {
       super(plugin);
    }
 
+   @Override
+   public Connection getConnection() {
+      this.ensureConnection();
+      return super.getConnection();
+   }
+
+   @Override
    public void setup() {
+      this.ensureConnection();
       try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` INTEGER PRIMARY KEY, `uuid` TEXT NOT NULL, `name` TEXT NOT NULL, `priceModifiers` TEXT NOT NULL, `preferences` TEXT NOT NULL DEFAULT '{}');")) {
          statement.executeUpdate();
       } catch (SQLException exception) {
@@ -84,18 +94,32 @@ public class SqliteDataManager extends DataManager {
       }
    }
 
+   /**
+    * Ensures the SQLite connection is open and active, reconnecting if closed or null.
+    * SQLite handles local file database storage; if the connection drops or is closed,
+    * it must be safely re-established before executing queries.
+    */
+   private void ensureConnection() {
+      try {
+         boolean needsReconnect;
+         try {
+            needsReconnect = this.connection == null || this.connection.isClosed();
+         } catch (SQLException checkError) {
+            needsReconnect = true;
+         }
+
+         if (needsReconnect) {
+            this.openConnection();
+            this.main.getLogger().warning("SQLite database connection restored.");
+         }
+      } catch (Exception exception) {
+         this.main.getLogger().log(Level.SEVERE, "Could not restore the SQLite database connection; operations will retry.", exception);
+      }
+   }
+
    public void open() {
       try {
-         Class.forName("org.sqlite.JDBC");
-         if (!this.main.getDataFolder().exists() && !this.main.getDataFolder().mkdirs()) {
-            throw new SQLException("Could not create plugin data directory: " + this.main.getDataFolder());
-         }
-         File legacyDataDirectory = new File(this.main.getDataFolder(), "playerdata");
-         File playerDataDirectory = legacyDataDirectory.isDirectory() ? legacyDataDirectory : new File(this.main.getDataFolder(), "data");
-         if (!playerDataDirectory.exists() && !playerDataDirectory.mkdirs()) {
-            throw new SQLException("Could not create player data directory: " + playerDataDirectory);
-         }
-         this.connection = DriverManager.getConnection("jdbc:sqlite:" + playerDataDirectory.getPath() + File.separator + this.fileBackendName + ".db");
+         this.openConnection();
       } catch (SQLException exception) {
          this.main.severe("ZaminShop disabled because the SQLite connection failed.");
          Bukkit.getServer().getPluginManager().disablePlugin(this.main);
@@ -105,7 +129,32 @@ public class SqliteDataManager extends DataManager {
          Bukkit.getServer().getPluginManager().disablePlugin(this.main);
          this.main.getLogger().log(Level.SEVERE, "SQLite driver missing", exception);
       }
+   }
 
+   @Override
+   protected void openConnection() throws SQLException, ClassNotFoundException {
+      Class.forName("org.sqlite.JDBC");
+      if (!this.main.getDataFolder().exists() && !this.main.getDataFolder().mkdirs()) {
+         throw new SQLException("Could not create plugin data directory: " + this.main.getDataFolder());
+      }
+      File legacyDataDirectory = new File(this.main.getDataFolder(), "playerdata");
+      File playerDataDirectory = legacyDataDirectory.isDirectory() ? legacyDataDirectory : new File(this.main.getDataFolder(), "data");
+      if (!playerDataDirectory.exists() && !playerDataDirectory.mkdirs()) {
+         throw new SQLException("Could not create player data directory: " + playerDataDirectory);
+      }
+      if (this.connection != null) {
+         try {
+            this.connection.close();
+         } catch (SQLException ignored) {
+         }
+      }
+      this.connection = DriverManager.getConnection("jdbc:sqlite:" + playerDataDirectory.getPath() + File.separator + this.fileBackendName + ".db");
+      // WAL (Write-Ahead Logging) mode allows concurrent readers alongside a writer,
+      // and busy_timeout gives lock acquisition retries up to 5000ms to prevent database locks.
+      try (Statement statement = this.connection.createStatement()) {
+         statement.execute("PRAGMA journal_mode=WAL;");
+         statement.execute("PRAGMA busy_timeout=5000;");
+      }
    }
 }
 

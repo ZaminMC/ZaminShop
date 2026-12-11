@@ -19,13 +19,13 @@ public final class ShopValidationService {
          for(String commandLabel : shopPack.getCommandLabels()) {
             String normalizedCommand = normalizeCommand(commandLabel);
             if (normalizedCommand.isEmpty()) {
-               report.error("shops/packs/" + shopPack.getFolderName() + "/" + shopPack.getMainFileName(), "shop pack command labels must not be empty.");
+               report.error(shopPack.describeMainFile(), "shop pack command labels must not be empty.");
                continue;
             }
 
             String existingOwner = rootOwnerByCommand.putIfAbsent(normalizedCommand, "shop pack '" + shopPack.getId() + "'");
             if (existingOwner != null && !existingOwner.equals("shop pack '" + shopPack.getId() + "'")) {
-               report.error("shops/packs/" + shopPack.getFolderName() + "/" + shopPack.getMainFileName(), "command '" + normalizedCommand + "' is already claimed by " + existingOwner + ".");
+               report.error(shopPack.describeMainFile(), "command '" + normalizedCommand + "' is already claimed by " + existingOwner + ".");
             }
          }
       }

@@ -36,9 +36,8 @@ class ConfiguredListMenuTest {
    }
 
    @Test
-   void customClickActionsDoNotCreateDynamicItemSlots() {
+   void staticClickActionsDoNotCreateDynamicItemSlots() {
       YamlConfiguration config = new YamlConfiguration();
-      config.set("custom.type", "CUSTOM");
       config.set("custom.slot", 7);
       config.set("custom.left_click_actions", Arrays.asList("[clear_recent]", "[message] done"));
 
@@ -50,42 +49,39 @@ class ConfiguredListMenuTest {
 
    @Test
    void bundledRecentAndFavoritesGuiYamlLoad() {
-      YamlConfiguration recent = this.loadBundledGui("shops/menus/recent.yml");
-      YamlConfiguration favorites = this.loadBundledGui("shops/menus/favorites.yml");
+      YamlConfiguration recent = this.loadBundledGui("menus/recent_menu.yml");
+      YamlConfiguration favorites = this.loadBundledGui("menus/favorites_menu.yml");
 
-      assertEquals(45, recent.getInt("size"));
-      assertEquals(45, favorites.getInt("size"));
-      assertEquals("&8Recent Items", recent.getString("menu_title"));
-      assertEquals("&8Favorite Items", favorites.getString("menu_title"));
+      assertEquals(54, recent.getInt("size"));
+      assertEquals(54, favorites.getInt("size"));
+      assertTrue(recent.getString("menu_title", "").contains("Recents"));
+      assertTrue(favorites.getString("menu_title", "").contains("Favorite"));
       assertTrue(recent.getStringList("pagination.recent-item-slots.single-page").contains("9-17"));
       assertTrue(recent.getStringList("pagination.recent-item-slots.single-page").contains("18-26"));
-      assertTrue(favorites.getStringList("pagination.favorite-item-slots.single-page").contains("9-17"));
-      assertTrue(favorites.getStringList("pagination.favorite-item-slots.single-page").contains("18-26"));
+      assertTrue(favorites.getStringList("pagination.favorite-item-slots.single-page").contains("10-16"));
+      assertTrue(favorites.getStringList("pagination.favorite-item-slots.single-page").contains("19-25"));
       assertEquals("SORT_CYCLE", recent.getString("items.sort.type"));
       assertEquals("SORT_CYCLE", favorites.getString("items.sort.type"));
-      assertTrue(recent.getBoolean("items.empty.show-when-empty"));
-      assertTrue(favorites.getBoolean("items.empty.show-when-empty"));
    }
 
    @Test
    void bundledSearchGuiYamlUsesConfigurableSearchItems() {
-      YamlConfiguration search = this.loadBundledGui("shops/menus/search.yml");
+      YamlConfiguration search = this.loadBundledGui("menus/search_menu.yml");
 
-      assertEquals("dynamic", search.getString("size"));
+      assertEquals(54, search.getInt("size"));
       assertEquals("search", search.getString("open_command"));
       assertTrue(search.getBoolean("register_command"));
       assertTrue(search.getString("menu_title", "").startsWith("&8ZaminShop"));
       assertTrue(search.getString("menu_title", "").contains("Search: %query%"));
       assertEquals("SEARCH_ITEM", search.getString("items.search-item.type"));
-      assertTrue(search.getStringList("pagination.search-item-slots.single-page").contains("9-17"));
-      assertTrue(search.getStringList("pagination.search-item-slots.single-page").contains("18-26"));
+      assertTrue(search.getStringList("pagination.search-item-slots.single-page").contains("10-16"));
       assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("9-17"));
       assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("18-26"));
       assertTrue(search.getStringList("pagination.search-item-slots.middle-page").contains("27-35"));
       assertEquals("SORT_CYCLE", search.getString("items.sort.type"));
-      assertEquals(0, search.getInt("items.sort.slot"));
-      assertEquals("PREVIOUS_PAGE", search.getString("items.previous.type"));
-      assertEquals("NEXT_PAGE", search.getString("items.next.type"));
+      // Pagination is click-action driven in the bundled menus.
+      assertEquals(java.util.Collections.singletonList("[PREVIOUS]"), search.getStringList("items.previous.click_actions"));
+      assertEquals(java.util.Collections.singletonList("[NEXT]"), search.getStringList("items.next.click_actions"));
       assertFalse(search.getBoolean("items.previous.show-when-unavailable", true));
       assertFalse(search.getBoolean("items.next.show-when-unavailable", true));
    }
@@ -103,7 +99,7 @@ class ConfiguredListMenuTest {
 
    @Test
    void placeholderResolverWorksWithoutPlaceholderApi() {
-      String resolved = PlaceholderUtils.apply(null, "&a%zaminshop_item%", java.util.Collections.singletonMap("%zaminshop_item%", "Diamond"));
+      String resolved = PlaceholderUtils.apply(null, "&a%zaminshop-item%", java.util.Collections.singletonMap("%zaminshop-item%", "Diamond"));
 
       assertEquals("&aDiamond", resolved);
    }

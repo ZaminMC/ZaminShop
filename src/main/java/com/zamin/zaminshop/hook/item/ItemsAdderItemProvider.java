@@ -44,6 +44,12 @@ public class ItemsAdderItemProvider extends ItemProvider implements Listener {
    }
 
    @Override
+   public String describeMaterial(ItemStack itemStack) {
+      String itemId = this.adapter.resolveId(itemStack);
+      return itemId == null || itemId.trim().isEmpty() ? null : "itemsadder-" + itemId;
+   }
+
+   @Override
    public void refresh() {
       this.registerLoadListener();
       if (!this.ready && this.adapter.isRegistryReady()) {

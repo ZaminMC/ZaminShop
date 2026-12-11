@@ -59,8 +59,29 @@ public class ShopPackDefinition {
       return this.mainFile;
    }
 
+   /**
+    * Owner-facing label of the main menu file, layout aware: single-shop packs
+    * report {@code shops/main-menu.yml}, legacy packs keep their pack path.
+    */
    public String getFileLabel() {
-      return "shops_registration.yml";
+      return this.describeMainFile();
+   }
+
+   public String describeMainFile() {
+      return this.isLegacyPackFolder()
+         ? "shops/packs/" + this.folderName + "/" + this.mainFileName
+         : "shops/" + this.mainFileName;
+   }
+
+   public String describeCategoryFile(String relativeFilePath) {
+      return this.isLegacyPackFolder()
+         ? "shops/packs/" + this.folderName + "/" + relativeFilePath
+         : "shops/" + relativeFilePath;
+   }
+
+   private boolean isLegacyPackFolder() {
+      File parent = this.folder == null ? null : this.folder.getParentFile();
+      return parent != null && "packs".equals(parent.getName());
    }
 
    public String getMenuId() {

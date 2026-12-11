@@ -16,8 +16,8 @@ import com.zamin.zaminshop.config.settings.SettingsLoadResult;
 import com.zamin.zaminshop.config.settings.SettingsLoader;
 import com.zamin.zaminshop.config.settings.SettingsSearchMode;
 import com.zamin.zaminshop.config.settings.SettingsSnapshot;
-import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.config.yaml.YamlLoader;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.data.DataManager;
 import com.zamin.zaminshop.service.economy.EconomyProviderIds;
 import com.zamin.zaminshop.service.economy.EconomyType;
@@ -44,6 +44,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 public class Settings {
+   private static volatile long numberFormatStamp;
+
    public static String databaseMySQLHost;
    public static String databaseMySQLDatabase;
    public static String databaseMySQLUser;
@@ -53,12 +55,12 @@ public class Settings {
    public static String buyPriceForUnsellablePlaceholder;
    public static String sellPriceForUnsellablePlaceholder;
    public static String logFormatDate;
-   public static String logFormatBuyCommand;
-   public static String logFormatBuyEnchantment;
-   public static String logFormatBuyPermission;
-   public static String logFormatBuy;
-   public static String logFormatSell;
-   public static String logFormatSellAll;
+   private static String logFormatBuyCommand;
+   private static String logFormatBuyEnchantment;
+   private static String logFormatBuyPermission;
+   private static String logFormatBuy;
+   private static String logFormatSell;
+   private static String logFormatSellAll;
    public static String numberFormatDecimalSeparator;
    public static String numberFormatGroupingSeparator;
    public static String spawnerProvider;
@@ -72,7 +74,6 @@ public class Settings {
    public static boolean enableBuyMoreGUI;
    public static boolean enableSellMoreGUI;
    public static boolean returnToShop;
-   public static boolean quickBuySell;
    public static boolean enableSellGUISellAll;
    public static boolean hideBuyPriceForUnbuyable;
    public static boolean hideSellPriceForUnsellable;
@@ -98,7 +99,7 @@ public class Settings {
    public static boolean sellHandExcludeFreeItems;
    public static boolean sellHandExcludeArmorSlots;
    public static boolean sellHandExcludeOffHand;
-   public static boolean sellAllDetailedSummary;
+   private static boolean sellAllDetailedSummary;
    public static boolean sellAllFindMaxSellPrice;
    public static boolean sellAllExcludeFreeItems;
    public static boolean sellAllExcludeArmorSlots;
@@ -129,7 +130,7 @@ public class Settings {
    public static boolean enableInventoryClickShortcutsInBulkSellMenu;
    public static boolean transactionSafetyEnabled;
    public static boolean transactionSafetyPerPlayerLock;
-   public static boolean transactionSafetyBlockWhileInventoryOpen;
+   private static boolean transactionSafetyBlockWhileInventoryOpen;
    public static boolean transactionSafetyDebugFailures;
    public static boolean transactionSafetyLowTpsEnabled;
    public static boolean transactionAuditEnabled;
@@ -143,7 +144,7 @@ public class Settings {
    public static boolean overwatcherEnabled;
    public static boolean overwatcherBlockCriticalShops;
    public static boolean overwatcherNotifyAdmins;
-   public static boolean overwatcherRequireConfirmation;
+   private static boolean overwatcherRequireConfirmation;
    public static boolean overwatcherAllowSellHigherThanBuy;
    public static boolean sellLimitsEnabled;
    public static boolean sellLimitsDailyEnabled;
@@ -204,10 +205,10 @@ public class Settings {
    public static int yamlErrorContextLines;
    public static boolean yamlErrorShowFixedPreview;
    public static boolean yamlErrorShowVisibleSpaces;
-   public static GuiButton buttonGoBack;
-   public static GuiButton buttonPreviousPage;
-   public static GuiButton buttonNextPage;
-   public static Set<EconomyType> economyTypes = new LinkedHashSet();
+   private static GuiButton buttonGoBack;
+   private static GuiButton buttonPreviousPage;
+   private static GuiButton buttonNextPage;
+   private static Set<EconomyType> economyTypes = new LinkedHashSet();
    public static List<String> shopItemLoreFormatItem = new ArrayList<>();
    public static List<String> shopItemLoreFormatItemBuyGUI = new ArrayList<>();
    public static List<String> shopItemLoreFormatItemSellGUI = new ArrayList<>();
@@ -215,13 +216,13 @@ public class Settings {
    public static List<String> shopItemLoreFormatPermission = new ArrayList<>();
    public static List<String> shopItemLoreFormatEnchantment = new ArrayList<>();
    public static List<String> shopItemLoreFormatCommand = new ArrayList<>();
-   public static String favoriteMenuItemDisplayName = "&e%zaminshop_item%";
+   public static String favoriteMenuItemDisplayName = "&e%zaminshop-item%";
    public static List<String> favoriteMenuItemLore = new ArrayList<>();
-   public static String recentMenuItemDisplayName = "&e%zaminshop_item%";
+   public static String recentMenuItemDisplayName = "&e%zaminshop-item%";
    public static List<String> recentMenuItemLore = new ArrayList<>();
    public static String favoritesLimitBypassPermission = "zaminshop.player.favorite.unlimited";
-   public static String recentLimitBypassPermission = "zaminshop.player.recent.unlimited";
-   public static String recentMenuLimitBehavior = "ROLLING";
+   private static String recentLimitBypassPermission = "zaminshop.player.recent.unlimited";
+   private static String recentMenuLimitBehavior = "ROLLING";
    public static List<String> disableShopsInWorlds = new ArrayList<>();
    public static List<String> disabledHardcodedCommands = new ArrayList<>();
    public static List<String> worthCommandLabels = new ArrayList<>();
@@ -231,12 +232,12 @@ public class Settings {
    public static List<String> sellHandAllCommandAliases = new ArrayList<>();
    public static List<GameMode> disableShopsInGamemodes = new ArrayList<>();
    public static Set<ItemStackSizeLimitEntry> itemStackSizeCappedAt = new LinkedHashSet<>();
-   public static List<GuiSpecialElement> specialElements = new ArrayList<>();
+   private static List<GuiSpecialElement> specialElements = new ArrayList<>();
    public static Map<String, String> databaseMySQLParameters = new HashMap<>();
    public static Map<String, String> currencyPrefixes = new HashMap<>();
    public static Map<String, String> currencySuffixes = new HashMap<>();
-   public static Map<String, Integer> favoriteMenuPermissionLimits = new LinkedHashMap<>();
-   public static Map<String, Integer> recentMenuPermissionLimits = new LinkedHashMap<>();
+   private static Map<String, Integer> favoriteMenuPermissionLimits = new LinkedHashMap<>();
+   private static Map<String, Integer> recentMenuPermissionLimits = new LinkedHashMap<>();
    public static Map<String, EconomyType> currencyProviderTypes = new LinkedHashMap<>();
    public static Set<String> disabledCurrencyProviderIds = new LinkedHashSet<>();
    public static Set<String> autoCurrencyProviderIds = new LinkedHashSet<>();
@@ -245,13 +246,16 @@ public class Settings {
    public static boolean currencySelectionEnabled;
    public static boolean currencySelectionBeforeAmountSelector;
    public static boolean currencySelectionRememberLastProvider;
+   public static boolean backOnCloseEnabled;
+   public static boolean backOnCloseDebug;
+   public static int backOnCloseMaxDepth;
    public static GuiClickActions clickActions = new GuiClickActions();
-   public static MenuWithItemSettings amountSelectionGUISettings;
-   public static MenuSettings amountSelectionGUISettingsBulkBuy;
-   public static MenuSettings amountSelectionGUISettingsBulkSell;
+   private static MenuWithItemSettings amountSelectionGUISettings;
+   private static MenuSettings amountSelectionGUISettingsBulkBuy;
+   private static MenuSettings amountSelectionGUISettingsBulkSell;
    public static TransactionFailureFeedbackSettings transactionFailureFeedback;
    public static DataManager.DatabaseType databaseType;
-   public static RoundType priceRoundType;
+   private static RoundType priceRoundType;
    public static PriceModifierType priceModifiersType;
    public static ItemStack shopMenuFillItem;
    private static FileConfiguration config;
@@ -264,15 +268,15 @@ public class Settings {
    private static SettingsSnapshot activeSnapshot;
    private static SettingsLoadResult lastLoadResult;
 
-   public static void setConfig(BConfig configFile) {
+   public static void setConfig(ZaminConfig configFile) {
       config = configFile.getConfig();
    }
 
-   public static void setFeatureConfigs(BConfig currencyFile, BConfig overwatcherFile) {
+   public static void setFeatureConfigs(ZaminConfig currencyFile) {
       currencyConfig = currencyFile.getConfig();
    }
 
-   public static void setGuiConfigs(BConfig guiSettings, BConfig shopDirectory, BConfig amountSelector, BConfig bulkBuy, BConfig bulkSell) {
+   public static void setGuiConfigs(ZaminConfig guiSettings, ZaminConfig shopDirectory, ZaminConfig amountSelector, ZaminConfig bulkBuy, ZaminConfig bulkSell) {
       guiSettingsConfig = guiSettings.getConfig();
       shopDirectoryConfig = shopDirectory == null ? null : shopDirectory.getConfig();
       amountSelectorConfig = amountSelector.getConfig();
@@ -298,10 +302,11 @@ public class Settings {
 
    public static void load(SettingsSnapshot snapshot) {
       activateSnapshot(snapshot);
-      loadLegacyValues();
+      syncLegacyFacadeValues();
    }
 
    public static void activateSnapshot(SettingsSnapshot snapshot) {
+      numberFormatStamp++;
       activeSnapshot = snapshot;
       if (snapshot == null) {
          return;
@@ -425,7 +430,7 @@ public class Settings {
          yamlErrorContextLines = diagnosticsSettings.getYamlErrorContextLines();
          yamlErrorShowFixedPreview = diagnosticsSettings.isYamlErrorShowFixedPreview();
          yamlErrorShowVisibleSpaces = diagnosticsSettings.isYamlErrorShowVisibleSpaces();
-         YamlLoadAssistant.configure(yamlErrorStyle, yamlErrorContextLines, yamlErrorShowFixedPreview, yamlErrorShowVisibleSpaces);
+         YamlLoader.configure(yamlErrorStyle, yamlErrorContextLines, yamlErrorShowFixedPreview, yamlErrorShowVisibleSpaces);
       }
 
       com.zamin.zaminshop.config.settings.ItemMatchingSettings itemMatchingSettings = snapshot.getItemMatchingSettings();
@@ -515,10 +520,14 @@ public class Settings {
    public static void load() {
       lastLoadResult = loadSnapshot();
       activateSnapshot(lastLoadResult.getSnapshot());
-      loadLegacyValues();
+      syncLegacyFacadeValues();
    }
 
-   private static void loadLegacyValues() {
+   /**
+    * Keep the old static Settings facade in sync while the rest of the plugin
+    * still reads these fields directly.
+    */
+   private static void syncLegacyFacadeValues() {
       com.zamin.zaminshop.config.settings.DatabaseSettings databaseSettings = activeSnapshot == null ? null : activeSnapshot.getDatabaseSettings();
       com.zamin.zaminshop.config.settings.FormattingSettings formattingSettings = activeSnapshot == null ? null : activeSnapshot.getFormattingSettings();
       com.zamin.zaminshop.config.settings.LoggingSettings loggingSettings = activeSnapshot == null ? null : activeSnapshot.getLoggingSettings();
@@ -546,7 +555,6 @@ public class Settings {
       enableBuyMoreGUI = config.getBoolean("buying.buy-more.enabled", true);
       enableSellMoreGUI = config.getBoolean("selling.sell-more.enabled", true);
       returnToShop = getGuiSettingsConfig().getBoolean("return-to-shop", true);
-      quickBuySell = getGuiSettingsConfig().getBoolean("quick-buy-sell", false);
       enableSellGUISellAll = getGuiSettingsConfig().getBoolean("enable-sell-gui-sell-all", true);
       hideBuyPriceForUnbuyable = getGuiSettingsConfig().getBoolean("hide-buy-price-for-unbuyable", true);
       hideSellPriceForUnsellable = getGuiSettingsConfig().getBoolean("hide-sell-price-for-unsellable", true);
@@ -620,9 +628,11 @@ public class Settings {
       pasteMaxChars = diagnosticsSettings == null ? Math.max(1000, config.getInt("advanced.paste.max-chars", 100000)) : diagnosticsSettings.getPasteMaxChars();
       yamlErrorStyle = diagnosticsSettings == null ? config.getString("diagnostics.yaml-errors.style", "detailed") : diagnosticsSettings.getYamlErrorStyle();
       yamlErrorContextLines = diagnosticsSettings == null ? Math.max(0, config.getInt("diagnostics.yaml-errors.show-context-lines", 2)) : diagnosticsSettings.getYamlErrorContextLines();
-      yamlErrorShowFixedPreview = diagnosticsSettings == null || diagnosticsSettings.isYamlErrorShowFixedPreview();
+      yamlErrorShowFixedPreview = diagnosticsSettings == null
+         ? config.getBoolean("diagnostics.yaml-errors.show-suggested-fix", config.getBoolean("diagnostics.yaml-errors.show-fixed-preview", true))
+         : diagnosticsSettings.isYamlErrorShowFixedPreview();
       yamlErrorShowVisibleSpaces = diagnosticsSettings == null || diagnosticsSettings.isYamlErrorShowVisibleSpaces();
-      YamlLoadAssistant.configure(yamlErrorStyle, yamlErrorContextLines, yamlErrorShowFixedPreview, yamlErrorShowVisibleSpaces);
+      YamlLoader.configure(yamlErrorStyle, yamlErrorContextLines, yamlErrorShowFixedPreview, yamlErrorShowVisibleSpaces);
       debug = config.getBoolean("debug", false);
       startupLogBanner = config.getBoolean("startup.logging.banner", true);
       startupLogShowShopBreakdown = config.getBoolean("startup.logging.show-shop-breakdown", false);
@@ -712,6 +722,9 @@ public class Settings {
       searchMaxResults = Math.max(1, Math.min(45, config.getInt("shops.search.max-results", 45)));
       recentMenuMaxRecordsPerPlayer = Math.max(1, Math.min(54, getGuiSettingsConfig().getInt("recent.max-per-player", config.getInt("shops.recent.max-records-per-player", 20))));
       favoriteMenuMaxRecordsPerPlayer = Math.max(1, Math.min(54, getGuiSettingsConfig().getInt("favorites.max-per-player", 27)));
+      backOnCloseEnabled = config.getBoolean("menu-navigation.back-on-close.enabled", true);
+      backOnCloseMaxDepth = Math.max(1, config.getInt("menu-navigation.back-on-close.max-depth", 5));
+      backOnCloseDebug = config.getBoolean("menu-navigation.back-on-close.debug", false);
       economyTypes.clear();
       shopItemLoreFormatItem.clear();
       shopItemLoreFormatItemBuyGUI.clear();
@@ -797,9 +810,9 @@ public class Settings {
          shopItemLoreFormatCommand = getGuiSettingsConfig().getStringList("shop-item-lore-format.command");
       }
 
-      favoriteMenuItemDisplayName = getGuiSettingsConfig().getString("favorites.item-format.display-name", "&e%zaminshop_item%");
+      favoriteMenuItemDisplayName = getGuiSettingsConfig().getString("favorites.item-format.display-name", "&e%zaminshop-item%");
       favoriteMenuItemLore.addAll(getGuiSettingsConfig().getStringList("favorites.item-format.lore"));
-      recentMenuItemDisplayName = getGuiSettingsConfig().getString("recent.item-format.display-name", "&e%zaminshop_item%");
+      recentMenuItemDisplayName = getGuiSettingsConfig().getString("recent.item-format.display-name", "&e%zaminshop-item%");
       recentMenuItemLore.addAll(getGuiSettingsConfig().getStringList("recent.item-format.lore"));
       favoritesLimitBypassPermission = getGuiSettingsConfig().getString("favorites.bypass-permission", "zaminshop.player.favorite.unlimited");
       recentLimitBypassPermission = getGuiSettingsConfig().getString("recent.bypass-permission", "zaminshop.player.recent.unlimited");
@@ -866,6 +879,11 @@ public class Settings {
       } catch (NullPointerException | IllegalArgumentException exception) {
          priceModifiersType = PriceModifierType.BOTH;
       }
+   }
+
+   /** Bumped whenever number-format settings reload so cached formatters rebuild. */
+   public static long getNumberFormatStamp() {
+      return numberFormatStamp;
    }
 
    public static double parsePrice(double price) {

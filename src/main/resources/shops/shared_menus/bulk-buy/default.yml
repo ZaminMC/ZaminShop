@@ -1,4 +1,4 @@
-menu_title: "Buy Stacks of ➜ %zaminshop_current_item%"
+menu_title: "Buy Stacks of ➜ %zaminshop-current-item%"
 rows: 5
 
 items:
@@ -9,7 +9,13 @@ items:
     display-name: " "
     priority: 999
 
-  'buy1':
+  'selected-item':
+    material: "%selected-item%"
+    slot: 4
+    priority: 1
+    display-name: "%selected-item-name%"
+
+  'stack-1':
     material: CHEST
     amount: 1
     slot: 11
@@ -18,9 +24,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 1
+    click_actions:
+      - "[bulk_buy] 1"
 
-  'buy2':
+  'stack-2':
     material: CHEST
     amount: 2
     slot: 12
@@ -29,9 +36,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 2
+    click_actions:
+      - "[bulk_buy] 2"
 
-  'buy3':
+  'stack-3':
     material: CHEST
     amount: 3
     slot: 13
@@ -40,9 +48,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 3
+    click_actions:
+      - "[bulk_buy] 3"
 
-  'buy4':
+  'stack-4':
     material: CHEST
     amount: 4
     slot: 14
@@ -51,9 +60,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 4
+    click_actions:
+      - "[bulk_buy] 4"
 
-  'buy5':
+  'stack-5':
     material: CHEST
     amount: 5
     slot: 15
@@ -62,9 +72,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 5
+    click_actions:
+      - "[bulk_buy] 5"
 
-  'buy6':
+  'stack-6':
     material: CHEST
     amount: 6
     slot: 21
@@ -73,9 +84,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 6
+    click_actions:
+      - "[bulk_buy] 6"
 
-  'buy7':
+  'stack-7':
     material: CHEST
     amount: 7
     slot: 22
@@ -84,9 +96,10 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 7
+    click_actions:
+      - "[bulk_buy] 7"
 
-  'buy8':
+  'stack-8':
     material: CHEST
     amount: 8
     slot: 23
@@ -95,10 +108,13 @@ items:
       - "&r"
       - "&r   &e▪ &fBuy Price: &e%buy%   &r"
       - "&r"
-    value: 8
+    click_actions:
+      - "[bulk_buy] 8"
 
-  'cancel':
+  'back-action':
     material: BARRIER
     amount: 1
     slot: 40
     display-name: "&c&lBack"
+    click_actions:
+      - "[back]"

@@ -92,9 +92,53 @@ public class ShopLoadReport {
       return count;
    }
 
+   /**
+    * Builds the one-line load summary. Zero-value sections are left out so a
+    * clean load prints nothing but the loaded counts.
+    */
    public String buildSummary() {
-      return "Loaded " + this.loadedShops + " shops and " + this.loadedItems + " items. Skipped " + this.skippedShops + " shops and " + this.skippedItems + " items. Reported " + this.getWarningsCount() + " warnings and " + this.getErrorsCount() + " errors.";
+      StringBuilder summary = new StringBuilder();
+      summary.append("Loaded ").append(com.zamin.zaminshop.util.StringUtils.pluralize(this.loadedShops, "shop")).append(" and ").append(com.zamin.zaminshop.util.StringUtils.pluralize(this.loadedItems, "item")).append('.');
+
+      if (this.skippedShops > 0 || this.skippedItems > 0) {
+         summary.append(" Skipped");
+         boolean needsAnd = false;
+         if (this.skippedShops > 0) {
+            summary.append(' ').append(com.zamin.zaminshop.util.StringUtils.pluralize(this.skippedShops, "shop"));
+            needsAnd = this.skippedItems > 0;
+         }
+
+         if (this.skippedItems > 0) {
+            if (needsAnd) {
+               summary.append(" and");
+            }
+            summary.append(' ').append(com.zamin.zaminshop.util.StringUtils.pluralize(this.skippedItems, "item"));
+         }
+         summary.append('.');
+      }
+
+      int warnings = this.getWarningsCount();
+      int errors = this.getErrorsCount();
+      if (warnings > 0 || errors > 0) {
+         summary.append(" Reported");
+         boolean needsAnd = false;
+         if (warnings > 0) {
+            summary.append(' ').append(com.zamin.zaminshop.util.StringUtils.pluralize(warnings, "warning"));
+            needsAnd = errors > 0;
+         }
+
+         if (errors > 0) {
+            if (needsAnd) {
+               summary.append(" and");
+            }
+            summary.append(' ').append(com.zamin.zaminshop.util.StringUtils.pluralize(errors, "error"));
+         }
+         summary.append('.');
+      }
+
+      return summary.toString();
    }
+
 
    public void logToConsole(ZaminShopPlugin plugin) {
       this.logToConsole(plugin, true);

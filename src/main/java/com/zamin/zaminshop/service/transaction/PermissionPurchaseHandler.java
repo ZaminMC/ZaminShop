@@ -92,6 +92,7 @@ final class PermissionPurchaseHandler {
       }
 
       if (!Settings.returnToShop) {
+         com.zamin.zaminshop.util.InventoryUtils.suppressBackOnClose(player);
          player.closeInventory();
       }
 
@@ -103,10 +104,14 @@ final class PermissionPurchaseHandler {
          this.transactionService.sendMessage(player, Lang.MSG_ERROR.toMsg());
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "withdraw failed before permission purchase");
       }
+      context.markMoneyPaid(price);
 
       for (ShopItemPermission permission : shopItem.getPermissions()) {
          this.transactionService.getPlugin().getPermissions().playerAdd(permission.getWorld(), player, permission.getPermissionNode());
       }
+
+      // Delivery is complete; the emergency rollback must not touch it anymore.
+      context.clearRollbackData();
 
       if (session != null) {
          this.transactionService.getPlugin().getShopManager().openShopMenu(player, session.getShop(), session.getCurrentPage(), true);

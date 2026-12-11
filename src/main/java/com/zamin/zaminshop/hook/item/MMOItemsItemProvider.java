@@ -57,6 +57,13 @@ public class MMOItemsItemProvider extends ItemProvider {
       return leftType != null && rightType != null && StringUtils.equals(leftType, rightType) && StringUtils.equals(this.getItemId(leftItem), this.getItemId(rightItem));
    }
 
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      String itemType = this.getItemType(itemStack);
+      String itemId = this.getItemId(itemStack);
+      return itemType != null && itemId != null ? "mmoitems-" + itemType + ":" + itemId : null;
+   }
+
    private String getItemId(ItemStack itemStack) {
       try {
          Class<?> mmoItemsClass = Class.forName(MMOITEMS_CLASS);

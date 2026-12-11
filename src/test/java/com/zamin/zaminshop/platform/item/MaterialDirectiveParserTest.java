@@ -11,7 +11,13 @@ import org.junit.jupiter.api.Test;
 class MaterialDirectiveParserTest {
    @Test
    void normalizesProviderMaterialDirectives() {
-      ConfigurationSection section = this.createSection("material: oraxen-custom_sword\n");
+      ConfigurationSection section = this.createSection("material: qa-crossbow:65\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("qa-crossbow:65", section.getString("material"));
+      assertEquals("CROSSBOW", section.getString("qualityArmoryMaterial"));
+      assertEquals(65, section.getInt("qualityArmoryCustomModelData"));
+
+      section = this.createSection("material: oraxen-custom_sword\n");
       MaterialDirectiveParser.apply(section, section.getString("material"));
       assertEquals("custom_sword", section.getString("oraxen"));
       assertEquals("oraxen-custom_sword", section.getString("material"));
@@ -19,6 +25,23 @@ class MaterialDirectiveParserTest {
       section = this.createSection("material: itemsadder-zamin:gem\n");
       MaterialDirectiveParser.apply(section, section.getString("material"));
       assertEquals("zamin:gem", section.getString("itemsAdder"));
+
+      section = this.createSection("material: craftengine-default:sofa_inner\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("default:sofa_inner", section.getString("craftEngine"));
+
+      section = this.createSection("material: executableblocks-demo_block\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("demo_block", section.getString("executableBlocks"));
+
+      section = this.createSection("material: executableitems-demo_item\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("demo_item", section.getString("executableItems"));
+
+      section = this.createSection("material: brewery-Dwarven Stout:7\n");
+      MaterialDirectiveParser.apply(section, section.getString("material"));
+      assertEquals("Dwarven Stout", section.getString("brewery.recipe"));
+      assertEquals(7, section.getInt("brewery.quality"));
 
       section = this.createSection("material: mmoitems-SWORD:starter\n");
       MaterialDirectiveParser.apply(section, section.getString("material"));
@@ -64,12 +87,24 @@ class MaterialDirectiveParserTest {
    @Test
    void validatesStructuredSyntax() {
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("oraxen-item"));
+      assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("qa-crossbow:65"));
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("SPAWNER-ZOMBIE"));
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("placeholder-%player_item_in_hand%"));
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("potion_of_healing"));
       assertTrue(MaterialDirectiveParser.isSupportedStructuredMaterial("splash_potion_of_strong_swiftness"));
+      assertTrue(MaterialDirectiveParser.encodesCustomModelData("qa-crossbow:65"));
+      assertEquals("QualityArmory materials must use qa-<material>:<custom-model-data>.", MaterialDirectiveParser.validationMessage("qa-crossbow"));
+      assertEquals("CraftEngine materials must use craftengine-namespace:item.", MaterialDirectiveParser.validationMessage("craftengine-broken"));
+      assertEquals("ExecutableBlocks materials must use executableblocks-<id>.", MaterialDirectiveParser.validationMessage("executableblocks-"));
+      assertEquals("ExecutableItems materials must use executableitems-<id>.", MaterialDirectiveParser.validationMessage("executableitems-"));
+      assertEquals("Brewery materials must use brewery-<recipe>:<quality>.", MaterialDirectiveParser.validationMessage("brewery-broken"));
       assertEquals("MMOItems materials must use mmoitems-type:id.", MaterialDirectiveParser.validationMessage("mmoitems-broken"));
       assertEquals("ItemsAdder materials must use itemsadder-namespace:item.", MaterialDirectiveParser.validationMessage("itemsadder-broken"));
+      assertEquals("QualityArmory", MaterialDirectiveParser.requiredProvider("qa-crossbow:65"));
+      assertEquals("CraftEngine", MaterialDirectiveParser.requiredProvider("craftengine-default:sofa_inner"));
+      assertEquals("ExecutableBlocks", MaterialDirectiveParser.requiredProvider("executableblocks-demo_block"));
+      assertEquals("ExecutableItems", MaterialDirectiveParser.requiredProvider("executableitems-demo_item"));
+      assertEquals("BreweryX", MaterialDirectiveParser.requiredProvider("brewery-Dwarven Stout:7"));
       assertEquals("HeadDatabase", MaterialDirectiveParser.requiredProvider("hdb-1234"));
       assertEquals("Oraxen", MaterialDirectiveParser.requiredProvider("oraxen-ruby"));
       assertEquals("ItemsAdder", MaterialDirectiveParser.requiredProvider("itemsadder-zamin:ruby"));

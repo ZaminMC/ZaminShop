@@ -32,6 +32,22 @@ class ZMenuActionParserTest {
    }
 
    @Test
+   void openShopMenuAliasMapsToShopMenuAction() {
+      ZAction action = ZMenuActionParser.parse("[openshopmenu] survival_shop");
+
+      assertEquals(ZActionType.OPEN_SHOP_MENU, action.getType());
+      assertEquals("survival_shop", action.getArgument());
+   }
+
+   @Test
+   void openShopCategoryAliasMapsToShopCategoryAction() {
+      ZAction action = ZMenuActionParser.parse("[openshopcategory] survival_shop building_blocks");
+
+      assertEquals(ZActionType.OPEN_SHOP_CATEGORY, action.getType());
+      assertEquals("survival_shop building_blocks", action.getArgument());
+   }
+
+   @Test
    void parsesSearchAction() {
       ZAction action = ZMenuActionParser.parse("[search] chat");
 
@@ -45,5 +61,29 @@ class ZMenuActionParserTest {
 
       assertEquals(ZActionType.CHANGE_AMOUNT, action.getType());
       assertEquals("sign", action.getArgument());
+   }
+
+   @Test
+   void parsesAmountConfirmAction() {
+      ZAction action = ZMenuActionParser.parse("[amount_confirm]");
+
+      assertEquals(ZActionType.AMOUNT_CONFIRM, action.getType());
+      assertEquals("", action.getArgument());
+   }
+
+   @Test
+   void parsesBulkBuyAlias() {
+      ZAction action = ZMenuActionParser.parse("[bulk_buy] 4");
+
+      assertEquals(ZActionType.BUY_STACKS, action.getType());
+      assertEquals("4", action.getArgument());
+   }
+
+   @Test
+   void parsesBackOnCloseAction() {
+      ZAction action = ZMenuActionParser.parse("[BACK_ON_CLOSE]");
+
+      assertEquals(ZActionType.BACK_ON_CLOSE, action.getType());
+      assertEquals("", action.getArgument());
    }
 }

@@ -31,7 +31,15 @@ class ConfiguredItemRenderProfileTest {
    void marksDynamicAmountItemsAsDynamic() {
       YamlConfiguration config = new YamlConfiguration();
       config.set("material", "STONE");
-      config.set("dynamic-amount", "%zaminshop_page%");
+      config.set("dynamic-amount", "%zaminshop-page%");
+
+      assertFalse(ConfiguredItemRenderProfile.inspect(config).isCacheable());
+   }
+
+   @Test
+   void marksPlaceholderMaterialItemsAsDynamic() {
+      YamlConfiguration config = new YamlConfiguration();
+      config.set("material", "%selected-item%");
 
       assertFalse(ConfiguredItemRenderProfile.inspect(config).isCacheable());
    }

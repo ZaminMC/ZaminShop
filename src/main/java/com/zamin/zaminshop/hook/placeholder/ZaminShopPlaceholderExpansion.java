@@ -1,11 +1,10 @@
 package com.zamin.zaminshop.hook.placeholder;
 
 import java.util.Locale;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.Arrays;
-import java.util.Collections;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
+import com.zamin.zaminshop.hook.economy.EconomyProvider;
 import com.zamin.zaminshop.service.limit.SellLimitService;
 import com.zamin.zaminshop.service.recent.RecentTransactionEntry;
 import com.zamin.zaminshop.util.ChatUtils;
@@ -13,7 +12,6 @@ import me.clip.placeholderapi.expansion.PlaceholderExpansion;
 import org.bukkit.entity.Player;
 
 public class ZaminShopPlaceholderExpansion extends PlaceholderExpansion {
-   private static final Set<String> CONTEXT_KEYS = Collections.unmodifiableSet(new LinkedHashSet<String>(Arrays.asList("amount", "amountinput", "amountmax", "balance", "buy", "buypage", "buyprice", "buyshop", "buyshopid", "buyslot", "category", "categoryid", "categoryname", "command", "cost", "currentcategory", "currentcategoryid", "currentcategoryname", "currentitem", "currentitemid", "currentitemname", "currentshop", "currentshopid", "currentshopname", "currentshoppack", "currentshoppackid", "currentshoppackname", "currency", "currencyname", "currencybalance", "currencyicon", "currencydescription", "currencyid", "damage", "detail", "enchantment", "errors", "findingid", "gamemode", "global", "input", "item", "itemid", "items", "level", "material", "max", "maxbuyable", "menutype", "modifier", "owned", "page", "period", "permission", "player", "playerdisplayname", "playername", "playeruuid", "playerworld", "playerworldname", "prefix", "price", "purchasable", "quantity", "query", "reason", "remainingitems", "remainingmoney", "searchcount", "searchinput", "searchquery", "sell", "sellable", "sellall", "sellpage", "sellprice", "sellshop", "sellshopid", "sellslot", "severity", "shop", "shopid", "shopname", "shops", "skippeditems", "skippedshops", "transactionid", "type", "usage", "warnings", "world")));
    private final ZaminShopPlugin main;
 
    public ZaminShopPlaceholderExpansion(ZaminShopPlugin main) {
@@ -37,81 +35,191 @@ public class ZaminShopPlaceholderExpansion extends PlaceholderExpansion {
    }
 
    public String onPlaceholderRequest(Player player, String params) {
-      if (player == null || params == null || params.trim().isEmpty()) {
+      if (params == null || params.trim().isEmpty()) {
          return "";
-      } else {
-         String key = normalizeKey(params);
-         SellLimitService sellLimitService = this.main.getSellLimitService();
-         SellLimitService.PlayerSellLimitSnapshot snapshot = sellLimitService == null ? null : sellLimitService.getPlayerSnapshot(player.getUniqueId());
-         RecentTransactionEntry latestRecent = this.main.getRecentTransactionService() == null ? null : this.main.getRecentTransactionService().getLatest(player);
-         switch (key) {
-            case "messageprefix":
+      }
+
+      String key = params.trim().toLowerCase(Locale.ROOT);
+      return this.resolve(player, key, key.replace('_', '-'));
+   }
+
+   /**
+    * Resolves a normalized placeholder key. Shared between PlaceholderAPI and the
+    * placeholders command so both report identical values.
+    *
+    * <p>PlaceholderAPI keys are snake_case only ({@code %zaminshop_storage_buyable%}).
+    * Dashed keys are not resolved; internal menu YAML uses kebab-case and that is
+    * a separate surface.</p>
+    *
+    * @param player requesting player, {@code null} for console-driven lookups
+    * @param key placeholder key with underscores, as written in PAPI requests
+    * @param contextKey the same key with dashes for the context service lookup
+    * @return the value, or {@code null} when no handler claims the key
+    */
+   public String resolve(Player player, String key, String contextKey) {
+      // Every builtin key reads player state; console lookups get empty strings
+      // exactly like the old early guard did.
+      if (player == null) {
+         return "";
+      }
+
+      // Snake_case is the only accepted PAPI style; dashed keys would silently
+      // shadow the internal kebab-case placeholders, so they resolve to null.
+      if (key.indexOf('-') >= 0) {
+         return null;
+      }
+
+      SellLimitService sellLimitService = this.main.getSellLimitService();
+      SellLimitService.PlayerSellLimitSnapshot snapshot = sellLimitService == null ? null : sellLimitService.getPlayerSnapshot(player.getUniqueId());
+      RecentTransactionEntry latestRecent = this.main.getRecentTransactionService() == null ? null : this.main.getRecentTransactionService().getLatest(player);
+      switch (key) {
+            case "message_prefix":
                return this.main.getPlaceholderContextService() == null ? "" : this.main.getPlaceholderContextService().getValue(player, "prefix");
-            case "dailysellmoney":
+            case "daily_sell_money":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyMoney());
-            case "dailysellmoneylimit":
+            case "daily_sell_money_limit":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyMoneyLimit());
-            case "dailysellmoneyremaining":
+            case "daily_sell_money_remaining":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyMoneyRemaining());
-            case "weeklysellmoney":
+            case "weekly_sell_money":
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyMoney());
-            case "weeklysellmoneylimit":
+            case "weekly_sell_money_limit":
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyMoneyLimit());
-            case "weeklysellmoneyremaining":
+            case "weekly_sell_money_remaining":
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyMoneyRemaining());
-            case "dailyitemssold":
+            case "daily_items_sold":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyItemsSold());
-            case "dailyitemssoldlimit":
+            case "daily_items_sold_limit":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyItemsLimit());
-            case "dailyitemssoldremaining":
+            case "daily_items_sold_remaining":
                return snapshot == null ? "0" : String.valueOf(snapshot.getDailyItemsRemaining());
-            case "weeklyitemssold":
+            case "weekly_items_sold":
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyItemsSold());
-            case "weeklyitemssoldlimit":
+            case "weekly_items_sold_limit":
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyItemsLimit());
-            case "weeklyitemssoldremaining":
+            case "weekly_items_sold_remaining":
                return snapshot == null ? "0" : String.valueOf(snapshot.getWeeklyItemsRemaining());
-            case "favoritescount":
+            case "favorites_count":
             case "favorites":
                return this.main.getFavoriteService() == null ? "0" : String.valueOf(this.main.getFavoriteService().getCount(player));
-            case "favoritelimit":
+            case "favorite_limit":
                return com.zamin.zaminshop.config.Settings.formatLimit(com.zamin.zaminshop.config.Settings.resolveFavoriteMenuLimit(player));
-            case "recentcount":
+            case "recent_count":
                return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getEntries(player).size());
-            case "recentboughtcount":
+            case "recent_bought_count":
                return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getBoughtCount(player));
-            case "recentsoldcount":
+            case "recent_sold_count":
                return this.main.getRecentTransactionService() == null ? "0" : String.valueOf(this.main.getRecentTransactionService().getSoldCount(player));
-            case "lasttransactionamount":
+            case "last_transaction_amount":
                return latestRecent == null ? "0" : String.valueOf(latestRecent.getAmount());
-            case "lasttransactionprice":
+            case "last_transaction_price":
                return latestRecent == null ? "0" : String.valueOf(latestRecent.getPrice());
-            case "lasttransactiontype":
+            case "last_transaction_type":
                return latestRecent == null ? "" : latestRecent.getAction().name();
             case "balance":
-               try {
-                  return this.main.getEconomyManager() == null ? "0" : ChatUtils.formatCurrencyString(this.main.getEconomyManager().getDefaultEconomyProvider(), this.main.getEconomyManager().getDefaultEconomyProvider().getBalance(player));
-               } catch (RuntimeException ignored) {
-                  return "0";
-               }
+               return this.formatActiveBalance(player, BalanceFormat.FORMATTED, 2);
+            case "eco_balance":
+               return this.formatActiveBalance(player, BalanceFormat.RAW, 2);
+            case "eco_balance_fixed":
+               return this.formatActiveBalance(player, BalanceFormat.FIXED, 2);
+            case "eco_balance_formatted":
+               return this.formatActiveBalance(player, BalanceFormat.FORMATTED, 2);
+            case "eco_balance_commas":
+               return this.formatActiveBalance(player, BalanceFormat.COMMAS, 2);
             default:
-               if (this.main.getPlaceholderContextService() != null && CONTEXT_KEYS.contains(key)) {
-                  return this.main.getPlaceholderContextService().getValue(player, key);
+               Integer decimalPlaces = parseBalanceDecimalPlaceholder(key);
+               if (decimalPlaces != null) {
+                  return this.formatActiveBalance(player, BalanceFormat.FIXED, decimalPlaces);
+               }
+
+               if (this.main.getPlaceholderContextService() != null) {
+                  return this.main.getPlaceholderContextService().getValue(player, contextKey);
                }
 
                if (this.main.getLanguageManager() != null) {
-                  String languageValue = this.main.getLanguageManager().getIfPresent("menus.placeholders." + params.toLowerCase(Locale.ROOT));
+                  String languageValue = this.main.getLanguageManager().getIfPresent("menus.placeholders." + key);
                   if (languageValue != null) {
                      return languageValue;
                   }
                }
 
                return null;
-         }
       }
    }
 
-   private static String normalizeKey(String value) {
-      return value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
+   private String formatActiveBalance(Player player, BalanceFormat format, int decimalPlaces) {
+      EconomyProvider provider = this.main.getEconomyManager() == null ? null : this.main.getEconomyManager().getDefaultEconomyProvider();
+      if (provider == null) {
+         return "0";
+      }
+
+      double balance;
+      try {
+         balance = provider.getBalance(player);
+      } catch (RuntimeException exception) {
+         return "0";
+      }
+
+      if (!Double.isFinite(balance)) {
+         return "0";
+      }
+
+      switch (format) {
+         case FORMATTED:
+            return ChatUtils.formatCurrencyString(provider, balance);
+         case FIXED:
+            return formatFixed(balance, decimalPlaces, false);
+         case COMMAS:
+            return formatFixed(balance, decimalPlaces, true);
+         case RAW:
+         default:
+            return trimTrailingZeros(balance);
+      }
+   }
+
+   private static Integer parseBalanceDecimalPlaceholder(String normalizedKey) {
+      String prefix = "eco_balance_";
+      String suffix = "dp";
+      if (!normalizedKey.startsWith(prefix) || !normalizedKey.endsWith(suffix)) {
+         return null;
+      }
+
+      String number = normalizedKey.substring(prefix.length(), normalizedKey.length() - suffix.length());
+      if (number.isEmpty()) {
+         return null;
+      }
+
+      try {
+         int decimalPlaces = Integer.parseInt(number);
+         return decimalPlaces < 0 || decimalPlaces > 10 ? null : decimalPlaces;
+      } catch (NumberFormatException ignored) {
+         return null;
+      }
+   }
+
+   private static String formatFixed(double value, int decimalPlaces, boolean grouping) {
+      int safeDecimalPlaces = Math.max(0, Math.min(10, decimalPlaces));
+      DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.US);
+      DecimalFormat format = new DecimalFormat();
+      format.setDecimalFormatSymbols(symbols);
+      format.setGroupingUsed(grouping);
+      format.setMinimumFractionDigits(safeDecimalPlaces);
+      format.setMaximumFractionDigits(safeDecimalPlaces);
+      return format.format(value);
+   }
+
+   private static String trimTrailingZeros(double value) {
+      String fixed = formatFixed(value, 10, false);
+      while (fixed.indexOf('.') >= 0 && fixed.endsWith("0")) {
+         fixed = fixed.substring(0, fixed.length() - 1);
+      }
+      return fixed.endsWith(".") ? fixed.substring(0, fixed.length() - 1) : fixed;
+   }
+
+   private enum BalanceFormat {
+      RAW,
+      FIXED,
+      FORMATTED,
+      COMMAS
    }
 }

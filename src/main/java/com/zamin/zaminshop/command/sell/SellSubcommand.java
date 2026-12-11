@@ -3,13 +3,13 @@ package com.zamin.zaminshop.command.sell;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.notification.NotificationKey;
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.util.InventoryUtils;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-public class SellSubcommand extends BSubCommand {
+public class SellSubcommand extends ZaminSubCommand {
    public void execute() {
    }
 

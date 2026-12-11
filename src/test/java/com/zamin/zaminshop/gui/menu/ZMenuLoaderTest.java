@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class ZMenuLoaderTest {
    @Test
-   void plainConfiguredItemsDefaultToCustomTypeAndUsablePriority() {
+   void plainConfiguredItemsDoNotNeedExplicitType() {
       YamlConfiguration config = yaml(
          "menu_title: '&8Test'\n"
             + "items:\n"

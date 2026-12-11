@@ -18,6 +18,10 @@ public abstract class ItemProvider {
 
    public abstract boolean compare(ItemStack configuredItem, ItemStack playerItem);
 
+   public String describeMaterial(ItemStack itemStack) {
+      return null;
+   }
+
    public boolean isReady() {
       return this.ready;
    }
@@ -49,5 +53,4 @@ public abstract class ItemProvider {
       return Objects.hash(ready, name);
    }
 }
-
 

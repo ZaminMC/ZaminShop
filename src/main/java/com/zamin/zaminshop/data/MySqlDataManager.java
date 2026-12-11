@@ -2,9 +2,11 @@ package com.zamin.zaminshop.data;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
+import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.logging.Level;
 import org.bukkit.Bukkit;
@@ -14,7 +16,15 @@ public class MySqlDataManager extends DataManager {
       super(plugin);
    }
 
+   @Override
+   public Connection getConnection() {
+      this.ensureConnection();
+      return super.getConnection();
+   }
+
+   @Override
    public void setup() {
+      this.ensureConnection();
       try (PreparedStatement statement = this.getConnection().prepareStatement("CREATE TABLE IF NOT EXISTS " + this.playersTableName + " (`id` int(11) NOT NULL AUTO_INCREMENT, `uuid` char(36) CHARACTER SET utf8 NOT NULL, `name` varchar(64) CHARACTER SET utf8 NOT NULL, `priceModifiers` TEXT NOT NULL, `preferences` TEXT NOT NULL, PRIMARY KEY (`id`));")) {
          statement.executeUpdate();
       } catch (SQLException exception) {
@@ -95,16 +105,33 @@ public class MySqlDataManager extends DataManager {
       }
    }
 
-   public void open() {
+   /**
+    * Ensures the MySQL connection is open and responsive.
+    * MySQL servers may drop idle connections after wait_timeout expires,
+    * or network interruptions may sever the TCP socket. We validate the connection
+    * with a 3-second timeout and reconnect if dropped or invalid.
+    */
+   private void ensureConnection() {
       try {
-         this.loadDriver();
-         StringBuilder jdbcUrl = new StringBuilder("jdbc:mysql://" + Settings.databaseMySQLHost + ":" + Settings.databaseMySQLPort + "/" + Settings.databaseMySQLDatabase + "?characterEncoding=utf8&autoReconnect=true&useSSL=false");
-
-         for(Map.Entry<String, String> parameter : Settings.databaseMySQLParameters.entrySet()) {
-            jdbcUrl.append("&").append(parameter.getKey()).append("=").append(parameter.getValue());
+         boolean needsReconnect;
+         try {
+            needsReconnect = this.connection == null || this.connection.isClosed() || !this.connection.isValid(3);
+         } catch (SQLException checkError) {
+            needsReconnect = true;
          }
 
-         this.connection = DriverManager.getConnection(jdbcUrl.toString(), Settings.databaseMySQLUser, Settings.databaseMySQLPassword);
+         if (needsReconnect) {
+            this.openConnection();
+            this.main.getLogger().warning("MySQL database connection restored.");
+         }
+      } catch (Exception exception) {
+         this.main.getLogger().log(Level.SEVERE, "Could not restore the MySQL database connection; operations will retry.", exception);
+      }
+   }
+
+   public void open() {
+      try {
+         this.openConnection();
       } catch (SQLException exception) {
          this.main.severe("ZaminShop disabled because the MySQL connection failed.");
          Bukkit.getServer().getPluginManager().disablePlugin(this.main);
@@ -115,6 +142,35 @@ public class MySqlDataManager extends DataManager {
          this.main.getLogger().log(Level.SEVERE, "MySQL driver missing", exception);
       }
 
+   }
+
+   @Override
+   protected void openConnection() throws SQLException, ClassNotFoundException {
+      this.loadDriver();
+      if (this.connection != null) {
+         try {
+            this.connection.close();
+         } catch (SQLException ignored) {
+         }
+      }
+
+      StringBuilder jdbcUrl = new StringBuilder("jdbc:mysql://" + Settings.databaseMySQLHost + ":" + Settings.databaseMySQLPort + "/" + Settings.databaseMySQLDatabase + "?characterEncoding=utf8&useSSL=false");
+
+      // Default connection parameters to ensure automatic recovery and prevent indefinite hangs
+      // on stalled sockets or network partitions. Custom parameters from configuration override defaults.
+      Map<String, String> parameters = new LinkedHashMap<>();
+      parameters.put("autoReconnect", "true");
+      parameters.put("connectTimeout", "5000");
+      parameters.put("socketTimeout", "30000");
+      if (Settings.databaseMySQLParameters != null) {
+         parameters.putAll(Settings.databaseMySQLParameters);
+      }
+
+      for (Map.Entry<String, String> parameter : parameters.entrySet()) {
+         jdbcUrl.append("&").append(parameter.getKey()).append("=").append(parameter.getValue());
+      }
+
+      this.connection = DriverManager.getConnection(jdbcUrl.toString(), Settings.databaseMySQLUser, Settings.databaseMySQLPassword);
    }
 
    private void loadDriver() throws ClassNotFoundException {

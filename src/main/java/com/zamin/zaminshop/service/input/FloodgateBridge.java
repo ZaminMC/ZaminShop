@@ -15,6 +15,24 @@ final class FloodgateBridge {
 
    FloodgateBridge(ZaminShopPlugin plugin) {
       this.plugin = plugin;
+      Method[] methods = probeFloodgateApi(plugin);
+      this.getInstanceMethod = methods[0];
+      this.isFloodgatePlayerMethod = methods[1];
+   }
+
+   /**
+    * Re-runs the API lookup for servers where floodgate enabled after ZaminShop,
+    * so Bedrock sign input starts working without a manual reload.
+    */
+   FloodgateBridge reprobe() {
+      if (this.isAvailable()) {
+         return this;
+      }
+
+      return new FloodgateBridge(this.plugin);
+   }
+
+   private static Method[] probeFloodgateApi(ZaminShopPlugin plugin) {
       Method instance = null;
       Method floodgatePlayer = null;
 
@@ -31,8 +49,7 @@ final class FloodgateBridge {
          }
       }
 
-      this.getInstanceMethod = instance;
-      this.isFloodgatePlayerMethod = floodgatePlayer;
+      return new Method[] { instance, floodgatePlayer };
    }
 
    boolean isAvailable() {

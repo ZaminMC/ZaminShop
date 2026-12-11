@@ -119,6 +119,12 @@ public abstract class EconomyProvider {
       if (balanceAfter - EPSILON > balanceBefore) {
          return EconomyTransactionResult.failure(balanceBefore, balanceAfter, amount, "balance increased after withdraw");
       }
+
+      // A withdraw that moved nothing must not count as success, otherwise a
+      // silently failed internal call hands out items for free.
+      if (amount > EPSILON && balanceAfter + EPSILON >= balanceBefore) {
+         return EconomyTransactionResult.failure(balanceBefore, balanceAfter, amount, "balance did not decrease after withdraw");
+      }
       return EconomyTransactionResult.success(balanceBefore, balanceAfter, amount);
    }
 
@@ -143,5 +149,19 @@ public abstract class EconomyProvider {
 
    protected double sanitizeBalance(double balance) {
       return Double.isFinite(balance) && balance >= 0.0D ? balance : 0.0D;
+   }
+
+   /**
+    * Converts a decimal amount to a whole-unit value for integer-backed
+    * currencies (points, tokens). Rounding is economy-favorable in both
+    * directions so fractional prices can never mint money: charges round up,
+    * payouts round down.
+    *
+    * @param amount decimal amount to convert
+    * @param charge true when the amount will be taken from the player
+    */
+   protected static long toWholeUnitAmount(double amount, boolean charge) {
+      double epsilonShifted = charge ? amount - 1.0E-6D : amount + 1.0E-6D;
+      return charge ? (long) Math.ceil(epsilonShifted) : (long) Math.floor(epsilonShifted);
    }
 }

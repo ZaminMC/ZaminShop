@@ -16,7 +16,7 @@ import static org.mockito.Mockito.when;
 
 class CurrencyResolutionServiceTest {
    @Test
-   void keepsZaminBalanceAvailableAsTheConfiguredFallbackProvider() {
+   void keepsInternalAliasAvailableAsFallbackProvider() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       EconomyManager economyManager = mock(EconomyManager.class);
       InternalEconomyProvider internal = mock(InternalEconomyProvider.class);

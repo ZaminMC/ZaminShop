@@ -1,13 +1,14 @@
 package com.zamin.zaminshop.bootstrap.listener;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.common.support.ZaminInventoryHolder;
 import com.zamin.zaminshop.webhook.ShopWebhookEvent;
 import com.zamin.zaminshop.webhook.ShopWebhookService;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.service.player.PlayerData;
 import com.zamin.zaminshop.service.player.PlayerManager;
+import java.io.StringReader;
 import java.lang.reflect.Method;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -17,6 +18,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.InventoryView;
 import org.junit.jupiter.api.Test;
+import org.bukkit.configuration.file.YamlConfiguration;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -29,7 +31,27 @@ import static org.mockito.Mockito.when;
 
 class PlayerListenerTest {
    @Test
-   void allowsShiftClickFromTopInventoryForShopFavoriteTogglePath() throws Exception {
+   void favoriteClickFollowsConfiguredClickMap() throws Exception {
+      PlayerListener listener = new PlayerListener(mock(ZaminShopPlugin.class));
+      Method method = PlayerListener.class.getDeclaredMethod("isFavoriteClick", ClickType.class);
+      method.setAccessible(true);
+
+      Settings.clickActions.clear();
+      Settings.clickActions.load(
+         YamlConfiguration.loadConfiguration(new StringReader(
+            "left: BUY\n" +
+               "shift-left: FAVORITE\n" +
+               "middle: NONE\n"
+         )),
+         false
+      );
+
+      assertTrue((Boolean)method.invoke(listener, ClickType.SHIFT_LEFT));
+      assertFalse((Boolean)method.invoke(listener, ClickType.MIDDLE));
+   }
+
+   @Test
+   void allowsShiftClickFromTopInventory() throws Exception {
       PlayerListener listener = new PlayerListener(mock(ZaminShopPlugin.class));
       InventoryClickEvent event = mock(InventoryClickEvent.class);
       InventoryView view = mock(InventoryView.class);
@@ -67,7 +89,7 @@ class PlayerListenerTest {
    }
 
    @Test
-   void blocksDropAndOffhandSwapClicks() throws Exception {
+   void treatsDropAndOffhandSwapAsUnsafeClicks() throws Exception {
       PlayerListener listener = new PlayerListener(mock(ZaminShopPlugin.class));
       Method method = PlayerListener.class.getDeclaredMethod("isUnsafeClick", InventoryClickEvent.class);
       method.setAccessible(true);
@@ -92,7 +114,7 @@ class PlayerListenerTest {
       InventoryClickEvent event = mock(InventoryClickEvent.class);
       InventoryView view = mock(InventoryView.class);
       org.bukkit.inventory.Inventory topInventory = mock(org.bukkit.inventory.Inventory.class);
-      BInventoryHolder holder = mock(BInventoryHolder.class);
+      ZaminInventoryHolder holder = mock(ZaminInventoryHolder.class);
       AtomicBoolean dispatched = new AtomicBoolean(false);
 
       when(plugin.getPlayerManager()).thenReturn(playerManager);

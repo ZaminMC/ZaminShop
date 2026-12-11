@@ -12,6 +12,10 @@ final class MaterialDirectiveValidator {
    void validateMaterial(String filePath, String prefix, ConfigurationSection item, MenuValidationReport report) {
       String material = item.getString("material");
       try {
+         if (isRuntimePlaceholderMaterial(material)) {
+            return;
+         }
+
          if (this.isStructuredMaterial(material)) {
             String validationMessage = MaterialDirectiveParser.validationMessage(material);
             if (validationMessage != null) {
@@ -42,6 +46,10 @@ final class MaterialDirectiveValidator {
 
    boolean isStructuredMaterial(String material) {
       return MaterialDirectiveParser.isStructuredMaterial(material);
+   }
+
+   boolean isRuntimePlaceholderMaterial(String material) {
+      return material != null && material.indexOf('%') >= 0;
    }
 
    private boolean isResolvableWithoutServer(String material) {

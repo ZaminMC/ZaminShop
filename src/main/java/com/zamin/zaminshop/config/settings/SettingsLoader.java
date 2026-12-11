@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.config.settings;
 
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.config.ConfigSnapshot;
 import com.zamin.zaminshop.data.DataManager;
 import com.zamin.zaminshop.service.economy.EconomyProviderIds;
@@ -282,7 +282,7 @@ public final class SettingsLoader {
          Math.max(1000, config == null ? 100000 : config.getInt("advanced.paste.max-chars", 100000)),
          config == null ? "detailed" : config.getString("diagnostics.yaml-errors.style", "detailed"),
          Math.max(0, config == null ? 2 : config.getInt("diagnostics.yaml-errors.show-context-lines", 2)),
-         config == null || config.getBoolean("diagnostics.yaml-errors.show-fixed-preview", true),
+         config == null || config.getBoolean("diagnostics.yaml-errors.show-suggested-fix", config.getBoolean("diagnostics.yaml-errors.show-fixed-preview", true)),
          config == null || config.getBoolean("diagnostics.yaml-errors.show-visible-spaces", true)
       );
    }
@@ -359,7 +359,7 @@ public final class SettingsLoader {
       return normalized;
    }
 
-   private static FileConfiguration config(BConfig config) {
+   private static FileConfiguration config(ZaminConfig config) {
       return config == null ? null : config.getConfig();
    }
 }

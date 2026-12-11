@@ -318,9 +318,13 @@ public class Shop {
    }
 
    public List<ShopItem> findShopItems(Player player, ItemStack itemStack) {
+      return this.findShopItems(player, itemStack, false);
+   }
+
+   public List<ShopItem> findShopItems(Player player, ItemStack itemStack, boolean sellContext) {
       List<ShopItem> matchingItems = new ArrayList<ShopItem>();
       for(ShopItem shopItem : this.shopItems) {
-         if (this.hasAccessToItem(player, shopItem, false) && this.matchesConfiguredItem(itemStack, shopItem)) {
+         if (this.hasAccessToItem(player, shopItem, false) && this.matchesConfiguredItem(itemStack, shopItem, sellContext)) {
             matchingItems.add(shopItem);
          }
       }
@@ -330,7 +334,7 @@ public class Shop {
 
    public ShopItem findShopItem(Player player, ItemStack itemStack, boolean requirePositiveSellPrice) {
       for(ShopItem shopItem : this.shopItems) {
-         if (this.hasAccessToItem(player, shopItem, false) && this.matchesConfiguredItem(itemStack, shopItem)) {
+         if (this.hasAccessToItem(player, shopItem, false) && this.matchesConfiguredItem(itemStack, shopItem, true)) {
             double sellPrice = shopItem.getSellPrice(player);
             if (!requirePositiveSellPrice || sellPrice > 0.0D) {
                return shopItem;
@@ -343,7 +347,7 @@ public class Shop {
 
    public ShopItem findShopItem(ItemStack itemStack, boolean requirePositiveSellPrice) {
       for(ShopItem shopItem : this.shopItems) {
-         if ((!requirePositiveSellPrice || shopItem.getSellPrice() > 0.0D) && this.matchesConfiguredItem(itemStack, shopItem)) {
+         if ((!requirePositiveSellPrice || shopItem.getSellPrice() > 0.0D) && this.matchesConfiguredItem(itemStack, shopItem, true)) {
             return shopItem;
          }
       }
@@ -351,8 +355,14 @@ public class Shop {
       return null;
    }
 
-   private boolean matchesConfiguredItem(ItemStack itemStack, ShopItem shopItem) {
-      return ItemUtils.compareItemStacks(itemStack, shopItem.getItem(), shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost());
+   private boolean matchesConfiguredItem(ItemStack itemStack, ShopItem shopItem, boolean sellContext) {
+      if (ItemUtils.compareItemStacks(itemStack, shopItem.getItem(), shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost())) {
+         return true;
+      }
+
+      return sellContext
+         && shopItem.isCompareMeta()
+         && ItemUtils.compareItemStacksIgnoringDisplayText(itemStack, shopItem.getItem(), shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost(), true);
    }
 
    public EconomyProvider getEconomyProvider() {

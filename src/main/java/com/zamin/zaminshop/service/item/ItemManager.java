@@ -157,6 +157,30 @@ public class ItemManager {
       return null;
    }
 
+   public String describeMaterial(ItemStack itemStack) {
+      if (itemStack == null) {
+         return null;
+      }
+
+      for(ItemProvider provider : this.itemProviders) {
+         this.refreshProviderStatus(provider);
+         if (!provider.isReady()) {
+            continue;
+         }
+
+         try {
+            String material = provider.describeMaterial(itemStack);
+            if (material != null && !material.trim().isEmpty()) {
+               return material;
+            }
+         } catch (RuntimeException | LinkageError exception) {
+            this.main.debug("Item provider " + provider.getName() + " failed while describing an item: " + exception.getClass().getSimpleName());
+         }
+      }
+
+      return null;
+   }
+
    /**
     * Checks whether a ready custom-item provider is available for a material directive.
     *

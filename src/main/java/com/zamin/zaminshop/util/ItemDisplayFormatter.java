@@ -56,8 +56,10 @@ public final class ItemDisplayFormatter {
       if (itemStack == null || itemStack.getType() == null || itemStack.getType() == Material.AIR) {
          return "Unknown item";
       }
-      if (itemStack.getItemMeta() != null && itemStack.getItemMeta().hasDisplayName()) {
-         return itemStack.getItemMeta().getDisplayName();
+      // One meta read instead of three: this runs per shop item on every render.
+      org.bukkit.inventory.meta.ItemMeta meta = itemStack.getItemMeta();
+      if (meta != null && meta.hasDisplayName()) {
+         return meta.getDisplayName();
       }
 
       String componentName = readComponentItemName(itemStack);

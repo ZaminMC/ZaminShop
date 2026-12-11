@@ -92,6 +92,7 @@ final class BuyTransactionHandler {
 
       context.advanceTo(TransactionState.SNAPSHOTTING);
       ItemStack[] snapshot = InventoryUtils.cloneInventoryContents(player);
+      context.setInventorySnapshot(snapshot);
       context.advanceTo(TransactionState.READY_TO_COMMIT);
       context.advanceTo(TransactionState.COMMITTING);
       EconomyTransactionResult withdrawResult = this.transactionService.safeWithdraw(context, context.getEconomyProvider(), player, price);
@@ -100,6 +101,7 @@ final class BuyTransactionHandler {
          this.transactionService.sendMessage(player, Lang.MSG_ERROR.toMsg());
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "withdraw failed before item delivery");
       }
+      context.markMoneyPaid(price);
 
       int stackSize = this.transactionService.resolveStackSize(shopItem, purchaseItem, amount);
       int leftover = InventoryUtils.addItemToInventoryExact(player, purchaseItem, stackSize);
@@ -118,6 +120,9 @@ final class BuyTransactionHandler {
          }
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_FULL_INVENTORY, "inventory add left overflow during buy");
       }
+
+      // Delivery is complete; the emergency rollback must not touch it anymore.
+      context.clearRollbackData();
 
       this.transactionService.getPlugin().logTransaction(this.transactionService.transactionLogMessage("BUY_ITEM", "%player%", player.getName(), "%amount%", String.valueOf(amount), "%item%", this.transactionService.formatShopItemName(shopItem, purchaseItem, player), "%price%", this.transactionService.formatPrice(context, price), "%shop%", shop.getId()));
       player.updateInventory();

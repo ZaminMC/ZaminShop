@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 
 class ItemManagerTest {
    @Test
-   void keepsLateLoadingProvidersRegistered() {
+   void keepsRetryableProvidersRegistered() {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
       ItemManager manager = new ItemManager(plugin);
       LateProvider provider = new LateProvider();

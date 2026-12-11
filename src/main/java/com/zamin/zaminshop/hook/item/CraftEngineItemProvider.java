@@ -50,4 +50,10 @@ public class CraftEngineItemProvider extends ItemProvider {
       Object secondId = HookReflection.invokeStatic(ITEMS_CLASS, "getCustomItemId", new Class[]{ItemStack.class}, secondItem);
       return firstId != null && firstId.equals(secondId);
    }
+
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      Object itemId = HookReflection.invokeStatic(ITEMS_CLASS, "getCustomItemId", new Class[]{ItemStack.class}, itemStack);
+      return itemId == null ? null : "craftengine-" + String.valueOf(itemId);
+   }
 }

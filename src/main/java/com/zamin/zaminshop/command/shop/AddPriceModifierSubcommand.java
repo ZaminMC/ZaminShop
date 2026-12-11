@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.data.Callback;
@@ -14,7 +14,7 @@ import com.zamin.zaminshop.util.NumberUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 
-public class AddPriceModifierSubcommand extends BSubCommand {
+public class AddPriceModifierSubcommand extends ZaminSubCommand {
    public AddPriceModifierSubcommand() {
       this.aliases.add("addmodifier");
       this.aliases.add("setmodifier");

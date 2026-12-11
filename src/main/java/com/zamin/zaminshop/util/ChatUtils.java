@@ -25,7 +25,10 @@ public final class ChatUtils {
          return "";
       }
 
-      String resolvedText = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16) ? applyHexColors(text) : text;
+      // MiniMessage-style tags are translated into legacy codes first so owners
+      // can use either format everywhere; legacy & codes then resolve as before.
+      String resolvedText = MiniMessageTags.containsTags(text) ? MiniMessageTags.translate(text) : text;
+      resolvedText = NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_16) ? applyHexColors(resolvedText) : resolvedText;
       return org.bukkit.ChatColor.translateAlternateColorCodes('&', resolvedText).replace("\\n", "\n");
    }
 
@@ -116,7 +119,25 @@ public final class ChatUtils {
       return formattedValue;
    }
 
+   // DecimalFormat construction is expensive and this formatter runs per lore
+   // line on menu renders. Caches per thread because DecimalFormat is not
+   // thread-safe (Folia region threads + async callers); rebuilt when the
+   // number-format settings change on reload.
+   private static volatile long formatSettingsStamp;
+   private static final ThreadLocal<DecimalFormat> DECIMAL_FORMATS = new ThreadLocal<>();
+
    private static DecimalFormat createDecimalFormat() {
+      long stamp = formatSettingsStamp;
+      DecimalFormat decimalFormat = DECIMAL_FORMATS.get();
+      if (decimalFormat == null || stamp != Settings.getNumberFormatStamp()) {
+         decimalFormat = buildDecimalFormat();
+         DECIMAL_FORMATS.set(decimalFormat);
+      }
+
+      return decimalFormat;
+   }
+
+   private static DecimalFormat buildDecimalFormat() {
       DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.getDefault());
       symbols.setDecimalSeparator(Settings.numberFormatDecimalSeparator.charAt(0));
       symbols.setGroupingSeparator(Settings.numberFormatGroupingSeparator.charAt(0));

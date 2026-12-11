@@ -82,6 +82,7 @@ final class CommandPurchaseHandler {
       }
 
       if (!Settings.returnToShop) {
+         com.zamin.zaminshop.util.InventoryUtils.suppressBackOnClose(player);
          player.closeInventory();
       }
 
@@ -93,6 +94,7 @@ final class CommandPurchaseHandler {
          this.transactionService.sendMessage(player, Lang.MSG_ERROR.toMsg());
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "withdraw failed before command purchase");
       }
+      context.markMoneyPaid(price);
 
       int transactionAmount = amount;
       if (shopItem.isRunSingleCommand()) {
@@ -106,6 +108,9 @@ final class CommandPurchaseHandler {
             }
          }
       }
+
+      // Delivery is complete; the emergency rollback must not touch it anymore.
+      context.clearRollbackData();
 
       if (notifySuccess) {
          String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_COMMAND_BOUGHTFREE.toMsg() : Lang.MSG_COMMAND_BOUGHT.toMsg());

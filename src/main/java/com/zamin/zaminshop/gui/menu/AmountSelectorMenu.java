@@ -38,20 +38,29 @@ public class AmountSelectorMenu extends MenuSession {
    private List<String> originalLore;
    private final MenuWithItemSettings menuSettings;
    private final ConfiguredStatefulMenuItemRenderer statefulItemRenderer;
+   private final MenuDiagnostics diagnostics;
+   private final ZMenuRequirementEvaluator requirementEvaluator;
+   private final MenuPlaceholderContextBuilder placeholderContextBuilder;
 
    public AmountSelectorMenu(Player player, PlayerData playerData, MenuSession.MenuType type, Shop shop, ShopManager.ShopAction actionType, ShopItem shopItem, ItemStack itemStack, MenuWithItemSettings menuSettings) {
       super(player, playerData, type, shop);
       this.actionType = actionType;
       this.shopItem = shopItem;
-      this.itemStack = itemStack == null ? null : itemStack.clone();
+      this.itemStack = this.resolvePreviewStack(itemStack, shopItem);
       this.menuSettings = menuSettings == null ? new MenuWithItemSettings("amount-selector") : menuSettings;
       this.statefulItemRenderer = new ConfiguredStatefulMenuItemRenderer(com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance());
+      this.diagnostics = new MenuDiagnostics(com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance());
+      this.requirementEvaluator = new ZMenuRequirementEvaluator(com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance());
+      this.placeholderContextBuilder = new MenuPlaceholderContextBuilder(com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance());
+      this.setPrimaryContextShopItem(shopItem);
+      this.setPrimaryContextAction(actionType);
       if (this.itemStack != null) {
          this.selectedAmount = Math.max(1, shopItem.getOriginalStackSize());
-         this.itemStack.setAmount(Math.min(this.selectedAmount, shopItem.getMaxStackSize()));
+         this.itemStack.setAmount(Math.min(this.selectedAmount, this.resolvePreviewStackCap()));
       } else {
          this.selectedAmount = 1;
       }
+      this.setPrimaryContextAmount(this.selectedAmount);
       String resolvedMenuId = shop == null || com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance() == null ? "amount-selector" : com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getShopManager().getAmountSelectorMenuId(shop);
       this.setMenuId(resolvedMenuId);
       if (com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance() != null && com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getMenuRegistry() != null && com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getMenuRegistry().get(resolvedMenuId) != null) {
@@ -118,8 +127,13 @@ public class AmountSelectorMenu extends MenuSession {
    public void setItemAmount(PlayerData playerData, int amount) {
       playerData.setLastGuiClick(System.currentTimeMillis());
       this.selectedAmount = Math.max(1, amount);
+      this.setPrimaryContextAmount(this.selectedAmount);
       this.itemStack = this.itemStack.clone();
-      this.itemStack.setAmount(Math.min(this.selectedAmount, Math.max(1, this.itemStack.getMaxStackSize())));
+      this.itemStack.setAmount(Math.min(this.selectedAmount, this.resolvePreviewStackCap()));
+      com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
+      if (plugin != null && plugin.getMenuInputService() != null) {
+         plugin.getMenuInputService().setSelectedAmount(this.player, this.shop, this.shopItem, this.actionType, this.selectedAmount);
+      }
       this.updateAmountSelectorPlaceholderContext();
       this.rebuildInventoryLayout();
       this.player.updateInventory();
@@ -156,8 +170,7 @@ public class AmountSelectorMenu extends MenuSession {
       MenuWithItemSettings settings = this.menuSettings;
       MenuSlotBindingService slotBinder = new MenuSlotBindingService();
       this.renderConfiguredStaticItems(settings, this.inventory, slotBinder);
-      this.renderPersistentButtons(settings, this.inventory, slotBinder);
-      slotBinder.place(this.inventory, settings.getItemSlot(), settings.getItemPriority(), this.itemStack.clone());
+      this.renderSelectedItem(settings, slotBinder);
 
       for(int slot = 0; slot < this.inventory.getSize(); ++slot) {
          if (this.inventory.getItem(slot) == null || this.inventory.getItem(slot).getType() == Material.AIR) {
@@ -165,8 +178,7 @@ public class AmountSelectorMenu extends MenuSession {
          }
       }
 
-      int selectableMax = this.resolveSelectableMaxAmount(this.getMaxStackSize());
-      int quickControlMax = this.resolveQuickControlMaxAmount(selectableMax);
+      int quickControlMax = this.resolveAmountControlMaxAmount();
       this.renderDynamicAmountButtons(this.getItemAmount(), quickControlMax, slotBinder);
       this.handleAmountChange(this.getItemAmount());
    }
@@ -190,28 +202,16 @@ public class AmountSelectorMenu extends MenuSession {
    }
 
    private void renderDynamicAmountButtons(int amount, int maxStackSize, MenuSlotBindingService slotBinder) {
-      int allowedMax = this.resolveSelectableMaxAmount(maxStackSize);
-      int quickControlMax = this.resolveQuickControlMaxAmount(allowedMax);
-      for (GuiButton button : this.resolveVisibleLegacyControlButtons(amount, quickControlMax)) {
-         this.renderControlButton(button, true, slotBinder);
-      }
-
       Map<Integer, ZMenuItemDefinition> controlsBySlot = new java.util.LinkedHashMap<Integer, ZMenuItemDefinition>();
-      for(Map.Entry<Integer, ItemStack> entry : this.menuSettings.getCustomItemsBySlot().entrySet()) {
-         ZMenuItemDefinition definition = this.menuSettings.getCustomDefinition(entry.getKey());
-         if (!isAmountControlDefinition(definition)) {
-            continue;
-         }
-
-         if (this.isAmountControlVisible(definition, amount, maxStackSize)) {
-            this.selectConfiguredAmountControl(controlsBySlot, entry.getKey(), definition);
-         }
+      for (Map.Entry<Integer, List<com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl>> entry : this.menuSettings.getAmountControlsBySlot().entrySet()) {
+         this.selectConfiguredAmountControl(controlsBySlot, entry.getKey(), this.resolveVisibleAmountControl(entry.getValue(), amount, maxStackSize));
       }
 
       for (Map.Entry<Integer, ZMenuItemDefinition> control : controlsBySlot.entrySet()) {
-         ItemStack configured = this.menuSettings.getCustomItemsBySlot().get(control.getKey());
+         com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl configured = this.resolveAmountControlConfig(control.getKey(), control.getValue());
          if (configured != null) {
-            slotBinder.place(this.inventory, control.getKey(), control.getValue().getPriority(), this.applyViewerPlaceholders(configured));
+            ItemStack rendered = this.renderConfiguredDefinition(control.getValue());
+            slotBinder.place(this.inventory, control.getKey(), control.getValue().getPriority(), rendered == null ? this.applyViewerPlaceholders(configured.getItemStack()) : rendered);
          }
       }
    }
@@ -246,19 +246,6 @@ public class AmountSelectorMenu extends MenuSession {
          selectedItemMeta.setLore(selectedItemLore);
          selectedItem.setItemMeta(selectedItemMeta);
          this.inventory.setItem(this.menuSettings.getItemSlot(), selectedItem);
-         GuiButton confirmButton = this.menuSettings.getButton("confirm");
-         ItemMeta confirmMeta = confirmButton.getItemStack().getItemMeta();
-         amountPlaceholders.put("%price%", formattedPrice);
-         String confirmName = ChatUtils.fixColors(PlaceholderUtils.apply(this.player, confirmMeta.getDisplayName(), amountPlaceholders));
-         List<String> confirmLore = new ArrayList<>();
-         if (confirmMeta.getLore() != null) {
-            confirmLore.addAll(confirmMeta.getLore());
-         }
-
-         confirmLore.replaceAll((line) -> ChatUtils.fixColors(PlaceholderUtils.apply(this.player, line, amountPlaceholders)));
-         confirmMeta.setDisplayName(confirmName);
-         confirmMeta.setLore(confirmLore);
-         this.inventory.getItem(confirmButton.getSlot()).setItemMeta(confirmMeta);
       }
 
       if (this.actionType == ShopManager.ShopAction.SELL && Settings.enableSellGUISellAll && this.shop.isEnableSellGUISellAll() && this.menuSettings.getButton("sellAll") != null && this.menuSettings.getButton("sellAll").getSlot() > 0) {
@@ -316,152 +303,52 @@ public class AmountSelectorMenu extends MenuSession {
 
    private void refreshSlotActions() {
       int amount = this.getItemAmount();
-      int maxStackSize = this.resolveQuickControlMaxAmount(this.resolveSelectableMaxAmount(this.getMaxStackSize()));
+      int maxStackSize = this.resolveAmountControlMaxAmount();
       this.resetActions();
-      this.registerButtonActionIfVisible(this.menuSettings.getButton("confirm"), "confirm", true);
-      this.registerButtonActionIfVisible(this.menuSettings.getButton("cancel"), "cancel", true);
-      if (this.menuSettings.getButton("sellAll") != null) {
-         this.registerButtonActionIfVisible(this.menuSettings.getButton("sellAll"), "sellAll", this.actionType == ShopManager.ShopAction.SELL && Settings.enableSellGUISellAll && this.shop.isEnableSellGUISellAll());
-      }
+      MenuSlotBindingService slotBinder = new MenuSlotBindingService();
 
-      if (this.menuSettings.getButton("buyMore") != null) {
-         this.registerButtonActionIfVisible(this.menuSettings.getButton("buyMore"), "buyMore", this.actionType == ShopManager.ShopAction.BUY && Settings.enableBuyMoreGUI && this.shopItem.isEnableBuyMoreGUI() && PermissionManager.hasPermission(this.player, "zaminshop.player.buy-more"));
-      }
+      for (Map.Entry<Integer, ZMenuItemDefinition> entry : this.resolveVisibleConfiguredDefinitions().entrySet()) {
+         int slot = entry.getKey();
+         ZMenuItemDefinition definition = entry.getValue();
+         if (definition == null || !slotBinder.canPlace(slot, definition.getPriority())) {
+            continue;
+         }
 
-      if (this.menuSettings.getButton("sellMore") != null) {
-         this.registerButtonActionIfVisible(this.menuSettings.getButton("sellMore"), "sellMore", this.actionType == ShopManager.ShopAction.SELL && Settings.enableSellMoreGUI && this.shopItem.isEnableSellMoreGUI() && this.shopItem.getType() != ShopItemType.COMMAND && PermissionManager.hasPermission(this.player, "zaminshop.player.sell-more"));
-      }
-
-      for (GuiButton button : this.resolveVisibleLegacyControlButtons(amount, maxStackSize)) {
-         this.registerAction(button.getSlot(), button.getId());
+         slotBinder.bindConfigured(
+            this,
+            slot,
+            "configured:" + slot,
+            this.resolveDefinitionActions(slot, definition),
+            definition.getClickRequirements(),
+            definition.getMetadata()
+         );
+         slotBinder.reserve(slot, definition.getPriority());
       }
 
       Map<Integer, ZMenuItemDefinition> controlsBySlot = new java.util.LinkedHashMap<Integer, ZMenuItemDefinition>();
-      for(Map.Entry<Integer, ItemStack> entry : this.menuSettings.getCustomItemsBySlot().entrySet()) {
-         ZMenuItemDefinition definition = this.menuSettings.getCustomDefinition(entry.getKey());
-         if (isAmountControlDefinition(definition)) {
-            if (this.isAmountControlVisible(definition, amount, maxStackSize)) {
-               this.selectConfiguredAmountControl(controlsBySlot, entry.getKey(), definition);
-            }
-            continue;
-         }
-
-         if (this.hasAction(entry.getKey())) {
-            continue;
-         }
-
-         this.registerAction(entry.getKey(), "configured:" + entry.getKey());
-         Map<String, List<String>> actions = this.menuSettings.getCustomClickActions(entry.getKey());
-         if (actions != null && !actions.isEmpty()) {
-            this.registerConfiguredClickActions(entry.getKey(), actions);
-         }
+      for (Map.Entry<Integer, List<com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl>> entry : this.menuSettings.getAmountControlsBySlot().entrySet()) {
+         this.selectConfiguredAmountControl(controlsBySlot, entry.getKey(), this.resolveVisibleAmountControl(entry.getValue(), amount, maxStackSize));
       }
 
       for (Map.Entry<Integer, ZMenuItemDefinition> control : controlsBySlot.entrySet()) {
-         this.registerAction(control.getKey(), "amount-control:" + control.getKey());
-      }
-   }
-
-   private void registerButtonActionIfVisible(GuiButton button, String actionId, boolean active) {
-      if (active && button != null && this.canRenderButton(button)) {
-         this.registerAction(button.getSlot(), actionId);
-      }
-   }
-
-   private List<GuiButton> resolveVisibleLegacyControlButtons(int currentAmount, int maxSelectableAmount) {
-      Map<Integer, GuiButton> buttonsBySlot = new java.util.LinkedHashMap<Integer, GuiButton>();
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("set1"), currentAmount, maxSelectableAmount);
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("remove1"), currentAmount, maxSelectableAmount);
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("remove10"), currentAmount, maxSelectableAmount);
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("add1"), currentAmount, maxSelectableAmount);
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("add10"), currentAmount, maxSelectableAmount);
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("set16"), currentAmount, maxSelectableAmount);
-      this.selectLegacyControlButton(buttonsBySlot, this.menuSettings.getButton("set64"), currentAmount, maxSelectableAmount);
-      return new ArrayList<GuiButton>(buttonsBySlot.values());
-   }
-
-   private void selectLegacyControlButton(Map<Integer, GuiButton> buttonsBySlot, GuiButton candidate, int currentAmount, int maxSelectableAmount) {
-      if (!this.isLegacyControlButtonVisible(candidate, currentAmount, maxSelectableAmount)) {
-         return;
-      }
-
-      for (int slot : candidate.getSlots()) {
-         GuiButton existing = buttonsBySlot.get(slot);
-         if (existing == null || this.preferLegacyControlButton(candidate, existing)) {
-            buttonsBySlot.put(slot, candidate);
+         int slot = control.getKey();
+         ZMenuItemDefinition definition = control.getValue();
+         if (definition == null || !slotBinder.canPlace(slot, definition.getPriority())) {
+            continue;
          }
-      }
-   }
 
-   private boolean isLegacyControlButtonVisible(GuiButton button, int currentAmount, int maxSelectableAmount) {
-      if (!this.canRenderButton(button)) {
-         return false;
+         // Amount controls are clicked like any other configured item; their
+         // [amount] click actions drive the behavior.
+         slotBinder.bindConfigured(
+            this,
+            slot,
+            "configured:" + slot,
+            this.resolveDefinitionActions(slot, definition),
+            definition.getClickRequirements(),
+            definition.getMetadata()
+         );
+         slotBinder.reserve(slot, definition.getPriority());
       }
-      if (button == null || button.getId() == null) {
-         return false;
-      }
-
-      String id = button.getId();
-      if ("set1".equals(id)) {
-         return currentAmount > 1;
-      }
-      if ("remove1".equals(id)) {
-         return currentAmount > 1;
-      }
-      if ("remove10".equals(id)) {
-         return currentAmount > 10;
-      }
-      if ("add1".equals(id)) {
-         return currentAmount < maxSelectableAmount;
-      }
-      if ("add10".equals(id)) {
-         return currentAmount <= maxSelectableAmount - 10;
-      }
-      if ("set16".equals(id)) {
-         return maxSelectableAmount >= 16 && currentAmount < 16;
-      }
-      if ("set64".equals(id)) {
-         return maxSelectableAmount >= 64 && currentAmount < 64;
-      }
-      return false;
-   }
-
-   private boolean preferLegacyControlButton(GuiButton candidate, GuiButton existing) {
-      if (candidate == null) {
-         return false;
-      }
-      if (existing == null) {
-         return true;
-      }
-      if (candidate.getPriority() != existing.getPriority()) {
-         return candidate.getPriority() < existing.getPriority();
-      }
-      return this.legacyControlWeight(candidate.getId()) > this.legacyControlWeight(existing.getId());
-   }
-
-   private int legacyControlWeight(String actionId) {
-      if ("set64".equals(actionId)) {
-         return 6400;
-      }
-      if ("set16".equals(actionId)) {
-         return 1600;
-      }
-      if ("set1".equals(actionId)) {
-         return 100;
-      }
-      if ("add10".equals(actionId)) {
-         return 1010;
-      }
-      if ("add1".equals(actionId)) {
-         return 1001;
-      }
-      if ("remove10".equals(actionId)) {
-         return 910;
-      }
-      if ("remove1".equals(actionId)) {
-         return 901;
-      }
-      return 0;
    }
 
    private void renderConfiguredStaticItems(MenuWithItemSettings settings, Inventory inventory, MenuSlotBindingService slotBinder) {
@@ -469,77 +356,107 @@ public class AmountSelectorMenu extends MenuSession {
          int slot = entry.getKey();
          if (slot >= 0 && slot < inventory.getSize()) {
             com.zamin.zaminshop.gui.menu.model.ZMenuItemDefinition definition = settings.getCustomDefinition(slot);
-            if (isAmountControlDefinition(definition)) {
+            if (!this.isDefinitionVisible(definition, this.createAmountPlaceholders(this.resolveDisplayedAmount()))) {
                continue;
             }
 
-            ItemStack rendered = definition == null ? null : this.statefulItemRenderer.render(this.player, this, this.shop, definition, this.createAmountPlaceholders(this.resolveDisplayedAmount()));
+            ItemStack rendered = this.renderConfiguredDefinition(definition);
             slotBinder.place(inventory, slot, definition == null ? Integer.MAX_VALUE : definition.getPriority(), rendered == null ? this.applyViewerPlaceholders(entry.getValue()) : rendered);
          }
       }
+
+   }
+
+   private ItemStack renderConfiguredDefinition(ZMenuItemDefinition definition) {
+      if (definition == null) {
+         return null;
+      }
+
+      Map<String, String> placeholders = this.createAmountPlaceholders(this.resolveDisplayedAmount());
+      ItemStack stateful = this.statefulItemRenderer.render(this.player, this, this.shop, definition, placeholders);
+      if (stateful != null) {
+         return stateful;
+      }
+
+      if (definition.getSourceSection() == null || definition.getItemSpec() == null) {
+         return null;
+      }
+
+      return ConfiguredItemRenderer.render(this.player, definition.getSourceSection(), definition.getItemSpec(), placeholders);
    }
 
    private boolean isAmountControlVisible(ZMenuItemDefinition definition, int currentAmount, int maxStackSize) {
-      if (!isAmountControlDefinition(definition)) {
+      com.zamin.zaminshop.gui.menu.model.AmountActionDirective directive = findAmountDirective(definition);
+      if (directive == null) {
+         return false;
+      }
+      if (!this.isDefinitionVisible(definition, this.createAmountPlaceholders(currentAmount))) {
          return false;
       }
 
-      String action = normalizeAmountControlAction(definition.getStringMetadata("amount-action"));
-      int value = resolveAmountControlValue(definition);
+      String action = directive.getVerb();
+      int value = directive.getValue();
       if (value < 1) {
          return false;
       }
 
+      boolean visible;
       if ("SET".equals(action)) {
-         return value <= maxStackSize && value != currentAmount;
-      }
-      if ("ADD".equals(action)) {
-         return currentAmount + value <= maxStackSize;
-      }
-      if ("REMOVE".equals(action)) {
-         return currentAmount - value >= 1;
+         visible = value <= maxStackSize && value != currentAmount;
+      } else if ("ADD".equals(action)) {
+         visible = currentAmount < maxStackSize;
+      } else if ("REMOVE".equals(action)) {
+         visible = currentAmount - value >= 1;
+      } else {
+         visible = false;
       }
 
-      return false;
+      com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
+      if (plugin != null) {
+         plugin.debug(
+            "Amount selector control visibility | item="
+               + (this.shopItem == null ? "unknown" : this.shopItem.getId())
+               + " control="
+               + definition.getId()
+               + " action="
+               + action
+               + " value="
+               + value
+               + " amount="
+               + currentAmount
+               + " amount_max="
+               + this.resolveSelectableMaxAmount()
+               + " selected-item-max-stack="
+               + this.resolvePreviewStackCap()
+               + " amount_control_max="
+               + maxStackSize
+               + " visible="
+               + visible
+         );
+      }
+
+      return visible;
    }
 
    public ZMenuItemDefinition getAmountControlDefinition(int slot) {
-      ZMenuItemDefinition definition = this.menuSettings.getCustomDefinition(slot);
-      return isAmountControlDefinition(definition) ? definition : null;
+      return this.resolveVisibleAmountControl(this.menuSettings.getAmountControls(slot), this.getItemAmount(), this.resolveAmountControlMaxAmount());
    }
 
    public static boolean isAmountControlDefinition(ZMenuItemDefinition definition) {
       return definition != null && "AMOUNT_CONTROL".equalsIgnoreCase(definition.getType());
    }
 
-   public static String normalizeAmountControlAction(String action) {
-      return action == null ? "" : action.trim().toUpperCase(Locale.ROOT);
+   /**
+    * Returns the {@code [amount]} directive configured on this item's click
+    * actions, or null when the item is not an amount control.
+    */
+   public static com.zamin.zaminshop.gui.menu.model.AmountActionDirective findAmountDirective(ZMenuItemDefinition definition) {
+      return com.zamin.zaminshop.gui.menu.model.AmountActionDirective.fromDefinition(definition);
    }
 
    public static int resolveAmountControlValue(ZMenuItemDefinition definition) {
-      if (definition == null) {
-         return -1;
-      }
-
-      Object rawValue = definition.getMetadata().get("amount-value");
-      if (rawValue instanceof Number) {
-         return ((Number)rawValue).intValue();
-      }
-
-      String configuredValue = definition.getStringMetadata("amount-value");
-      if (configuredValue == null || configuredValue.trim().isEmpty()) {
-         configuredValue = definition.getStringMetadata("amount");
-      }
-
-      if (configuredValue == null || configuredValue.trim().isEmpty()) {
-         return -1;
-      }
-
-      try {
-         return Integer.parseInt(configuredValue.trim());
-      } catch (NumberFormatException ignored) {
-         return -1;
-      }
+      com.zamin.zaminshop.gui.menu.model.AmountActionDirective directive = findAmountDirective(definition);
+      return directive == null ? -1 : directive.getValue();
    }
 
    private void selectConfiguredAmountControl(Map<Integer, ZMenuItemDefinition> controlsBySlot, int slot, ZMenuItemDefinition candidate) {
@@ -567,12 +484,13 @@ public class AmountSelectorMenu extends MenuSession {
    }
 
    private int amountControlWeight(ZMenuItemDefinition definition) {
-      if (definition == null) {
+      com.zamin.zaminshop.gui.menu.model.AmountActionDirective directive = findAmountDirective(definition);
+      if (directive == null) {
          return 0;
       }
 
-      String action = normalizeAmountControlAction(definition.getStringMetadata("amount-action"));
-      int value = Math.max(0, resolveAmountControlValue(definition));
+      String action = directive.getVerb();
+      int value = Math.max(0, directive.getValue());
       if ("SET".equals(action)) {
          return 5000 + value;
       }
@@ -583,6 +501,91 @@ public class AmountSelectorMenu extends MenuSession {
          return 1000 + value;
       }
       return value;
+   }
+
+   private ZMenuItemDefinition resolveVisibleAmountControl(List<com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl> configuredControls, int currentAmount, int maxStackSize) {
+      ZMenuItemDefinition selected = null;
+      for (com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl configured : configuredControls) {
+         ZMenuItemDefinition definition = configured.getDefinition();
+         if (this.isAmountControlVisible(definition, currentAmount, maxStackSize)) {
+            if (selected == null || this.preferConfiguredAmountControl(definition, selected)) {
+               selected = definition;
+            }
+         }
+      }
+      return selected;
+   }
+
+   private Map<Integer, ZMenuItemDefinition> resolveVisibleConfiguredDefinitions() {
+      Map<Integer, ZMenuItemDefinition> visible = new java.util.LinkedHashMap<Integer, ZMenuItemDefinition>();
+
+      for (Map.Entry<Integer, ItemStack> entry : this.menuSettings.getCustomItemsBySlot().entrySet()) {
+         int slot = entry.getKey();
+         ZMenuItemDefinition definition = this.menuSettings.getCustomDefinition(slot);
+         if (!this.isDefinitionVisible(definition, this.createAmountPlaceholders(this.resolveDisplayedAmount()))) {
+            continue;
+         }
+
+         this.selectVisibleDefinition(visible, slot, definition);
+      }
+
+      return visible;
+   }
+
+   private void selectVisibleDefinition(Map<Integer, ZMenuItemDefinition> visible, int slot, ZMenuItemDefinition candidate) {
+      if (slot < 0 || candidate == null) {
+         return;
+      }
+
+      ZMenuItemDefinition existing = visible.get(slot);
+      if (existing == null || candidate.getPriority() < existing.getPriority()) {
+         visible.put(slot, candidate);
+      }
+   }
+
+   private Map<String, List<String>> resolveDefinitionActions(int slot, ZMenuItemDefinition definition) {
+      Map<String, List<String>> actions = ConfiguredMenuActionResolver.resolve(
+         com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance(),
+         this.player,
+         this.getMenuId(),
+         definition,
+         this,
+         this.diagnostics
+      );
+      if (actions != null && !actions.isEmpty()) {
+         return actions;
+      }
+
+      Map<String, List<String>> configured = this.menuSettings.getCustomClickActions(slot);
+      return configured == null ? Collections.emptyMap() : new java.util.LinkedHashMap<String, List<String>>(configured);
+   }
+
+   private com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl resolveAmountControlConfig(int slot, ZMenuItemDefinition definition) {
+      if (definition == null) {
+         return null;
+      }
+
+      for (com.zamin.zaminshop.config.menu.MenuSettings.ConfiguredAmountControl configured : this.menuSettings.getAmountControls(slot)) {
+         if (configured.getDefinition() == definition) {
+            return configured;
+         }
+      }
+
+      return null;
+   }
+
+   private void renderSelectedItem(MenuWithItemSettings settings, MenuSlotBindingService slotBinder) {
+      if (this.itemStack == null) {
+         return;
+      }
+
+      ItemStack rendered = null;
+      ZMenuItemDefinition definition = settings.getSelectedItemDefinition();
+      if (definition != null && this.isDefinitionVisible(definition, this.createAmountPlaceholders(this.resolveDisplayedAmount()))) {
+         rendered = this.renderConfiguredDefinition(definition);
+      }
+
+      slotBinder.place(this.inventory, settings.getItemSlot(), settings.getItemPriority(), rendered == null ? this.itemStack.clone() : rendered);
    }
 
    private void renderButton(GuiButton button, Inventory inventory, MenuSlotBindingService slotBinder) {
@@ -612,19 +615,33 @@ public class AmountSelectorMenu extends MenuSession {
 
    private Map<String, String> createAmountPlaceholders(int amount) {
       Map<String, String> placeholders = new HashMap<>();
+      String menuMode = this.resolveMenuMode();
+      int stackCap = this.resolvePreviewStackCap();
+      int amountControlMax = this.resolveAmountControlMaxAmount();
       com.zamin.zaminshop.service.input.MenuInputService inputService = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance() == null ? null : com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getMenuInputService();
       com.zamin.zaminshop.service.input.MenuInputService.AmountInputView inputView = inputService == null
          ? com.zamin.zaminshop.service.input.MenuInputService.AmountInputView.empty("&7None", "&c-1", "&cLimit exceeded", "REDSTONE_BLOCK", "REDSTONE_BLOCK", true, 1)
          : inputService.describeAmountInput(this.player, this.shop, this.shopItem, this.actionType);
       int displayAmount = this.resolveDisplayedAmount();
+      int storageBuyable = this.resolveStorageBuyableAmount();
       placeholders.put("%amount%", String.valueOf(Math.max(1, amount)));
       placeholders.put("%quantity%", String.valueOf(Math.max(1, amount)));
+      placeholders.put("%zaminshop-amount%", String.valueOf(Math.max(1, amount)));
       placeholders.put("%input%", inputView.getDisplayValue());
-      placeholders.put("%amount_input%", inputView.getDisplayValue());
+      placeholders.put("%amount-input%", inputView.getDisplayValue());
       placeholders.put("%max%", String.valueOf(inputView.getMaxAllowed()));
-      placeholders.put("%max_buyable%", String.valueOf(inputView.getMaxAllowed()));
-      placeholders.put("%amount_max%", String.valueOf(inputView.getMaxAllowed()));
-      placeholders.put("%zaminshop_max_buyable%", String.valueOf(inputView.getMaxAllowed()));
+      placeholders.put("%max-buyable%", String.valueOf(inputView.getMaxAllowed()));
+      placeholders.put("%amount-max%", String.valueOf(inputView.getMaxAllowed()));
+      placeholders.put("%zaminshop-max-buyable%", String.valueOf(inputView.getMaxAllowed()));
+      placeholders.put("%zaminshop-max-amount%", String.valueOf(inputView.getMaxAllowed()));
+      placeholders.put("%storage-buyable%", String.valueOf(storageBuyable));
+      placeholders.put("%zaminshop-storage-buyable%", String.valueOf(storageBuyable));
+      placeholders.put("%amount-control-max%", String.valueOf(amountControlMax));
+      placeholders.put("%zaminshop-amount-control-max%", String.valueOf(amountControlMax));
+      placeholders.put("%menu-mode%", menuMode);
+      placeholders.put("%zaminshop-menu-mode%", menuMode);
+      placeholders.put("%selected-item-max-stack%", String.valueOf(stackCap));
+      placeholders.put("%zaminshop-selected-item-max-stack%", String.valueOf(stackCap));
       placeholders.put("%currency%", this.resolveCurrencyDisplayName());
       if (this.shopItem != null && this.shop != null) {
          placeholders.put("%buy%", ChatUtils.formatCurrencyString(this.shop, this.shopItem.getBuyPriceForAmount(this.player, Math.max(1, displayAmount))));
@@ -639,16 +656,36 @@ public class AmountSelectorMenu extends MenuSession {
       com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
       if (plugin != null && plugin.getPlaceholderContextService() != null) {
          plugin.getPlaceholderContextService().updateAmountSelectorContext(this.player, this.shopItem, this.getItemAmount());
+         // Register the selected item so %storage-buyable% and
+         // %zaminshop_storage_buyable% compute live from the player's inventory
+         // instead of a number captured during the last render.
+         plugin.getPlaceholderContextService().setSelectedItemAt(this.player, this.resolveStorageReferenceItem(), this.resolvePreviewStackCap());
          if (plugin.getMenuInputService() != null) {
             com.zamin.zaminshop.service.input.MenuInputService.AmountInputView inputView = plugin.getMenuInputService().describeAmountInput(this.player, this.shop, this.shopItem, this.actionType);
-            plugin.getPlaceholderContextService().setPlayerValue(this.player, "amount_input", inputView.getDisplayValue());
+            int amountControlMax = this.resolveAmountControlMaxAmount();
+            plugin.getPlaceholderContextService().setPlayerValue(this.player, "amount-input", inputView.getDisplayValue());
             plugin.getPlaceholderContextService().setPlayerValue(this.player, "max", String.valueOf(inputView.getMaxAllowed()));
-            plugin.getPlaceholderContextService().setPlayerValue(this.player, "max_buyable", String.valueOf(inputView.getMaxAllowed()));
-            plugin.getPlaceholderContextService().setPlayerValue(this.player, "amount_max", String.valueOf(inputView.getMaxAllowed()));
+            plugin.getPlaceholderContextService().setPlayerValue(this.player, "max-buyable", String.valueOf(inputView.getMaxAllowed()));
+            plugin.getPlaceholderContextService().setPlayerValue(this.player, "amount-max", String.valueOf(inputView.getMaxAllowed()));
+            plugin.getPlaceholderContextService().setPlayerValue(this.player, "amount-control-max", String.valueOf(amountControlMax));
             plugin.getPlaceholderContextService().setPlayerValue(this.player, "currency", this.resolveCurrencyDisplayName());
             plugin.getPlaceholderContextService().setPlayerValue(this.player, "cost", this.resolveActionPrice(this.resolveDisplayedAmount()));
+            plugin.getPlaceholderContextService().setPlayerValue(this.player, "menu-mode", this.resolveMenuMode());
+            plugin.getPlaceholderContextService().setPlayerValue(this.player, "selected-item-max-stack", String.valueOf(this.resolvePreviewStackCap()));
          }
       }
+   }
+
+   private boolean isDefinitionVisible(ZMenuItemDefinition definition, Map<String, String> placeholders) {
+      if (definition == null) {
+         return true;
+      }
+
+      return this.requirementEvaluator.test(this.player, definition.getViewRequirement(), this.placeholderContextBuilder.createContext(this.player, this, this.shop, this.shopItem, placeholders));
+   }
+
+   private String resolveMenuMode() {
+      return this.actionType == ShopManager.ShopAction.SELL ? "sell" : "buy";
    }
 
    public MenuWithItemSettings getMenuSettings() {
@@ -663,14 +700,12 @@ public class AmountSelectorMenu extends MenuSession {
       return this.resolveSelectableMaxAmount(this.getMaxStackSize());
    }
 
-   public int resolveDisplayedAmount() {
-      com.zamin.zaminshop.bootstrap.ZaminShopPlugin plugin = com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance();
-      if (plugin == null || plugin.getMenuInputService() == null) {
-         return this.getItemAmount();
-      }
+   public int resolveAmountControlMaxAmount() {
+      return this.resolveQuickControlMaxAmount(this.resolveSelectableMaxAmount(this.getMaxStackSize()));
+   }
 
-      Integer selectedAmount = plugin.getMenuInputService().getSelectedAmount(this.player, this.shop, this.shopItem, this.actionType);
-      return selectedAmount == null ? this.getItemAmount() : Math.max(1, selectedAmount.intValue());
+   public int resolveDisplayedAmount() {
+      return this.getItemAmount();
    }
 
    public String resolveCurrencyDisplayName() {
@@ -716,14 +751,68 @@ public class AmountSelectorMenu extends MenuSession {
       return Math.max(1, allowedMax);
    }
 
-   /**
-    * Keep quick amount buttons aligned with the displayed stack cap. Larger
-    * totals are still available through the custom amount input.
-    */
    private int resolveQuickControlMaxAmount(int allowedMax) {
-      ItemStack displayItem = this.getDisplayItem();
-      int stackCap = displayItem == null ? 64 : Math.max(1, Settings.getMaxStackSize(displayItem));
-      return Math.max(1, Math.min(allowedMax, stackCap));
+      return Math.max(1, Math.min(Math.max(1, allowedMax), this.resolvePreviewStackCap()));
+   }
+
+   private int resolveStorageBuyableAmount() {
+      ItemStack storageReference = this.resolveStorageReferenceItem();
+      if (this.player == null || storageReference == null || storageReference.getType() == null || storageReference.getType() == Material.AIR) {
+         return 0;
+      }
+
+      return InventoryUtils.getCarryCapacity(this.player, storageReference, this.resolvePreviewStackCap());
+   }
+
+   private ItemStack resolveStorageReferenceItem() {
+      if (this.shopItem != null && this.shopItem.getType() == ShopItemType.ITEM && this.shopItem.getItem() != null) {
+         return this.shopItem.getItem().clone();
+      }
+
+      if (this.itemStack != null) {
+         return this.itemStack.clone();
+      }
+
+      if (this.shopItem != null) {
+         ItemStack placeholder = this.shopItem.getPlaceholder();
+         if (placeholder != null) {
+            return placeholder.clone();
+         }
+      }
+
+      return null;
+   }
+
+   private ItemStack resolvePreviewStack(ItemStack clickedStack, ShopItem shopItem) {
+      ItemStack resolved = clickedStack == null ? null : clickedStack.clone();
+      ItemStack shopDisplay = null;
+      if (shopItem != null) {
+         ItemStack placeholder = shopItem.getPlaceholder();
+         shopDisplay = placeholder == null ? shopItem.getItem() : placeholder;
+         if (shopDisplay != null) {
+            shopDisplay = shopDisplay.clone();
+         }
+      }
+
+      if (resolved == null) {
+         return shopDisplay;
+      }
+
+      // Menu renderers may clone decorative preview items with an effective stack cap of 1.
+      // The amount selector must follow the underlying shop item stack rules instead.
+      if (shopItem != null && resolved.getMaxStackSize() < Math.max(1, shopItem.getMaxStackSize()) && shopDisplay != null) {
+         return shopDisplay;
+      }
+
+      return resolved;
+   }
+
+   private int resolvePreviewStackCap() {
+      if (this.shopItem != null) {
+         return Math.max(1, this.shopItem.getMaxStackSize());
+      }
+
+      return this.itemStack == null ? 64 : Math.max(1, this.itemStack.getMaxStackSize());
    }
 
    private String resolveDisplayItemName() {

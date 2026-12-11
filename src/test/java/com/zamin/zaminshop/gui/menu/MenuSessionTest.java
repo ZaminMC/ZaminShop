@@ -75,6 +75,8 @@ class MenuSessionTest {
       session.setPlayerData(org.mockito.Mockito.mock(com.zamin.zaminshop.service.player.PlayerData.class));
       session.setShop(org.mockito.Mockito.mock(com.zamin.zaminshop.feature.shop.Shop.class));
       session.registerAction(4, "custom:4");
+      session.setBackOnCloseTarget(MenuBackTarget.capture(new MenuSession(null, null, MenuSession.MenuType.MAIN, null), 1));
+      session.suppressBackOnCloseForNextClose();
 
       session.releaseRuntimeState();
 
@@ -83,6 +85,8 @@ class MenuSessionTest {
       assertNull(session.getPlayer());
       assertNull(session.getPlayerData());
       assertNull(session.getShop());
+      assertNull(session.getBackOnCloseTarget());
+      assertFalse(session.consumeBackOnCloseSuppression());
       assertFalse(session.hasAction(4));
    }
 }

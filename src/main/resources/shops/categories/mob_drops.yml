@@ -1,0 +1,104 @@
+menu_title: "ZaminShop ➜ %zaminshop-current-category%"
+rows: 5
+
+pagination:
+  shop-item-slots:
+    - 10-16
+    - 19-25
+    - 28-34
+    - 37-43
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-44
+    display-name: " "
+    priority: 100
+    
+  'BONE':
+    type: SHOP_ITEM
+    material: BONE
+    buy-price: 45
+    sell-price: 0.25
+
+  'COOKED_RABBIT':
+    type: SHOP_ITEM
+    material: COOKED_RABBIT
+    sell-price: 0.4
+    
+  'ROTTEN_FLESH':
+    type: SHOP_ITEM
+    material: ROTTEN_FLESH
+    buy-price: 20
+    sell-price: 1.4
+    
+  'LEATHER':
+    type: SHOP_ITEM
+    material: LEATHER
+    buy-price: 250
+    sell-price: 1.1
+    
+  'SPIDER_EYE':
+    type: SHOP_ITEM
+    material: SPIDER_EYE
+    buy-price: 65
+    sell-price: 1.2
+    
+  'STRING':
+    type: SHOP_ITEM
+    material: STRING
+    buy-price: 80
+    sell-price: 1.5
+    
+  'GUNPOWDER':
+    type: SHOP_ITEM
+    material: GUNPOWDER
+    buy-price: 40
+    sell-price: 1.85
+    
+  'SLIME_BALL':
+    type: SHOP_ITEM
+    material: SLIME_BALL
+    buy-price: 1000
+    sell-price: 2
+    
+  'BLAZE_ROD':
+    type: SHOP_ITEM
+    material: BLAZE_ROD
+    buy-price: 100
+    sell-price: 1.5
+    
+  'PRISMARINE_SHARD':
+    type: SHOP_ITEM
+    material: PRISMARINE_SHARD
+    sell-price: 1.5
+    
+  'ENDER_PEARL':
+    type: SHOP_ITEM
+    material: ENDER_PEARL
+    buy-price: 500
+    sell-price: 1.75
+    
+  'GHAST_TEAR':
+    type: SHOP_ITEM
+    material: GHAST_TEAR
+    sell-price: 10
+    
+  'MAGMA_CREAM':
+    type: SHOP_ITEM
+    material: MAGMA_CREAM
+    sell-price: 16
+    
+  'GLASS_BOTTLE':
+    type: SHOP_ITEM
+    material: GLASS_BOTTLE
+    buy-price: 80
+    
+  'back':
+    material: BARRIER
+    display-name: "&cBack"
+    slot: 40
+    click_actions:
+      - "[BACK]"
+    priority: 50

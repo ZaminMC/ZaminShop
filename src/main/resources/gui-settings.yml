@@ -46,9 +46,6 @@ enable-sell-gui-sell-all: true
 # Returns players to the previous shop after a successful action when the flow supports it.
 return-to-shop: true
 
-# Makes some amount-selector clicks complete the action immediately instead of waiting
-# for a second confirmation step.
-quick-buy-sell: false
 
 # Hides buy price lore when an item cannot be bought.
 hide-buy-price-for-unbuyable: true
@@ -71,11 +68,22 @@ sell-price-for-unsellable-placeholder: "&cN/A"
 click-actions:
   # Default click behavior used by classic shop item buttons.
   #
-  # Common values used here are BUY, SELL, SELL_ALL, and Favorite.
+  # Supported click names follow Bukkit click types in kebab-case, for example:
+  # left, right, middle, shift-left, shift-right, drop, control-drop, number-key,
+  # double-click, swap-offhand, window-border-left, window-border-right.
+  #
+  # Supported action values here are:
+  # BUY (opens the amount selector), BUY_ONE (instantly buys one),
+  # SELL (opens the sell selector), SELL_ALL (instantly sells all of that item),
+  # FAVORITE, NONE
+  #
+  # Any click not listed here keeps its normal menu behavior.
   left: BUY
   right: SELL
+  shift-left: BUY_ONE
   shift-right: SELL_ALL
-  middle: Favorite
+  middle: FAVORITE
+  drop: NONE
 
 ############################################################
 # +------------------------------------------------------+
@@ -143,16 +151,16 @@ favorites:
   permission-limits: {}
 
   item-format:
-    display-name: "&e%zaminshop_item%"
+    display-name: "&e%zaminshop-item%"
     lore:
-      - "&7Shop: &f%zaminshop_shop_name%"
-      - "&7Buy: &a%zaminshop_buyprice%"
-      - "&7Sell: &c%zaminshop_sellprice%"
-      - "&7Favorited: &f%zaminshop_favorited_since%"
+      - "&7Shop: &f%zaminshop-shop-name%"
+      - "&7Buy: &a%zaminshop-buyprice%"
+      - "&7Sell: &c%zaminshop-sellprice%"
+      - "&7Favorited: &f%zaminshop-favorited-since%"
       - ""
       - "&eLeft-click &7Buy"
       - "&eRight-click &7Sell"
-      - "&bMiddle-click &7Favorite"
+      - "&bShift-left &7Favorite"
 
 recent:
   # Maximum recent transactions a player can keep by default.
@@ -178,17 +186,17 @@ recent:
   permission-limits: {}
 
   item-format:
-    display-name: "&e%zaminshop_item%"
+    display-name: "&e%zaminshop-item%"
     lore:
-      - "&7Shop: &f%zaminshop_shop_name%"
-      - "&7Buy: &a%zaminshop_buyprice%"
-      - "&7Sell: &c%zaminshop_sellprice%"
-      - "&7Bought: &f%zaminshop_buy_count%x"
-      - "&7Last Used: &f%zaminshop_last_used%"
+      - "&7Shop: &f%zaminshop-shop-name%"
+      - "&7Buy: &a%zaminshop-buyprice%"
+      - "&7Sell: &c%zaminshop-sellprice%"
+      - "&7Bought: &f%zaminshop-buy-count%x"
+      - "&7Last Used: &f%zaminshop-last-used%"
       - ""
       - "&eLeft-click &7Buy"
       - "&eRight-click &7Sell"
-      - "&bMiddle-click &7Favorite"
+      - "&bShift-left &7Favorite"
 
 ############################################################
 # +------------------------------------------------------+
@@ -448,7 +456,7 @@ sell-gui:
 
     invalid-item:
       enabled: true
-      sound: "ENDERMAN_TELEPORT"
+      sound: "CLICK"
       volume: 1.0
       pitch: 1.0
 

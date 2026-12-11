@@ -3,7 +3,7 @@ package com.zamin.zaminshop.bootstrap.listener;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
-import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.common.support.ZaminInventoryHolder;
 import com.zamin.zaminshop.webhook.ShopWebhookEvent;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
 import com.zamin.zaminshop.exception.shop.ShopsNotLoadedException;
@@ -78,7 +78,7 @@ final class InventoryClickHandler {
          this.plugin.getSellGuiManager().handleClick(event);
          return;
       }
-      if (event.getInventory().getHolder() instanceof BInventoryHolder) {
+      if (event.getInventory().getHolder() instanceof ZaminInventoryHolder) {
          event.setCancelled(true);
       }
 
@@ -94,7 +94,7 @@ final class InventoryClickHandler {
       }
 
       if (!playerData.hasOpenMenu()) {
-         if (topInventory.getHolder() instanceof BInventoryHolder) {
+         if (topInventory.getHolder() instanceof ZaminInventoryHolder) {
             this.suspicious(player, "holder-backed inventory has no active menu session");
          }
          return;
@@ -179,8 +179,8 @@ final class InventoryClickHandler {
          return false;
       }
       if (Settings.guiSecurityStrictHolderValidation) {
-         if (!(topInventory.getHolder() instanceof BInventoryHolder)
-            || !((BInventoryHolder)topInventory.getHolder()).matchesSession(player.getUniqueId(), session.getSessionId())) {
+         if (!(topInventory.getHolder() instanceof ZaminInventoryHolder)
+            || !((ZaminInventoryHolder)topInventory.getHolder()).matchesSession(player.getUniqueId(), session.getSessionId())) {
             this.suspicious(player, "inventory holder did not match session " + session.getSessionId());
             this.publishCancelledClick(player, event, session, "inventory-holder-mismatch");
             this.expireSession(player, playerData, session, staleMessage);
@@ -289,7 +289,7 @@ final class InventoryClickHandler {
    }
 
    private ShopItem findShortcutShopItem(Player player, Shop shop, ItemStack itemStack, ShopManager.ShopAction action) {
-      for(ShopItem shopItem : shop.findShopItems(player, itemStack)) {
+      for(ShopItem shopItem : shop.findShopItems(player, itemStack, action == ShopManager.ShopAction.SELL)) {
          if (shopItem.getType() != ShopItemType.ITEM) {
             continue;
          }

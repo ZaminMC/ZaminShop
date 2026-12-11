@@ -558,7 +558,10 @@ public class SellGuiManager {
    private void renderStaticItems(Player player, Inventory inventory, SellGuiConfig config) {
       for(SellGuiConfig.CustomItem item : config.getCustomItems().values()) {
          if (!"SELL_SUMMARY".equals(item.getType())) {
-            ItemStack rendered = ItemUtils.applyViewerPlaceholders(player, item.getItem().clone());
+            ItemStack rendered = this.renderConfiguredItem(player, item, java.util.Collections.<String, String>emptyMap());
+            if (rendered == null) {
+               continue;
+            }
             if (this.main.getGuiOwnedItemService() != null) {
                rendered = this.main.getGuiOwnedItemService().mark(rendered);
             }
@@ -580,7 +583,10 @@ public class SellGuiManager {
 
       for(SellGuiConfig.CustomItem item : config.getCustomItems().values()) {
          if ("SELL_SUMMARY".equals(item.getType())) {
-            ItemStack rendered = ItemUtils.applyViewerPlaceholders(player, item.getItem().clone(), placeholders);
+            ItemStack rendered = this.renderConfiguredItem(player, item, placeholders);
+            if (rendered == null) {
+               continue;
+            }
             if (this.main.getGuiOwnedItemService() != null) {
                rendered = this.main.getGuiOwnedItemService().mark(rendered);
             }
@@ -588,6 +594,26 @@ public class SellGuiManager {
             session.getInventory().setItem(item.getSlot(), rendered);
          }
       }
+   }
+
+   private ItemStack renderConfiguredItem(Player player, SellGuiConfig.CustomItem item, Map<String, String> placeholders) {
+      if (item == null) {
+         return null;
+      }
+
+      if (item.getDefinition() != null && item.getDefinition().getSourceSection() != null && item.getDefinition().getItemSpec() != null) {
+         ItemStack rendered = com.zamin.zaminshop.gui.menu.ConfiguredItemRenderer.render(
+            player,
+            item.getDefinition().getSourceSection(),
+            item.getDefinition().getItemSpec(),
+            placeholders == null ? java.util.Collections.<String, String>emptyMap() : placeholders
+         );
+         if (rendered != null) {
+            return ItemUtils.applyViewerPlaceholders(player, rendered, placeholders == null ? java.util.Collections.<String, String>emptyMap() : placeholders);
+         }
+      }
+
+      return item.getItem() == null ? null : ItemUtils.applyViewerPlaceholders(player, item.getItem().clone(), placeholders == null ? java.util.Collections.<String, String>emptyMap() : placeholders);
    }
 
    private SellSummary calculateSummary(Player player, SellGuiSession session) {

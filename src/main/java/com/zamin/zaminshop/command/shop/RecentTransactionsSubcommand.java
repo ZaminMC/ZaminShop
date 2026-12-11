@@ -1,12 +1,12 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.notification.NotificationKey;
 
-public class RecentTransactionsSubcommand extends BSubCommand {
+public class RecentTransactionsSubcommand extends ZaminSubCommand {
    public RecentTransactionsSubcommand() {
       this.aliases.add("recent");
       this.correctUsage = Lang.MSG_CMD_ZAMINSHOP_RECENT_USAGE.toString();

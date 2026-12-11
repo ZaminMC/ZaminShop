@@ -37,7 +37,7 @@ public abstract class DataManager {
    protected String fileBackendName = "database";
    protected Connection connection = null;
    protected ScheduledExecutorService executorService;
-   private long lastValidation;
+   private volatile long lastValidation;
 
    public DataManager(ZaminShopPlugin plugin) {
       this.main = plugin;
@@ -88,7 +88,9 @@ public abstract class DataManager {
    public Connection getConnection() {
       try {
          if (this.connection == null || this.connection.isClosed()) {
-            this.open();
+            // Runtime reconnects must not disable the plugin from the database
+            // thread; only the startup open() is allowed to fail fast.
+            this.tryReopen();
          }
 
          if (System.currentTimeMillis() - this.lastValidation >= 5000L) {
@@ -100,10 +102,30 @@ public abstract class DataManager {
          }
       } catch (SQLException exception) {
          this.main.getLogger().log(Level.WARNING, "Database connection validation failed. Reopening the connection.", exception);
-         this.open();
+         this.tryReopen();
       }
 
       return this.connection;
+   }
+
+   /**
+    * Reopens the connection after a mid-runtime failure. The plugin keeps
+    * running with logged database errors instead of being disabled from an
+    * async thread, which Bukkit does not allow.
+    */
+   private void tryReopen() {
+      try {
+         this.openConnection();
+         this.lastValidation = System.currentTimeMillis();
+         this.main.getLogger().warning("Database connection restored.");
+      } catch (Exception exception) {
+         this.main.getLogger().log(Level.SEVERE, "Could not restore the " + this.fileBackendName + " connection; database operations will retry.", exception);
+      }
+   }
+
+   /** Reconnects without startup side effects; backends override when their open path can fail fast. */
+   protected void openConnection() throws Exception {
+      this.open();
    }
 
    protected void executeUpdateAsync(String sql, StatementBinder binder, String failureContext) {

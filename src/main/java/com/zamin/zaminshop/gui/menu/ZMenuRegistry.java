@@ -1,11 +1,11 @@
 package com.zamin.zaminshop.gui.menu;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.config.menu.MenuSchemaValidator;
 import com.zamin.zaminshop.config.menu.MenuValidationDiagnostic;
 import com.zamin.zaminshop.config.menu.MenuValidationReport;
-import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
+import com.zamin.zaminshop.config.yaml.YamlLoader;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
 import java.io.File;
 import java.nio.file.Files;
@@ -80,7 +80,7 @@ public class ZMenuRegistry {
                }
 
                try {
-                  YamlLoadAssistant.Result loadResult = YamlLoadAssistant.load(file);
+                  YamlLoader.Result loadResult = YamlLoader.load(file);
                   if (!loadResult.hasConfiguration()) {
                      plugin.warning("Warning: custom GUI '" + file.getPath().replace('\\', '/') + "' was skipped. " + loadResult.getError());
                      preservePreviousDefinition(previousRegistry, definitions, id);
@@ -168,7 +168,7 @@ public class ZMenuRegistry {
       return definitions;
    }
 
-   private static void loadFixedMenu(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry, Map<String, ZMenuDefinition> definitions, ZMenuLoader loader, MenuSchemaValidator validator, String id, BConfig config) {
+   private static void loadFixedMenu(ZaminShopPlugin plugin, ZMenuRegistry previousRegistry, Map<String, ZMenuDefinition> definitions, ZMenuLoader loader, MenuSchemaValidator validator, String id, ZaminConfig config) {
       try {
          String filePath = config == null ? "guis/" + id + ".yml" : config.getName();
          MenuValidationReport report = validator.validate(filePath, config.getConfig());
@@ -200,7 +200,7 @@ public class ZMenuRegistry {
       return files;
    }
 
-   private static void putMenuFile(Map<String, String> files, String id, BConfig config) {
+   private static void putMenuFile(Map<String, String> files, String id, ZaminConfig config) {
       if (config != null && config.getName() != null) {
          files.put(id, config.getName().replace('\\', '/').toLowerCase(Locale.ROOT));
       }
@@ -253,7 +253,7 @@ public class ZMenuRegistry {
          return;
       }
 
-      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file);
+      YamlLoader.Result result = YamlLoader.load(file);
       if (!result.hasConfiguration()) {
          plugin.warning("Warning: shared menu '" + relativePath + "' could not be loaded for pack '" + pack.getId() + "'. " + result.getError());
          preservePreviousDefinition(previousRegistry, definitions, menuId);

@@ -49,8 +49,8 @@ class LifecycleAuditReporterTest {
       assertEquals(1, report.getValidationWarnings());
       assertEquals(1, report.getCriticalFindings());
       assertFalse(report.isHealthy());
-      verify(plugin).failure("ZaminShop found 1 configuration error(s) and 1 warning(s): configuration 0/1, menus 1/0");
-      verify(plugin).failure("ZaminShop detected 1 unsafe price configuration(s) and 0 warning(s). Review them with /zaminshop dump.");
+      verify(plugin).failure("ZaminShop found 1 configuration error and 1 warning: configuration 0/1, menus 1/0");
+      verify(plugin).failure("ZaminShop detected 1 unsafe price configuration and 0 warnings. Review them with /zaminshop dump.");
       verify(plugin).failure("Unsafe shop price: ABC12345 blocks/diamond | sell price is higher than buy price");
    }
 
@@ -84,8 +84,8 @@ class LifecycleAuditReporterTest {
       reporter.report(compatibility, new MenuValidationReport(), new ShopLoadReport(), Collections.<OverwatcherFinding>emptyList());
       reporter.report(compatibility, new MenuValidationReport(), new ShopLoadReport(), Collections.<OverwatcherFinding>emptyList());
 
-      verify(plugin).warningStatus("ZaminShop found 1 configuration warning(s): configuration 0/1");
+      verify(plugin).warningStatus("ZaminShop found 1 configuration warning: configuration 0/1");
       verify(plugin).warningStatus("Configuration: menus/search.yml.items.previous.click_actions: unknown GUI action 'previous'");
-      verify(plugin, never()).warningStatus("ZaminShop found 2 configuration warning(s): configuration 0/2");
+      verify(plugin, never()).warningStatus("ZaminShop found 2 configuration warnings: configuration 0/2");
    }
 }

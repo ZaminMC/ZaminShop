@@ -100,6 +100,7 @@ final class SellAllTransactionHandler {
 
       context.advanceTo(TransactionState.SNAPSHOTTING);
       ItemStack[] snapshot = InventoryUtils.cloneInventoryContents(player);
+      context.setInventorySnapshot(snapshot);
       context.advanceTo(TransactionState.READY_TO_COMMIT);
       context.advanceTo(TransactionState.COMMITTING);
       int removed = InventoryUtils.removeItemFromPlayerExact(player, itemStack, amount, shopItem.isCompareMeta(), shopItem.isCompareModel(), shopItem.isCompareDamage(), shopItem.isCompareNbt(), shopItem.isCompareRepairCost(), Settings.sellAllExcludeArmorSlots, Settings.sellAllExcludeOffHand && NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9));
@@ -120,6 +121,9 @@ final class SellAllTransactionHandler {
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "deposit failed after sell-all removal");
       }
 
+      // Delivery is complete; the emergency rollback must not touch it anymore.
+      context.clearRollbackData();
+
       this.transactionService.getPlugin().getSellLimitService().recordSell(player, shopItem, amount, price);
       this.transactionService.getPlugin().getSuspiciousTransactionService().recordSell(player, shopItem, amount, price, true);
       this.transactionService.getPlugin().logTransaction(this.transactionService.transactionLogMessage("SELL_ALL", "%player%", player.getName(), "%amount%", String.valueOf(amount), "%item%", this.transactionService.formatShopItemName(shopItem, itemStack, player), "%price%", this.transactionService.formatPrice(context, price), "%shop%", shop.getId()));
@@ -130,6 +134,7 @@ final class SellAllTransactionHandler {
       }
 
       if (Settings.closeGuiAfterSellAll) {
+         com.zamin.zaminshop.util.InventoryUtils.suppressBackOnClose(player);
          player.closeInventory();
       }
 

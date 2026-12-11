@@ -13,6 +13,14 @@ public final class StringUtils {
    private StringUtils() {
    }
 
+   /**
+    * Formats a count with the grammatically correct singular or plural noun,
+    * e.g. {@code 1 shop pack} / {@code 2 shop packs}.
+    */
+   public static String pluralize(int count, String singularNoun) {
+      return count + " " + singularNoun + (count == 1 ? "" : "s");
+   }
+
    public static String extractPlayerSkinUrl(String encodedTextures) {
       String directTextureUrl = resolveDirectTextureUrl(encodedTextures);
       if (directTextureUrl != null) {

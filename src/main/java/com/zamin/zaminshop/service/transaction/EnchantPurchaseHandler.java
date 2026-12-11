@@ -94,6 +94,7 @@ final class EnchantPurchaseHandler {
       }
 
       if (!Settings.returnToShop) {
+         com.zamin.zaminshop.util.InventoryUtils.suppressBackOnClose(player);
          player.closeInventory();
       }
 
@@ -105,8 +106,12 @@ final class EnchantPurchaseHandler {
          this.transactionService.sendMessage(player, Lang.MSG_ERROR.toMsg());
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR, "withdraw failed before enchantment purchase");
       }
+      context.markMoneyPaid(price);
 
       heldItem.addUnsafeEnchantment(shopItem.getEnchantment(), shopItem.getEnchantmentLevel());
+
+      // Delivery is complete; the emergency rollback must not touch it anymore.
+      context.clearRollbackData();
       String message = shopItem.getMessageBuy() != null ? ChatUtils.fixColors(shopItem.getMessageBuy()) : (Settings.useDifferentMessagesForFreeItems && price == 0.0D ? Lang.MSG_ENCHANT_BOUGHTFREE.toMsg() : Lang.MSG_ENCHANT_BOUGHT.toMsg());
       this.transactionService.sendMessage(player, message.replace("%prefix%", this.transactionService.messagePrefix()).replace("%price%", this.transactionService.formatPrice(context, price)).replace("%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));
       this.transactionService.getPlugin().logTransaction(this.transactionService.transactionLogMessage("BUY_ENCHANTMENT", "%player%", player.getName(), "%price%", this.transactionService.formatPrice(context, price), "%shop%", shop.getId(), "%enchantment%", ChatUtils.formatEnchantmentName(shopItem.getEnchantment())));

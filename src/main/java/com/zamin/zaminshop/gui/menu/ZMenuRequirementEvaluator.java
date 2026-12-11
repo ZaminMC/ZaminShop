@@ -517,7 +517,13 @@ public class ZMenuRequirementEvaluator {
 
    private String resolve(String value, Player player, ZMenuContext context) {
       Map<String, String> placeholders = context == null ? Collections.emptyMap() : context.getPlaceholders();
-      return PlaceholderUtils.apply(player, value == null ? "" : value, placeholders);
+      // Requirement values are typed comparisons: internal placeholders only, so
+      // a requirement can never silently depend on PlaceholderAPI being installed.
+      com.zamin.zaminshop.service.placeholder.PlaceholderService placeholderService =
+         com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance() == null ? null : com.zamin.zaminshop.bootstrap.ZaminShopPlugin.getInstance().getPlaceholderService();
+      return placeholderService == null
+         ? PlaceholderUtils.apply(player, value == null ? "" : value, placeholders)
+         : placeholderService.applyTextSurface(player, value == null ? "" : value, placeholders, com.zamin.zaminshop.service.placeholder.PlaceholderSurface.REQUIREMENT_VALUE);
    }
 
    private int parseAmount(String value) {

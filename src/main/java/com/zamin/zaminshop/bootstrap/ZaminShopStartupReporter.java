@@ -32,12 +32,14 @@ final class ZaminShopStartupReporter {
          }
       }
 
-      String shops = report.getLoadedShops() + " shops | " + report.getLoadedItems() + " items";
+      String shops = com.zamin.zaminshop.util.StringUtils.pluralize(report.getLoadedShops(), "shop")
+         + " | " + com.zamin.zaminshop.util.StringUtils.pluralize(report.getLoadedItems(), "item");
       if (skippedEntries > 0) {
-         shops += " | " + skippedEntries + " skipped";
+         shops += " | " + com.zamin.zaminshop.util.StringUtils.pluralize(skippedEntries, "skipped entry");
       }
 
-      this.plugin.information("Loaded " + this.plugin.getShopManager().getShopPacksById().size() + " shop pack(s), " + shops + ".");
+      int packCount = this.plugin.getShopManager().getShopPacksById().size();
+      this.plugin.information("Loaded " + com.zamin.zaminshop.util.StringUtils.pluralize(packCount, "shop pack") + ", " + shops + ".");
       String result = (startupPhase ? "Ready" : "Reload complete") + " in " + elapsedMillis + "ms";
       String diagnosticsSummary = this.buildStartupSummaryCounts();
       if (!diagnosticsSummary.isEmpty()) {

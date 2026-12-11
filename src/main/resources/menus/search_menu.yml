@@ -38,15 +38,15 @@ items:
 
   'search-item':
     type: SEARCH_ITEM
-    display-name: "&e%zaminshop_item%"
+    display-name: "&e%zaminshop-item%"
     lore:
-      - "&7Shop: &f%zaminshop_shop_name%"
-      - "&7Buy: &a%zaminshop_buyprice%"
-      - "&7Sell: &c%zaminshop_sellprice%"
+      - "&7Shop: &f%zaminshop-shop-name%"
+      - "&7Buy: &a%zaminshop-buyprice%"
+      - "&7Sell: &c%zaminshop-sellprice%"
       - ""
       - "&eLeft-click &7Buy"
       - "&eRight-click &7Sell"
-      - "&bMiddle-click &7Favorite"
+      - "&bShift-left &7Favorite"
     priority: 50
 
   'profile':
@@ -55,7 +55,7 @@ items:
     display-name: "&b&lSearch"
     lore:
       - "&7Query: &f%query%"
-      - "&7Results: &e%zaminshop_search_count%"
+      - "&7Results: &e%zaminshop-search-count%"
     priority: 50
 
   'sort':

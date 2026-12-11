@@ -1,7 +1,7 @@
 package com.zamin.zaminshop.command.shop;
 
 import java.util.List;
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.util.ChatUtils;
@@ -11,7 +11,7 @@ import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-public class HelpSubcommand extends BSubCommand {
+public class HelpSubcommand extends ZaminSubCommand {
    private final boolean adminHelp;
 
    public HelpSubcommand(boolean adminHelp) {

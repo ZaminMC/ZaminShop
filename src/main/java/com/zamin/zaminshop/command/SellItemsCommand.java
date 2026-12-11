@@ -7,8 +7,8 @@ import com.zamin.zaminshop.command.sell.SellHandAllSubcommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.service.notification.NotificationKey;
-import com.zamin.zaminshop.common.support.BCommand;
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -18,7 +18,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 
-public class SellItemsCommand extends BCommand implements CommandExecutor, TabCompleter {
+public class SellItemsCommand extends ZaminCommand implements CommandExecutor, TabCompleter {
    public SellItemsCommand(ZaminShopPlugin plugin) {
       super(plugin);
       this.subcommands.add(new SellAllSubcommand());
@@ -29,7 +29,7 @@ public class SellItemsCommand extends BCommand implements CommandExecutor, TabCo
    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
       if (args.length > 0) {
          String requestedSubcommand = args[0] == null ? "" : args[0].toLowerCase(Locale.ROOT);
-         for (BSubCommand subcommand : this.subcommands) {
+         for (ZaminSubCommand subcommand : this.subcommands) {
             for (String alias : subcommand.aliases) {
                if (alias != null && alias.toLowerCase(Locale.ROOT).equals(requestedSubcommand)) {
                   subcommand.execute(sender, args);

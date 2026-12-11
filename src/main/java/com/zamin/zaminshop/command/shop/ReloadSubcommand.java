@@ -4,14 +4,14 @@ import com.zamin.zaminshop.bootstrap.lifecycle.ReloadResult;
 import com.zamin.zaminshop.bootstrap.lifecycle.ReloadScope;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.webhook.ShopWebhookEvent;
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.util.ChatUtils;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.bukkit.command.CommandSender;
 
-public class ReloadSubcommand extends BSubCommand {
+public class ReloadSubcommand extends ZaminSubCommand {
    public ReloadSubcommand() {
       this.aliases.add("reload");
       this.correctUsage = "/zaminshop reload [shop <shop>|category <shop> <category>]";

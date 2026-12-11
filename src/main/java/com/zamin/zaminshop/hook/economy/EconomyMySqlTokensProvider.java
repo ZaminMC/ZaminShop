@@ -30,15 +30,16 @@ public class EconomyMySqlTokensProvider extends EconomyProvider {
 
    @Override
    protected void depositInternal(Player player, double amount) {
-      HookReflection.invoke(this.api, "giveTokens", new Class[]{Player.class, Integer.TYPE}, player, this.toWholeTokens(amount));
+      HookReflection.invoke(this.api, "giveTokens", new Class[]{Player.class, Integer.TYPE}, player, this.toWholeTokens(amount, false));
    }
 
    @Override
    protected void withdrawInternal(Player player, double amount) {
-      if ((double)this.currentTokens(player) >= amount) {
-         HookReflection.invoke(this.api, "takeTokens", new Class[]{Player.class, Integer.TYPE}, player, this.toWholeTokens(amount));
-      } else {
-         HookReflection.invoke(this.api, "resetTokens", new Class[]{Player.class}, player);
+      // The base class verifies the balance afterwards, so an unaffordable take
+      // must move nothing. Resetting the account here would wipe the player's
+      // whole token balance on any balance drift.
+      if ((double) this.currentTokens(player) >= amount) {
+         HookReflection.invoke(this.api, "takeTokens", new Class[]{Player.class, Integer.TYPE}, player, this.toWholeTokens(amount, true));
       }
    }
 
@@ -52,7 +53,7 @@ public class EconomyMySqlTokensProvider extends EconomyProvider {
       return tokens instanceof Number ? ((Number)tokens).intValue() : 0;
    }
 
-   private int toWholeTokens(double amount) {
-      return (int)amount;
+   private int toWholeTokens(double amount, boolean charge) {
+      return (int) toWholeUnitAmount(amount, charge);
    }
 }

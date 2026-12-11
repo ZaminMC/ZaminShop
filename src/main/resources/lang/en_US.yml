@@ -75,7 +75,6 @@ messages:
     empty: "%prefix%You do not have any favorite items yet."
 
   hooks:
-    debug-only: "%prefix%This debug command is only available when debug mode is enabled."
 
   cmd:
     zaminshop:
@@ -101,6 +100,17 @@ messages:
       check:
         item: "%prefix%Held item material: &e%material%&f, damage: &e%damage%&f."
         noitem: "%prefix%Hold an item first, then run the check command again."
+      lookup:
+        header: "%prefix%Copy this into your menu or shop config:"
+        noitem: "%prefix%Hold an item first, then run the lookup command again."
+      render:
+        player-only: "%prefix%This command must be run by a player looking at a chest."
+        no-target: "%prefix%You must be looking at a chest to render a menu."
+        unsupported: "%prefix%That block is not a supported container."
+        creating: "%prefix%Rendering the targeted chest into menu YAML..."
+        success: "%prefix%Rendered %count% item(s) from a %source_rows%-row chest into a %rows%-row ZaminShop menu. Paste: &f%url%"
+        saved-local: "%prefix%Could not upload the rendered menu paste (%reason%). Saved the %rows%-row YAML to &f%file%"
+        failed: "%prefix%Could not upload or save the rendered menu YAML. Check the server log."
       worth:
         noitem: "%prefix%Hold an item first, then run the worth command again."
         notfound: "%prefix%No shop entry matches the item in your hand."
@@ -193,7 +203,7 @@ messages:
 
   sell:
     limit:
-      reached: "%prefix%You reached the %period% sell limit for this item. Remaining money: &c%remaining_money%&f, remaining items: &c%remaining_items%&f."
+      reached: "%prefix%You reached the %period% sell limit for this item. Remaining money: &c%remaining-money%&f, remaining items: &c%remaining-items%&f."
     suspicious:
       blocked: "%prefix%Selling is temporarily blocked by a safety check. Please wait and try again."
   transaction:
@@ -326,6 +336,16 @@ debug:
     footer:
       - "&8&m--------------------------------------------------"
 
+placeholders:
+  header:
+    - "&a━━━━━━━━━━━━━━━━━━━━"
+    - "&a&lZaminShop &fPlaceholders"
+    - "&7Values shown for you. Usable anywhere PlaceholderAPI works."
+    - "&a━━━━━━━━━━━━━━━━━━━━"
+  entry: "&f%placeholder% &8- &7%description% &8> %value%"
+  footer:
+    - "&a━━━━━━━━━━━━━━━━━━━━"
+
 ############################################################
 # +------------------------------------------------------+
 # |                    Help And GUI                      |
@@ -352,9 +372,12 @@ help:
     - "/shop favorite :: Open favorites"
     - "/shop recent :: Open recent transactions"
     - "/shop search <item> :: Search shop items"
+    - "/shop placeholders :: List shop placeholders with live values"
     - "/shop sell :: Open the sell menu"
   admin:
     - "/zaminshop help :: Show admin help"
+    - "/zaminshop lookup :: Show the exact material syntax for the item in your hand"
+    - "/zaminshop render :: Render the chest you are looking at into starter menu YAML"
     - "/zaminshop reload :: Reload plugin"
     - "/zaminshop dump :: Create a support paste"
     - "/zaminshop blocklink add <shop> :: Link a block to a shop or pack"
@@ -474,15 +497,15 @@ menus:
     favorites_title: "&8Favorite Items"
     favorites_profile: "&b&lProfile"
     favorites_profile_player: "&7Player: &f%player_name%"
-    favorites_profile_count: "&7Favorites: &e%zaminshop_favorites%"
-    favorites_profile_limit: "&7Favorite Limit: &e%zaminshop_favorite_limit%"
-    favorites_profile_balance: "&7Balance: &a%zaminshop_balance%"
-    favorite_item_name: "&e%zaminshop_item%"
-    favorite_item_shop: "&7Shop: &f%zaminshop_shop_name%"
-    favorite_item_buy: "&7Buy: &a%zaminshop_buyprice%"
-    favorite_item_sell: "&7Sell: &c%zaminshop_sellprice%"
-    favorite_item_bought: "&7Bought: &f%zaminshop_buy_count%x"
-    favorite_item_since: "&7Favorited: &f%zaminshop_favorited_since%"
+    favorites_profile_count: "&7Favorites: &e%zaminshop-favorites%"
+    favorites_profile_limit: "&7Favorite Limit: &e%zaminshop-favorite-limit%"
+    favorites_profile_balance: "&7Balance: &a%zaminshop-balance%"
+    favorite_item_name: "&e%zaminshop-item%"
+    favorite_item_shop: "&7Shop: &f%zaminshop-shop-name%"
+    favorite_item_buy: "&7Buy: &a%zaminshop-buyprice%"
+    favorite_item_sell: "&7Sell: &c%zaminshop-sellprice%"
+    favorite_item_bought: "&7Bought: &f%zaminshop-buy-count%x"
+    favorite_item_since: "&7Favorited: &f%zaminshop-favorited-since%"
     favorite_item_left_click: "&eLeft-click &7Buy"
     favorite_item_right_click: "&eRight-click &7Sell"
     favorite_item_shift_click: "&cShift-click &7Remove Favorite"
@@ -496,15 +519,15 @@ menus:
     recent_title: "&8Recent Items"
     recent_profile: "&b&lProfile"
     recent_profile_player: "&7Player: &f%player_name%"
-    recent_profile_balance: "&7Balance: &a%zaminshop_balance%"
-    recent_profile_favorites: "&7Favorites: &e%zaminshop_favorites%"
-    recent_profile_count: "&7Recent Items: &e%zaminshop_recent_count%"
-    recent_item_name: "&e%zaminshop_item%"
-    recent_item_shop: "&7Shop: &f%zaminshop_shop_name%"
-    recent_item_buy: "&7Buy: &a%zaminshop_buyprice%"
-    recent_item_sell: "&7Sell: &c%zaminshop_sellprice%"
-    recent_item_bought: "&7Bought: &f%zaminshop_buy_count%x"
-    recent_item_last_used: "&7Last Used: &f%zaminshop_last_used%"
+    recent_profile_balance: "&7Balance: &a%zaminshop-balance%"
+    recent_profile_favorites: "&7Favorites: &e%zaminshop-favorites%"
+    recent_profile_count: "&7Recent Items: &e%zaminshop-recent-count%"
+    recent_item_name: "&e%zaminshop-item%"
+    recent_item_shop: "&7Shop: &f%zaminshop-shop-name%"
+    recent_item_buy: "&7Buy: &a%zaminshop-buyprice%"
+    recent_item_sell: "&7Sell: &c%zaminshop-sellprice%"
+    recent_item_bought: "&7Bought: &f%zaminshop-buy-count%x"
+    recent_item_last_used: "&7Last Used: &f%zaminshop-last-used%"
     recent_item_left_click: "&eLeft-click &7Buy"
     recent_item_right_click: "&eRight-click &7Sell"
     recent_item_shift_click: "&bShift-click &7Favorite"

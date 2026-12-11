@@ -20,7 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Lang;
-import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
+import com.zamin.zaminshop.config.yaml.YamlLoader;
 import com.zamin.zaminshop.util.ChatUtils;
 import com.zamin.zaminshop.util.FileUtils;
 import org.bukkit.command.CommandSender;
@@ -332,7 +332,7 @@ public class LanguageManager {
          return null;
       }
 
-      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file);
+      YamlLoader.Result result = YamlLoader.load(file);
       if (!result.hasConfiguration()) {
          if (logFailures) {
             this.main.warning("Warning: language file '" + file.getName() + "' could not be loaded. " + result.getError());
@@ -445,7 +445,7 @@ public class LanguageManager {
          }
 
          String rawYaml = new String(output.toByteArray(), StandardCharsets.UTF_8);
-         YamlLoadAssistant.Result result = YamlLoadAssistant.loadFromString(rawYaml);
+         YamlLoader.Result result = YamlLoader.loadFromString(rawYaml);
          return result.hasConfiguration() ? this.toLanguage(null, code, result.getConfiguration()) : null;
       } catch (IOException exception) {
          return null;
@@ -552,7 +552,7 @@ public class LanguageManager {
       lists.put(lookupKey("HELP.HEADER"), java.util.Arrays.asList("&a--------------------", "&a&lZaminShop &fHelp &7(%page%/%max_page%)", "&a--------------------"));
       lists.put(lookupKey("HELP.FOOTER"), java.util.Arrays.asList("&a--------------------"));
       lists.put(lookupKey("HELP.PLAYER"), java.util.Arrays.asList("/shop :: Open shop menu", "/shop help :: Show player help", "/shop favorite :: Open favorites", "/shop recent :: Open recent transactions", "/shop search <item> :: Search shop items", "/shop sell :: Open the sell GUI"));
-      lists.put(lookupKey("HELP.ADMIN"), java.util.Arrays.asList("/zaminshop help :: Show admin help", "/zaminshop dump :: Create a support paste", "/zaminshop reload :: Reload plugin", "/zaminshop blocklink add <shop> :: Link a block to a shop or pack", "/zaminshop blocklink remove :: Remove a block link", "/zaminshop blocklink list [shop] :: List linked blocks", "/zaminshop blocklink clear <shop> :: Clear links for a shop", "/zaminshop language :: Manage languages"));
+      lists.put(lookupKey("HELP.ADMIN"), java.util.Arrays.asList("/zaminshop help :: Show admin help", "/zaminshop lookup :: Show the exact material syntax for the item in your hand", "/zaminshop dump :: Create a support paste", "/zaminshop reload :: Reload plugin", "/zaminshop blocklink add <shop> :: Link a block to a shop or pack", "/zaminshop blocklink remove :: Remove a block link", "/zaminshop blocklink list [shop] :: List linked blocks", "/zaminshop blocklink clear <shop> :: Clear links for a shop", "/zaminshop language :: Manage languages"));
       lists.put(lookupKey("GUI.ACCESS.ITEM_NOACCESS.LORE"), java.util.Arrays.asList("&cYou do not have permission to use this item."));
       lists.put(lookupKey("GUI.BUTTONS.GO_BACK.LORE"), java.util.Arrays.asList("&7Click here to return", "&7to the shop directory"));
       lists.put(lookupKey("MSG.OVERWATCHER.LIST.HEADER"), java.util.Arrays.asList("&8&m--------------------------------------------------", "&a&lZaminShop Price Safety &7(%count% active)", "&7Review each unsafe price before confirming it.", "&8&m--------------------------------------------------"));

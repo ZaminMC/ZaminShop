@@ -2,6 +2,7 @@ package com.zamin.zaminshop.bootstrap.listener;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import org.bukkit.Material;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -22,9 +23,13 @@ final class GuiOwnedItemEventHandler {
    }
 
    void handlePickup(PlayerPickupItemEvent event) {
-      if (this.plugin.getGuiOwnedItemService() != null && this.plugin.getGuiOwnedItemService().shouldRemoveAsLeakedGuiItem(event.getItem().getItemStack())) {
-         event.setCancelled(true);
-         event.getItem().remove();
+      event.setCancelled(true);
+      this.handlePickup(event.getPlayer(), event.getItem());
+   }
+
+   void handlePickup(Player player, Item itemEntity) {
+      if (this.plugin.getGuiOwnedItemService() != null && this.plugin.getGuiOwnedItemService().shouldRemoveAsLeakedGuiItem(itemEntity.getItemStack())) {
+         itemEntity.remove();
       }
    }
 

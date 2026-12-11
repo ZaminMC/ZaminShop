@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SettingsLoaderTest {
    @Test
-   void loadsGroupedCommandMenuSafetyAndBlockLinkSettings() {
+   void loadsCoreGroupedSettings() {
       YamlConfiguration config = new YamlConfiguration();
       config.set("language", "tr_TR");
       config.set("commands.disabled-hardcoded", Arrays.asList("lang", "/reload"));
@@ -190,7 +190,7 @@ class SettingsLoaderTest {
    }
 
    @Test
-   void appliesSafeDefaultsWhenListsAreMissing() {
+   void usesDefaultsWhenListsAreMissing() {
       SettingsLoadResult result = SettingsLoader.load(new YamlConfiguration(), new YamlConfiguration(), new YamlConfiguration(), new YamlConfiguration(), null);
       SettingsSnapshot snapshot = result.getSnapshot();
 
@@ -208,7 +208,7 @@ class SettingsLoaderTest {
    }
 
    @Test
-   void usesBundledProviderPriorityWhenCurrencyConfigOmitsIt() {
+   void usesDefaultProviderPriorityWhenCurrencyConfigOmitsIt() {
       SettingsLoadResult result = SettingsLoader.load(new YamlConfiguration(), new YamlConfiguration(), new YamlConfiguration(), new YamlConfiguration(), null);
 
       assertEquals(Collections.singletonList("worth"), result.getSnapshot().getCommandSettings().getWorthCommandLabels());

@@ -79,7 +79,7 @@ public class ShopReloadService {
       ShopLoadReport report = new ShopLoadReport();
       ShopPackDefinition pack = this.plugin.getShopFileManager().getShopPack(packId, report);
       if (pack == null) {
-         report.error("shops/packs/" + String.valueOf(packId), "shop pack was not found.");
+         report.error("shops", "shop pack was not found.");
          return new PreparedPackReload(null, Collections.<Shop>emptySet(), this.plugin.getMenuRegistry(), report);
       }
 
@@ -153,7 +153,7 @@ public class ShopReloadService {
       ShopLoadReport report = new ShopLoadReport();
       ShopConfigSource source = this.plugin.getShopFileManager().getCategorySource(packId, categoryId, report);
       if (source == null) {
-         report.error("shops/packs/" + String.valueOf(packId) + "/categories/" + String.valueOf(categoryId) + ".yml", "category was not found.");
+         report.error("shops", "category was not found.");
          return new PreparedCategoryReload(null, report);
       }
 

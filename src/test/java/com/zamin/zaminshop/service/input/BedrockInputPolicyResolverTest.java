@@ -8,7 +8,7 @@ class BedrockInputPolicyResolverTest {
    private final BedrockInputPolicyResolver resolver = new BedrockInputPolicyResolver();
 
    @Test
-   void keepsRequestedModeWhenPlayerIsNotBedrock() {
+   void leavesRequestedModeAloneForJavaPlayers() {
       assertEquals(
          InputMode.SIGN,
          this.resolver.resolveRequestedMode(InputMode.SIGN, InputMode.CHAT, BedrockInputPolicy.FALLBACK, false)
@@ -16,7 +16,7 @@ class BedrockInputPolicyResolverTest {
    }
 
    @Test
-   void keepsSignWhenBedrockPolicyAllowsIt() {
+   void allowsSignWhenBedrockPolicyAllowsIt() {
       assertEquals(
          InputMode.SIGN,
          this.resolver.resolveRequestedMode(InputMode.SIGN, InputMode.CHAT, BedrockInputPolicy.ALLOW, true)

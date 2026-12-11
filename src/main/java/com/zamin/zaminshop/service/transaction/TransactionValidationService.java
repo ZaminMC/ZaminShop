@@ -36,12 +36,12 @@ final class TransactionValidationService {
       String remainingItems = checkResult.getRemainingItems() == Integer.MAX_VALUE ? "unlimited" : String.valueOf(checkResult.getRemainingItems());
       if (this.transactionService.getPlugin().getPlaceholderContextService() != null) {
          this.transactionService.getPlugin().getPlaceholderContextService().setPlayerValue(player, "period", checkResult.getPeriod());
-         this.transactionService.getPlugin().getPlaceholderContextService().setPlayerValue(player, "remaining_money", remainingMoney);
-         this.transactionService.getPlugin().getPlaceholderContextService().setPlayerValue(player, "remaining_items", remainingItems);
+         this.transactionService.getPlugin().getPlaceholderContextService().setPlayerValue(player, "remaining-money", remainingMoney);
+         this.transactionService.getPlugin().getPlaceholderContextService().setPlayerValue(player, "remaining-items", remainingItems);
          this.transactionService.getPlugin().getPlaceholderContextService().setPlayerValue(player, "reason", checkResult.getReason());
       }
 
-      this.transactionService.notice(player, NotificationKey.SELL_LIMIT_REACHED, Lang.MSG_SELL_LIMIT_REACHED.toMsg().replace("%period%", checkResult.getPeriod()).replace("%remaining_money%", remainingMoney).replace("%remaining_items%", remainingItems));
+      this.transactionService.notice(player, NotificationKey.SELL_LIMIT_REACHED, Lang.MSG_SELL_LIMIT_REACHED.toMsg().replace("%period%", checkResult.getPeriod()).replace("%remaining-money%", remainingMoney).replace("%remaining-items%", remainingItems));
       return false;
    }
 

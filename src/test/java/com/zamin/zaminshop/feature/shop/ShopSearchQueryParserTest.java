@@ -34,7 +34,7 @@ class ShopSearchQueryParserTest {
    }
 
    @Test
-   void keepsProviderTokenInQueryWhenProviderFiltersAreDisabled() {
+   void leavesProviderTokenInQueryWhenProviderFiltersAreDisabled() {
       ShopSearchQueryParser.ParsedQuery parsed = ShopSearchQueryParser.parse("@itemsadder ruby", 32, false, true);
 
       assertEquals(ShopSearchQueryParser.ParsedQuery.Status.OK, parsed.getStatus());
@@ -43,7 +43,7 @@ class ShopSearchQueryParserTest {
    }
 
    @Test
-   void keepsCategoryTokenInQueryWhenCategoryFiltersAreDisabled() {
+   void leavesCategoryTokenInQueryWhenCategoryFiltersAreDisabled() {
       ShopSearchQueryParser.ParsedQuery parsed = ShopSearchQueryParser.parse("#building_blocks diorite", 32, true, false);
 
       assertEquals(ShopSearchQueryParser.ParsedQuery.Status.OK, parsed.getStatus());
@@ -52,14 +52,14 @@ class ShopSearchQueryParserTest {
    }
 
    @Test
-   void rejectsEmptyQueryAfterTrim() {
+   void rejectsBlankQuery() {
       ShopSearchQueryParser.ParsedQuery parsed = ShopSearchQueryParser.parse("   ", 32);
 
       assertEquals(ShopSearchQueryParser.ParsedQuery.Status.INVALID_QUERY, parsed.getStatus());
    }
 
    @Test
-   void rejectsTooLongInput() {
+   void rejectsQueryPastLengthLimit() {
       ShopSearchQueryParser.ParsedQuery parsed = ShopSearchQueryParser.parse("abcdefghijklmnopqrstuvwxyz123456", 8);
 
       assertEquals(ShopSearchQueryParser.ParsedQuery.Status.INVALID_QUERY, parsed.getStatus());

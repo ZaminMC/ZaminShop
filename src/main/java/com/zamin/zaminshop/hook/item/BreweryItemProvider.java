@@ -23,11 +23,11 @@ public class BreweryItemProvider extends ItemProvider {
       }
 
       String recipeName = breweryConfig.getString("recipe");
-      int quality = breweryConfig.getInt("quality");
-      if (recipeName == null || quality == 0) {
+      if (recipeName == null || !breweryConfig.isSet("quality")) {
          return null;
       }
 
+      int quality = breweryConfig.getInt("quality");
       BRecipe recipe = BreweryApi.getRecipeMatch(recipeName);
       return recipe == null ? null : recipe.createBrew(quality).createItem(recipe);
    }
@@ -41,5 +41,19 @@ public class BreweryItemProvider extends ItemProvider {
       Brew playerBrew = BreweryApi.getBrew(playerItem);
       return configuredBrew.getQuality() == playerBrew.getQuality()
             && configuredBrew.getCurrentRecipe().getRecipeName().equals(playerBrew.getCurrentRecipe().getRecipeName());
+   }
+
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      if (!this.isValidItem(itemStack)) {
+         return null;
+      }
+
+      Brew brew = BreweryApi.getBrew(itemStack);
+      if (brew == null || brew.getCurrentRecipe() == null || brew.getCurrentRecipe().getRecipeName() == null) {
+         return null;
+      }
+
+      return "brewery-" + brew.getCurrentRecipe().getRecipeName() + ":" + brew.getQuality();
    }
 }

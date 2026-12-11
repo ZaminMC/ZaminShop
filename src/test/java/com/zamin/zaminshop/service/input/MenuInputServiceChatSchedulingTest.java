@@ -21,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class MenuInputServiceChatSchedulingTest {
@@ -96,6 +98,44 @@ class MenuInputServiceChatSchedulingTest {
    }
 
    @Test
+   void clearAllClosesPendingSignInputInventory() throws Exception {
+      TestContext context = new TestContext();
+      context.trackSignSession();
+
+      context.service.clearAll();
+
+      verify(context.player).closeInventory();
+      assertEquals(0, context.service.getActiveSessionCount());
+   }
+
+   @Test
+   void amountExpressionParserAcceptsSimpleMath() {
+      TestContext context = new TestContext();
+
+      assertEquals(Long.valueOf(33L), context.service.parseAmountExpression("10+23"));
+      assertEquals(Long.valueOf(100L), context.service.parseAmountExpression("20*5"));
+      assertEquals(Long.valueOf(12L), context.service.parseAmountExpression("(2+4)*2"));
+   }
+
+   @Test
+   void amountExpressionParserRejectsInvalidOrFractionalMath() {
+      TestContext context = new TestContext();
+
+      assertNull(context.service.parseAmountExpression("abc"));
+      assertNull(context.service.parseAmountExpression("10/3"));
+      assertNull(context.service.parseAmountExpression("10/0"));
+   }
+
+   @Test
+   void selectedAmountStateStoresLatestValidMenuAmount() {
+      TestContext context = new TestContext();
+
+      context.service.setSelectedAmount(context.player, context.shop(), context.item(), com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY, 37);
+
+      assertEquals(Integer.valueOf(37), context.service.getSelectedAmount(context.player, context.shop(), context.item(), com.zamin.zaminshop.feature.shop.ShopManager.ShopAction.BUY));
+   }
+
+   @Test
    void chatWithoutActiveInputIsNotCaptured() {
       TestContext context = new TestContext();
 
@@ -134,6 +174,8 @@ class MenuInputServiceChatSchedulingTest {
       private final Player player = mock(Player.class);
       private final MenuInputService service;
       private final List<Runnable> queuedCompletions = new ArrayList<Runnable>();
+      private final Shop shop = mock(Shop.class);
+      private final com.zamin.zaminshop.feature.shop.item.ShopItem item = mock(com.zamin.zaminshop.feature.shop.item.ShopItem.class);
 
       private TestContext() {
          Server server = mock(Server.class);
@@ -143,9 +185,27 @@ class MenuInputServiceChatSchedulingTest {
          when(pluginManager.getPlugin("floodgate")).thenReturn(null);
          when(this.player.getUniqueId()).thenReturn(this.playerId);
          when(this.player.getName()).thenReturn("Zamin");
+         when(this.player.isOnline()).thenReturn(true);
+         when(this.shop.getId()).thenReturn("test-shop");
+         when(this.item.getId()).thenReturn("test-item");
+         when(this.item.getPage()).thenReturn(1);
+         when(this.item.getSlot()).thenReturn(12);
+         org.bukkit.inventory.ItemStack stack = mock(org.bukkit.inventory.ItemStack.class);
+         when(stack.getType()).thenReturn(org.bukkit.Material.STONE);
+         when(stack.getDurability()).thenReturn((short)0);
+         when(this.item.getItem()).thenReturn(stack);
+         when(this.item.getPlaceholder()).thenReturn(stack);
 
          this.service = new MenuInputService(this.plugin);
-         this.service.setChatCompletionRunner((ignoredPlayer, completion) -> this.queuedCompletions.add(completion));
+         this.service.setChatInputCompletionRunner((ignoredPlayer, completion) -> this.queuedCompletions.add(completion));
+      }
+
+      private Shop shop() {
+         return this.shop;
+      }
+
+      private com.zamin.zaminshop.feature.shop.item.ShopItem item() {
+         return this.item;
       }
 
       private void trackChatSession() throws Exception {
@@ -153,6 +213,14 @@ class MenuInputServiceChatSchedulingTest {
          MenuSession sourceSession = new MenuSession(this.player, playerData, MenuSession.MenuType.MAIN, null);
          InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.CHAT, null, "", null, 0);
          session.setResolvedMode(InputMode.CHAT);
+         activeSessions(this.service).put(this.playerId, session);
+      }
+
+      private void trackSignSession() throws Exception {
+         PlayerData playerData = new PlayerData(this.playerId, "Zamin", null);
+         MenuSession sourceSession = new MenuSession(this.player, playerData, MenuSession.MenuType.MAIN, null);
+         InputSession session = new InputSession(this.player, playerData, sourceSession, InputPurpose.SEARCH, InputMode.SIGN, null, "", null, 0);
+         session.setResolvedMode(InputMode.SIGN);
          activeSessions(this.service).put(this.playerId, session);
       }
 

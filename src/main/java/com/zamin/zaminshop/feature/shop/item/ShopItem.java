@@ -685,9 +685,13 @@ public class ShopItem {
    public int getMaxStackSize() {
       switch (this.type) {
          case ITEM:
-            return Math.min(Settings.getMaxStackSize(this.item), 64);
+            int itemLimit = Math.min(Settings.getMaxStackSize(this.item), 64);
+            if (this.itemStackSizeCappedAt > 0) {
+               itemLimit = Math.min(itemLimit, this.itemStackSizeCappedAt);
+            }
+            return Math.max(1, itemLimit);
          case COMMAND:
-            return Math.min(this.commandsLimit, 64);
+            return this.commandsLimit > 0 ? Math.min(this.commandsLimit, 64) : 64;
          default:
             return 64;
       }

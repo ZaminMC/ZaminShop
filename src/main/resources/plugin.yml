@@ -38,6 +38,8 @@ softdepend:
   - LangUtils
   - MineableSpawners
   - SilkSpawners
+  - ZaminShopMineableSpawnersBridge
+  - ZaminShopSilkSpawnersBridge
 commands:
   zaminshop:
     description: Main ZaminShop command
@@ -61,6 +63,7 @@ permissions:
       zaminshop.player.worth: true
       zaminshop.player.buy-more: true
       zaminshop.player.sell-more: true
+      zaminshop.player.placeholders: true
       zaminshop.player.bypass.gamemode: true
       zaminshop.player.bypass.world: true
       zaminshop.player.block-links: true
@@ -70,8 +73,12 @@ permissions:
     children:
       zaminshop.player.*: true
       zaminshop.admin.help: true
+      zaminshop.admin.lookup: true
+      zaminshop.admin.render: true
       zaminshop.admin.diagnostics: true
       zaminshop.admin.reload: true
+      zaminshop.admin.migrate: true
+      zaminshop.admin.setprice: true
       zaminshop.admin.block-links.*: true
       zaminshop.admin.language: true
       zaminshop.admin.check: true
@@ -106,8 +113,17 @@ permissions:
   zaminshop.player.shop:
     description: Allows opening shop menus
     default: true
+  zaminshop.admin.lookup:
+    description: Allows using the lookup command for held items
+    default: op
+  zaminshop.admin.render:
+    description: Allows rendering a targeted chest into starter menu YAML
+    default: op
   zaminshop.player.search:
     description: Allows searching shop items
+    default: true
+  zaminshop.player.placeholders:
+    description: Allows listing shop placeholders with live values
     default: true
   zaminshop.player.favorite:
     description: Allows using favorite items

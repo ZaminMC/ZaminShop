@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.gui.menu;
 
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.config.ConfigurationKeys;
 import com.zamin.zaminshop.config.canonical.CanonicalItemSpec;
 import com.zamin.zaminshop.gui.menu.model.ZMenuDefinition;
@@ -20,7 +20,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.FileConfiguration;
 
 public class ZMenuLoader {
-   public ZMenuDefinition load(String id, BConfig config) {
+   public ZMenuDefinition load(String id, ZaminConfig config) {
       return this.load(id, config == null ? null : config.getConfig());
    }
 

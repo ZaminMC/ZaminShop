@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.hook.item.ItemProvider;
@@ -13,7 +13,7 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-public final class HooksSubcommand extends BSubCommand {
+public final class HooksSubcommand extends ZaminSubCommand {
    public HooksSubcommand() {
       this.aliases.add("hooks");
       this.correctUsage = "/zaminshop hooks";
@@ -23,18 +23,26 @@ public final class HooksSubcommand extends BSubCommand {
 
    @Override
    public void execute() {
-      if (!Settings.debug) {
-         this.notice(com.zamin.zaminshop.service.notification.NotificationKey.INVALID_COMMAND, this.main.getLanguageManager().get("messages.hooks.debug-only"));
-         return;
-      }
-
+      // Diagnostics permission is already enforced by the subcommand base; debug
+      // mode is not required so owners can check hooks on live servers.
       this.msgConfigLines("debug.hooks.header");
       this.sendHook(Constants.PLUGIN_PLACEHOLDERAPI, this.main.hasPlaceholderExpansion(), this.describePlaceholderApi());
       this.sendHook(Constants.PLUGIN_LANGUTILS, this.main.getLanguageProvider() != null, this.describeLangUtils());
       this.sendHook("Permissions", this.main.getPermissions() != null, this.describePermissions());
       this.sendEconomyHooks();
       this.sendItemHooks();
+      this.sendSpawnerHooks();
       this.msgConfigLines("debug.hooks.footer");
+   }
+
+   private void sendSpawnerHooks() {
+      if (this.main.getSpawnerManager() == null) {
+         return;
+      }
+
+      boolean external = this.main.getSpawnerManager().isUsingExternalProvider();
+      this.sendHook("Spawners/" + this.main.getSpawnerManager().getActiveProviderName(), true,
+         external ? "external provider active" : "built-in handler active");
    }
 
    private void sendEconomyHooks() {
@@ -96,9 +104,9 @@ public final class HooksSubcommand extends BSubCommand {
          this.sendHook(
             "Runtime/shop-content",
             true,
-            this.main.getShopManager().getShopPacksById().size() + " packs, "
-               + this.main.getShopManager().getLastLoadReport().getLoadedShops() + " shops, "
-               + this.main.getShopManager().getLastLoadReport().getLoadedItems() + " items"
+            com.zamin.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getShopPacksById().size(), "pack") + ", "
+               + com.zamin.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getLastLoadReport().getLoadedShops(), "shop") + ", "
+               + com.zamin.zaminshop.util.StringUtils.pluralize(this.main.getShopManager().getLastLoadReport().getLoadedItems(), "item")
          );
       }
    }

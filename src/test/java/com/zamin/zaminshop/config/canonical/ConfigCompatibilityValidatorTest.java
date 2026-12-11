@@ -1,7 +1,7 @@
 package com.zamin.zaminshop.config.canonical;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import java.io.StringReader;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -83,6 +83,37 @@ class ConfigCompatibilityValidatorTest {
    }
 
    @Test
+   void acceptsAmountSelectorFillOverlaysWithPriority() {
+      ConfigCompatibilityReport report = this.validate(
+         "shops/shared_menus/amount-selectors/default.yml",
+         "config-version: 2\n"
+            + "rows: 4\n"
+            + "items:\n"
+            + "  fill-empty-remove:\n"
+            + "    material: STONE\n"
+            + "    slots: [9-11]\n"
+            + "    priority: 50\n"
+            + "  control-set-1:\n"
+            + "    type: AMOUNT_CONTROL\n"
+            + "    amount-action: SET\n"
+            + "    amount-value: 1\n"
+            + "    material: DIRT\n"
+            + "    slot: 9\n"
+            + "    priority: 1\n"
+            + "  confirm-buy-action:\n"
+            + "    material: EMERALD\n"
+            + "    slot: 33\n"
+            + "    priority: 0\n"
+            + "  confirm-sell-action:\n"
+            + "    material: REDSTONE\n"
+            + "    slot: 33\n"
+            + "    priority: 1\n"
+      );
+
+      assertTrue(report.getWarnings().isEmpty());
+   }
+
+   @Test
    void reportsUnsafeItemCurrencyDefinition() {
       ConfigCompatibilityReport report = this.validate(
          "providers:\n"
@@ -123,6 +154,28 @@ class ConfigCompatibilityValidatorTest {
    }
 
    @Test
+   void acceptsBulkBuyAndBulkSellGuiActions() {
+      ConfigCompatibilityReport report = this.validate(
+         "shops/shared_menus/bulk-buy/default.yml",
+         "config-version: 2\n"
+            + "size: 9\n"
+            + "items:\n"
+            + "  buy:\n"
+            + "    material: CHEST\n"
+            + "    slot: 0\n"
+            + "    click_actions:\n"
+            + "      - \"[BULK_BUY] 1\"\n"
+            + "  sell:\n"
+            + "    material: CHEST\n"
+            + "    slot: 1\n"
+            + "    click_actions:\n"
+            + "      - \"[BULK_SELL] 1\"\n"
+      );
+
+      assertTrue(report.getWarnings().isEmpty());
+   }
+
+   @Test
    void ignoresDisabledNullSoundTokens() {
       ConfigCompatibilityReport report = this.validate(
          "config-version: 2\n"
@@ -135,13 +188,27 @@ class ConfigCompatibilityValidatorTest {
       assertTrue(report.getWarnings().isEmpty());
    }
 
+   @Test
+   void acceptsRuntimePlaceholderMaterials() {
+      ConfigCompatibilityReport report = this.validate(
+         "shops/shared_menus/amount-selectors/default.yml",
+         "config-version: 2\n"
+            + "items:\n"
+            + "  selected-item:\n"
+            + "    material: \"%selected-item%\"\n"
+            + "    slot: 13\n"
+      );
+
+      assertTrue(report.getErrors().isEmpty());
+   }
+
    private ConfigCompatibilityReport validate(String yaml) {
       return this.validate("config.yml", yaml);
    }
 
    private ConfigCompatibilityReport validate(String name, String yaml) {
       ZaminShopPlugin plugin = mock(ZaminShopPlugin.class);
-      BConfig config = mock(BConfig.class);
+      ZaminConfig config = mock(ZaminConfig.class);
       when(config.getName()).thenReturn(name);
       when(config.getConfig()).thenReturn(YamlConfiguration.loadConfiguration(new StringReader(yaml)));
       when(plugin.getConfigMain()).thenReturn(config);

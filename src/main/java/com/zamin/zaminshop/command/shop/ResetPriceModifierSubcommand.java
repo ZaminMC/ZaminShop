@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.data.Callback;
 import com.zamin.zaminshop.exception.player.PlayerDataNotLoadedException;
@@ -12,7 +12,7 @@ import com.zamin.zaminshop.service.player.PlayerData;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 
-public class ResetPriceModifierSubcommand extends BSubCommand {
+public class ResetPriceModifierSubcommand extends ZaminSubCommand {
    public ResetPriceModifierSubcommand() {
       this.aliases.add("resetmodifier");
       this.aliases.add("removemodifier");

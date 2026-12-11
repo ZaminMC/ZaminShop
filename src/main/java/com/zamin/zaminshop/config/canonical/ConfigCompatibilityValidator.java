@@ -1,7 +1,7 @@
 package com.zamin.zaminshop.config.canonical;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BConfig;
+import com.zamin.zaminshop.common.support.ZaminConfig;
 import com.zamin.zaminshop.platform.capability.ServerCapabilities;
 import com.zamin.zaminshop.platform.item.MaterialDirectiveParser;
 import com.zamin.zaminshop.platform.item.MaterialNameResolver;
@@ -9,6 +9,9 @@ import com.zamin.zaminshop.platform.sound.SoundResolver;
 import com.zamin.zaminshop.service.sound.SoundManager;
 import com.zamin.zaminshop.platform.item.VersionedItemFeatureSupport;
 import com.zamin.zaminshop.gui.sell.SellGuiConfig;
+import com.zamin.zaminshop.gui.menu.ZMenuActionParser;
+import com.zamin.zaminshop.gui.menu.model.ZAction;
+import com.zamin.zaminshop.gui.menu.model.ZActionType;
 import com.zamin.zaminshop.service.economy.EconomyType;
 import com.zamin.zaminshop.service.economy.ItemCurrencyDefinition;
 import java.util.ArrayList;
@@ -50,7 +53,7 @@ public class ConfigCompatibilityValidator {
    }
 
    private void validateItemCurrency(ConfigCompatibilityReport report) {
-      BConfig currencyConfig = this.main.getConfigCurrency();
+      ZaminConfig currencyConfig = this.main.getConfigCurrency();
       ConfigurationSection root = currencyConfig == null ? this.main.getConfigMain().getConfig() : currencyConfig.getConfig();
       ConfigurationSection itemProvider = root.getConfigurationSection("providers.item");
       boolean enabled = itemProvider != null
@@ -68,7 +71,7 @@ public class ConfigCompatibilityValidator {
    }
 
    private void validateSellGui(ConfigCompatibilityReport report) {
-      BConfig config = this.main.getConfigSellGui();
+      ZaminConfig config = this.main.getConfigSellGui();
       if (config == null) {
          return;
       }
@@ -126,7 +129,7 @@ public class ConfigCompatibilityValidator {
       }
    }
 
-   private void scanConfig(BConfig config, ConfigCompatibilityReport report) {
+   private void scanConfig(ZaminConfig config, ConfigCompatibilityReport report) {
       if (config != null) {
          String name = config.getName() == null ? "config.yml" : config.getName();
          this.scanSection(name, config.getConfig(), report);
@@ -158,6 +161,10 @@ public class ConfigCompatibilityValidator {
 
    private void validateMaterial(String path, ConfigurationSection section, String key, ConfigCompatibilityReport report) {
       String material = section.getString(key);
+      if (material != null && material.indexOf('%') >= 0) {
+         return;
+      }
+
       if (MaterialDirectiveParser.isStructuredMaterial(material)) {
          String validationMessage = MaterialDirectiveParser.validationMessage(material);
          if (validationMessage != null) {
@@ -233,16 +240,17 @@ public class ConfigCompatibilityValidator {
          return;
       }
 
-      int end = raw.indexOf(']');
-      if (end <= 1) {
-         report.warn(path, "invalid GUI action syntax '" + raw + "'");
-         return;
-      }
+      ZAction action = ZMenuActionParser.parse(raw);
+      if (action.getType() == ZActionType.UNKNOWN) {
+         String token = raw;
+         int end = raw.indexOf(']');
+         if (end > 1) {
+            token = raw.substring(1, end).toLowerCase(Locale.ROOT);
+            report.warn(path, "unknown GUI action '" + token + "'");
+            return;
+         }
 
-      String action = raw.substring(1, end).toLowerCase(Locale.ROOT);
-      Set<String> allowed = new HashSet<>(Arrays.asList("message", "broadcast", "console", "player", "chat", "sound", "rawsound", "close", "open", "back", "refresh", "next", "next_page", "previous", "previous_page", "toggle_favorite", "clear_favorites", "clear_recent", "toggle_compact_mode", "sort_next", "sort_previous", "sort_reset", "buy", "sell", "sell_all", "shop", "category"));
-      if (!allowed.contains(action)) {
-         report.warn(path, "unknown GUI action '" + action + "'");
+         report.warn(path, "invalid GUI action syntax '" + raw + "'");
       }
    }
 
@@ -386,8 +394,13 @@ public class ConfigCompatibilityValidator {
       if (!firstPath.contains("amount-selectors/default.yml") || !secondPath.contains("amount-selectors/default.yml")) {
          return false;
       }
+      if (firstPath.contains(".items.fill-empty-") || secondPath.contains(".items.fill-empty-")) {
+         return true;
+      }
       return isPair(firstPath, secondPath, ".items.set16.", ".items.set64.")
-         || isPair(firstPath, secondPath, ".items.buyMore.", ".items.sellMore.");
+         || isPair(firstPath, secondPath, ".items.buyMore.", ".items.sellMore.")
+         || isPair(firstPath, secondPath, ".items.open-bulk-buy-action.", ".items.open-bulk-sell-action.")
+         || isPair(firstPath, secondPath, ".items.confirm-buy-action.", ".items.confirm-sell-action.");
    }
 
    private static boolean isPair(String firstPath, String secondPath, String firstItem, String secondItem) {

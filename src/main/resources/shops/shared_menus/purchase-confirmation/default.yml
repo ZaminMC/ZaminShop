@@ -10,9 +10,10 @@ items:
     priority: 100
 
   'selected-item':
-    type: SHOP_ITEM
+    material: "%selected-item%"
     slot: 13
     priority: 1
+    display-name: "%selected-item-name%"
 
   'confirm':
     material: LIME_STAINED_GLASS_PANE

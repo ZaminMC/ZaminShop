@@ -18,7 +18,9 @@ final class ShopSearchQueryParser {
       if (normalized.length() > maxLength) {
          return ParsedQuery.invalid(ParsedQuery.Status.INVALID_QUERY, normalized);
       }
-      if (!normalized.matches("[A-Za-z0-9_@#\\- ]+")) {
+      // Accept letters and digits from every script; the ASCII-only whitelist
+      // used to reject Cyrillic, Greek, CJK, and Arabic search queries outright.
+      if (!normalized.matches("[\\p{L}\\p{N}_@#\\- ]+")) {
          return ParsedQuery.invalid(ParsedQuery.Status.INVALID_QUERY, normalized);
       }
 

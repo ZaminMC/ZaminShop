@@ -2,7 +2,7 @@ package com.zamin.zaminshop.feature.shop;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
 import com.zamin.zaminshop.config.Settings;
-import com.zamin.zaminshop.config.yaml.YamlLoadAssistant;
+import com.zamin.zaminshop.config.yaml.YamlLoader;
 import com.zamin.zaminshop.feature.shop.loading.ShopConfigSource;
 import com.zamin.zaminshop.feature.shop.loading.ShopLoadReport;
 import com.zamin.zaminshop.util.FileUtils;
@@ -12,6 +12,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import org.bukkit.configuration.ConfigurationSection;
@@ -25,6 +28,12 @@ public class ShopFileManager {
    private static final String DEFAULT_MAIN_MENU_FILE = "main.yml";
    private static final String SHARED_MENUS_DIRECTORY = "shared_menus";
    private static final String BUNDLED_PACK_MAIN = "shops/packs/survival_shop/main.yml";
+   // Single-shop layout: one shop menu plus one file per category directly under shops/.
+   public static final String SINGLE_SHOP_MAIN_MENU = "main-menu.yml";
+   public static final String SINGLE_SHOP_CATEGORIES = "categories";
+   public static final String DEFAULT_PACK_ID = "default";
+   private static final String BUNDLED_SINGLE_SHOP_MAIN = "shops/main-menu.yml";
+   private static final String[] BUNDLED_CATEGORY_FILES = new String[]{"building_blocks.yml", "colorful_blocks.yml", "food.yml", "minerals.yml", "miscellaneous.yml", "mob_drops.yml", "redstone_items.yml", "spawners.yml"};
    private static final String[] DEFAULT_CATEGORY_FILES = new String[]{"building_blocks.yml", "colorful_blocks.yml", "food.yml", "minerals.yml", "miscellaneous.yml", "mob_drops.yml", "redstone_items.yml", "spawners.yml"};
    private final ZaminShopPlugin main;
 
@@ -38,16 +47,56 @@ public class ShopFileManager {
          FileUtils.mkdir(shopsDirectory);
       }
 
-      File packsDirectory = new File(shopsDirectory, PACKS_DIRECTORY);
-      if (!packsDirectory.exists()) {
-         FileUtils.mkdir(packsDirectory);
+      this.ensureSharedMenuDefaults(shopsDirectory);
+
+      if (this.usesLegacyPackLayout(shopsDirectory)) {
+         // Existing multi-pack servers keep their layout; the single-shop files
+         // are only seeded for fresh installs and legacy-free data folders.
+         File packsDirectory = new File(shopsDirectory, PACKS_DIRECTORY);
+         if (!packsDirectory.exists()) {
+            FileUtils.mkdir(packsDirectory);
+         }
+
+         this.ensureRegistryDefault();
+         File defaultPackDirectory = new File(packsDirectory, DEFAULT_PACK_FOLDER);
+         if (!defaultPackDirectory.exists()) {
+            this.copyDefaultShopPack(defaultPackDirectory, DEFAULT_MAIN_MENU_FILE);
+         }
+         return;
       }
 
-      this.ensureSharedMenuDefaults(shopsDirectory);
-      this.ensureRegistryDefault();
-      File defaultPackDirectory = new File(packsDirectory, DEFAULT_PACK_FOLDER);
-      if (!defaultPackDirectory.exists()) {
-         this.copyDefaultShopPack(defaultPackDirectory, DEFAULT_MAIN_MENU_FILE);
+      this.copySingleShopDefaults(shopsDirectory);
+   }
+
+   /**
+    * Whether the data folder still uses the old multi-pack layout. Detected by
+    * an existing packs folder plus registration file while no single-shop menu
+    * has been created yet.
+    */
+   private boolean usesLegacyPackLayout(File shopsDirectory) {
+      return new File(shopsDirectory, PACKS_DIRECTORY).isDirectory()
+         && this.getRegistryFile().isFile()
+         && !new File(shopsDirectory, SINGLE_SHOP_MAIN_MENU).isFile();
+   }
+
+   private boolean isSingleShopLayout(File shopsDirectory) {
+      return new File(shopsDirectory, SINGLE_SHOP_MAIN_MENU).isFile()
+         || new File(shopsDirectory, SINGLE_SHOP_CATEGORIES).isDirectory();
+   }
+
+   private void copySingleShopDefaults(File shopsDirectory) {
+      File mainMenuFile = new File(shopsDirectory, SINGLE_SHOP_MAIN_MENU);
+      if (!mainMenuFile.isFile()) {
+         this.copyBundledResource(BUNDLED_SINGLE_SHOP_MAIN, mainMenuFile);
+      }
+
+      File categoriesDirectory = new File(shopsDirectory, SINGLE_SHOP_CATEGORIES);
+      FileUtils.mkdir(categoriesDirectory);
+      for (String categoryFile : BUNDLED_CATEGORY_FILES) {
+         File target = new File(categoriesDirectory, categoryFile);
+         if (!target.isFile()) {
+            this.copyBundledResource("shops/categories/" + categoryFile, target);
+         }
       }
    }
 
@@ -58,6 +107,11 @@ public class ShopFileManager {
    public List<ShopPackDefinition> getShopPacks(ShopLoadReport report) {
       if (report == null) {
          report = new ShopLoadReport();
+      }
+
+      if (this.isSingleShopLayout(this.getShopsDirectory())) {
+         ShopPackDefinition defaultPack = this.buildDefaultShopPack(report);
+         return defaultPack == null ? Collections.emptyList() : Collections.singletonList(defaultPack);
       }
 
       File registryFile = this.getRegistryFile();
@@ -222,7 +276,7 @@ public class ShopFileManager {
    }
 
    public YamlConfiguration loadYamlConfiguration(File file, String fileLabel, ShopLoadReport report) {
-      YamlLoadAssistant.Result result = YamlLoadAssistant.load(file);
+      YamlLoader.Result result = YamlLoader.load(file);
       for(String warning : result.getWarnings()) {
          report.warn(fileLabel, warning);
       }
@@ -232,6 +286,48 @@ public class ShopFileManager {
       }
 
       return result.getConfiguration();
+   }
+
+   /**
+    * Builds the one shop pack backing the single-shop layout. Category files
+    * under shops/categories are auto-discovered; the main menu decides which
+    * are visible.
+    */
+   private ShopPackDefinition buildDefaultShopPack(ShopLoadReport report) {
+      File shopsDirectory = this.getShopsDirectory();
+      ShopPackDefinition pack = new ShopPackDefinition(DEFAULT_PACK_ID, "ZaminShop", SHOPS_DIRECTORY, SINGLE_SHOP_MAIN_MENU, shopsDirectory);
+
+      List<ShopCategoryDefinition> categories = new ArrayList<ShopCategoryDefinition>();
+      File categoriesDirectory = new File(shopsDirectory, SINGLE_SHOP_CATEGORIES);
+      File[] categoryFiles = categoriesDirectory.listFiles((dir, name) -> name.toLowerCase(Locale.ROOT).endsWith(".yml"));
+      if (categoryFiles != null) {
+         Arrays.sort(categoryFiles, Comparator.comparing(File::getName));
+         Set<String> seenFiles = new HashSet<String>();
+         for (File categoryFile : categoryFiles) {
+            String relativeFilePath = SINGLE_SHOP_CATEGORIES + "/" + categoryFile.getName();
+            if (!seenFiles.add(relativeFilePath.toLowerCase(Locale.ROOT))) {
+               report.warn(SINGLE_SHOP_CATEGORIES, "duplicate category file '" + relativeFilePath + "' was ignored.");
+               continue;
+            }
+
+            String categoryId = categoryFile.getName().substring(0, categoryFile.getName().length() - 4);
+            categories.add(new ShopCategoryDefinition(categoryId, relativeFilePath, categoryFile, Collections.<String>emptyList(), Collections.<String>emptyList()));
+         }
+      }
+
+      pack.replaceCategoryDefinitions(categories);
+
+      if (pack.getMainFile().isFile()) {
+         YamlConfiguration mainMenuYaml = this.loadYamlConfiguration(pack.getMainFile(), this.describePackMain(pack), report);
+         if (mainMenuYaml != null) {
+            this.validateRemovedPackRuntimeKeys(mainMenuYaml, this.describePackMain(pack), report);
+            pack.replaceCommandLabels(new LinkedHashSet<String>(this.readOpenCommands(mainMenuYaml, this.describePackMain(pack), report)));
+         }
+      } else {
+         report.error(SINGLE_SHOP_MAIN_MENU, "missing " + SINGLE_SHOP_MAIN_MENU + ". Create it or restore the legacy shops_registration.yml layout.");
+      }
+
+      return pack;
    }
 
    private ShopPackDefinition readPackDefinition(String packId, ConfigurationSection packSection, ShopLoadReport report) {

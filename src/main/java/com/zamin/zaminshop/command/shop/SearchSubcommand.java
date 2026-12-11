@@ -1,13 +1,13 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.config.Settings;
 import com.zamin.zaminshop.config.settings.SettingsSnapshot;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.notification.NotificationKey;
 
-public class SearchSubcommand extends BSubCommand {
+public class SearchSubcommand extends ZaminSubCommand {
    public SearchSubcommand() {
       this.aliases.add("search");
       this.aliases.add("find");

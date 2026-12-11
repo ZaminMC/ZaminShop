@@ -527,8 +527,8 @@ public class ShopManager {
                List<ShopItem> results = response.getResults();
                if (ShopManager.this.main.getPlaceholderContextService() != null) {
                   ShopManager.this.main.getPlaceholderContextService().updateMenuContext(player, MenuSession.MenuType.SEARCH_RESULTS.name(), (Shop)null, 0, response.getQuery(), shopPackId);
-                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search_input", response.getQuery());
-                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search_count", String.valueOf(results.size()));
+                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search-input", response.getQuery());
+                  ShopManager.this.main.getPlaceholderContextService().setPlayerValue(player, "search-count", String.valueOf(results.size()));
                }
                if (results.isEmpty()) {
                   ShopManager.this.notice(player, NotificationKey.SEARCH_NO_RESULTS, response.getMessage(ShopManager.this.main));

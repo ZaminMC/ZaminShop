@@ -1,0 +1,60 @@
+food:
+  name: "&2&lFood (page %page%)"
+  fillItem:
+    material: BLACK_STAINED_GLASS_PANE
+    name: " "
+  items:
+    1:
+      type: item
+      item:
+        material: MELON
+        quantity: 10
+      buyPrice: 30
+      sellPrice: 6
+      slot: 10
+    2:
+      type: item
+      item:
+        material: APPLE
+        quantity: 1
+      buyPrice: 20
+      sellPrice: 4
+      slot: 11
+    3:
+      type: item
+      item:
+        material: ENCHANTED_GOLDEN_APPLE
+        quantity: 1
+      buyPrice: 1000
+      sellPrice: 200
+      slot: 12
+    4:
+      type: special
+      special: BALANCE
+      slot: 4
+    5:
+      type: item
+      item:
+        material: WOOD:1
+        quantity: 1
+      buyPrice: 2
+      slot: 13
+blocks:
+  name: "&9&lBlocks (page %page%)"
+  items:
+    1:
+      type: item
+      item:
+        material: DIAMOND_SWORD
+        enchantments:
+          - "SHARPNESS:10"
+          - "MENDING"
+      buyPrice: 2099
+      sellPrice: 210
+      slot: 10
+    2:
+      type: item
+      item:
+        material: itemsadder:gems:ruby
+      buyPrice: 500
+      slot: 11

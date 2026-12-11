@@ -1,12 +1,12 @@
 package com.zamin.zaminshop.command.shop;
 
 import com.zamin.zaminshop.config.Lang;
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.util.InventoryUtils;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 
-public class CheckShopSubcommand extends BSubCommand {
+public class CheckShopSubcommand extends ZaminSubCommand {
    public CheckShopSubcommand() {
       this.aliases.add("check");
       this.correctUsage = "/zaminshop check";

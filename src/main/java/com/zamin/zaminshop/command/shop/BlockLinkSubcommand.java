@@ -1,6 +1,6 @@
 package com.zamin.zaminshop.command.shop;
 
-import com.zamin.zaminshop.common.support.BSubCommand;
+import com.zamin.zaminshop.common.support.ZaminSubCommand;
 import com.zamin.zaminshop.config.Lang;
 import com.zamin.zaminshop.security.permission.PermissionManager;
 import com.zamin.zaminshop.service.blocklink.BlockPosition;
@@ -14,7 +14,7 @@ import com.zamin.zaminshop.util.ChatUtils;
 /**
  * Manages persistent world blocks that open a configured shop or shop pack.
  */
-public final class BlockLinkSubcommand extends BSubCommand {
+public final class BlockLinkSubcommand extends ZaminSubCommand {
    public BlockLinkSubcommand() {
       this.aliases.add("blocklink");
       this.correctUsage = "/zaminshop blocklink";

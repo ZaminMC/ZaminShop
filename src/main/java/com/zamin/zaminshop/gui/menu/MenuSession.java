@@ -40,6 +40,8 @@ public class MenuSession {
    protected int primaryContextAmount;
    protected ShopManager.ShopAction primaryContextAction;
    protected MenuSession previousRuntimeSession;
+   protected MenuBackTarget backOnCloseTarget;
+   protected boolean suppressBackOnCloseForNextClose;
    protected boolean closed;
    protected WrappedTask refreshTask;
 
@@ -150,6 +152,8 @@ public class MenuSession {
       this.primaryContextAction = null;
       this.primaryContextAmount = 1;
       this.previousRuntimeSession = null;
+      this.backOnCloseTarget = null;
+      this.suppressBackOnCloseForNextClose = false;
    }
 
    public void resetActions() {
@@ -208,6 +212,24 @@ public class MenuSession {
 
    public void setPreviousRuntimeSession(MenuSession previousRuntimeSession) {
       this.previousRuntimeSession = previousRuntimeSession;
+   }
+
+   public MenuBackTarget getBackOnCloseTarget() {
+      return this.backOnCloseTarget;
+   }
+
+   public void setBackOnCloseTarget(MenuBackTarget backOnCloseTarget) {
+      this.backOnCloseTarget = backOnCloseTarget;
+   }
+
+   public void suppressBackOnCloseForNextClose() {
+      this.suppressBackOnCloseForNextClose = true;
+   }
+
+   public boolean consumeBackOnCloseSuppression() {
+      boolean suppressed = this.suppressBackOnCloseForNextClose;
+      this.suppressBackOnCloseForNextClose = false;
+      return suppressed;
    }
 
    public String getShopPackId() {
@@ -386,4 +408,3 @@ public class MenuSession {
       CURRENCY_SELECTION
    }
 }
-

@@ -20,6 +20,11 @@ public final class MaterialDirectiveParser {
       String normalizedMaterial = StringUtils.defaultIfBlank(material, "STONE").trim();
       ParsedMaterialDirective directive = parse(normalizedMaterial);
       switch (directive.kind) {
+         case QUALITY_ARMORY:
+            section.set("qualityArmoryMaterial", directive.baseMaterial);
+            section.set("qualityArmoryCustomModelData", directive.customModelData);
+            section.set("material", normalizedMaterial);
+            return;
          case PLAYER_HEAD_OWNER:
             section.set("material", "PLAYER_HEAD");
             section.set("owner", directive.value);
@@ -42,6 +47,28 @@ public final class MaterialDirectiveParser {
             return;
          case ITEMS_ADDER:
             section.set("itemsAdder", directive.value);
+            section.set("material", normalizedMaterial);
+            return;
+         case CRAFTENGINE:
+            section.set("craftEngine", directive.value);
+            section.set("material", normalizedMaterial);
+            return;
+         case EXECUTABLEBLOCKS:
+            section.set("executableBlocks", directive.value);
+            section.set("material", normalizedMaterial);
+            return;
+         case EXECUTABLEITEMS:
+            section.set("executableItems", directive.value);
+            section.set("material", normalizedMaterial);
+            return;
+         case BREWERY:
+            ConfigurationSection brewery = section.getConfigurationSection("brewery");
+            if (brewery == null) {
+               brewery = section.createSection("brewery");
+            }
+
+            brewery.set("recipe", directive.value);
+            brewery.set("quality", directive.customModelData);
             section.set("material", normalizedMaterial);
             return;
          case MMOITEMS:
@@ -83,6 +110,8 @@ public final class MaterialDirectiveParser {
       ParsedMaterialDirective directive = parse(material);
       if (!directive.valid) {
          switch (directive.kind) {
+            case QUALITY_ARMORY:
+               return "QualityArmory materials must use qa-<material>:<custom-model-data>.";
             case HEAD_DATABASE:
                return "HeadDatabase materials must use hdb-<id>.";
             case ORAXEN:
@@ -91,6 +120,14 @@ public final class MaterialDirectiveParser {
                return "Nexo materials must use nexo-<item-id>.";
             case ITEMS_ADDER:
                return "ItemsAdder materials must use itemsadder-namespace:item.";
+            case CRAFTENGINE:
+               return "CraftEngine materials must use craftengine-namespace:item.";
+            case EXECUTABLEBLOCKS:
+               return "ExecutableBlocks materials must use executableblocks-<id>.";
+            case EXECUTABLEITEMS:
+               return "ExecutableItems materials must use executableitems-<id>.";
+            case BREWERY:
+               return "Brewery materials must use brewery-<recipe>:<quality>.";
             case MMOITEMS:
                return "MMOItems materials must use mmoitems-type:id.";
             case SPAWNER:
@@ -119,6 +156,8 @@ public final class MaterialDirectiveParser {
     */
    public static String requiredProvider(String material) {
       switch (parse(material).kind) {
+         case QUALITY_ARMORY:
+            return "QualityArmory";
          case HEAD_DATABASE:
             return "HeadDatabase";
          case ORAXEN:
@@ -127,6 +166,14 @@ public final class MaterialDirectiveParser {
             return "Nexo";
          case ITEMS_ADDER:
             return "ItemsAdder";
+         case CRAFTENGINE:
+            return "CraftEngine";
+         case EXECUTABLEBLOCKS:
+            return "ExecutableBlocks";
+         case EXECUTABLEITEMS:
+            return "ExecutableItems";
+         case BREWERY:
+            return "BreweryX";
          case MMOITEMS:
             return "MMOItems";
          default:
@@ -156,6 +203,9 @@ public final class MaterialDirectiveParser {
       if (lowerCaseMaterial.startsWith("hdb-")) {
          return new ParsedMaterialDirective(MaterialDirectiveKind.HEAD_DATABASE, normalizedMaterial.substring(4), !normalizedMaterial.substring(4).trim().isEmpty());
       }
+      if (lowerCaseMaterial.startsWith("qa-")) {
+         return parseQualityArmoryDirective(normalizedMaterial);
+      }
       if (lowerCaseMaterial.startsWith("oraxen-")) {
          return new ParsedMaterialDirective(MaterialDirectiveKind.ORAXEN, normalizedMaterial.substring(7), !normalizedMaterial.substring(7).trim().isEmpty());
       }
@@ -165,6 +215,21 @@ public final class MaterialDirectiveParser {
       if (lowerCaseMaterial.startsWith("itemsadder-")) {
          String value = normalizedMaterial.substring(11);
          return new ParsedMaterialDirective(MaterialDirectiveKind.ITEMS_ADDER, value, !value.trim().isEmpty() && value.contains(":"));
+      }
+      if (lowerCaseMaterial.startsWith("craftengine-")) {
+         String value = normalizedMaterial.substring(12);
+         return new ParsedMaterialDirective(MaterialDirectiveKind.CRAFTENGINE, value, !value.trim().isEmpty() && value.contains(":"));
+      }
+      if (lowerCaseMaterial.startsWith("executableblocks-")) {
+         String value = normalizedMaterial.substring(17);
+         return new ParsedMaterialDirective(MaterialDirectiveKind.EXECUTABLEBLOCKS, value, !value.trim().isEmpty());
+      }
+      if (lowerCaseMaterial.startsWith("executableitems-")) {
+         String value = normalizedMaterial.substring(16);
+         return new ParsedMaterialDirective(MaterialDirectiveKind.EXECUTABLEITEMS, value, !value.trim().isEmpty());
+      }
+      if (lowerCaseMaterial.startsWith("brewery-")) {
+         return parseBreweryDirective(normalizedMaterial);
       }
       if (lowerCaseMaterial.startsWith("mmoitems-")) {
          String value = normalizedMaterial.substring(9);
@@ -185,6 +250,54 @@ public final class MaterialDirectiveParser {
       }
 
       return new ParsedMaterialDirective(MaterialDirectiveKind.PLAIN, normalizedMaterial, true);
+   }
+
+   public static boolean encodesCustomModelData(String material) {
+      return parse(material).kind == MaterialDirectiveKind.QUALITY_ARMORY;
+   }
+
+   private static ParsedMaterialDirective parseQualityArmoryDirective(String material) {
+      String value = StringUtils.defaultString(material).trim().substring(3);
+      int separator = value.lastIndexOf(':');
+      if (separator <= 0 || separator >= value.length() - 1) {
+         return new ParsedMaterialDirective(MaterialDirectiveKind.QUALITY_ARMORY, value, false, null, false, 0, null, null);
+      }
+
+      String baseMaterial = normalizeMaterialToken(value.substring(0, separator));
+      Integer customModelData = parseInteger(value.substring(separator + 1));
+      boolean valid = StringUtils.isNotBlank(baseMaterial) && customModelData != null && customModelData.intValue() >= 0;
+      return new ParsedMaterialDirective(MaterialDirectiveKind.QUALITY_ARMORY, value, valid, null, false, 0, baseMaterial, customModelData);
+   }
+
+   private static ParsedMaterialDirective parseBreweryDirective(String material) {
+      String value = StringUtils.defaultString(material).trim().substring(8);
+      int separator = value.lastIndexOf(':');
+      if (separator <= 0 || separator >= value.length() - 1) {
+         return new ParsedMaterialDirective(MaterialDirectiveKind.BREWERY, value, false, null, false, 0, null, null);
+      }
+
+      String recipe = value.substring(0, separator).trim();
+      Integer quality = parseInteger(value.substring(separator + 1));
+      boolean valid = StringUtils.isNotBlank(recipe) && quality != null;
+      return new ParsedMaterialDirective(MaterialDirectiveKind.BREWERY, recipe, valid, null, false, 0, null, quality);
+   }
+
+   private static String normalizeMaterialToken(String value) {
+      if (value == null) {
+         return null;
+      }
+
+      String normalized = value.trim().toUpperCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+      normalized = normalized.replaceAll("[^A-Z0-9_]", "");
+      return normalized.isEmpty() ? null : normalized;
+   }
+
+   private static Integer parseInteger(String value) {
+      try {
+         return value == null ? null : Integer.valueOf(value.trim());
+      } catch (NumberFormatException ignored) {
+         return null;
+      }
    }
 
    private static void applyPotionVariant(ConfigurationSection section, ParsedMaterialDirective directive) {
@@ -283,12 +396,17 @@ public final class MaterialDirectiveParser {
 
    private enum MaterialDirectiveKind {
       PLAIN,
+      QUALITY_ARMORY,
       PLAYER_HEAD_OWNER,
       PLAYER_HEAD_TEXTURE,
       HEAD_DATABASE,
       ORAXEN,
       NEXO,
       ITEMS_ADDER,
+      CRAFTENGINE,
+      EXECUTABLEBLOCKS,
+      EXECUTABLEITEMS,
+      BREWERY,
       MMOITEMS,
       SPAWNER,
       PLACEHOLDER,
@@ -302,18 +420,26 @@ public final class MaterialDirectiveParser {
       private final String potionType;
       private final boolean extended;
       private final int level;
+      private final String baseMaterial;
+      private final Integer customModelData;
 
       private ParsedMaterialDirective(MaterialDirectiveKind kind, String value, boolean valid) {
-         this(kind, value, valid, null, false, 0);
+         this(kind, value, valid, null, false, 0, null, null);
       }
 
       private ParsedMaterialDirective(MaterialDirectiveKind kind, String value, boolean valid, String potionType, boolean extended, int level) {
+         this(kind, value, valid, potionType, extended, level, null, null);
+      }
+
+      private ParsedMaterialDirective(MaterialDirectiveKind kind, String value, boolean valid, String potionType, boolean extended, int level, String baseMaterial, Integer customModelData) {
          this.kind = kind;
          this.value = value;
          this.valid = valid;
          this.potionType = potionType;
          this.extended = extended;
          this.level = level;
+         this.baseMaterial = baseMaterial;
+         this.customModelData = customModelData;
       }
    }
 }

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class ShopWebhookServiceTest {
    @Test
-   void supportsLegacyV2EventFormat() {
+   void rendersLegacyFieldListFormat() {
       YamlConfiguration config = yaml(
          "enabled: true\n"
             + "defaults:\n  use-embeds: true\n"
@@ -135,7 +135,7 @@ class ShopWebhookServiceTest {
    }
 
    @Test
-   void rendersFormattedPriceWithoutAppendingCurrencyName() {
+   void keepsFormattedPriceVerbatim() {
       YamlConfiguration config = yaml(
          "enabled: true\n"
             + "defaults:\n  use-embeds: true\n"
@@ -168,7 +168,7 @@ class ShopWebhookServiceTest {
    }
 
    @Test
-   void keepsItemAndPriceSeparated() {
+   void keepsItemNameAndPriceSeparatedInDescription() {
       YamlConfiguration config = yaml(
          "enabled: true\n"
             + "defaults:\n  use-embeds: true\n"
@@ -193,7 +193,7 @@ class ShopWebhookServiceTest {
    }
 
    @Test
-   void usesRawPriceForMinimumTransactionFilterChecks() {
+   void preservesRawAndFormattedPricePlaceholders() {
       YamlConfiguration config = yaml(
          "filters:\n"
             + "  minimum-transaction-price: 4000.0\n"
@@ -203,8 +203,12 @@ class ShopWebhookServiceTest {
       values.put("raw_price", "4500.0");
       values.put("price", "$4,500");
       ShopWebhookEvent event = new ShopWebhookEvent("shop", "purchase", values);
+      Map<String, String> placeholders = ShopWebhookService.placeholderValues(event, config);
 
-      assertTrue(ShopWebhookService.placeholderValues(event, config).containsKey("raw_price"));
+      assertEquals("4500.0", placeholders.get("raw_price"));
+      assertEquals("$4,500", placeholders.get("price"));
+      assertEquals("4500.0", placeholders.get("{raw_price}"));
+      assertEquals("$4,500", placeholders.get("%price%"));
    }
 
    private static ShopWebhookEvent event(String eventType) {

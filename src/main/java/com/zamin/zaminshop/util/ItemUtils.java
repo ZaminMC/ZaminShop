@@ -5,6 +5,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 /**
  * Compatibility facade for older ZaminShop call sites.
@@ -70,6 +71,53 @@ public final class ItemUtils {
                 compareNbt,
                 comparePotion
         );
+    }
+
+    public static boolean compareItemStacksIgnoringDisplayText(
+            ItemStack firstItem,
+            ItemStack secondItem,
+            boolean compareMeta,
+            boolean compareModel,
+            boolean compareDamage,
+            boolean compareNbt,
+            boolean compareRepairCost,
+            boolean comparePotion
+    ) {
+        return compareItemStacks(
+                stripDisplayText(firstItem),
+                stripDisplayText(secondItem),
+                compareMeta,
+                compareModel,
+                compareDamage,
+                compareNbt,
+                compareRepairCost,
+                comparePotion
+        );
+    }
+
+    public static ItemStack stripDisplayText(ItemStack itemStack) {
+        if (itemStack == null) {
+            return null;
+        }
+
+        ItemStack copy = itemStack.clone();
+        if (!copy.hasItemMeta()) {
+            return copy;
+        }
+
+        ItemMeta meta = copy.getItemMeta();
+        if (meta == null) {
+            return copy;
+        }
+
+        if (meta.hasDisplayName()) {
+            meta.setDisplayName(null);
+        }
+        if (meta.hasLore()) {
+            meta.setLore(null);
+        }
+        copy.setItemMeta(meta);
+        return copy;
     }
 
     public static boolean compareItemStacksForStacking(ItemStack firstItem, ItemStack secondItem) {

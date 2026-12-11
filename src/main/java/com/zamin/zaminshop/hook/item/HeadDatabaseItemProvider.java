@@ -38,6 +38,12 @@ public class HeadDatabaseItemProvider extends ItemProvider implements Listener {
       return this.headDatabaseApi.getItemID(configuredItem).equals(this.headDatabaseApi.getItemID(playerItem));
    }
 
+   @Override
+   public String describeMaterial(ItemStack itemStack) {
+      String itemId = itemStack == null ? null : this.headDatabaseApi.getItemID(itemStack);
+      return itemId == null || itemId.trim().isEmpty() ? null : "hdb-" + itemId;
+   }
+
    @EventHandler
    public void onDatabaseLoad(DatabaseLoadEvent event) {
       this.ready = true;
@@ -60,5 +66,4 @@ public class HeadDatabaseItemProvider extends ItemProvider implements Listener {
       }
    }
 }
-
 

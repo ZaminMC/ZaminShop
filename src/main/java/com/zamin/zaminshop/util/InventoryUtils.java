@@ -1,7 +1,7 @@
 package com.zamin.zaminshop.util;
 
 import com.zamin.zaminshop.bootstrap.ZaminShopPlugin;
-import com.zamin.zaminshop.common.support.BInventoryHolder;
+import com.zamin.zaminshop.common.support.ZaminInventoryHolder;
 import com.zamin.zaminshop.gui.menu.FavoritesSession;
 import com.zamin.zaminshop.gui.menu.MenuSession;
 import com.zamin.zaminshop.gui.menu.RecentTransactionsSession;
@@ -42,15 +42,18 @@ public class InventoryUtils {
       }
 
       return firstInventory.getType() == secondInventory.getType()
-            && firstInventory.getHolder() instanceof BInventoryHolder
-            && secondInventory.getHolder() instanceof BInventoryHolder
+            && firstInventory.getHolder() instanceof ZaminInventoryHolder
+            && secondInventory.getHolder() instanceof ZaminInventoryHolder
             && firstInventory.getHolder() == secondInventory.getHolder();
    }
 
    public static void openInventory(Player player, PlayerData playerData, Inventory inventory, MenuSession session) {
+      if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getMenuNavigationService() != null) {
+         ZaminShopPlugin.getInstance().getMenuNavigationService().prepareTransition(player, playerData, session);
+      }
       playerData.setSwitchingGui(true);
-      if (inventory != null && inventory.getHolder() instanceof com.zamin.zaminshop.common.support.BInventoryHolder) {
-         ((com.zamin.zaminshop.common.support.BInventoryHolder)inventory.getHolder())
+      if (inventory != null && inventory.getHolder() instanceof com.zamin.zaminshop.common.support.ZaminInventoryHolder) {
+         ((com.zamin.zaminshop.common.support.ZaminInventoryHolder)inventory.getHolder())
             .bindSession(player.getUniqueId(), session.getSessionId());
       }
       if (ZaminShopPlugin.getInstance() != null && ZaminShopPlugin.getInstance().getGuiOwnedItemService() != null) {
@@ -74,6 +77,14 @@ public class InventoryUtils {
          }
 
       });
+   }
+
+   public static void suppressBackOnClose(Player player) {
+      if (player == null || ZaminShopPlugin.getInstance() == null || ZaminShopPlugin.getInstance().getMenuNavigationService() == null) {
+         return;
+      }
+
+      ZaminShopPlugin.getInstance().getMenuNavigationService().suppressCurrentClose(player);
    }
 
    private static void runTaskSynchronously(Player player, Runnable task) {
@@ -186,6 +197,21 @@ public class InventoryUtils {
       return amount;
    }
 
+   public static int getPlayersItemAmountIgnoringDisplayText(Player player, ItemStack itemStack, boolean checkMaterial, boolean checkDurability, boolean checkName, boolean checkLore, boolean checkEnchantments, boolean skipArmor, boolean skipOffhand) {
+      int amount = 0;
+
+      for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+         if ((!skipArmor || slot < ARMOR_START_SLOT || slot > ARMOR_END_SLOT) && (!skipOffhand || slot != OFFHAND_SLOT)) {
+            ItemStack inventoryItem = player.getInventory().getItem(slot);
+            if (ItemUtils.compareItemStacksIgnoringDisplayText(inventoryItem, itemStack, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments, true)) {
+               amount += inventoryItem.getAmount();
+            }
+         }
+      }
+
+      return amount;
+   }
+
    public static int getPlayersItemAmountInHand(Player player, ItemStack itemStack, boolean checkMaterial, boolean checkDurability, boolean checkName, boolean checkLore, boolean checkEnchantments) {
       ItemStack itemInHand = getItemInPlayersMainHand(player);
       return !ItemUtils.compareItemStacks(itemInHand, itemStack, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments)
@@ -210,6 +236,34 @@ public class InventoryUtils {
          }
          ItemStack inventoryItem = player.getInventory().getItem(slot);
          if (ItemUtils.compareItemStacks(inventoryItem, itemStack, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments)) {
+            if (remainingAmount >= inventoryItem.getAmount()) {
+               player.getInventory().clear(slot);
+               remainingAmount -= inventoryItem.getAmount();
+            } else {
+               if (remainingAmount <= 0) {
+                  break;
+               }
+
+               inventoryItem.setAmount(inventoryItem.getAmount() - remainingAmount);
+               remainingAmount = 0;
+            }
+         }
+      }
+
+      player.updateInventory();
+      return amount - remainingAmount;
+   }
+
+   public static int removeItemFromPlayerExactIgnoringDisplayText(Player player, ItemStack itemStack, int amount, boolean checkMaterial, boolean checkDurability, boolean checkName, boolean checkLore, boolean checkEnchantments, boolean skipArmor, boolean skipOffhand) {
+      int remainingAmount = amount;
+
+      for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
+         if ((skipArmor && slot >= ARMOR_START_SLOT && slot <= ARMOR_END_SLOT) || (skipOffhand && slot == OFFHAND_SLOT)) {
+            continue;
+         }
+
+         ItemStack inventoryItem = player.getInventory().getItem(slot);
+         if (ItemUtils.compareItemStacksIgnoringDisplayText(inventoryItem, itemStack, checkMaterial, checkDurability, checkName, checkLore, checkEnchantments, true)) {
             if (remainingAmount >= inventoryItem.getAmount()) {
                player.getInventory().clear(slot);
                remainingAmount -= inventoryItem.getAmount();
@@ -305,6 +359,29 @@ public class InventoryUtils {
       return emptySlots;
    }
 
+   public static int getCarryCapacity(Player player, ItemStack itemStack, int maxStackSize) {
+      if (player == null || itemStack == null || itemStack.getType() == null || itemStack.getType() == Material.AIR) {
+         return 0;
+      }
+
+      int stackLimit = Math.max(1, maxStackSize);
+      int capacity = 0;
+
+      for (int slot = 0; slot < PLAYER_STORAGE_SIZE; slot++) {
+         ItemStack inventoryItem = player.getInventory().getItem(slot);
+         if (inventoryItem == null || inventoryItem.getType() == Material.AIR) {
+            capacity += stackLimit;
+            continue;
+         }
+
+         if (ItemUtils.compareItemStacksForStacking(inventoryItem, itemStack)) {
+            capacity += Math.max(0, stackLimit - inventoryItem.getAmount());
+         }
+      }
+
+      return Math.max(0, capacity);
+   }
+
    public static ItemStack getItemInPlayersMainHand(Player player) {
       return NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_9) ? player.getItemInHand() : player.getInventory().getItemInMainHand();
    }
@@ -314,6 +391,20 @@ public class InventoryUtils {
          player.setItemInHand(itemStack);
       } else {
          player.getInventory().setItemInMainHand(itemStack);
+      }
+   }
+
+   /**
+    * Offhand access for 1.9+; legacy servers have no offhand, so these return
+    * empty/no-op instead.
+    */
+   public static ItemStack getItemInPlayersOffHand(Player player) {
+      return NmsUtils.isNmsVersionLowerThan(NmsVersion.v1_9) ? null : player.getInventory().getItemInOffHand();
+   }
+
+   public static void setItemInPlayersOffHand(Player player, ItemStack itemStack) {
+      if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_9)) {
+         player.getInventory().setItemInOffHand(itemStack);
       }
    }
 
@@ -336,4 +427,3 @@ public class InventoryUtils {
       return clonedContents;
    }
 }
-

@@ -17,12 +17,12 @@ class DeluxeStyleMenuCompatibilityTest {
 
    @Test
    void bundledMenusUseDeluxeStyleKeys() {
-      YamlConfiguration amountSelector = this.load("shops/amount-selectors/default.yml");
-      YamlConfiguration favorites = this.load("shops/menus/favorites.yml");
+      YamlConfiguration amountSelector = this.load("shops/shared_menus/amount-selectors/default.yml");
+      YamlConfiguration favorites = this.load("menus/favorites_menu.yml");
 
       assertNotNull(amountSelector.getConfigurationSection("items"));
-      assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop_current_category%"));
-      assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop_current_item%"));
+      assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop-current-category%"));
+      assertTrue(amountSelector.getString("menu_title", "").contains("%zaminshop-current-item%"));
       assertFalse(amountSelector.isConfigurationSection("amountSelectionGUI"));
       assertEquals("FAVORITE_ITEM", favorites.getString("items.favorite-item.type"));
       assertFalse(favorites.isConfigurationSection("shopMenuItems"));
