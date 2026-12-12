@@ -86,6 +86,7 @@ import net.zaminmc.zaminshop.hook.spawner.SpawnerManager;
 import net.zaminmc.zaminshop.bootstrap.task.LoadShopsTask;
 import net.zaminmc.zaminshop.util.Constants;
 import net.zaminmc.zaminshop.util.FileUtils;
+import net.zaminmc.zaminshop.util.HookReflection;
 import net.zaminmc.zaminshop.util.InventoryViewAccess;
 import net.zaminmc.zaminshop.util.LogFormatter;
 import net.zaminmc.zaminshop.util.PluginUtils;
@@ -628,12 +629,16 @@ public class ZaminShopPlugin extends JavaPlugin {
 
    /**
     * Re-runs hook setup after a hooked plugin enabled late. Each step is cheap
-    * and no-ops when the hook is already active.
+    * and no-ops when the hook is already active. The enabling plugin's reflection
+    * cache segment is dropped first: a previous enable/reload of the same plugin
+    * may have left stale resolutions for its (now replaced) class loader.
     */
    public void refreshHooksForLatePlugin(String pluginName) {
       if (!this.isEnabled()) {
          return;
       }
+
+      HookReflection.invalidatePlugin(pluginName);
 
       if (this.itemManager != null) {
          this.itemManager.refreshProviderStatuses();
@@ -657,6 +662,12 @@ public class ZaminShopPlugin extends JavaPlugin {
 
       if (this.spawnerManager != null && net.zaminmc.zaminshop.util.HookedPluginNames.SPAWNER_PLUGINS.contains(pluginName)) {
          this.spawnerManager.setup();
+      }
+
+      // The engine's reflective item hooks resolve provider APIs per class loader; a provider
+      // that enabled late (or was reloaded) needs a fresh registration pass.
+      if (this.deluxeMenusEngine != null && this.deluxeMenusEngine.isStarted()) {
+         this.deluxeMenusEngine.refreshItemHooks();
       }
    }
 
@@ -857,6 +868,9 @@ public class ZaminShopPlugin extends JavaPlugin {
 
       this.economyStateBeforeReload = this.economyManager == null ? null : this.economyManager.captureState();
       ItemRuntimeSupport.refresh();
+      // Provider hooks may have been reloaded/disabled by a plugin manager; drop every
+      // cached reflection resolution so hooks re-probe against the live loaders.
+      HookReflection.invalidateProviders();
       if (this.placeholderContextService != null) {
          this.placeholderContextService.clearAll();
       }
@@ -1190,6 +1204,9 @@ public class ZaminShopPlugin extends JavaPlugin {
       if (this.dataManager != null) {
          this.dataManager.shutdown();
       }
+
+      // Release every reflection cache segment (provider loaders included) with the plugin.
+      HookReflection.invalidateProviders();
 
       if (this.handler != null) {
          for(Handler handler : this.fileLogger.getHandlers()) {

@@ -25,6 +25,12 @@ public final class TestBukkit {
       Mockito.when(server.getBukkitVersion()).thenReturn("1.20.4-R0.1-SNAPSHOT");
       Mockito.when(server.getLogger()).thenReturn(java.util.logging.Logger.getLogger("test"));
       Mockito.when(server.getPluginManager()).thenReturn(Mockito.mock(org.bukkit.plugin.PluginManager.class));
+      // ItemStack#hasItemMeta consults the item factory; a stubbed factory answering "no meta"
+      // keeps meta-touching tests hermetic regardless of which test installed the server first.
+      org.bukkit.inventory.ItemFactory itemFactory = Mockito.mock(org.bukkit.inventory.ItemFactory.class);
+      Mockito.when(itemFactory.equals(Mockito.any(org.bukkit.inventory.meta.ItemMeta.class),
+            Mockito.any(org.bukkit.inventory.meta.ItemMeta.class))).thenReturn(false);
+      Mockito.when(server.getItemFactory()).thenReturn(itemFactory);
       try {
          Bukkit.setServer(server);
          installed = true;

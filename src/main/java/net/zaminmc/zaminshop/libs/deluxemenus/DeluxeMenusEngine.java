@@ -206,6 +206,7 @@ public class DeluxeMenusEngine {
         }
 
         if (this.itemHooks != null) {
+            this.releaseReflectiveItemHooks();
             this.itemHooks.clear();
         }
 
@@ -349,6 +350,48 @@ public class DeluxeMenusEngine {
 
         if (host.getServer().getPluginManager().isPluginEnabled("Oraxen")) {
             this.itemHooks.put("oraxen", new OraxenHook());
+        }
+
+        // Reflection-based provider hooks re-added in phase E stage 2 (ItemsAdder, MMOItems,
+        // MythicMobs, CraftEngine, EcoItems, ExecutableItems) — no compile-time dependencies;
+        // they resolve provider APIs through the provider's own plugin class loader.
+        net.zaminmc.zaminshop.libs.deluxemenus.hooks.ReflectiveItemHooks.registerAll(this, this.itemHooks);
+    }
+
+    /**
+     * Debug channel used by the reflective item hooks. Routed through the engine debug
+     * levels so hook diagnostics stay quiet unless debug output is enabled.
+     */
+    public void debugHookMessage(final @NotNull String message) {
+        this.debug(DebugLevel.MEDIUM, Level.INFO, message);
+    }
+
+    /**
+     * Re-runs item hook registration after a provider plugin enabled late or was reloaded.
+     * Existing reflective hooks release their provider cache segments first so a reloaded
+     * provider's old class loader is never kept alive by stale hook bindings.
+     */
+    public void refreshItemHooks() {
+        if (!this.started) {
+            return;
+        }
+
+        this.releaseReflectiveItemHooks();
+        this.setUpItemHooks();
+    }
+
+    private void releaseReflectiveItemHooks() {
+        if (this.itemHooks == null) {
+            return;
+        }
+        for (final ItemHook hook : this.itemHooks.values()) {
+            if (hook instanceof net.zaminmc.zaminshop.libs.deluxemenus.hooks.ReflectiveItemHook) {
+                try {
+                    ((net.zaminmc.zaminshop.libs.deluxemenus.hooks.ReflectiveItemHook) hook).release();
+                } catch (Throwable throwable) {
+                    this.getLogger().log(Level.WARNING, "Failed to release a reflective item hook binding.", throwable);
+                }
+            }
         }
     }
 

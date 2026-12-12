@@ -29,16 +29,16 @@ class ResourceYamlLoadTest {
          "config.yml",
          "currency.yml",
          "gui-settings.yml",
-         "shops/shared_menus/amount-selectors/default.yml",
-         "shops/shared_menus/bulk-buy/default.yml",
-         "shops/shared_menus/bulk-sell/default.yml",
-         "shops/shared_menus/purchase-confirmation/default.yml",
-         "menus/favorites_menu.yml",
-         "menus/recent_menu.yml",
-         "menus/search_menu.yml",
-         "menus/sell_menu.yml",
+         "shops/menus/amount-selector.yml",
+         "shops/menus/bulk-buy.yml",
+         "shops/menus/bulk-sell.yml",
+         "shops/menus/purchase-confirmation.yml",
+         "shops/menus/favorites.yml",
+         "shops/menus/recent.yml",
+         "shops/menus/search.yml",
+         "sell-gui.yml",
          "lang/en_US.yml",
-         "shops/main-menu.yml",
+         "shops/menus/shop-main.yml",
          "shops/categories/building_blocks.yml",
          "shops/categories/colorful_blocks.yml",
          "shops/categories/food.yml",
@@ -60,8 +60,8 @@ class ResourceYamlLoadTest {
 
    @Test
    void bundledSellGuiUsesUnifiedMenuKeys() {
-      InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream("menus/sell_menu.yml");
-      assertNotNull(input, "menus/sell_menu.yml is missing");
+      InputStream input = ResourceYamlLoadTest.class.getClassLoader().getResourceAsStream("sell-gui.yml");
+      assertNotNull(input, "sell-gui.yml is missing");
       YamlConfiguration yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(input, StandardCharsets.UTF_8));
 
       assertEquals("&8Sell Items", yaml.getString("menu_title"));

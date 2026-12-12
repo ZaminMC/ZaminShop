@@ -2,6 +2,12 @@ package net.zaminmc.zaminshop.platform.item;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.exception.item.InvalidMaterialException;
+import net.zaminmc.zaminshop.platform.reflect.AccessorFactory;
+import net.zaminmc.zaminshop.platform.reflect.MethodAccessor;
+import net.zaminmc.zaminshop.platform.reflect.PresenceProbe;
+import net.zaminmc.zaminshop.platform.reflect.ReflectionCache;
+import net.zaminmc.zaminshop.platform.reflect.ResolutionResult;
+import java.lang.reflect.Method;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Locale;
@@ -13,6 +19,8 @@ import org.bukkit.Material;
 public final class MaterialNameResolver {
    private static final MaterialAliasRegistry ALIAS_REGISTRY = MaterialAliasRegistry.createDefault();
    private static final Set<String> WARNED_NUMERIC_INPUTS = Collections.synchronizedSet(new HashSet<>());
+   /** Structural probe used for the legacy numeric-id lookup; accessors are cached by the shared reflection cache. */
+   private static final PresenceProbe PROBE = new PresenceProbe();
 
    private MaterialNameResolver() {
    }
@@ -124,11 +132,21 @@ public final class MaterialNameResolver {
    }
 
    private static Material resolveMaterialByNumericId(int materialId) {
+      ResolutionResult<Method> lookup = PROBE.methodPresence(Material.class, "getMaterial", Integer.TYPE);
+      if (!lookup.isResolved()) {
+         return null;
+      }
+
+      ResolutionResult<MethodAccessor> accessor = ReflectionCache.shared()
+         .methodAccessor(lookup.getValue(), AccessorFactory.defaultFactory());
+      if (!accessor.isResolved()) {
+         return null;
+      }
+
       try {
-         java.lang.reflect.Method getMaterialMethod = Material.class.getMethod("getMaterial", Integer.TYPE);
-         Object resolvedMaterial = getMaterialMethod.invoke((Object)null, materialId);
-         return resolvedMaterial instanceof Material ? (Material)resolvedMaterial : null;
-      } catch (Exception exception) {
+         Object resolvedMaterial = accessor.getValue().invoke(null, materialId);
+         return resolvedMaterial instanceof Material ? (Material) resolvedMaterial : null;
+      } catch (RuntimeException | LinkageError failure) {
          return null;
       }
    }

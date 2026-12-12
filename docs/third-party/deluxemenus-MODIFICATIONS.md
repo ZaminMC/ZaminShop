@@ -323,3 +323,140 @@ Open follow-ups: category-file special elements (e.g. balance) render as
 display-only snapshot items at their configured slot; per-category pagination
 layout is honored, but engine menu navigation buttons live in the shipped
 configs rather than per-category files.
+
+## Phase E stage 2 — reflection subsystem adoption
+
+Stage 1 added the structural reflection subsystem (`net.zaminmc.zaminshop.platform.reflect`,
+31 files + design doc, 92 tests). Stage 2 applies it across the codebase. Everything in this
+section is uncommitted on `wip/single-shop-conversion` (same policy as the engine embed).
+
+### HookReflection migrated onto ScopedReflectionCache (classloader-leak fix)
+
+`util/HookReflection` kept its full public surface (20+ callers across the economy, item and
+language provider layers) as a thin facade over `ReflectionCache.shared()`:
+
+- The static `CLASS_CACHE`/`METHOD_CACHE` maps (which pinned every optional provider's class
+  loader forever after a disable/reload) are gone. Class lookups run through
+  `ReflectionCache.scoped(loader).locateClass(...)`: the plugin-own loader first (shaded and
+  server classes), then the loaders of every enabled plugin (the Paper isolation fallback,
+  unchanged). Positive results land in the owning loader's weak segment; a class found under
+  a provider loader dies with that loader. Absence is deliberately never cached, so a
+  provider that enables later is still discovered (the old semantics).
+- Method accessors (`MethodHandle` preferred, reflective fallback) are cached per `Method`
+  through the shared cache, which routes foreign members into the provider's weak segment.
+  The cheap `getMethod`/compatible-scan resolution itself is uncached, as before.
+- Behavior contract preserved for every caller: `null`/`false` on missing classes or members,
+  invocation failures, access refusals and linkage errors; `unwrapOptional` unchanged; the
+  assignable-parameter fallback for interface-typed methods is byte-identical.
+- Lifecycle wiring (provider disable/reload): `HookReflection.invalidatePlugin(name)` is
+  called from `ZaminShopPlugin.refreshHooksForLatePlugin` (late enable / provider reload,
+  via the existing `HookLateLoadListener` debounce); `HookReflection.invalidateProviders()`
+  clears the whole cache on every ZaminShop reload (`beginLifecycleReload`) and on shutdown
+  (`onDisable`).
+
+### Capability classes consolidated onto runtime probing
+
+- `ServerCapabilityDetector` now probes every capability independently through
+  `PresenceProbe` (class negatives cached by name in the shared reflection cache):
+  flattening = `RED_WOOL` registered; legacy durability = generic `WOOL` registered; custom
+  model data = `ItemMeta#hasCustomModelData`; hex colors = bungee `ChatColor#of`; modern
+  sounds = `Sound#UI_BUTTON_CLICK` constant (1.9 long names, probed on the enum itself);
+  offhand = `PlayerInventory#getItemInOffHand`; adventure = `net.kyori.adventure.text.Component`
+  loadable; long inventory titles = `COMPOSTER` registered (the 1.14 registry marker — the
+  32-char window-title cap is a protocol behavior with no API of its own). The two inference
+  bugs (`modernSounds = flattening`, `longInventoryTitles = offhand`) are gone.
+- `VersionCapabilityMatrix` is probe-first with a per-instance memo (capabilities bind to one
+  runtime snapshot). `PresenceProbe` was made overridable so tests can simulate runtimes.
+  Documented version rules kept ONLY where behavior genuinely differs despite identical
+  signatures or the probe is not expressible against the 1.20.4 compile classpath: legacy
+  spawn-egg `EntityTag` (1.11 rename `SPAWNER` while the registry is still legacy), legacy
+  banner base color (pre-1.13 registry), item components (1.21+). Everything else is a
+  structural probe (`getCustomEffects`, `setBasePotionType`, `OminousBottleMeta` class +
+  `OMINOUS_BOTTLE`, `PlayerProfile` + `Bukkit#createPlayerProfile`, `BannerMeta#addPattern`,
+  `SHIELD` + `BlockStateMeta`, `GOAT_HORN` + `MusicInstrument`, `ArmorTrim`,
+  `ItemMeta#setAttributeModifiers`, `ItemMeta#setUnbreakable`).
+- `MaterialNameResolver`'s numeric-id lookup now goes through `PresenceProbe` +
+  `ReflectionCache` accessors instead of raw `getMethod`. `LegacyItemStackHandler` was
+  reviewed: it already routes through probed capabilities (`RuntimeMaterialMatcher` matches
+  both registry generations) and needed no change.
+- No per-version mapping table was introduced. `ServerCapabilities` kept its public shape
+  (existing constructors/tests unchanged).
+
+### Re-added DeluxeMenus item hooks (no compile-time dependencies)
+
+The six hooks deleted during the embed (missing compile deps) are re-added under
+`libs/deluxemenus/hooks/` as reflection-based implementations of the upstream `ItemHook`
+SPI, resolving each provider's API classes through **the provider's registered plugin class
+loader** (`Bukkit.getPluginManager().getPlugin(name).getClass().getClassLoader()`) and the
+scoped reflection cache:
+
+| Hook id (upstream) | Prefix | Provider | Entry points used (structural contract) |
+| --- | --- | --- | --- |
+| `itemsadder` | `itemsadder-` | ItemsAdder | `dev.lone.itemsadder.api.CustomStack#getInstance(String)`, `#getItemStack()`, `#byItemStack(ItemStack)`, `#getId()` |
+| `mmoitems` | `mmoitems-` | MMOItems | `net.Indyuce.mmoitems.MMOItems` static field `plugin`, `#getTypes()` + registry `get(String)` (fallback `get(Object)`), `#getItem(Type, String)`, static `#getTypeName(ItemStack)`/`#getID(ItemStack)` |
+| `mythicmobs` (new — no upstream hook existed) | `mythicmobs-` | MythicMobs | `io.lumine.mythic.bukkit.MythicBukkit#inst()`, `#getItemManager()` + `ItemManager#getItemStack(String)`, `#isMythicItem(ItemStack)`, `#getMythicTypeFromItem(ItemStack)` |
+| `craftengine` | `craftengine-` | CraftEngine | `net.momirealms.craftengine.bukkit.api.CraftEngineItems#byId(String)` → `BukkitItemDefinition#buildBukkitItem()` (upstream ladder) and `net.momirealms.craftengine.core.util.Key#of(String,String)` + `#byId(Key)` → `#buildItemStack()` (typed-key ladder); reverse via `#getCustomItemId(ItemStack)` / `#byItemStack` + `id().asString()` |
+| `ecoitems` | `ecoitems-` | EcoItems | Kotlin objects `EcoItems.INSTANCE` / `EcoItemFinder.INSTANCE` via static fields, `EcoItems#getByID(String)`, `EcoItem#getItemStack()`/`#getID()`, `EcoItemFinder#find(ItemStack)` |
+| `executableitems` | `executableitems-` | ExecutableItems | `com.ssomar.score.api.executableitems.ExecutableItemsAPI#getExecutableItemsManager()`, manager `getExecutableItem(String)`/`(ItemStack)` (Optionals flattened), `ExecutableItemInterface#buildItem(1, Optional.empty())`, `#getId()` |
+
+Implementation notes:
+
+- `ReflectiveItemHook` (new base) implements the upstream hook semantics exactly:
+  `getItem` returns the resolved `ItemStack` or the stone fallback, per-id caching with
+  `SimpleCache#clearCache`, `itemMatchesIdentifiers` compares provider ids
+  case-insensitively. Every binding resolution is cached in the provider loader's scoped
+  segment; the binding self-heals on provider reload (compares class loaders, closes the old
+  segment) and is released promptly when the provider is disabled or the engine stops
+  (`DeluxeMenusEngine#refreshItemHooks` / `stop` → `release()`), so no provider loader is
+  pinned after disable.
+- Registration mirrors upstream `setUpItemHooks` (register when the provider plugin is
+  enabled) via `ReflectiveItemHooks.registerAll`; late-loading providers get a fresh
+  registration pass from the host's `refreshHooksForLatePlugin`.
+- **Live-test limitation (honest):** ItemsAdder, MMOItems, MythicMobs, CraftEngine, EcoItems
+  and ExecutableItems do not run in this sandbox, so these hooks could not be tested against
+  the real plugins. They are covered by child-first fake provider class loaders in
+  `ReflectiveItemHookTest` (fixtures under `src/test/java/dev/lone/...`,
+  `net/Indyuce/...`, `io/lumine/...`, `com/willfp/...`, `net/momirealms/...`,
+  `com/ssomar/...`, plus a foreign `Plugin` fixture): five hooks are verified end-to-end
+  (entry-class resolution through the provider loader, stone fallback, id matching, caching,
+  reload-across-loaders, disable, release); the MMOItems harness verifies the binding path
+  and the graceful contract (registry lookups that do not resolve degrade to stone without
+  throwing). The entry-point signatures above were taken from the upstream DeluxeMenus
+  sources and from ZaminShop's own provider layer; they need one smoke test on a real server
+  before release.
+
+### Folia scheduling audit (result: no code changes required)
+
+All ZaminShop task scheduling goes through `ZaminShopPlugin.scheduler()` (FoliaLib's
+`WrappedScheduler`: `runNextTick`/`runTimer`/`runAsync` transparently map to the global,
+region and entity schedulers on Folia and to the Bukkit scheduler elsewhere). Audited
+surfaces: webhook drain timer, shops-load task, vault refresh, transaction lock callbacks and
+command dispatch (deferred with `runNextTick`), database completion callbacks
+(`FavoriteService`/`RecentTransactionService` hop back to the main scheduler with
+`whenComplete(..., runNextTick(...))`), player load/fail paths (`PlayerManager`), paste
+service, late-load hook refresh (debounced `runNextTick`), engine menu opens (`[zshop_*]`
+actions defer one tick through the Folia scheduler), and `SignInputBackend` (explicit Folia
+branch). The only direct `Server#getScheduler` use is inside the embedded engine's
+host-routed helpers (`runTask`/`runTaskLater`/`runTaskAsynchronously`/`runTaskTimerAsynchronously`),
+which schedule global-scope work (commands, messages) owned by the host plugin — correct on
+Folia's global scheduler. No Bukkit state is touched off-scheduler; no violations found.
+
+### Startup diagnostics
+
+`ZaminShopStartupReporter.logStartupSummary` (startup phase) now reports, on top of the
+existing server/Java/economy lines: the scheduler mode (Folia/Paper/Spigot/legacy fallback)
+inline with the platform line, a one-line probe-backed capability summary
+(`Capabilities: flattening on | modern sounds on | long titles on | hex colors on |
+offhand on | adventure on`) and the resolved engine item hooks (`Item hooks: itemsadder,
+nexo, ...` or `none`). Reflection detail stays at debug level (one detail line; probe
+negatives are cached in the shared reflection cache, so no repeated failure spam).
+
+### Tests
+
+Suite: **508 tests, 0 failures, 0 errors** (`mvn clean test`, true count). Delta vs the
+stage-1 baseline of 485: +23 (VersionCapabilityMatrixTest rewritten to probe simulation +
+memoization checks, new `ServerCapabilityDetectorTest` pinning capability independence,
+HookReflectionTest extended (facade contracts, invalidation cycle, static/instance,
+graceful failures), new `ReflectiveItemHookTest` (fake-classloader hook SPI resolution,
+provider reload/disable lifecycle, registrar)). `mvn verify` (includes the animal-sniffer
+java18 signature check) is part of the stage gate.
