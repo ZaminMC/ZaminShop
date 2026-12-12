@@ -53,10 +53,11 @@ final class SellTransactionHandler {
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled sell");
       }
 
-      amount = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell amount");
-      if (amount <= 0) {
-         return this.transactionService.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      ShopTransactionResult abortedByEvent = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell amount");
+      if (abortedByEvent != null) {
+         return abortedByEvent;
       }
+      amount = event.getAmount();
 
       priceValue = this.transactionService.getPricingService().normalizePrice(event.getPrice(), context, net.zaminmc.zaminshop.feature.shop.ShopManager.ShopAction.SELL);
       if (!priceValue.isValid()) {
@@ -149,10 +150,11 @@ final class SellTransactionHandler {
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled sell");
       }
 
-      amount = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell amount");
-      if (amount <= 0) {
-         return this.transactionService.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      ShopTransactionResult abortedByEvent = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell amount");
+      if (abortedByEvent != null) {
+         return abortedByEvent;
       }
+      amount = event.getAmount();
 
       priceValue = this.transactionService.getPricingService().normalizePrice(event.getPrice(), context, net.zaminmc.zaminshop.feature.shop.ShopManager.ShopAction.SELL);
       if (!priceValue.isValid()) {

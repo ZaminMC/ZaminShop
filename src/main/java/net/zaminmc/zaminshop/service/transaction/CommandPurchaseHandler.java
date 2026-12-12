@@ -50,10 +50,11 @@ final class CommandPurchaseHandler {
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled command buy");
       }
 
-      amount = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction command buy amount");
-      if (amount <= 0) {
-         return this.transactionService.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      ShopTransactionResult abortedByEvent = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction command buy amount");
+      if (abortedByEvent != null) {
+         return abortedByEvent;
       }
+      amount = event.getAmount();
 
       priceValue = this.transactionService.getPricingService().normalizePrice(event.getPrice(), context, net.zaminmc.zaminshop.feature.shop.ShopManager.ShopAction.BUY);
       if (!priceValue.isValid()) {

@@ -84,4 +84,49 @@ class TransactionLockServiceTest {
       assertEquals(1, acquired.get());
       assertEquals(1, this.lockService.getActiveLockCount());
    }
+
+   @Test
+   void disabledSafetyOrPerPlayerLockAlwaysGrants() {
+      Settings.transactionSafetyEnabled = false;
+      assertTrue(this.lockService.tryLock(this.player, "first"));
+      assertTrue(this.lockService.tryLock(this.player, "second"), "safety disabled: no locking at all");
+      assertEquals(0, this.lockService.getActiveLockCount());
+
+      Settings.transactionSafetyEnabled = true;
+      Settings.transactionSafetyPerPlayerLock = false;
+      assertTrue(this.lockService.tryLock(this.player, "first"));
+      assertTrue(this.lockService.tryLock(this.player, "second"), "per-player lock disabled: no locking at all");
+      assertEquals(0, this.lockService.getActiveLockCount());
+   }
+
+   @Test
+   void forceUnlockReleasesTheLockOfThePlayer() {
+      assertTrue(this.lockService.tryLock(this.player, "owned"));
+
+      this.lockService.unlock(this.player);
+
+      assertEquals(0, this.lockService.getActiveLockCount());
+      assertTrue(this.lockService.tryLock(this.player, "next"));
+   }
+
+   @Test
+   void clearReleasesEveryLockDuringShutdown() {
+      Player other = mock(Player.class);
+      when(other.getUniqueId()).thenReturn(UUID.randomUUID());
+      assertTrue(this.lockService.tryLock(this.player, "one"));
+      assertTrue(this.lockService.tryLock(other, "two"));
+
+      this.lockService.clear();
+
+      assertEquals(0, this.lockService.getActiveLockCount());
+   }
+
+   @Test
+   void unlockWithForeignPlayerDataIsANoOp() {
+      assertTrue(this.lockService.tryLock(this.player, "owned"));
+
+      this.lockService.unlock((Player) null);
+
+      assertEquals(1, this.lockService.getActiveLockCount());
+   }
 }

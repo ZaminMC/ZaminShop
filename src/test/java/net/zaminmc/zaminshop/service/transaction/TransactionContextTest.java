@@ -66,4 +66,29 @@ class TransactionContextTest {
       assertEquals(second, this.context.getEconomyProvider());
       assertEquals(first, this.context.getOriginalEconomyProvider());
    }
+
+   @Test
+   void originalCurrencyProviderStaysFirstRegistered() {
+      assertNull(this.context.getCurrencyProviderId());
+
+      this.context.setCurrencyProviderId("essentials");
+      this.context.setCurrencyProviderId("vault");
+
+      assertEquals("vault", this.context.getCurrencyProviderId());
+      assertEquals("essentials", this.context.getOriginalCurrencyProviderId(), "refunds must return to the currency the player was charged in");
+   }
+
+   @Test
+   void timelineRecordsEveryStateTransition() {
+      this.context.advanceTo(TransactionState.VALIDATING);
+      this.context.advanceTo(TransactionState.LOCKED);
+      this.context.advanceTo(TransactionState.VALIDATING);
+      assertEquals(java.util.Arrays.asList(
+            TransactionState.CREATED,
+            TransactionState.VALIDATING,
+            TransactionState.LOCKED,
+            TransactionState.VALIDATING),
+         this.context.getTimeline());
+      assertEquals("[CREATED, VALIDATING, LOCKED, VALIDATING]", this.context.describeTimeline());
+   }
 }

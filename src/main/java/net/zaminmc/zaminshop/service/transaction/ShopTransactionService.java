@@ -300,24 +300,7 @@ public class ShopTransactionService {
 
       double paid = context.getMoneyPaid();
       if (paid > 0.0D && player != null) {
-         EconomyTransactionResult refund = this.safeRefundDeposit(context, player, paid);
-         if (!refund.isSuccess()) {
-            // Providers can fail transiently right after a successful withdraw of the
-            // same account. One delayed retry resolves most of those; what survives
-            // gets a severe log with the owed amount so admins can compensate.
-            this.scheduler.runNextTick((task) -> {
-               if (!player.isOnline()) {
-                  this.main.severe("Refund owed after aborted transaction " + context.getTransactionId()
-                     + ": " + paid + " to " + player.getName() + " (" + player.getUniqueId() + "). Player is offline.");
-                  return;
-               }
-
-               EconomyTransactionResult retry = this.safeRefundDeposit(context, player, paid);
-               if (!retry.isSuccess()) {
-                  this.logEconomyFailure(context, retry, "refund retry failed after aborted transaction " + context.getTransactionId());
-               }
-            });
-         }
+         this.refundPaidMoneyWithRetry(context, player, paid, "aborted transaction " + context.getTransactionId());
       }
 
       this.main.severe("Transaction " + context.getTransactionId() + " (" + context.getAction() + ") aborted by an unexpected error"
@@ -327,6 +310,34 @@ public class ShopTransactionService {
       this.main.getLogger().log(Level.SEVERE, "Transaction " + context.getTransactionId() + " unexpected failure.", error);
       context.setFailureReason("unexpected error: " + error);
       return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_ECONOMY_ERROR);
+   }
+
+   /**
+    * Refunds money the transaction already charged and retries once on the next
+    * tick when the provider fails. Providers can fail transiently right after a
+    * successful withdraw of the same account; one delayed retry resolves most of
+    * those, and what survives gets a severe log with the owed amount so admins
+    * can compensate.
+    */
+   void refundPaidMoneyWithRetry(TransactionContext context, Player player, double paid, String scenario) {
+      EconomyTransactionResult refund = this.safeRefundDeposit(context, player, paid);
+      if (refund.isSuccess()) {
+         return;
+      }
+
+      String transactionId = context.getTransactionId();
+      this.scheduler.runNextTick((task) -> {
+         if (!player.isOnline()) {
+            this.main.severe("Refund owed after " + scenario + " " + transactionId
+               + ": " + paid + " to " + player.getName() + " (" + player.getUniqueId() + "). Player is offline.");
+            return;
+         }
+
+         EconomyTransactionResult retry = this.safeRefundDeposit(context, player, paid);
+         if (!retry.isSuccess()) {
+            this.logEconomyFailure(context, retry, "refund retry failed after " + scenario + " " + transactionId);
+         }
+      });
    }
 
    ShopTransactionResult doHandleItemBuy(TransactionContext context, Player player, ShopItem shopItem, int amount, boolean notifySuccess, boolean notifyFailure) {
@@ -357,10 +368,11 @@ public class ShopTransactionService {
          return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled hand sell");
       }
 
-      amount = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell-hand amount");
-      if (amount <= 0) {
-         return this.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      ShopTransactionResult abortedByEvent = this.requirePositiveAmount(context, event.getAmount(), "pre-transaction sell-hand amount");
+      if (abortedByEvent != null) {
+         return abortedByEvent;
       }
+      amount = event.getAmount();
 
       priceValue = this.normalizePrice(event.getPrice(), context, ShopManager.ShopAction.SELL);
       if (!priceValue.isValid()) {
@@ -624,16 +636,23 @@ public class ShopTransactionService {
       player.sendMessage(message);
    }
 
-   int requirePositiveAmount(TransactionContext context, int requestedAmount, String reason) {
+   /**
+    * Guards a pre-transaction event amount against zero/negative values.
+    *
+    * @return the already-completed failure result when the amount was
+    *         non-positive (callers must return it directly so the transaction
+    *         is completed exactly once), or {@code null} when the amount is
+    *         positive and the transaction may continue
+    */
+   ShopTransactionResult requirePositiveAmount(TransactionContext context, int requestedAmount, String reason) {
       if (requestedAmount > 0) {
-         return requestedAmount;
+         return null;
       }
 
       // Plugins can adjust transaction amounts in the pre-event hook. We stop here
       // instead of letting a zero or negative amount leak into inventory/economy logic.
       context.setAmount(0);
-      this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, reason + " was " + requestedAmount);
-      return 0;
+      return this.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, reason + " was " + requestedAmount);
    }
 
    void logEconomyFailure(TransactionContext context, EconomyTransactionResult result, String reason) {

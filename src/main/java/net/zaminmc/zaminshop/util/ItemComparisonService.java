@@ -6,6 +6,9 @@ import net.zaminmc.zaminshop.platform.item.ItemRuntimeSupport;
 import net.zaminmc.zaminshop.platform.item.RuntimeMaterialMatcher;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.BlockStateMeta;
@@ -14,6 +17,19 @@ import org.bukkit.inventory.meta.SkullMeta;
 import de.tr7zw.changeme.nbtapi.NBTItem;
 
 public final class ItemComparisonService {
+   /**
+    * Memoized reflective lookups for the meta accessors used on the comparison
+    * hot path. {@code ItemMeta} is a fixed platform class, so each lookup is
+    * resolved once per JVM; {@code null} memoizes "not present on this API" so
+    * legacy servers never re-probe per comparison. Without this, every stack
+    * merge/sell match ran {@code Class.getMethod} discovery per click.
+    */
+   private static final Method DIRECT_IS_UNBREAKABLE_METHOD = findNoArgumentMethod(ItemMeta.class, "isUnbreakable");
+   private static final Method SPIGOT_METHOD = findNoArgumentMethod(ItemMeta.class, "spigot");
+   private static final Map<Class<?>, Optional<Method>> SPIGOT_IS_UNBREAKABLE_METHODS = new ConcurrentHashMap<Class<?>, Optional<Method>>();
+   private static final Method HAS_CUSTOM_MODEL_DATA_METHOD = findNoArgumentMethod(ItemMeta.class, "hasCustomModelData");
+   private static final Method GET_CUSTOM_MODEL_DATA_METHOD = findNoArgumentMethod(ItemMeta.class, "getCustomModelData");
+
    private ItemComparisonService() {
    }
 
@@ -150,18 +166,46 @@ public final class ItemComparisonService {
          return false;
       }
 
-      try {
-         Method directMethod = ItemMeta.class.getMethod("isUnbreakable");
-         return (Boolean)directMethod.invoke(itemStack.getItemMeta());
-      } catch (NoSuchMethodException ignored) {
+      if (DIRECT_IS_UNBREAKABLE_METHOD != null) {
+         return (Boolean) DIRECT_IS_UNBREAKABLE_METHOD.invoke(itemStack.getItemMeta());
       }
 
-      Method spigotMethod = ItemMeta.class.getDeclaredMethod("spigot");
-      spigotMethod.setAccessible(true);
-      Object spigotMeta = spigotMethod.invoke(itemStack.getItemMeta());
-      Method isUnbreakableMethod = spigotMeta.getClass().getDeclaredMethod("isUnbreakable");
-      isUnbreakableMethod.setAccessible(true);
+      // Legacy fallback: the API predates ItemMeta#isUnbreakable.
+      if (SPIGOT_METHOD == null) {
+         return false;
+      }
+
+      Object spigotMeta = SPIGOT_METHOD.invoke(itemStack.getItemMeta());
+      if (spigotMeta == null) {
+         return false;
+      }
+
+      Method isUnbreakableMethod = SPIGOT_IS_UNBREAKABLE_METHODS
+         .computeIfAbsent(spigotMeta.getClass(), ItemComparisonService::findSpigotIsUnbreakableMethodOrNull)
+         .orElse(null);
+      if (isUnbreakableMethod == null) {
+         return false;
+      }
+
       return (Boolean) isUnbreakableMethod.invoke(spigotMeta);
+   }
+
+   private static Optional<Method> findSpigotIsUnbreakableMethodOrNull(Class<?> spigotMetaClass) {
+      try {
+         Method method = spigotMetaClass.getDeclaredMethod("isUnbreakable");
+         method.setAccessible(true);
+         return Optional.of(method);
+      } catch (NoSuchMethodException ignored) {
+         return Optional.empty();
+      }
+   }
+
+   private static Method findNoArgumentMethod(Class<?> declaringClass, String methodName) {
+      try {
+         return declaringClass.getMethod(methodName);
+      } catch (NoSuchMethodException ignored) {
+         return null;
+      }
    }
 
    private static boolean isPotion(ItemStack itemStack) {
@@ -174,14 +218,16 @@ public final class ItemComparisonService {
          return null;
       }
 
+      if (HAS_CUSTOM_MODEL_DATA_METHOD == null || GET_CUSTOM_MODEL_DATA_METHOD == null) {
+         return null;
+      }
+
       try {
-         Method hasMethod = ItemMeta.class.getMethod("hasCustomModelData");
-         if (!(Boolean)hasMethod.invoke(itemStack.getItemMeta())) {
+         if (!(Boolean)HAS_CUSTOM_MODEL_DATA_METHOD.invoke(itemStack.getItemMeta())) {
             return null;
          }
 
-         Method getMethod = ItemMeta.class.getMethod("getCustomModelData");
-         Object modelData = getMethod.invoke(itemStack.getItemMeta());
+         Object modelData = GET_CUSTOM_MODEL_DATA_METHOD.invoke(itemStack.getItemMeta());
          return modelData instanceof Integer ? (Integer)modelData : null;
       } catch (ReflectiveOperationException ignored) {
          return null;

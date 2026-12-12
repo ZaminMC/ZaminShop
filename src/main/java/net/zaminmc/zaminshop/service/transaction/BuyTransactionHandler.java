@@ -53,10 +53,11 @@ final class BuyTransactionHandler {
          return this.transactionService.fail(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED, "pre-transaction event cancelled buy");
       }
 
-      amount = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction buy amount");
-      if (amount <= 0) {
-         return this.transactionService.completeTransaction(context, ShopTransactionResult.ShopTransactionResultType.FAILURE_CANCELLED);
+      ShopTransactionResult abortedByEvent = this.transactionService.requirePositiveAmount(context, event.getAmount(), "pre-transaction buy amount");
+      if (abortedByEvent != null) {
+         return abortedByEvent;
       }
+      amount = event.getAmount();
 
       priceValue = this.transactionService.getPricingService().normalizePrice(event.getPrice(), context, net.zaminmc.zaminshop.feature.shop.ShopManager.ShopAction.BUY);
       if (!priceValue.isValid()) {
@@ -108,11 +109,9 @@ final class BuyTransactionHandler {
       if (leftover > 0) {
          context.advanceTo(TransactionState.ROLLING_BACK);
          InventoryUtils.restoreInventoryContents(player, snapshot);
-         EconomyTransactionResult refundResult = this.transactionService.safeRefundDeposit(context, player, price);
-         if (!refundResult.isSuccess()) {
-            this.transactionService.logEconomyFailure(context, refundResult, "refund failed after incomplete inventory add");
-         }
-
+         // The withdraw succeeded, so an incomplete delivery owes the player their
+         // money back even when the provider fails on the first attempt.
+         this.transactionService.refundPaidMoneyWithRetry(context, player, price, "incomplete inventory add during buy");
          context.advanceTo(TransactionState.ROLLED_BACK);
          if (notifyFailure) {
             this.transactionService.getPlugin().getSoundManager().playSound(player, SoundAction.FULL_INVENTORY);

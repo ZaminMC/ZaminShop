@@ -24,6 +24,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +41,15 @@ import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
 public class SellGuiManager {
+   /**
+    * Memoized sound resolutions. A given sound name always resolves to the same
+    * value on a running server (the probed capabilities are JVM-stable and
+    * {@link ResolvedSound} is immutable), so resolving it once avoids re-running
+    * capability detection on every sell-gui click. Values may be empty for
+    * unknown sound names, which keeps invalid config values cheap too.
+    */
+   private static final Map<String, Optional<ResolvedSound>> RESOLVED_SOUNDS = new ConcurrentHashMap<String, Optional<ResolvedSound>>();
+
    private final ZaminShopPlugin main;
    private final Map<UUID, SellGuiSession> sessions = new ConcurrentHashMap<>();
 
@@ -774,12 +784,22 @@ public class SellGuiManager {
       }
    }
 
+   /** Resolves a configured sound name, memoizing the immutable result. */
+   static ResolvedSound resolveSound(String soundName) {
+      return RESOLVED_SOUNDS.computeIfAbsent(soundName, SellGuiManager::resolveSoundNow).orElse(null);
+   }
+
+   private static Optional<ResolvedSound> resolveSoundNow(String soundName) {
+      ResolvedSound resolvedSound = (new SoundResolver((new ServerCapabilityDetector()).detect())).resolve(new CanonicalSoundSpec(soundName));
+      return Optional.ofNullable(resolvedSound);
+   }
+
    private void playSound(Player player, String soundName, float volume, float pitch) {
       if (soundName == null || soundName.trim().isEmpty()) {
          return;
       }
 
-      ResolvedSound resolvedSound = (new SoundResolver((new ServerCapabilityDetector()).detect())).resolve(new CanonicalSoundSpec(soundName));
+      ResolvedSound resolvedSound = resolveSound(soundName);
       if (resolvedSound == null) {
          return;
       }

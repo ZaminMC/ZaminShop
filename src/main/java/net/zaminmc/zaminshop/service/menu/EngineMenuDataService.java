@@ -170,6 +170,17 @@ public class EngineMenuDataService {
         return player == null ? null : this.pendingTrades.remove(player.getUniqueId());
     }
 
+    /**
+     * Drops every pending trade and per-player snapshot. Called on full reload
+     * and shutdown: the catalog was replaced (or the plugin stopped), so a
+     * pending trade would otherwise reference a detached {@link ShopItem} and
+     * execute against stale prices after the reload.
+     */
+    public void clearAll() {
+        this.pendingTrades.clear();
+        this.snapshots.clear();
+    }
+
     // ------------------------------------------------------------------
     // Preparation: main menu category grid
     // ------------------------------------------------------------------

@@ -1022,6 +1022,10 @@ public class ZaminShopPlugin extends JavaPlugin {
    public void refreshAfterScopedReload() {
       this.blockLinkService.reload();
       this.currencySelectionService.clearAll();
+      if (this.engineMenuDataService != null) {
+         // Reloaded catalog: stale pending trades would execute against detached item definitions.
+         this.engineMenuDataService.clearAll();
+      }
       if (this.dynamicShopCommandRegistrar != null && this.shopCommand != null && this.shopTabCompleter != null) {
          this.dynamicShopCommandRegistrar.reload(this.shopManager.getShopCatalog(), this.shopManager.shops, this.shopCommand, this.shopTabCompleter);
       }
@@ -1165,6 +1169,10 @@ public class ZaminShopPlugin extends JavaPlugin {
       }
       if (this.menuNavigationService != null) {
          this.menuNavigationService.clearAll();
+      }
+
+      if (this.engineMenuDataService != null) {
+         this.engineMenuDataService.clearAll();
       }
 
       if (this.serverLoadMonitor != null) {
