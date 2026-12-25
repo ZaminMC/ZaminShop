@@ -460,3 +460,86 @@ HookReflectionTest extended (facade contracts, invalidation cycle, static/instan
 graceful failures), new `ReflectiveItemHookTest` (fake-classloader hook SPI resolution,
 provider reload/disable lifecycle, registrar)). `mvn verify` (includes the animal-sniffer
 java18 signature check) is part of the stage gate.
+
+## Phase G defect fix — legacy-safe `VersionHelper` static init
+
+Live boot on Paper 1.8.8 (build 445) crashed in `VersionHelper.<clinit>` with
+`java.lang.NoSuchFieldError: BARREL`: the static `CHEST_INVENTORY_TYPES` list was built
+eagerly in the static initializer with direct enum constant references, and
+`InventoryType.BARREL`/`LECTERN` (1.14) plus `SHULKER_BOX` (1.11) do not exist on
+1.8.8-era servers. Because the initializer runs before any version gate in the class,
+the whole engine failed to start (the Phase D "never classload Paper-era classes on
+legacy servers" guarantee was violated by *constant* references, not by class loading).
+
+Deviation from upstream `utils/VersionHelper.java`:
+
+- The chest-like container types (`BARREL`, `CHEST`, `CRAFTING`, `CREATIVE`,
+  `ENDER_CHEST`, `LECTERN`, `MERCHANT`, `SHULKER_BOX`) are now carried as a
+  `String[]` name list and resolved lazily, once per server, through
+  `InventoryType.valueOf(name)` inside `chestInventoryTypes()`; unknown names are
+  skipped (`IllegalArgumentException` catch). The class initializer therefore performs
+  no `InventoryType` field access and cannot see a `NoSuchFieldError` on legacy
+  servers.
+- `getValidInventoryTypes()` keeps the exact upstream filtering semantics
+  (`CHEST` and chest-like container types excluded from the valid menu types);
+  on modern servers the resolved list is identical to the old constant list, on
+  1.8.8 it is the subset the server actually knows.
+- Everything else in the class (version parsing, feature flags) is unchanged.
+
+Regression test: `VersionHelperLegacyStaticInitTest` inspects the compiled class with
+ASM (no Bukkit classes are loaded, JVM 8-level): `<clinit>` must contain zero
+`InventoryType` field accesses, `chestInventoryTypes()` must resolve via
+`InventoryType.valueOf(String)`, and all eight type names must ship as string
+constants. All three assertions fail against the pre-fix bytecode.
+
+### Phase G follow-up — monotonic version encoding (root cause of the legacy gate failures)
+
+Fixing the `CHEST_INVENTORY_TYPES` `<clinit>` crash exposed a second, deeper defect in the
+same class: the version scheme itself was not monotonic across the 1.8/1.9 boundary.
+`getCurrentVersion()` encoded "1.8.8" as `188` and compared it against constants declared
+as Java literals (`1_16` = `116`, `1_13` = `113`, `1_12` = `112`, `1_11` = `111`,
+`1_9` = `9`, `1_17` = `117`), so on 1.8.8 every gate up to 1.19 evaluated TRUE and the
+engine classloaded modern Bukkit classes that do not exist on legacy servers. Confirmed
+live on Paper 1.8.8 after the `<clinit>` fix: `MenuItemMarker` selected
+`PDCMenuItemMarker` (`NoClassDefFoundError: org/bukkit/NamespacedKey`) because
+`IS_PDC_AVAILABLE` was wrongly true.
+
+Deviation:
+
+- `utils/ServerVersionNumber.java` (new file) encodes the server version as
+  `major * 10000 + minor * 100 + patch` (1.8.8 → 10808, 1.9 → 10900, 1.16.5 → 11605,
+  1.21.10 → 12110, 26.4 → 260400) — monotonic over the whole supported range, so every
+  `VersionHelper` gate now evaluates correctly on legacy and modern servers. The class
+  is deliberately Bukkit-free so the mapping can be unit tested on its own.
+- `VersionHelper` constants were re-declared in the new encoding (`V1_9 = 10900`,
+  `V1_16 = 11600`, ...) and `getCurrentVersion()` delegates to
+  `ServerVersionNumber.parse(...)` (the Guava `Ints.tryParse` string-concat scheme is
+  gone). Gate outcomes on 1.9+ are unchanged; 1.8.x and 1.10/1.11 boundaries are now
+  correct.
+
+### Phase G follow-up — verification-time classload isolation in `MenuItem`
+
+With correct gates, Paper 1.8.8 still crashed with
+`NoClassDefFoundError: org/bukkit/block/data/BlockData` while linking `MenuItem`.
+Root cause: `MenuItem.getItemStack` held local variables typed with 1.13+/1.17+/1.21.4+
+API types (`BlockDataMeta`, `BlockData`, `Light`, `CustomModelDataComponent`,
+`TrimMaterial`, `TrimPattern`, `ArmorTrim`, `ArmorMeta`). The JVM bytecode verifier
+resolves stack-map frame types while LINKING a class — runtime version gates cannot
+prevent that — so `new MenuItem(...)` on 1.8.8 failed even though every gated block
+would have been skipped. Deviation: the three gated blocks (light level, Custom Model
+Data component, armor trim) moved into new classes that are only linked when their
+version gate passes:
+
+- `menu/MenuItemLightSupport.java` (1.17+, behind `hasAttributeModifiers()`)
+- `menu/MenuItemComponentSupport.java` (1.21.4+, behind `IS_CUSTOM_MODEL_DATA_COMPONENT`)
+- `menu/MenuItemArmorTrimSupport.java` (1.19.4+, behind `hasArmorTrim()`)
+
+Behavior on modern servers is unchanged (same logic, same debug messages); on legacy
+servers the helper classes are simply never loaded. The `Damageable` damage path and the
+`ModernItemMetaReflect` bridges needed no change (their modern types never appear in
+stack-map frame types, so resolution stays lazy at execution time).
+
+Regression tests: `ServerVersionNumberTest` (version parsing, monotonicity across
+1.8 → 26.x, the pinned 1.8.8 < 1.9 < 1.16 ordering) and `VersionHelperLegacyStaticInitTest`
+(bytecode: `<clinit>` performs no `InventoryType` field access, chest types resolve via
+`InventoryType.valueOf`, names ship as strings). All fail against the pre-fix bytecode.

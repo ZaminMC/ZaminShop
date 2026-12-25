@@ -5,11 +5,9 @@ import net.zaminmc.zaminshop.libs.deluxemenus.hooks.ItemHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.HeadType;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.LoreAppendMode;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.MenuItemOptions;
-import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.CustomModelDataComponent;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.DebugLevel;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.ItemUtils;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.ModernItemMetaReflect;
-import net.zaminmc.zaminshop.libs.deluxemenus.utils.RegistryUtils;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.StringUtils;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.VersionHelper;
 import com.google.common.collect.ImmutableMultimap;
@@ -18,15 +16,11 @@ import org.bukkit.FireworkEffect;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Banner;
-import org.bukkit.block.data.BlockData;
-import org.bukkit.block.data.type.Light;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ArmorMeta;
 import org.bukkit.inventory.meta.BannerMeta;
-import org.bukkit.inventory.meta.BlockDataMeta;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.inventory.meta.Damageable;
 import org.bukkit.inventory.meta.EnchantmentStorageMeta;
@@ -34,9 +28,6 @@ import org.bukkit.inventory.meta.FireworkEffectMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 import org.bukkit.inventory.meta.PotionMeta;
-import org.bukkit.inventory.meta.trim.ArmorTrim;
-import org.bukkit.inventory.meta.trim.TrimMaterial;
-import org.bukkit.inventory.meta.trim.TrimPattern;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.util.io.BukkitObjectInputStream;
 import org.jetbrains.annotations.NotNull;
@@ -265,43 +256,12 @@ public class MenuItem {
         }
 
         if (VersionHelper.IS_CUSTOM_MODEL_DATA_COMPONENT && this.options.customModelDataComponent().isPresent()) {
-            // getCustomModelDataComponent only exists on 1.21.4+; go through reflection so the
-            // class still loads (and compiles) against the 1.20.4 API.
-            final Object bukkitComponent = ModernItemMetaReflect.getCustomModelDataComponent(itemMeta);
-            if (bukkitComponent != null) {
-                final CustomModelDataComponent unparsed = this.options.customModelDataComponent().get();
-                final List<Object> colors = unparsed.colors().isEmpty() ? null : new ArrayList<>();
-                if (colors != null) {
-                    for (final String unparsedColor : unparsed.colors()) {
-                        final Color color = parseRGBColor(holder.setPlaceholdersAndArguments(unparsedColor));
-                        if (color != null) {
-                            colors.add(color);
-                        }
-                    }
-                }
-                final List<Boolean> flags = unparsed.flags().isEmpty() ? null : new ArrayList<>();
-                if (flags != null) {
-                    for (final String unparsedFlag : unparsed.flags()) {
-                        flags.add(Boolean.parseBoolean(holder.setPlaceholdersAndArguments(unparsedFlag)));
-                    }
-                }
-                final List<Float> floats = unparsed.floats().isEmpty() ? null : new ArrayList<>();
-                if (floats != null) {
-                    for (final String unparsedFloat : unparsed.floats()) {
-                        try {
-                            floats.add(Float.parseFloat(holder.setPlaceholdersAndArguments(unparsedFloat)));
-                        } catch (final NumberFormatException ignored) {
-                        }
-                    }
-                }
-                final List<String> strings = unparsed.strings().isEmpty() ? null : new ArrayList<>();
-                if (strings != null) {
-                    for (final String unparsedString : unparsed.strings()) {
-                        strings.add(holder.setPlaceholdersAndArguments(unparsedString));
-                    }
-                }
-                ModernItemMetaReflect.applyCustomModelDataComponent(bukkitComponent, colors, flags, floats, strings);
-            }
+            // getCustomModelDataComponent only exists on 1.21.4+; the component-handling
+            // code lives in MenuItemComponentSupport because its locals are typed with
+            // CustomModelDataComponent, which the verifier would resolve while LINKING
+            // MenuItem even on servers that never run the gated block. The gate above
+            // short-circuits, so the helper class is never loaded on legacy servers.
+            MenuItemComponentSupport.applyCustomModelDataComponent(plugin, holder, itemMeta, this.options.customModelDataComponent());
         }
 
         if (this.options.displayName().isPresent()) {
@@ -364,48 +324,12 @@ public class MenuItem {
         }
 
         if (ItemUtils.hasArmorMeta(itemStack) && VersionHelper.hasArmorTrim()) {
-            final Optional<String> trimMaterialName = this.options.trimMaterial();
-            final Optional<String> trimPatternName = this.options.trimPattern();
-
-            if (trimMaterialName.isPresent() && trimPatternName.isPresent()) {
-                final TrimMaterial trimMaterial = RegistryUtils.byNameOrKey(org.bukkit.Registry.TRIM_MATERIAL, holder.setPlaceholdersAndArguments(trimMaterialName.get()));
-                final TrimPattern trimPattern = RegistryUtils.byNameOrKey(org.bukkit.Registry.TRIM_PATTERN, holder.setPlaceholdersAndArguments(trimPatternName.get()));
-
-                if (trimMaterial != null && trimPattern != null) {
-                    final ArmorTrim armorTrim = new ArmorTrim(trimMaterial, trimPattern);
-                    final ArmorMeta armorMeta = (ArmorMeta) itemMeta;
-                    armorMeta.setTrim(armorTrim);
-                    itemStack.setItemMeta(armorMeta);
-                } else {
-                    if (trimMaterial == null) {
-                        plugin.debug(
-                                DebugLevel.HIGHEST,
-                                Level.WARNING,
-                                "Trim material " + trimMaterialName.get() + " is not a valid!"
-                        );
-                    }
-
-                    if (trimPattern == null) {
-                        plugin.debug(
-                                DebugLevel.HIGHEST,
-                                Level.WARNING,
-                                "Trim pattern " + trimPatternName.get() + " is not a valid!"
-                        );
-                    }
-                }
-            } else if (trimMaterialName.isPresent()) {
-                plugin.debug(
-                        DebugLevel.HIGHEST,
-                        Level.WARNING,
-                        "Trim pattern is not set for item with trim material " + trimMaterialName.get()
-                );
-            } else if (trimPatternName.isPresent()) {
-                plugin.debug(
-                        DebugLevel.HIGHEST,
-                        Level.WARNING,
-                        "Trim material is not set for item with trim pattern " + trimPatternName.get()
-                );
-            }
+            // Trim handling lives in MenuItemArmorTrimSupport: its locals are typed with
+            // TrimMaterial/TrimPattern/ArmorTrim/ArmorMeta, which the verifier would
+            // resolve while LINKING MenuItem even on servers that never run the gated
+            // block. hasArmorTrim() short-circuits, so the helper class is never loaded
+            // on servers older than 1.19.4.
+            MenuItemArmorTrimSupport.applyTrim(plugin, holder, itemStack, itemMeta, this.options);
         }
 
         if (itemMeta instanceof LeatherArmorMeta && this.options.rgb().isPresent()) {
@@ -458,39 +382,13 @@ public class MenuItem {
         }
 
         if (this.options.lightLevel().isPresent()
-                && VersionHelper.hasAttributeModifiers() /* 1.17+: BlockDataMeta + Light exist */
-                && itemMeta instanceof BlockDataMeta) {
-            final BlockDataMeta blockDataMeta = (BlockDataMeta) itemMeta;
-            final BlockData blockData = blockDataMeta.getBlockData(itemStack.getType());
-            if (blockData instanceof Light) {
-                final Light light = (Light) blockData;
-                final String parsedLightLevel = holder.setPlaceholdersAndArguments(this.options.lightLevel().get());
-                try {
-                    final int lightLevel = Math.min(Integer.parseInt(parsedLightLevel), light.getMaximumLevel());
-                    light.setLevel(Math.max(lightLevel, 0));
-                    if (lightLevel < 0) {
-                        plugin.debug(
-                                DebugLevel.MEDIUM,
-                                Level.WARNING,
-                                "Invalid light level found for light block: " + parsedLightLevel + ". Setting to 0."
-                        );
-                    }
-                    if (lightLevel > light.getMaximumLevel()) {
-                        plugin.debug(
-                                DebugLevel.MEDIUM,
-                                Level.WARNING,
-                                "Invalid light level found for light block: " + parsedLightLevel + ". Setting to " + light.getMaximumLevel() + "."
-                        );
-                    }
-
-                    blockDataMeta.setBlockData(light);
-                } catch (final Exception exception) {
-                    plugin.printStacktrace(
-                            "Invalid light level found for light block: " + parsedLightLevel,
-                            exception
-                    );
-                }
-            }
+                && VersionHelper.hasAttributeModifiers() /* 1.17+: BlockDataMeta + Light exist */) {
+            // The 1.17+ code lives in its own class: MenuItemLightSupport's locals are
+            // typed with BlockDataMeta/BlockData/Light, which the verifier would resolve
+            // while LINKING MenuItem (runtime gates cannot prevent verification-time
+            // loads). The gate above short-circuits, so the helper class is never even
+            // loaded on servers older than 1.17.
+            MenuItemLightSupport.applyLightLevel(plugin, holder, itemStack, itemMeta, this.options.lightLevel());
         }
 
         if (!this.options.itemFlags().isEmpty()) {

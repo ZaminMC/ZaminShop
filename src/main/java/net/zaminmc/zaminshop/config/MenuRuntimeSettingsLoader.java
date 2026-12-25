@@ -15,9 +15,14 @@ final class MenuRuntimeSettingsLoader {
       TransactionFailureFeedbackSettings transactionFailureFeedback = TransactionFailureFeedbackSettings.load(guiConfiguration);
       ItemStack shopMenuFillItem = new ItemStack(Material.AIR, 1);
 
-      ItemStack filler = ItemUtils.loadItemStackFromConfig(guiConfiguration, "shop-menu.filler.item");
-      if (filler != null && filler.getType() != Material.AIR) {
-         shopMenuFillItem = filler;
+      // The shop-menu filler is an optional legacy override (pre-DeluxeMenus shop
+      // layouts). A config that does not define it is valid and must start up with
+      // the AIR default; only a present-but-broken entry fails loudly below.
+      if (guiConfiguration.isConfigurationSection("shop-menu.filler.item")) {
+         ItemStack filler = ItemUtils.loadItemStackFromConfig(guiConfiguration, "shop-menu.filler.item");
+         if (filler != null && filler.getType() != Material.AIR) {
+            shopMenuFillItem = filler;
+         }
       }
 
       return new MenuRuntimeSettingsLoadResult(transactionFailureFeedback, shopMenuFillItem);
