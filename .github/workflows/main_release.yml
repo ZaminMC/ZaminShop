@@ -1,0 +1,225 @@
+name: ZaminShop Stable Release
+
+# Merging develop into main cuts the formal release for the version in
+# pom.xml:
+#
+#   1. HARD GUARD first: if tag v<version> or a GitHub release for it
+#      already exists, the workflow FAILS with a clear message -- it never
+#      silently publishes and never auto-increments stable versions (a
+#      deliberate difference from AirSlice, which bumped the patch number
+#      on its own): bumping <version> in pom.xml must be an intentional
+#      act by the maintainer;
+#   2. the same validation runs (mvn -B clean verify) -- a test failure
+#      aborts before anything is tagged or published;
+#   3. ONE full release tagged v<version> is published (never a
+#      prerelease, marked Latest) carrying the shaded plugin JAR plus its
+#      SHA-256 checksum, with the body being EXACTLY the commit titles
+#      since the previous stable tag (chronological, oldest first) -- or
+#      the full branch's commit titles when no previous stable tag exists.
+#
+# Changelog vs squash merges (documented choice): the primary range walk,
+# `git log --no-merges <prev-stable-tag>..HEAD`, already carries every
+# reachable non-merge commit -- so a true develop->main merge contributes
+# all of its branch's titles. To keep each merged batch readable (and to
+# stay correct when main's history mixes direct commits and merges), the
+# FIRST-PARENT line is walked (`--first-parent`) and every merge commit
+# found there is EXPANDED into the titles of the branch it merged
+# (`git log --no-merges M^1..M`), one block per batch, in first-parent
+# order; `awk '!seen[$0]++'` guards against duplicates. Both walks cover
+# the same reachable commit set, so the expansion changes presentation,
+# not content. Squash-merged commits cannot be expanded -- their original
+# develop-side commits are unreachable -- so they appear only under their
+# squash title.
+#
+# Operational note: if a run dies after the tag was pushed but before the
+# release was created, the hard guard will fail reruns -- delete the tag
+# (or bump the version) and let the next main push republish.
+#
+# Development prereleases are cut by dev_build.yml from develop and never
+# feed this workflow. Architecture adapted from the AirSlice release
+# automation to a single-component Java/Maven build; no secrets are
+# required beyond the built-in GITHUB_TOKEN.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# One publish at a time per main ref; queued rather than cancelled so an
+# in-flight release is never killed between tag push and release publish.
+concurrency:
+  group: main-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, tag and publish the stable release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out main with full history (changelog needs it)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Sync all tags (changelog baseline)
+        run: git fetch --tags --force origin
+
+      - name: Set up JDK 21 (Temurin) with Maven dependency cache
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Read version and artifactId from pom.xml
+        id: pom
+        run: |
+          set -euo pipefail
+          # Parse the pom instead of grepping it: pom.xml has no <parent>,
+          # so <version> and <artifactId> are direct children of <project>
+          # (namespace stripped via local-name). The build runs on JDK 21
+          # but the pom pins maven.compiler.release=8 and animal-sniffer
+          # (java18 signature) checks the API surface during verify, so the
+          # published plugin stays Java 8 bytecode- and API-compatible.
+          POM_FIELDS=$(python3 -c 'import xml.etree.ElementTree as ET
+          root = ET.parse("pom.xml").getroot()
+          def direct(tag):
+              el = [c for c in root if c.tag.split("}")[-1] == tag]
+              return el[0].text.strip() if el else ""
+          print(direct("version"))
+          print(direct("artifactId"))')
+          VERSION=$(sed -n '1p' <<< "$POM_FIELDS")
+          ARTIFACT=$(sed -n '2p' <<< "$POM_FIELDS")
+          if [ -z "$VERSION" ] || [ -z "$ARTIFACT" ]; then
+            echo "::error::Cannot read <version>/<artifactId> from pom.xml." >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
+          echo "ZaminShop stable build: artifact=$ARTIFACT version=$VERSION"
+
+      - name: HARD GUARD -- the stable version must not already be released
+        id: guard
+        env:
+          POM_VERSION: ${{ steps.pom.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="v${POM_VERSION}"
+          # Fail loudly, never silently publish, never invent a number.
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+            echo "::error::Tag $TAG already exists on the remote -- refusing to release. Bump <version> in pom.xml (e.g. 0.7.1) intentionally and merge again; this workflow never auto-increments stable versions."
+            exit 1
+          fi
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::A GitHub release for $TAG already exists -- refusing to release. Bump <version> in pom.xml intentionally; this workflow never auto-increments stable versions."
+            exit 1
+          fi
+          echo "Hard guard passed: $TAG is free."
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Build and test (mvn verify -- a test failure aborts before any publish)
+        run: mvn -B clean verify
+
+      - name: Stage the shaded plugin JAR and SHA-256 checksum
+        env:
+          POM_VERSION: ${{ steps.pom.outputs.version }}
+          POM_ARTIFACT: ${{ steps.pom.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          # `verify` already ran `package`, and the shade plugin replaces
+          # the main artifact in place (nothing attached as -shaded), so
+          # target/<artifact>-<version>.jar is the finished shaded plugin
+          # -- no second Maven run is needed.
+          JAR="target/${POM_ARTIFACT}-${POM_VERSION}.jar"
+          if [ ! -f "$JAR" ]; then
+            echo "::error::Expected artifact $JAR was not built -- failing before publish." >&2
+            exit 1
+          fi
+          mkdir -p publish
+          cp "$JAR" "publish/${POM_ARTIFACT}-${POM_VERSION}.jar"
+          ( cd publish && sha256sum "${POM_ARTIFACT}-${POM_VERSION}.jar" \
+              > "${POM_ARTIFACT}-${POM_VERSION}.jar.sha256" )
+          echo "Staged:"; ls -la publish/
+
+      - name: Build the changelog (commit titles since the previous stable tag)
+        id: changelog
+        run: |
+          set -euo pipefail
+          # Baseline: the newest STABLE tag (v<semver>, no -dev suffix)
+          # already merged into this commit; development tags never bound
+          # a stable release's changelog. --merged HEAD keeps tags from
+          # abandoned history from bounding it.
+          BASE=$(git tag --list --merged HEAD --sort=-v:refname \
+                 | grep -E '^v[0-9]+(\.[0-9]+)+$' | head -1 || true)
+          if [ -n "$BASE" ]; then
+            echo "Changelog baseline: $BASE"
+            RANGE=("$BASE..HEAD")
+          else
+            echo "Changelog baseline: none -- first stable release"
+            RANGE=(HEAD)
+          fi
+          # Walk main's first-parent line: direct commits are listed as-is
+          # and every merge commit is expanded into the titles of the
+          # branch it merged (see the header comment for the squash-merge
+          # rationale). Titles only -- chronological within each block,
+          # blocks in mainline order.
+          TITLES_FILE="$RUNNER_TEMP/stable-titles.txt"
+          : > "$TITLES_FILE"
+          for c in $(git rev-list --reverse --first-parent "${RANGE[@]}"); do
+            if [ "$(git rev-list --parents -n 1 "$c" | wc -w)" -gt 2 ]; then
+              git log --reverse --no-merges --format='%s' "${c}^1..${c}" >> "$TITLES_FILE"
+            else
+              git log -1 --format='%s' "$c" >> "$TITLES_FILE"
+            fi
+          done
+          TITLES=$(awk '!seen[$0]++' "$TITLES_FILE")
+          rm -f "$TITLES_FILE"
+          [ -n "$TITLES" ] || TITLES='(no new commits since the previous release)'
+          # EXACT body format: "Changelogs:" + blank line + one "- <title>"
+          # bullet per commit, oldest first.
+          {
+            printf 'Changelogs:\n\n'
+            printf '%s\n' "$TITLES" | sed 's/^/- /'
+          } > release-body.md
+          echo "--- release body ---"; cat release-body.md
+
+      - name: Push the stable tag (guard re-checked at race distance)
+        id: publish
+        env:
+          POM_VERSION: ${{ steps.pom.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="v${POM_VERSION}"
+          # Same hard guard, re-checked immediately before tagging: a human
+          # or an out-of-band run could have created the tag while this
+          # build was running.
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+            echo "::error::Tag $TAG already exists on the remote -- refusing to release. Bump <version> in pom.xml intentionally; this workflow never auto-increments stable versions."
+            exit 1
+          fi
+          git tag "$TAG"
+          git push origin "refs/tags/$TAG"
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the stable release (Latest, not a prerelease)
+        if: steps.publish.outputs.should_publish == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.publish.outputs.tag }}
+          name: ZaminShop ${{ steps.publish.outputs.tag }}
+          body_path: release-body.md
+          prerelease: false
+          make_latest: 'true'
+          generate_release_notes: false
+          files: publish/*
+          fail_on_unmatched_files: true

@@ -1,10 +1,14 @@
 name: Release
 
 "on":
+  # Tag-push releases are owned by dev_build.yml (develop) and
+  # main_release.yml (main) as of the release automation. This legacy
+  # workflow lost its `push: tags: ['v*']` trigger: every release tag the
+  # new automation pushes would have fired it too, double-publishing the
+  # JAR assets and overwriting the automation's exact changelog body
+  # (and demoting development prereleases to full releases). Kept for
+  # manual, explicitly requested dispatches only.
   workflow_dispatch: {}
-  push:
-    tags:
-      - 'v*'
 
 permissions:
   contents: write
@@ -14,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Tags create the public release artifact and let GitHub generate release notes from merged pull requests.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -29,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           cd target
-          sha256sum ZaminShop-*.jar > ZaminShop-${GITHUB_REF_NAME}.sha256
+          sha256sum ZaminShop-*.jar > "ZaminShop-${GITHUB_REF_NAME}.sha256"
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
