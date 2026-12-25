@@ -2,7 +2,7 @@
 
 This wiki tracks the current local ZaminShop build.
 
-ZaminShop is a GUI shop plugin for Minecraft servers. It loads shop packs from YAML, supports category menus, buy and sell flows, amount selectors, search, multiple currency providers, custom item providers, PlaceholderAPI, block-linked shops, Discord webhooks, and safety checks around transactions and prices.
+ZaminShop is a GUI shop plugin for Minecraft servers. It loads one shop from YAML (category files plus engine menus), supports buy and sell flows, amount selectors, search, favorites, recent transactions, multiple currency providers, custom item providers, PlaceholderAPI, block-linked shops, Discord webhooks, and safety checks around transactions and prices.
 
 ## Core Features
 
@@ -69,5 +69,5 @@ Read these first:
 
 * [Installation](installation.md)
 * [Files](files.md)
-* [Shop Packs](shop-packs.md)
+* [Shop Structure](shop-packs.md)
 * [Items](items.md)

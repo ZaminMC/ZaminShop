@@ -29,7 +29,7 @@
 
 | Command | Permission | Description |
 | ------- | ---------- | ----------- |
-| `/shop` | `zaminshop.player.shop` | Opens the default shop pack or shop directory. The root label comes from the pack/menu command config. |
+| `/shop` | `zaminshop.player.shop` | Opens the shop main menu. The root label comes from `open_command` in `shops/menus/shop-main.yml`. |
 | `/shop help [page]` | none | Shows player help. |
 | `/shop search [query]` | `zaminshop.player.search` | Searches shop items. Alias: `find`. Without a query, opens the configured input UI. |
 | `/shop placeholders` | `zaminshop.player.placeholders` | Lists shop placeholders with the calling player's live values. Alias: `ph`. |
@@ -43,18 +43,18 @@
 
 ## Dynamic Commands
 
-Shop packs can register commands from their `main.yml`.
+Engine menus can register their `open_command` as a Bukkit command; the shop main-menu command always goes through ZaminShop so menu snapshots are prepared.
 
 ```yaml
-open-command: shop
-register-command: true
+open_command: shop
+register_command: true
 ```
 
 Standalone menus can also register commands:
 
 ```yaml
-open-command: favorites
-register-command: true
+open_command: favorites
+register_command: true
 ```
 
 Command labels can be changed in `config.yml`:

@@ -8,7 +8,7 @@ Vault is the default economy bridge. If Vault is missing or no Vault economy ser
 
 ## Can I use multiple currencies?
 
-Yes. Register providers in `currency.yml`, then list provider IDs in `shops_registration.yml` for each shop pack.
+Yes. Register providers in `currency.yml`, then reference them with the shop's `currencies` list in `shops/menus/shop-main.yml` or the per-item `currency-provider` key.
 
 ## Can I use custom items?
 
@@ -16,9 +16,9 @@ Yes. Supported item hooks include HeadDatabase, Oraxen, Nexo, ItemsAdder, MMOIte
 
 ## Can I make multiple shops?
 
-Yes. Add another pack under `shops/packs/`, then register it in `shops_registration.yml`.
-
-ZaminShop does not auto-load unlisted category files during runtime.
+No. ZaminShop is a single-shop plugin by design: one main menu, one set of category files.
+Different currencies per item are supported with `currency-provider`; for fully isolated
+economies, run separate servers.
 
 ## Does it support older Minecraft versions?
 
@@ -40,12 +40,18 @@ Yes. Install PlaceholderAPI and use `%zaminshop_<placeholder>%` or placeholders 
 
 ## Can I make rank-only shops?
 
-Yes. Use category permissions in `shops_registration.yml` or menu/item requirements.
+Yes. Use view/permission requirements in the category or menu YAML:
 
 ```yaml
-categories:
-  vip_items:
-    file: categories/vip_items.yml
-    view-permission: "shops.vip.view"
-    buy-permission: "shops.vip.buy"
+items:
+  'vip_category':
+    type: SHOP_CATEGORY
+    material: NETHER_STAR
+    slot: 12
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zaminshop-permission_shops.vip%"
+          output: "true"
 ```

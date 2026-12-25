@@ -1,6 +1,6 @@
 # Migrating from ShopGUIPlus or EconomyShopGUI
 
-ZaminShop can convert an existing ShopGUIPlus or EconomyShopGUI setup into a ZaminShop shop pack with one command. The migration reads the other plugin's config folder, writes a new pack, registers it, and reloads.
+ZaminShop can convert an existing ShopGUIPlus or EconomyShopGUI setup into ZaminShop categories with one command. The migration reads the other plugin's config folder, writes category files, merges the main menu, reports what moved, and reloads.
 
 ## Command
 

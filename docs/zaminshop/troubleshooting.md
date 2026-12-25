@@ -8,7 +8,7 @@ Check:
 * the jar is inside `plugins/`
 * the console does not show YAML load errors
 * optional plugins are installed before ZaminShop if your config depends on them
-* `shops_registration.yml` lists the pack and category files you expect
+* the category files under `shops/categories/` and menus under `shops/menus/` are what you expect
 
 ## Commands Do Not Work
 
@@ -19,28 +19,20 @@ Check:
 * the player has the required permission
 * dynamic commands were reloaded or the server was restarted
 
-For pack commands, the pack `main.yml` owns command registration:
+Menu commands are configured in the menu file:
 
 ```yaml
-open-command: shop
-register-command: true
+open_command: shop
+register_command: false
 ```
 
-## Shop Pack Does Not Load
+## Shop Does Not Load
 
-Check `shops_registration.yml`:
+Check:
 
-```yaml
-shop-packs:
-  survival_shop:
-    folder: survival_shop
-    main-menu: main.yml
-    categories:
-      building_blocks:
-        file: categories/building_blocks.yml
-```
-
-ZaminShop does not scan category folders as a runtime fallback. If a category is not listed, it is not loaded.
+* the category files exist under `shops/categories/` (every file there is loaded)
+* `shops/menus/shop-main.yml` exists and its `open_command` is not taken by another plugin
+* the startup/reload validation summary reports the exact file and key of any failure
 
 ## Menu Does Not Open
 
@@ -85,7 +77,7 @@ Check:
 
 * the provider plugin is installed
 * `currency.yml` has the provider enabled
-* the shop pack lists the provider ID in `shops_registration.yml`
+* the shop's `currencies` list (or the item's `currency-provider`) includes the provider ID
 * Vault has a registered economy service if using `VAULT`
 * Essentials is installed if using the direct `ESSENTIALS` provider
 

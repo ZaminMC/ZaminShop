@@ -7,7 +7,7 @@
     * [Files](zaminshop/files.md)
     * [Commands & Permissions](zaminshop/commands-and-permissions.md)
   * [Configuration](zaminshop/configuration/README.md)
-    * [Shop Packs](zaminshop/shop-packs.md)
+    * [Shop Structure](zaminshop/shop-packs.md)
     * [Categories](zaminshop/categories.md)
     * [Items](zaminshop/items.md)
     * [Menus](zaminshop/menus.md)

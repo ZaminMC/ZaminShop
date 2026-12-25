@@ -20,17 +20,17 @@ plugins/ZaminShop/
 ├── config.yml
 ├── currency.yml
 ├── gui-settings.yml
-├── shops_registration.yml
-├── lang/
+├── pricemodifiers.yml
 ├── sell-gui.yml
+├── lang/
 ├── shops/
 └── webhooks/
 ```
 
-The bundled starter shop is registered in `shops_registration.yml` and stored under:
+The bundled starter shop is stored under:
 
 ```text
-plugins/ZaminShop/shops/packs/survival_shop/
+plugins/ZaminShop/shops/
 ```
 
 ## Economy Setup

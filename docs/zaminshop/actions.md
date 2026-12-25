@@ -27,49 +27,53 @@ click-actions:
 
 ## Action Types
 
-Current action tokens:
+Standard engine actions:
 
 | Action | Description |
 | ------ | ----------- |
 | `[message]` | Sends a message to the player. |
-| `[broadcast]` | Broadcasts a message. |
+| `[minimessage]` | Sends a MiniMessage-formatted message to the viewer. |
+| `[broadcast]` / `[minibroadcast]` | Broadcasts a message. |
 | `[console]` | Runs a command as console. |
 | `[player]` | Runs a command as the player. |
 | `[chat]` | Makes the player send chat text. |
-| `[sound]` | Plays a configured sound. |
-| `[rawsound]` | Plays a raw Bukkit sound. |
+| `[commandevent]` | Fires a player command event. |
+| `[sound]` / `[rawsound]` | Plays a sound for the player. |
+| `[broadcastsound]` / `[broadcastrawsound]` / `[broadcastsoundworld]` / `[broadcastrawsoundworld]` | Broadcasts sounds. |
 | `[close]` | Closes the menu. |
-| `[open]` / `[openguimenu]` | Opens an internal configured menu. |
-| `[openshopmenu]` | Opens a shop pack main menu from `shops_registration.yml`. |
-| `[openshopcategory]` | Opens a category inside a shop pack. |
-| `[back_on_close]` | Arms the next menu open in the same action chain so a manual close returns to the current menu. |
-| `[back]` | Goes back where the current session supports it. |
-| `[refresh]` | Refreshes the current menu. |
-| `[next]` / `[next_page]` | Goes to the next page. |
-| `[previous]` / `[previous_page]` | Goes to the previous page. |
-| `[toggle_favorite]` | Toggles a favorite item. |
-| `[clear_favorites]` | Clears favorites. |
-| `[clear_recent]` | Clears recent transactions. |
-| `[sort_next]` | Moves to the next sort mode. |
-| `[sort_previous]` | Moves to the previous sort mode. |
-| `[sort_reset]` | Resets sorting. |
-| `[toggle_player_setting]` | Toggles a player setting. |
-| `[search]` | Starts or opens search flow. |
-| `[change_amount]` / `[amount-input]` | Opens the sign/chat amount entry. |
-| `[amount] set <n>` | Sets the amount selector value to n. |
-| `[amount] add <n>` | Adds n to the amount selector value. |
-| `[amount] remove <n>` | Removes n from the amount selector value. |
-| `[amount_confirm]` | Confirms the amount selector (buy or sell). |
-| `[amount_cancel]` | Cancels the amount selector. |
-| `[amount_sell_all]` | Sells everything in the inventory from the amount selector. |
-| `[open_bulk_buy]` | Opens the bulk buy menu. |
-| `[open_bulk_sell]` | Opens the bulk sell menu. |
-| `[return_from_bulk]` | Returns from a bulk menu to the amount selector. |
-| `[buy]` | Buys the selected/current item. |
-| `[sell]` | Sells the selected/current item. |
-| `[sell_all]` | Sells all matching items. |
-| `[shop]` | Opens a shop/category target using the current pack context. |
-| `[category]` | Legacy alias for category/shop target actions. |
+| `[refresh]` | Refreshes items in the current menu view. |
+| `[openmenu]` / `[openguimenu]` | Opens an internal configured menu. |
+| `[json]` / `[jsonbroadcast]` / `[broadcastjson]` | Sends JSON messages. |
+| `[actionbar]` | Sends an action bar message. |
+| `[log]` | Logs a message to console. |
+| `[connect]` | Connects the player to a server. |
+| `[giveexp]` / `[takeexp]` / `[givemoney]` / `[takemoney]` / `[givepermission]` / `[takepermission]` | Resource and permission actions. |
+| `[meta]` / `[ephemeralcooldown]` | Persistent meta and cooldown actions. |
+| `[placeholder]` | Outputs a parsed placeholder. |
+
+ZaminShop commerce actions (the full list is handled by `ZShopCommerceActions`):
+
+| Action | Description |
+| ------ | ----------- |
+| `[zshop_open] <category>` | Opens a category menu (empty target opens the main menu). |
+| `[zshop_back]` | Reopens the previous ZaminShop menu. |
+| `[zshop_category_page] <next\|prev\|first\|last\|N>` | Switches main-menu category pages. |
+| `[zshop_buy] <category> <itemId> [amount]` | Executes a buy. |
+| `[zshop_sell] <category> <itemId> [amount]` | Executes a sell. |
+| `[zshop_sellall] [category] [itemId]` | Opens the sell-all menu, or sells every matching item. |
+| `[zshop_slot] <slot>` (+ `_right`, `_middle`, `_shift_left`, `_shift_right`) | Runs the commerce action bound to the item in that slot. |
+| `[zshop_amount_selector] <buy\|sell> <category> <itemId> [amount]` | Opens the amount selector. |
+| `[zshop_amount] <set\|add\|remove\|max> [n]` | Mutates the pending amount. |
+| `[zshop_amount_input]` | Opens typed amount entry (sign or chat). |
+| `[zshop_amount_buy]` / `[zshop_amount_sell]` / `[zshop_amount_sellall]` | Executes the pending trade. |
+| `[zshop_confirm_buy]` / `[zshop_confirm_sell]` | Confirms the pending trade. |
+| `[zshop_cancel_pending]` | Drops the pending trade and returns to the shop. |
+| `[zshop_bulk_buy] <stacks>` / `[zshop_bulk_sell] <stacks>` | Bulk trades N stacks. |
+| `[zshop_bulk_buy_menu]` / `[zshop_bulk_sell_menu]` | Opens the bulk menus. |
+| `[zshop_favorite_toggle] <category> <itemId>` | Toggles the item in favorites. |
+| `[zshop_favorites] [page] [sort]` / `[zshop_recent] [page] [sort]` | Opens the favorites / recent menus. |
+| `[zshop_search]` / `[zshop_search_results] [page] [sort]` | Starts search / reopens results. |
+| `[zshop_sort_next]` / `[zshop_sort_prev]` / `[zshop_sort_reset]` | Changes list sorting. |
 
 ## Examples
 
@@ -84,18 +88,7 @@ favorites:
     - "[openguimenu] favorites_menu"
 ```
 
-Open a shop pack main menu:
-
-```yaml
-survival:
-  material: EMERALD
-  slot: 20
-  display-name: "&aSurvival Shop"
-  left-click-actions:
-    - "[openshopmenu] survival_shop"
-```
-
-Open a category inside a pack:
+Open a category:
 
 ```yaml
 blocks:
@@ -103,22 +96,22 @@ blocks:
   slot: 21
   display-name: "&aBlocks"
   left-click-actions:
-    - "[openshopcategory] survival_shop building_blocks"
+    - "[zshop_open] building_blocks"
 ```
 
-Open a menu that should return on manual close:
+Reopen the previous menu:
 
 ```yaml
-'open-building-blocks':
-  material: STONE
-  slot: 10
-  display-name: "&aBuilding Blocks"
-  click-actions:
-    - "[BACK_ON_CLOSE]"
-    - "[menu] building-blocks"
+'back-to-shop':
+  material: BARRIER
+  slot: 49
+  display-name: "&cBack"
+  left-click-actions:
+    - "[zshop_back]"
 ```
 
-`[BACK_ON_CLOSE]` is one-shot. It only applies to the next real menu open in the same action chain.
+`[zshop_back]` reopens the previous ZaminShop menu and falls back to the shop main menu when
+there is no history.
 
 Run commands:
 

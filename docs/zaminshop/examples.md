@@ -1,41 +1,35 @@
 # Example Shops
 
-## Register A Shop Pack
+## Add A Category
 
-`shops_registration.yml`:
+Create a file in `shops/categories/` (it is picked up on the next load/reload):
 
 ```yaml
-shop-packs:
-  survival_shop:
-    enabled: true
-    folder: survival_shop
-    main-menu: main.yml
-
-    currencies:
-      - vault
-
-    menus:
-      amount-selector: default.yml
-      bulk-buy: default.yml
-      bulk-sell: default.yml
-      purchase-confirmation: default.yml
-
-    categories:
-      blocks:
-        file: categories/blocks.yml
-
-      food:
-        file: categories/food.yml
+menu_title: "ZaminShop ➜ Blocks"
+rows: 5
+pagination:
+  shop-item-slots:
+    - 10-16
+    - 19-25
+items:
+  'coal':
+    type: SHOP_ITEM
+    material: COAL
+    buy-price: 100
+    sell-price: 1.8
 ```
+
+Link it from the main menu with a `SHOP_CATEGORY` item or a `[zshop_open] <category-id>`
+click action in `shops/menus/shop-main.yml`.
 
 ## Pack Main Menu
 
-`shops/packs/survival_shop/main.yml`:
+`shops/menus/shop-main.yml`:
 
 ```yaml
-menu-title: "&8Survival Shop"
-open-command: shop
-register-command: true
+menu_title: "&8Survival Shop"
+open_command: shop
+register_command: true
 size: 27
 
 items:
@@ -63,10 +57,10 @@ items:
 
 ## Category
 
-`shops/packs/survival_shop/categories/blocks.yml`:
+`shops/categories/blocks.yml`:
 
 ```yaml
-menu-title: "&8Blocks"
+menu_title: "&8Blocks"
 size: 27
 
 items:
@@ -120,7 +114,7 @@ nether_star:
   currency-provider: playerpoints
 ```
 
-The pack must expose `playerpoints` in `shops_registration.yml`.
+The item sets `currency-provider: playerpoints`, and the provider must be enabled in `currency.yml`.
 
 ## HeadDatabase Item
 

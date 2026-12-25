@@ -2,7 +2,7 @@
 
 Currencies are configured in `currency.yml`.
 
-Shop packs choose exposed providers in `shops_registration.yml`.
+The shop exposes providers through its `currencies` list in `shops/menus/shop-main.yml`; items can override with `currency-provider`.
 
 ## Provider Selection
 
@@ -101,15 +101,16 @@ providers:
 
 ## Pack Currencies
 
-Pack currencies belong in `shops_registration.yml`.
+Per-shop currency exposure is configured in `shops/menus/shop-main.yml`, and per-item
+overrides use `currency-provider`:
 
 ```yaml
-shop-packs:
-  survival_shop:
-    currencies:
-      - vault
-      - playerpoints
-      - item
+items:
+  'vip_rank':
+    type: SHOP_ITEM
+    material: NETHER_STAR
+    buy-price: 5000
+    currency-provider: playerpoints
 ```
 
 Do not put `currencies` in a pack `main.yml`.
@@ -144,4 +145,4 @@ currency-selection:
       - 15
 ```
 
-When enabled, players can choose from the providers available to the shop pack or item.
+When enabled, players can choose from the providers exposed by the shop or item.

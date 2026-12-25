@@ -7,34 +7,33 @@ plugins/ZaminShop/
 ├── config.yml
 ├── currency.yml
 ├── gui-settings.yml
-├── shops_registration.yml
+├── pricemodifiers.yml
+├── sell-gui.yml
 ├── lang/
 │   └── en_US.yml
-├── sell-gui.yml
-│   ├── favorites_menu.yml
-│   ├── recent_menu.yml
-│   ├── search_menu.yml
-│   └── sell_menu.yml
-├── shops/
-│   ├── packs/
-│   │   └── survival_shop/
-│   │       ├── main.yml
-│   │       └── categories/
-│   │           ├── building_blocks.yml
-│   │           ├── colorful_blocks.yml
-│   │           ├── food.yml
-│   │           ├── minerals.yml
-│   │           ├── miscellaneous.yml
-│   │           ├── mob_drops.yml
-│   │           ├── redstone_items.yml
-│   │           └── spawners.yml
-│   └── menus/
-│       ├── amount-selectors/
-│       ├── bulk-buy/
-│       ├── bulk-sell/
-│       └── purchase-confirmation/
-└── webhooks/
-    └── config.yml
+├── webhooks/
+│   └── config.yml
+└── shops/
+    ├── categories/
+    │   ├── building_blocks.yml
+    │   ├── colorful_blocks.yml
+    │   ├── food.yml
+    │   ├── minerals.yml
+    │   ├── miscellaneous.yml
+    │   ├── mob_drops.yml
+    │   ├── redstone_items.yml
+    │   └── spawners.yml
+    └── menus/
+        ├── shop-main.yml
+        ├── category.yml
+        ├── amount-selector.yml
+        ├── bulk-buy.yml
+        ├── bulk-sell.yml
+        ├── purchase-confirmation.yml
+        ├── favorites.yml
+        ├── recent.yml
+        ├── search.yml
+        └── example-menu.yml
 ```
 
 ## config.yml
@@ -67,55 +66,28 @@ Shared GUI behavior.
 
 This file owns built-in menu defaults, shop item lore formats, favorite/recent limits and item formats, default click behavior, amount/search input settings, and sell GUI behavior.
 
-## shops_registration.yml
-
-The runtime registry for shop packs.
-
-This file owns:
-
-* enabled shop packs
-* pack folders
-* pack main menu files
-* pack currency lists
-* shared menu selections
-* listed categories
-* category permissions
-
-Runtime loading is registry-only. ZaminShop does not scan category folders as a fallback.
-
 ## lang/
 
 Language files.
 
 The bundled default is `en_US.yml`. Player/admin messages and language-backed text belong here.
 
-## menus/
+## pricemodifiers.yml
 
-Standalone menus:
+Price modifier rules (additive and multiplicative) applied on top of base item prices.
 
-* `favorites_menu.yml`
-* `recent_menu.yml`
-* `search_menu.yml`
-* `sell_menu.yml`
+## sell-gui.yml
 
-These menus can define commands, items, actions, requirements, and layouts.
+Layout of the native sell GUI (sell slots, summary, sell-all button).
 
-## shops/packs/
+## shops/
 
-Shop pack content.
+The shop content:
 
-Each pack folder contains a `main.yml` menu and category files. The pack folder does not register itself; it must be listed in `shops_registration.yml`.
+* `categories/` — one YAML file per category (every category file in the folder is loaded; there is no registry file).
+* `menus/` — engine menus: `shop-main.yml` (main category menu), `category.yml`, `amount-selector.yml`, `bulk-buy.yml`, `bulk-sell.yml`, `purchase-confirmation.yml`, `favorites.yml`, `recent.yml`, `search.yml`, plus `example-menu.yml`.
 
-## shops/shared_menus/
-
-Shared buy/sell menus selected by shop packs:
-
-* `amount-selectors/default.yml`
-* `bulk-buy/default.yml`
-* `bulk-sell/default.yml`
-* `purchase-confirmation/default.yml`
-
-Pack selections are configured in `shops_registration.yml`.
+Shared menu defaults for the amount selector, bulk menus, and purchase confirmation are selected in `gui-settings.yml` under `shared-menu-defaults`.
 
 ## webhooks/config.yml
 

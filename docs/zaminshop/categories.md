@@ -2,22 +2,22 @@
 
 Category files hold the items players buy and sell.
 
-They live inside a shop pack folder, but they load only when listed in `shops_registration.yml`.
+They live in `shops/categories/`; every YAML file in that folder is loaded as a category.
 
 ```text
-plugins/ZaminShop/shops/packs/survival_shop/categories/
+plugins/ZaminShop/shops/categories/
 ```
 
 ## Example
 
 ```yaml
-menu-title: "&8Building Blocks"
-size: 54
+menu_title: "&8Building Blocks"
+rows: 6
 
 pagination:
   shop-item-slots:
-    single-page:
-      - 10-16
+    - 10-16
+    - 19-25
       - 19-25
       - 28-34
     first-page:
@@ -73,7 +73,7 @@ items:
 Common top-level keys:
 
 ```yaml
-menu-title: "&8Category"
+menu_title: "&8Category"
 size: 54
 rows: 6
 pagination:
@@ -116,5 +116,5 @@ back:
 Category menu titles can use current context placeholders:
 
 ```yaml
-menu-title: "Shop - %zaminshop_current_category%"
+menu_title: "Shop - %zaminshop_current_category%"
 ```

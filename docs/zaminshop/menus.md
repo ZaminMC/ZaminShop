@@ -7,10 +7,10 @@ ZaminShop uses pack main menus, category menus, standalone menus, and shared tra
 ## Basic Menu
 
 ```yaml
-menu-title: "&8Example Menu"
+menu_title: "&8Example Menu"
 size: 27
-open-command: examplemenu
-register-command: true
+open_command: examplemenu
+register_command: true
 
 items:
   'info':
@@ -30,13 +30,13 @@ Static menu items do not need `type`. ZaminShop still accepts `CUSTOM` as a lega
 Common top-level keys:
 
 ```yaml
-menu-title: "&8Menu"
+menu_title: "&8Menu"
 size: 54
 rows: 6
-open-command: menu
+open_command: menu
 open-commands:
   - menu
-register-command: true
+register_command: true
 update-interval: 20
 open-requirement:
 open-actions:
@@ -112,7 +112,7 @@ search_menu
 sell_menu
 ```
 
-Those resolve to the built-in runtime menus. Shared pack menus such as amount selectors and confirmation menus are still selected through `shops_registration.yml`.
+Those resolve to the built-in runtime menus. Shared defaults for the amount selector, bulk menus, and purchase confirmation are selected in `gui-settings.yml` under `shared-menu-defaults`.
 
 ## Amount Selector Items
 
@@ -173,7 +173,7 @@ Amount selector and bulk stack menu actions can be declared as plain configured 
   material: GREEN_STAINED_GLASS
   slot: 33
   click-actions:
-    - "[buy] %selected-item% %amount%"
+    - "[zshop_amount_buy]"
 ```
 
 ```yaml
@@ -181,19 +181,19 @@ Amount selector and bulk stack menu actions can be declared as plain configured 
   material: LIME_STAINED_GLASS_PANE
   slot: 29
   click-actions:
-    - "[buy] %selected-item% 1"
+    - "[zshop_amount_buy]"
 
 'buy-stack-action':
   material: LIME_STAINED_GLASS_PANE
   slot: 30
   click-actions:
-    - "[buy] %selected-item% 64"
+    - "[zshop_amount_buy]"
 
 'fill-inventory-action':
   material: CHEST
   slot: 31
   click-actions:
-    - "[buy] %selected-item% %storage-buyable%"
+    - "[zshop_amount_buy]"
 ```
 
 ```yaml
@@ -201,7 +201,7 @@ Amount selector and bulk stack menu actions can be declared as plain configured 
   material: CHEST
   slot: 31
   click-actions:
-    - "[open_bulk_buy]"
+    - "[zshop_bulk_buy_menu]"
 ```
 
 ```yaml
@@ -209,7 +209,7 @@ Amount selector and bulk stack menu actions can be declared as plain configured 
   material: CHEST
   slot: 31
   click-actions:
-    - "[open_bulk_sell]"
+    - "[zshop_bulk_sell_menu]"
 ```
 
 Bulk stack entries still use click actions with an explicit stack count:
@@ -236,23 +236,21 @@ Input mode is configured in `gui-settings.yml`. Current input modes are `SIGN` a
 
 ## Back On Close
 
-Use `[BACK_ON_CLOSE]` before a menu-opening action when the next menu should reopen the current menu after a manual close.
+Use `[zshop_back]` as a click action to reopen the previous ZaminShop menu; without history it falls back to the shop main menu.
 
 ```yaml
 'open-category':
   material: CHEST
   slot: 11
   click-actions:
-    - "[BACK_ON_CLOSE]"
+    - "[zshop_back]"
     - "[menu] building-blocks"
 ```
 
 This is per transition, not a global stack:
 
-- `Main -> Category` with `[BACK_ON_CLOSE]`: closing `Category` reopens `Main`
-- `Category -> Amount Selector` with `[BACK_ON_CLOSE]`: closing `Amount Selector` reopens `Category`
-- If the next menu opens without `[BACK_ON_CLOSE]`, that new menu closes normally
-- If `[BACK_ON_CLOSE]` is followed by no menu action, it does nothing
+- `[zshop_back]` in a category reopens the menu the player came from (main menu by default)
+- `[zshop_cancel_pending]` drops a pending amount-selector trade and returns to the shop
 
 The related config lives in `config.yml`:
 
