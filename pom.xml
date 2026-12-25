@@ -155,10 +155,6 @@
             <url>https://repo.rosewooddev.io/repository/public/</url>
         </repository>
         <repository>
-            <id>nexomc-releases</id>
-            <url>https://repo.nexomc.com/releases</url>
-        </repository>
-        <repository>
             <id>nightexpress-releases</id>
             <url>https://repo.nightexpressdev.com/releases</url>
         </repository>
@@ -177,10 +173,6 @@
         <repository>
             <id>itemsadder-repo</id>
             <url>https://maven.devs.beer/</url>
-        </repository>
-        <repository>
-            <id>oraxen-repo</id>
-            <url>https://repo.oraxen.com/releases</url>
         </repository>
         <repository>
             <id>placeholderapi-repo</id>
@@ -264,18 +256,6 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>io.th0rgal</groupId>
-            <artifactId>oraxen</artifactId>
-            <version>1.216.0</version>
-            <scope>provided</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
             <groupId>com.dre.brewery</groupId>
             <artifactId>BreweryX</artifactId>
             <version>3.4.3-SNAPSHOT</version>
@@ -286,18 +266,6 @@
             <artifactId>Slimefun4</artifactId>
             <version>RC-37</version>
             <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.nexomc</groupId>
-            <artifactId>nexo</artifactId>
-            <version>1.24.0</version>
-            <scope>provided</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.bstats</groupId>

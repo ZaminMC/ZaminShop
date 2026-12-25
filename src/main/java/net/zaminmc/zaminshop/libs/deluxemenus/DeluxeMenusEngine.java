@@ -12,9 +12,7 @@ import net.zaminmc.zaminshop.libs.deluxemenus.dupe.MenuItemMarker;
 import net.zaminmc.zaminshop.libs.deluxemenus.hooks.BaseHeadHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.hooks.HeadDatabaseHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.hooks.ItemHook;
-import net.zaminmc.zaminshop.libs.deluxemenus.hooks.NexoHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.hooks.NamedHeadHook;
-import net.zaminmc.zaminshop.libs.deluxemenus.hooks.OraxenHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.hooks.TextureHeadHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.hooks.VaultHook;
 import net.zaminmc.zaminshop.libs.deluxemenus.listener.PlayerListener;
@@ -349,16 +347,9 @@ public class DeluxeMenusEngine {
             }
         }
 
-        if (host.getServer().getPluginManager().isPluginEnabled("Nexo")) {
-            this.itemHooks.put("nexo", new NexoHook());
-        }
-
-        if (host.getServer().getPluginManager().isPluginEnabled("Oraxen")) {
-            this.itemHooks.put("oraxen", new OraxenHook());
-        }
-
         // Reflection-based provider hooks re-added in phase E stage 2 (ItemsAdder, MMOItems,
-        // MythicMobs, CraftEngine, EcoItems, ExecutableItems) — no compile-time dependencies;
+        // MythicMobs, CraftEngine, EcoItems, ExecutableItems) and joined by Nexo and Oraxen
+        // (converted away from compile-time dependencies) — no compile-time dependencies;
         // they resolve provider APIs through the provider's own plugin class loader.
         net.zaminmc.zaminshop.libs.deluxemenus.hooks.ReflectiveItemHooks.registerAll(this, this.itemHooks);
     }

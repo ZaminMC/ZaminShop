@@ -8,9 +8,9 @@
 | `/zaminshop help [page]` | `zaminshop.admin.help` | Shows admin help. |
 | `/zaminshop lookup` | `zaminshop.admin.lookup` | Prints the exact `material:` syntax for the item in your hand. |
 | `/zaminshop render` | `zaminshop.admin.render` | Renders the chest you are looking at into starter menu YAML and uploads it through the built-in paste service. |
-| `/zaminshop dump [shop <pack>\|category <category>]` | `zaminshop.admin.diagnostics` | Creates a support dump when paste support is enabled. |
+| `/zaminshop dump [shop\|category <category>]` | `zaminshop.admin.diagnostics` | Creates a support dump when paste support is enabled. |
 | `/zaminshop hooks` | `zaminshop.admin.diagnostics` | Prints hook/provider diagnostics. |
-| `/zaminshop reload [shop <shop>\|category <shop> <category>]` | `zaminshop.admin.reload` | Reloads ZaminShop. |
+| `/zaminshop reload [shop\|category <category>\|all]` | `zaminshop.admin.reload` | Reloads ZaminShop. |
 | `/zaminshop migratefrom <shopguiplus\|economyshopgui>` | `zaminshop.admin.migrate` | Converts a ShopGUIPlus or EconomyShopGUI setup into ZaminShop categories and reloads. Alias: `migrate`. |
 | `/zaminshop check` | `zaminshop.admin.check` | Checks loaded shop data. |
 | `/zaminshop language [reload\|<locale>]` | `zaminshop.admin.language` | Reloads or switches language files. Alias: `lang`. |

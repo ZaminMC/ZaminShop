@@ -10,7 +10,7 @@ The stage-1 sweep had Paper 1.19, 1.19.1 and 1.19.2 failing plugin enable with `
 
 - Server jars: latest build per Minecraft version from the official PaperMC **fill v3 API** (`https://fill.papermc.io/v3/projects/paper`); the legacy v2 API (`api.papermc.io`) is sunset and returns `error: sunset` for all requests. SHA-256 verified against the API metadata.
 - Release versions only: 1.8.8 through 26.4.1 (56 versions; 1.7.10 was never published for Paper and the `-rc-*` pre-releases are excluded). 26.4.1 was published after the stage-1 sweep, so the matrix grew from 55 to 56 rows; every version still lists its latest published build.
-- Boot test: `scripts/ci/boot-zaminshop-server.sh` (headless, eula accepted, random port, stdin FIFO console, `Done (` marker for server start, `[ZaminShop] Ready in <n>ms` without error counts for plugin enable, graceful `stop` over console).
+- Boot test: `scripts/ci/boot-paper-server.sh` (headless `nogui` boot, eula pre-accepted, log scanned for the `ZaminShop v... enabled` and `Status: Ready` markers plus fatal bootstrap errors, `BOOT_TIMEOUT_SECONDS` timeout, kill/wait cleanup).
 - Java runtimes: Temurin JRE 8u514 (1.8.8-1.16.5), 11.0.33.1 (fallback), 16.0.2 (1.17.0 only -- Paper 1.17.0 hard-rejects Java 17), 17.0.21.1 (1.17.1-1.20.4), 21.0.13.1 (1.20.5-1.21.11), 25.0.5.1 (26.x - Paper requires Java 25 for Minecraft 26.1+).
 - Each version: clean workdir, 300s startup timeout, `-Xms512M -Xmx1024M -XX:+UseSerialGC`.
 

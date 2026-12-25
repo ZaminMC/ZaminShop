@@ -130,7 +130,7 @@ Current owner-facing item types used by shop and menu loading:
 | Type | Used for |
 | ---- | -------- |
 | `SHOP_ITEM` | Buy/sell item or selected item display. |
-| `SHOP_CATEGORY` | Category button in a pack main menu. |
+| `SHOP_CATEGORY` | Category button in the main menu. |
 | `PERMISSION` | Permission purchase. |
 | `ENCHANTMENT` | Enchantment purchase. |
 | `COMMAND` | Command purchase. |

@@ -2,7 +2,7 @@
 
 Menus are YAML inventories.
 
-ZaminShop uses pack main menus, category menus, standalone menus, and shared transaction menus.
+ZaminShop uses a main menu, category menus, standalone menus, and shared transaction menus.
 
 ## Basic Menu
 

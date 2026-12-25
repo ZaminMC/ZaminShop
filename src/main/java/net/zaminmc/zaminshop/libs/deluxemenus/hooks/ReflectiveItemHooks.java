@@ -22,8 +22,10 @@ import org.jetbrains.annotations.NotNull;
  * crashing menu resolution.
  * <p>
  * Hook identifiers match upstream ({@code itemsadder}, {@code mmoitems}, {@code craftengine},
- * {@code ecoitems}, {@code executableitems}); {@code mythicmobs} is new (no upstream hook
- * existed) and follows the same contract.
+ * {@code ecoitems}, {@code executableitems}, {@code nexo}, {@code oraxen}); {@code mythicmobs}
+ * is new (no upstream hook existed) and follows the same contract. {@code nexo} and
+ * {@code oraxen} used to be compile-time hooks, but their API jars carry Java-21 class files
+ * that the JDK 8/17 javac CI legs cannot read, so they join the reflective pattern here.
  */
 public final class ReflectiveItemHooks {
 
@@ -37,6 +39,8 @@ public final class ReflectiveItemHooks {
         register(engine, itemHooks, "MMOItems", "mmoitems", () -> new MMOItemsHook(engine::debugHookMessage));
         register(engine, itemHooks, "MythicMobs", "mythicmobs", () -> new MythicMobsHook(engine::debugHookMessage));
         register(engine, itemHooks, "ExecutableItems", "executableitems", () -> new ExecutableItemsHook(engine::debugHookMessage));
+        register(engine, itemHooks, "Nexo", "nexo", () -> new NexoHook(engine::debugHookMessage));
+        register(engine, itemHooks, "Oraxen", "oraxen", () -> new OraxenHook(engine::debugHookMessage));
     }
 
     private static void register(final DeluxeMenusEngine engine, final Map<String, ItemHook> itemHooks,

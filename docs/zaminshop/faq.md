@@ -8,7 +8,7 @@ Vault is the default economy bridge. If Vault is missing or no Vault economy ser
 
 ## Can I use multiple currencies?
 
-Yes. Register providers in `currency.yml`, then reference them with the shop's `currencies` list in `shops/menus/shop-main.yml` or the per-item `currency-provider` key.
+Yes. Register providers in `currency.yml`, then reference them with the shop's `currencies` list in the category file (`shops/categories/<category>.yml`) or the per-item `currency-provider` key.
 
 ## Can I use custom items?
 

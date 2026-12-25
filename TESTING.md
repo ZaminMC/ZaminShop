@@ -14,13 +14,13 @@ Use this as the general manual pass before release.
 - Plugin enables cleanly.
 - Only one clear startup flow is shown.
 - Ready summary grammar is correct.
-- Loaded pack/category/item counts look correct.
+- Loaded shop/category/item counts look correct.
 - Active economy provider is the one you expect.
 - Optional missing hooks do not spam warnings unless they break a configured feature.
 
 ## Core Menus
 
-- `/shop` opens the starter pack main menu.
+- `/shop` opens the shop main menu.
 - Category buttons open the right category.
 - Back/next/previous buttons work.
 - Decorative items do not trigger actions.
@@ -58,8 +58,8 @@ Use this as the general manual pass before release.
 ## Reload
 
 - `/zaminshop reload` succeeds with valid files.
-- `/zaminshop reload shop <pack>` only refreshes that pack.
-- `/zaminshop reload category <pack> <category>` only refreshes that category.
+- `/zaminshop reload shop` refreshes shop content without a full reload.
+- `/zaminshop reload category <category>` only refreshes that category.
 - Broken YAML reload fails safely and keeps the old runtime active.
 - Repeating reload does not duplicate listeners, tasks, or sessions.
 
@@ -73,7 +73,7 @@ Use this as the general manual pass before release.
 ## Permissions and Access
 
 - Starter shop is usable by normal players by default.
-- Pack/category/item permissions only block what is explicitly configured.
+- Category/item permissions only block what is explicitly configured.
 - Search does not leak inaccessible content.
 - Sell menu access matches the configured rules.
 

@@ -2,7 +2,7 @@
 
 Currencies are configured in `currency.yml`.
 
-The shop exposes providers through its `currencies` list in `shops/menus/shop-main.yml`; items can override with `currency-provider`.
+The shop exposes providers through its `currencies` list in the category file (`shops/categories/<category>.yml`); items can override with `currency-provider`.
 
 ## Provider Selection
 
@@ -99,10 +99,10 @@ providers:
           material: EMERALD_BLOCK
 ```
 
-## Pack Currencies
+## Shop Currencies
 
-Per-shop currency exposure is configured in `shops/menus/shop-main.yml`, and per-item
-overrides use `currency-provider`:
+Per-shop currency exposure is configured with the `currencies` list in the category file
+(`shops/categories/<category>.yml`), and per-item overrides use `currency-provider`:
 
 ```yaml
 items:
@@ -113,7 +113,7 @@ items:
     currency-provider: playerpoints
 ```
 
-Do not put `currencies` in a pack `main.yml`.
+Do not put `currencies` in the main menu file (`shops/menus/shop-main.yml`).
 
 ## Item Currency Provider
 
