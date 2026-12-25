@@ -2,15 +2,13 @@ package net.zaminmc.zaminshop.libs.deluxemenus.menu;
 
 import net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.MenuOptions;
+import net.zaminmc.zaminshop.libs.deluxemenus.schedule.EngineSchedulers;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.StringUtils;
-import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
@@ -29,8 +27,15 @@ public class MenuHolder implements InventoryHolder {
     private Player placeholderPlayer;
     private String menuName;
     private Set<MenuItem> activeItems;
-    private BukkitTask updateTask = null;
-    private BukkitTask refreshTask = null;
+    // Repeating engine tasks are cancelled by handle (the engine is not a
+    // Plugin, so Bukkit cannot cancel its tasks by owner); volatile because
+    // the timers run on the async pool while open/close happen on the
+    // viewer's region thread.
+    private volatile EngineSchedulers.Cancelable updateTask = null;
+    private volatile EngineSchedulers.Cancelable refreshTask = null;
+    // Size snapshot taken when the inventory is set, so the async refresh
+    // phase never reads Bukkit inventory state off the owning region thread.
+    private volatile int inventorySize = 0;
     private Inventory inventory;
     private boolean updating;
     private boolean parsePlaceholdersInArguments;
@@ -49,13 +54,14 @@ public class MenuHolder implements InventoryHolder {
         this.menuName = menuName;
         this.activeItems = activeItems;
         this.inventory = inventory;
+        this.inventorySize = inventory.getSize();
     }
 
     public String getViewerName() {
         return viewer.getName();
     }
 
-    public BukkitTask getUpdateTask() {
+    public EngineSchedulers.Cancelable getUpdateTask() {
         return updateTask;
     }
 
@@ -138,15 +144,21 @@ public class MenuHolder implements InventoryHolder {
 
         setUpdating(true);
 
-        this.plugin.runTaskAsynchronously(() -> {
+        // Phase 1 (async pool): pure evaluation — which slots stay active and
+        // which must be cleared. Reads no Bukkit state: the inventory size comes
+        // from the snapshot taken in setInventory().
+        final int size = this.inventorySize;
+
+        this.plugin.schedulers().runAsync(() -> {
 
             final Set<MenuItem> active = new HashSet<>();
+            final List<Integer> slotsToClear = new ArrayList<>();
 
-            for (int i = 0; i < getInventory().getSize(); i++) {
+            for (int i = 0; i < size; i++) {
                 TreeMap<Integer, MenuItem> e = menu.getMenuItems().get(i);
 
                 if (e == null) {
-                    getInventory().setItem(i, null);
+                    slotsToClear.add(i);
                     continue;
                 }
 
@@ -168,15 +180,35 @@ public class MenuHolder implements InventoryHolder {
                 }
 
                 if (!m) {
-                    getInventory().setItem(i, null);
+                    slotsToClear.add(i);
                 }
             }
 
             if (active.isEmpty()) {
+                // Nothing qualifies for any slot: close the menu (close handlers
+                // run and the close itself hops to the viewer's region thread).
                 Menu.closeMenu(plugin, getViewer(), true);
+                stopPlaceholderUpdate();
+                setUpdating(false);
+                return;
             }
 
-            plugin.runTask(() -> {
+            // Phase 2 (viewer's region thread): build the items and write them
+            // into the open inventory. On Paper this is the same main-thread hop
+            // upstream used; on Folia the inventory belongs to the viewer's
+            // region, so the write must happen there.
+            this.plugin.schedulers().runAtEntity(getViewer(), () -> {
+
+                if (Menu.getMenuHolder(getViewer()).orElse(null) != this) {
+                    // The menu was closed while the refresh was in flight.
+                    stopPlaceholderUpdate();
+                    setUpdating(false);
+                    return;
+                }
+
+                for (int slot : slotsToClear) {
+                    getInventory().setItem(slot, null);
+                }
 
                 boolean update = false;
 
@@ -241,12 +273,9 @@ public class MenuHolder implements InventoryHolder {
             stopRefreshTask();
         }
 
-        refreshTask = new BukkitRunnable() {
-            @Override
-            public void run() {
-                refreshMenu();
-            }
-        }.runTaskTimerAsynchronously(plugin.getHostPlugin(), 20L,
+        // Menu refresh evaluates view requirements off-thread on every platform;
+        // the writes hop to the viewer's region thread inside refreshMenu().
+        refreshTask = plugin.schedulers().runAsyncTimer(this::refreshMenu, 20L,
                 20L * Menu.getMenuByName(menuName)
                         .map(Menu::options)
                         .map(MenuOptions::refreshInterval)
@@ -259,10 +288,7 @@ public class MenuHolder implements InventoryHolder {
             stopPlaceholderUpdate();
         }
 
-        updateTask = new BukkitRunnable() {
-
-            @Override
-            public void run() {
+        updateTask = plugin.schedulers().runMenuUpdateTimer(getViewer(), () -> {
 
                 if (updating) {
                     return;
@@ -315,9 +341,7 @@ public class MenuHolder implements InventoryHolder {
                         i.setAmount(amt);
                     }
                 }
-            }
-
-        }.runTaskTimerAsynchronously(plugin.getHostPlugin(), 20L,
+            }, 20L,
                 20L * Menu.getMenuByName(menuName)
                         .map(Menu::options)
                         .map(MenuOptions::updateInterval)
@@ -339,6 +363,7 @@ public class MenuHolder implements InventoryHolder {
 
     public void setInventory(Inventory i) {
         this.inventory = i;
+        this.inventorySize = i == null ? 0 : i.getSize();
     }
 
     public Map<String, String> getTypedArgs() {

@@ -1302,12 +1302,16 @@ public class DeluxeMenusConfig {
 
                         final ClickActionTask actionTask = new ClickActionTask(plugin, holder.getViewer().getUniqueId(), action.getType(), action.getExecutable(), holder.getTypedArgs(), holder.parsePlaceholdersInArguments(), holder.parsePlaceholdersAfterArguments());
 
+                        // Click actions touch the acting player (economy, inventory,
+                        // messages, menu transitions): dispatch onto that player's
+                        // region thread. On Paper this is the same main thread the
+                        // upstream BukkitRunnable#runTask used.
                         if (action.hasDelay()) {
-                            actionTask.runTaskLater(plugin.getHostPlugin(), action.getDelay(holder));
+                            plugin.schedulers().runAtEntityLater(holder.getViewer(), actionTask, action.getDelay(holder));
                             continue;
                         }
 
-                        actionTask.runTask(plugin.getHostPlugin());
+                        plugin.schedulers().runAtEntity(holder.getViewer(), actionTask);
                     }
                 }
             };

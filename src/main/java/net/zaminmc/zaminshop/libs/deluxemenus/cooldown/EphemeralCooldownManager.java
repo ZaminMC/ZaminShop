@@ -1,8 +1,7 @@
 package net.zaminmc.zaminshop.libs.deluxemenus.cooldown;
 
 import net.zaminmc.zaminshop.libs.deluxemenus.DeluxeMenusEngine;
-import org.bukkit.Bukkit;
-import org.bukkit.scheduler.BukkitTask;
+import net.zaminmc.zaminshop.libs.deluxemenus.schedule.EngineSchedulers;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Locale;
@@ -35,7 +34,7 @@ public class EphemeralCooldownManager {
      */
     private final Map<UUID, Map<String, Long>> cooldowns = new ConcurrentHashMap<>();
 
-    private BukkitTask sweepTask;
+    private EngineSchedulers.Cancelable sweepTask;
 
     public EphemeralCooldownManager(final @NotNull DeluxeMenusEngine plugin) {
         this.plugin = plugin;
@@ -123,8 +122,11 @@ public class EphemeralCooldownManager {
     }
 
     /**
-     * Schedules the task that drops expired entries. Cancelled by
-     * {@link #stopSweepTask()} when the engine stops.
+     * Schedules the task that drops expired entries. The sweep only touches
+     * concurrent maps, so it runs on the async pool on every platform (the
+     * same scheduling upstream used on Paper, and the only safe one under
+     * Folia's regionized threading). Cancelled by {@link #stopSweepTask()}
+     * when the engine stops.
      */
     public void startSweepTask() {
         this.sweepTask = plugin.runTaskTimerAsynchronously(this::sweep, SWEEP_INTERVAL, SWEEP_INTERVAL);

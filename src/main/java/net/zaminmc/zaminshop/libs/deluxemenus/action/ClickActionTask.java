@@ -10,14 +10,19 @@ import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 import java.util.logging.Level;
 
-public class ClickActionTask extends BukkitRunnable {
+/**
+ * A single {@code [zshop_*]} / DeluxeMenus click action. Plain {@link Runnable}
+ * since the scheduling decision lives in the click handler: the task is
+ * dispatched onto the acting player's region thread (main thread on Paper,
+ * where it used to be scheduled with {@code BukkitRunnable#runTask}).
+ */
+public class ClickActionTask implements Runnable {
 
     private final DeluxeMenusEngine plugin;
     private final UUID uuid;

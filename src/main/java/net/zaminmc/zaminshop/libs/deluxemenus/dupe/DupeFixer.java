@@ -55,8 +55,9 @@ public class DupeFixer extends Listener {
 
     @EventHandler
     private void onLogin(@NotNull final PlayerJoinEvent event) {
-        plugin.runTaskLater(
-                () -> {
+        // Touches the joining player's inventory: keep the sweep on that
+        // player's region thread (main thread on Paper, as upstream).
+        plugin.schedulers().runAtEntityLater(event.getPlayer(), () -> {
                     for (final ItemStack itemStack : event.getPlayer().getInventory().getContents()) {
                         if (itemStack == null) continue;
                         if (!marker.isMarked(itemStack)) continue;

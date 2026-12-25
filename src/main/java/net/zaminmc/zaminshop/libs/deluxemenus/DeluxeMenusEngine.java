@@ -93,6 +93,7 @@ public class DeluxeMenusEngine {
     private final ZaminShopPlugin host;
     private final File menusDirectory;
     private final File configFile;
+    private final net.zaminmc.zaminshop.libs.deluxemenus.schedule.EngineSchedulers schedulers;
 
     private PersistentMetaHandler persistentMetaHandler;
     private MenuItemMarker menuItemMarker;
@@ -118,6 +119,10 @@ public class DeluxeMenusEngine {
         this.host = host;
         this.menusDirectory = menusDirectory;
         this.configFile = new File(host.getDataFolder(), CONFIG_FILE_PATH);
+        this.schedulers = new net.zaminmc.zaminshop.libs.deluxemenus.schedule.EngineSchedulers(host);
+        if (this.schedulers.isFolia()) {
+            this.host.getLogger().info("Folia regionized threading detected; the embedded DeluxeMenus engine routes menu and timer scheduling through the entity/global region schedulers.");
+        }
     }
 
     /**
@@ -171,7 +176,7 @@ public class DeluxeMenusEngine {
 
             this.setUpBungeeCordMessaging();
         } catch (Throwable throwable) {
-            this.host.getLogger().log(Level.SEVERE, "DeluxeMenus engine failed to start; ZaminShop continues on its own menu engine.", throwable);
+            this.host.getLogger().log(Level.SEVERE, "DeluxeMenus engine failed to start; shop menus will not open until it is fixed.", throwable);
             this.stop();
             return false;
         }
@@ -418,21 +423,32 @@ public class DeluxeMenusEngine {
     // Scheduler helpers: the engine is not a Plugin, so every scheduled task is
     // owned by the host plugin and must be cancelled by stop() clearing menus
     // instead of Bukkit.getScheduler().cancelTasks(...) (which would also kill
-    // ZaminShop's own tasks).
+    // ZaminShop's own tasks). All routing decisions go through the engine
+    // scheduling facade: on Paper it delegates to the same global Bukkit
+    // scheduler upstream used; on Folia it routes viewer-context work to the
+    // viewer's region scheduler (see schedule/EngineSchedulers).
     public void runTask(@NotNull final Runnable runnable) {
-        host.getServer().getScheduler().runTask(host, runnable);
+        this.schedulers.runNextTick(runnable);
     }
 
     public void runTaskLater(@NotNull final Runnable runnable, final long delay) {
-        host.getServer().getScheduler().runTaskLater(host, runnable, delay);
+        this.schedulers.runLater(runnable, delay);
     }
 
     public void runTaskAsynchronously(@NotNull final Runnable runnable) {
-        host.getServer().getScheduler().runTaskAsynchronously(host, runnable);
+        this.schedulers.runAsync(runnable);
     }
 
-    public org.bukkit.scheduler.BukkitTask runTaskTimerAsynchronously(@NotNull final Runnable runnable, final long delay, final long period) {
-        return host.getServer().getScheduler().runTaskTimerAsynchronously(host, runnable, delay, period);
+    public net.zaminmc.zaminshop.libs.deluxemenus.schedule.EngineSchedulers.Cancelable runTaskTimerAsynchronously(@NotNull final Runnable runnable, final long delay, final long period) {
+        return this.schedulers.runAsyncTimer(runnable, delay, period);
+    }
+
+    /**
+     * @return the engine scheduling facade (context-free primitives plus the
+     *         viewer-context routing used by menus, click actions and timers)
+     */
+    public @NotNull net.zaminmc.zaminshop.libs.deluxemenus.schedule.EngineSchedulers schedulers() {
+        return this.schedulers;
     }
 
     public @NotNull java.util.logging.Logger getLogger() {

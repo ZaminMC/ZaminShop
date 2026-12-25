@@ -543,3 +543,81 @@ Regression tests: `ServerVersionNumberTest` (version parsing, monotonicity acros
 1.8 → 26.x, the pinned 1.8.8 < 1.9 < 1.16 ordering) and `VersionHelperLegacyStaticInitTest`
 (bytecode: `<clinit>` performs no `InventoryType` field access, chest types resolve via
 `InventoryType.valueOf`, names ship as strings). All fail against the pre-fix bytecode.
+
+### Phase G — Folia regionized threading support (engine made Folia-safe)
+
+Before this change every Folia version logged two designed-degradation ERROR lines and
+the embedded engine did not start at all. Exact refusal cause, from the recorded Folia
+console logs (e.g. Folia 26.3 build 31):
+
+```
+ERROR]: [ZaminShop] DeluxeMenus engine failed to start; ZaminShop continues on its own menu engine.
+java.lang.UnsupportedOperationException
+	at org.bukkit.craftbukkit.scheduler.CraftScheduler.handle(CraftScheduler.java:517)
+	at org.bukkit.craftbukkit.scheduler.CraftScheduler.runTaskTimerAsynchronously(CraftScheduler.java:251)
+	at ...libs.deluxemenus.DeluxeMenusEngine.runTaskTimerAsynchronously(DeluxeMenusEngine.java:435)
+	at ...libs.deluxemenus.cooldown.EphemeralCooldownManager.startSweepTask(EphemeralCooldownManager.java:130)
+	at ...libs.deluxemenus.DeluxeMenusEngine.start(DeluxeMenusEngine.java:154)
+```
+
+Upstream DeluxeMenus schedules everything through the global `BukkitScheduler`. Folia
+removed the async timer variants of that API (`runTaskTimerAsynchronously` throws
+`UnsupportedOperationException`), so `EphemeralCooldownManager.startSweepTask()` aborted
+`DeluxeMenusEngine.start()` before menus were ever loaded. Because the legacy ZMenu
+engine was deleted in Phase D, the embedded engine IS the only menu surface: on Folia
+no shop menu opened at all (main menu, category pages, list/search, amount selector and
+purchase confirmation are all engine menus). Only the native surfaces kept working: the
+sell GUI (`SellGuiManager`), currency selection and the transaction services. The first
+ERROR line's wording ("continues on its own menu engine") was stale Phase-C text and was
+corrected; the host's second ERROR line ("shop menus will not open until it is fixed")
+was already accurate.
+
+Decision: the engine was made Folia-safe (the preferred architecture), not degraded
+further. All scheduling goes through a new engine-owned facade,
+`libs/deluxemenus/schedule/EngineSchedulers`, which wraps the host plugin's shared
+FoliaLib instance (bundled and shaded since Phase E, already used by ZaminShop itself on
+every platform). On Paper FoliaLib delegates to exactly the Bukkit scheduler calls
+upstream used, so Paper behavior is unchanged; no Folia-specific Bukkit classes are
+referenced anywhere, so nothing Folia-specific is ever loaded on Paper. Routing rules:
+
+- Context-free work (cooldown sweep, placeholder resolution, item building) stays on the
+  async pool — `runTimerAsync` on both platforms, identical to upstream's
+  `runTaskTimerAsynchronously` on Paper.
+- Viewer-context work (inventory creation/fill, `openInventory`, `closeInventory`, item
+  writes, placeholder updates that mutate item meta, click actions) is routed to the
+  acting player's entity scheduler, because under regionized threading the player's
+  inventory belongs to their region thread. On Paper the entity scheduler IS the main
+  thread, which is the same thread upstream's `runTask`/`runTaskLater` used.
+- `Menu`'s static registries (`menus`, `menuHolders`, `lastOpenedMenus`) became
+  concurrent collections: with per-viewer region threads, different players' menu
+  lifecycles genuinely race.
+- `Menu.openMenu` gained an owner check (`isOwnedByCurrentRegion`) and hops to the
+  viewer's thread when called from a foreign thread (console dispatch, transaction
+  callbacks); the refresh phase was restructured into evaluate-async + write-on-viewer-
+  thread, with an inventory-size snapshot (`inventorySize`) so the async phase never
+  reads Bukkit state, and a stale-refresh guard that drops the write when the menu was
+  closed meanwhile.
+- Repeating engine tasks are cancelled by handle (`EngineSchedulers.Cancelable`, backed
+  by FoliaLib `WrappedTask` or `BukkitTask`) since the engine is not a `Plugin` and
+  Bukkit cannot cancel its tasks by owner. `ClickActionTask` became a plain `Runnable`.
+
+Files touched: `schedule/EngineSchedulers.java` (new), `DeluxeMenusEngine.java`,
+`cooldown/EphemeralCooldownManager.java`, `menu/MenuHolder.java`, `menu/Menu.java`,
+`menu` click dispatch in `config/DeluxeMenusConfig.java`, `action/ClickActionTask.java`,
+`listener/PlayerListener.java` (close cleanup), `dupe/DupeFixer.java` (login sweep).
+
+Verification: `EngineSchedulersTest` (7 tests) pins the routing decisions without a
+server (Paper → async-pool timer, Folia → viewer entity timer, owned/foreign-thread hop
+behavior, handle cancellation). Suite: 599 tests green (592 + 7), `mvn verify` clean.
+The full Folia matrix was re-run with the fixed jar: 13/13 published versions boot=PASS,
+plugin=PASS, 0 error lines (previously each version logged the 2 degradation ERRORs),
+and every version logs the new notice ("Folia regionized threading detected; the
+embedded DeluxeMenus engine routes menu and timer scheduling through the entity/global
+region schedulers.") followed by "10 GUI menus loaded!". A scripted console session on
+Folia 26.3 (Java 25) additionally dispatched `zaminshop reload` from the console
+("Reload complete in 229ms", "Loaded 8 shops and 272 items", no exceptions) and shut the
+server down cleanly. Honest limit: menu clicks (open category → select item → amount
+selector → confirm) cannot be scripted headlessly because there are no players on a
+headless server; the click path is covered by the unit-level routing tests plus the
+fact that click actions, which previously ran through the same global scheduler, are
+now entity-dispatched by the same facade that was live-verified at boot and reload.

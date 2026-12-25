@@ -12,6 +12,7 @@ import net.zaminmc.zaminshop.libs.deluxemenus.utils.StringUtils;
 import java.util.*;
 import java.util.AbstractMap;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
@@ -24,9 +25,13 @@ import org.jetbrains.annotations.Nullable;
 
 public class Menu {
 
-    private static final Map<String, Menu> menus = new HashMap<>();
-    private static final Set<MenuHolder> menuHolders = new HashSet<>();
-    private static final Map<UUID, Menu> lastOpenedMenus = new HashMap<>();
+    // Concurrent because under Folia's regionized threading each viewer's menu
+    // lifecycle runs on that viewer's region thread, so open/close/refresh from
+    // different players race; upstream only ever touched these from the single
+    // main thread.
+    private static final Map<String, Menu> menus = new ConcurrentHashMap<>();
+    private static final Set<MenuHolder> menuHolders = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Menu> lastOpenedMenus = new ConcurrentHashMap<>();
 
     private final DeluxeMenusEngine plugin;
     private final MenuOptions options;
@@ -204,7 +209,9 @@ public class Menu {
         }
 
         if (close) {
-            plugin.runTask(() -> {
+            // The inventory belongs to the viewer's region under Folia; on Paper
+            // this is the same main-thread hop upstream did via runTask.
+            plugin.schedulers().runAtEntity(player, () -> {
                 player.closeInventory();
                 cleanInventory(plugin, player);
             });
@@ -281,6 +288,16 @@ public class Menu {
             return;
         }
 
+        // Opening reads player state (requirements, placeholders) and fires the
+        // pre-open event, so it must run on the thread owning the viewer's
+        // region. Callers on foreign threads (commands dispatched from the
+        // console, transaction callbacks, timers) hop first; on Paper this is
+        // the same main thread the global scheduler used.
+        if (!plugin.schedulers().isOwnedByCurrentRegion(viewer)) {
+            plugin.schedulers().runAtEntity(viewer, () -> this.openMenu(viewer, args, placeholderPlayer));
+            return;
+        }
+
         DeluxeMenusPreOpenMenuEvent preOpenEvent = new DeluxeMenusPreOpenMenuEvent(viewer);
     Bukkit.getPluginManager().callEvent(preOpenEvent);
 
@@ -348,16 +365,15 @@ public class Menu {
 
             String title = StringUtils.color(holder.setPlaceholdersAndArguments(this.options.title()));
 
-            Inventory inventory;
-
-            if (this.options.type() != InventoryType.CHEST) {
-                inventory = Bukkit.createInventory(holder, this.options.type(), title);
-            } else {
-                inventory = Bukkit.createInventory(holder, this.options.size(), title);
-            }
-
-            holder.setInventory(inventory);
-
+            // Items are still built off-thread exactly like upstream (placeholder
+            // resolution is the expensive part). The inventory itself is created,
+            // filled and opened on the viewer's region thread: on Paper that is
+            // the same main thread the follow-up runTask used; on Folia the
+            // inventory belongs to the viewer's region and must not be touched
+            // from the async pool.
+            final String resolvedTitle = title;
+            final List<ItemStack> stacksToPlace = new ArrayList<>();
+            final List<Integer> slotsToPlace = new ArrayList<>();
             boolean update = false;
 
             for (MenuItem item : activeItems) {
@@ -386,12 +402,27 @@ public class Menu {
                     update = true;
                 }
 
-                inventory.setItem(item.options().slot(), iStack);
+                stacksToPlace.add(iStack);
+                slotsToPlace.add(slot);
             }
 
             final boolean updatePlaceholders = update;
 
-            plugin.runTask(() -> {
+            plugin.schedulers().runAtEntity(viewer, () -> {
+                Inventory inventory;
+
+                if (this.options.type() != InventoryType.CHEST) {
+                    inventory = Bukkit.createInventory(holder, this.options.type(), resolvedTitle);
+                } else {
+                    inventory = Bukkit.createInventory(holder, this.options.size(), resolvedTitle);
+                }
+
+                holder.setInventory(inventory);
+
+                for (int i = 0; i < slotsToPlace.size(); i++) {
+                    inventory.setItem(slotsToPlace.get(i), stacksToPlace.get(i));
+                }
+
                 if(options.refresh()) {
                     holder.startRefreshTask();
                 }
@@ -406,9 +437,7 @@ public class Menu {
         if (updatePlaceholders) {
           holder.startUpdatePlaceholdersTask();
         }
-      });
 
-      plugin.runTask(() -> {
         DeluxeMenusOpenMenuEvent openEvent = new DeluxeMenusOpenMenuEvent(viewer, holder);
         Bukkit.getPluginManager().callEvent(openEvent);
       });

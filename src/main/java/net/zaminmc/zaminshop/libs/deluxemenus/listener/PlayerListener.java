@@ -93,7 +93,9 @@ public class PlayerListener extends Listener {
 
         if (Menu.isInMenu(player)) {
             Menu.closeMenu(plugin, player, false);
-            plugin.runTaskLater(() -> {
+            // The delayed cleanup touches the player's own inventory: keep it on
+            // that player's region thread (main thread on Paper, as upstream).
+            plugin.schedulers().runAtEntityLater(player, () -> {
                 Menu.cleanInventory(plugin, player);
                 player.updateInventory();
             }, 3L);
