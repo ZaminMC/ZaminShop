@@ -2,6 +2,7 @@ package net.zaminmc.zaminshop.config.menu;
 
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.yaml.YamlLoader;
+import net.zaminmc.zaminshop.libs.deluxemenus.utils.LegacyMaterialFallback;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -119,7 +120,13 @@ public class MenuSettingsValidator {
       this.validateActions(fullPath, configuration, report);
    }
 
-   private void validateMaterial(MenuValidationReport report, String fullPath, String path, String material) {
+   /**
+    * Checks one configured menu material name. Package-private and static so
+    * unit tests can pin the modern, legacy-fallback and fail-loud branches
+    * without a live server; the report is threaded through so callers stay in
+    * charge of how diagnostics surface.
+    */
+   static void validateMaterial(MenuValidationReport report, String fullPath, String path, String material) {
       String trimmed = material.trim();
       // Hook prefixes (head-..., nexo-..., oraxen-...) and placeholder materials
       // are resolved by the engine at render time.
@@ -137,7 +144,24 @@ public class MenuSettingsValidator {
       }
 
       if (Material.matchMaterial(materialName.toUpperCase(Locale.ROOT)) == null) {
-         report.addError(fullPath, path, "material '" + trimmed + "' is not a valid material name.");
+         // Legacy (<1.13) servers do not know the 1.13+ flattened material
+         // names the bundled engine menus are written with. The documented
+         // legacy fallback in LegacyMaterialFallback (engine menu palette
+         // table) maps those names onto the closest legacy material + data
+         // value; a mapped name is accepted with a warning instead of a
+         // boot-blocking error. Names without a legacy equivalent stay
+         // fail-loud here.
+         LegacyMaterialFallback.LegacyMaterial legacyFallback =
+            LegacyMaterialFallback.tryResolve(materialName);
+         if (legacyFallback == null) {
+            report.addError(fullPath, path, "material '" + trimmed + "' is not a valid material name.");
+         } else {
+            report.addWarning(fullPath, path, "material '" + trimmed
+               + "' does not exist on this legacy server; using the documented legacy fallback '"
+               + legacyFallback.getMaterialName()
+               + (legacyFallback.getDataValue() != 0 ? ":" + legacyFallback.getDataValue() : "")
+               + "'.");
+         }
       }
    }
 

@@ -7,6 +7,7 @@ import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.LoreAppendMode;
 import net.zaminmc.zaminshop.libs.deluxemenus.menu.options.MenuItemOptions;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.DebugLevel;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.ItemUtils;
+import net.zaminmc.zaminshop.libs.deluxemenus.utils.LegacyMaterialFallback;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.ModernItemMetaReflect;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.StringUtils;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.VersionHelper;
@@ -138,12 +139,28 @@ public class MenuItem {
         if (itemStack == null) {
             final Material material = Material.getMaterial(stringMaterial.toUpperCase(Locale.ROOT));
             if (material == null) {
-                plugin.debug(
-                        DebugLevel.HIGHEST,
-                        Level.WARNING,
-                        "Material: " + stringMaterial + " is not valid! Setting to Stone."
-                );
-                itemStack = new ItemStack(Material.STONE, temporaryAmount);
+                // On legacy (<1.13) servers the modern flattened material names
+                // used by the bundled menus are unknown to the registry; the
+                // documented legacy fallback (LegacyMaterialFallback) renders
+                // the mapped legacy material with its data value instead of a
+                // stone placeholder. No-op on modern servers.
+                final LegacyMaterialFallback.LegacyMaterial legacyFallback =
+                        LegacyMaterialFallback.tryResolve(stringMaterial);
+                if (legacyFallback != null) {
+                    itemStack = new ItemStack(
+                            Material.getMaterial(legacyFallback.getMaterialName()),
+                            temporaryAmount);
+                    if (legacyFallback.getDataValue() != 0) {
+                        itemStack.setDurability(legacyFallback.getDataValue());
+                    }
+                } else {
+                    plugin.debug(
+                            DebugLevel.HIGHEST,
+                            Level.WARNING,
+                            "Material: " + stringMaterial + " is not valid! Setting to Stone."
+                    );
+                    itemStack = new ItemStack(Material.STONE, temporaryAmount);
+                }
             } else {
                 itemStack = new ItemStack(material, temporaryAmount);
             }

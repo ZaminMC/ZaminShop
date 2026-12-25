@@ -32,6 +32,7 @@ import net.zaminmc.zaminshop.libs.deluxemenus.requirement.StringLengthRequiremen
 import net.zaminmc.zaminshop.libs.deluxemenus.requirement.wrappers.ItemWrapper;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.DebugLevel;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.ItemUtils;
+import net.zaminmc.zaminshop.libs.deluxemenus.utils.LegacyMaterialFallback;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.LocationUtils;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.RegistryUtils;
 import net.zaminmc.zaminshop.libs.deluxemenus.utils.VersionHelper;
@@ -121,6 +122,15 @@ public class DeluxeMenusConfig {
         }
 
         if (Material.getMaterial(material.toUpperCase(Locale.ROOT)) != null) {
+            return true;
+        }
+
+        // On legacy (<1.13) servers the modern flattened material names used by
+        // the bundled menus are unknown to the registry; the documented legacy
+        // fallback (LegacyMaterialFallback) maps them onto the closest legacy
+        // material + data value so these items are not skipped at load time.
+        // No-op on modern servers where the name above already matched.
+        if (LegacyMaterialFallback.tryResolve(material) != null) {
             return true;
         }
 
