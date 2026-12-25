@@ -5,7 +5,6 @@ import net.zaminmc.zaminshop.platform.reflect.ClassLocator;
 import net.zaminmc.zaminshop.platform.reflect.PresenceProbe;
 import net.zaminmc.zaminshop.platform.reflect.ReflectionCache;
 import org.bukkit.Bukkit;
-import org.bukkit.MusicInstrument;
 import org.bukkit.inventory.meta.BannerMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
@@ -143,11 +142,17 @@ public final class VersionCapabilityMatrix {
             && this.probe.classPresent("org.bukkit.inventory.meta.BlockStateMeta"));
    }
 
-   /** {@code GOAT_HORN} is registered (1.19+) with the {@code MusicInstrument} API. */
+   /**
+    * {@code GOAT_HORN} is registered (1.19+) and the {@code MusicInstrument} API is loadable
+    * (1.19.3+; the class is absent on 1.19-1.19.2). Probed by binary name like the other
+    * optional-API probes: referencing {@code MusicInstrument.class} directly would plant a
+    * constant-pool class reference and {@link NoClassDefFoundError} during enable on the
+    * runtimes that lack the class.
+    */
    public boolean supportsGoatHorns() {
       return this.memoized("goatHorns", () ->
          this.probe.materialRegistered("GOAT_HORN")
-            && this.probe.classPresent(MusicInstrument.class.getName()));
+            && this.probe.classPresent("org.bukkit.MusicInstrument"));
    }
 
    /** {@code org.bukkit.inventory.meta.trim.ArmorTrim} is loadable (1.20+). */

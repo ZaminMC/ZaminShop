@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VersionCapabilityMatrixTest {
@@ -184,6 +185,39 @@ class VersionCapabilityMatrixTest {
       ServerCapabilities modern = new ServerCapabilities("1.13.2-R0.1-SNAPSHOT", true, false, false, false, false, false, false, false);
       VersionCapabilityMatrix modernMatrix = new VersionCapabilityMatrix(modern, eraProbe);
       assertFalse(modernMatrix.supportsLegacySpawnEggEntityTag());
+   }
+
+   @Test
+   void goatHornsGateOnTheMusicInstrumentApiPresenceWithoutLoadingIt() {
+      // 1.19-1.19.2 runtime: GOAT_HORN is registered but org.bukkit.MusicInstrument does
+      // not exist yet. The capability must report false through the probe seam; a direct
+      // MusicInstrument.class reference in the lambda threw NoClassDefFoundError on those
+      // servers before the probe seam was ever consulted.
+      SimulatedProbe eraProbe = new SimulatedProbe(
+         Collections.<String>emptySet(),
+         new HashSet<>(Collections.singletonList("GOAT_HORN")),
+         Collections.<String>emptySet(),
+         Collections.<String>emptySet());
+      ServerCapabilities era = new ServerCapabilities("1.19.2-R0.1-SNAPSHOT", true, false, true, true, true, true, true, true);
+      VersionCapabilityMatrix matrix = new VersionCapabilityMatrix(era, eraProbe);
+
+      assertFalse(matrix.supportsGoatHorns());
+   }
+
+   @Test
+   void goatHornProbeCarriesNoConstantPoolClassReferenceToMusicInstrument() throws Exception {
+      // The 1.19-1.19.2 enable crash was NoClassDefFoundError: org/bukkit/MusicInstrument
+      // raised while evaluating MusicInstrument.class inside supportsGoatHorns(). The
+      // guarded probe stores the binary name as a string constant instead: the slashed
+      // class reference must be gone from the compiled matrix, the dotted probe name present.
+      java.net.URL self = VersionCapabilityMatrix.class.getResource("VersionCapabilityMatrix.class");
+      assertNotNull(self, "VersionCapabilityMatrix.class must be readable from the test classpath");
+      byte[] bytecode = java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(self.toURI()));
+      String constantPool = new String(bytecode, java.nio.charset.StandardCharsets.ISO_8859_1);
+      assertFalse(constantPool.contains("org/bukkit/MusicInstrument"),
+         "supportsGoatHorns must not load org.bukkit.MusicInstrument through a class constant");
+      assertTrue(constantPool.contains("org.bukkit.MusicInstrument"),
+         "the guarded probe should carry the binary name as a string constant");
    }
 
    @Test
