@@ -1,0 +1,73 @@
+# Example menu for ZaminShop's embedded DeluxeMenus engine.
+#
+# Every .yml file directly in shops/menus/ is loaded by the engine at startup
+# (and on /zaminshop reload). These menus run next to ZaminShop's own ZMenu
+# menus - the shop itself keeps using its own engine.
+#
+# ZaminShop-specific click actions:
+#   [zshop_open] <category>                     open a shop category; empty, 'main'
+#                                               or 'main-menu' opens the shop main menu
+#   [zshop_back]                                reopen the previous shop menu
+#   [zshop_buy] <category> <item> [amount]      buy an item (amount defaults to 1)
+#   [zshop_sell] <category> <item> [amount]     sell an item (amount defaults to 1)
+#   [zshop_sellall] [category] <item>           sell all matching items; without
+#                                               arguments opens the sell-all GUI
+#   [zshop_amount_selector] <buy|sell> <category> <item>
+#   [zshop_favorites]                           open the favorites menu
+#   [zshop_recent]                              open the recent transactions menu
+#   [zshop_search]                              open the search input
+#
+# All standard DeluxeMenus actions ([message], [console], [close], ...) work too.
+# A full wiki: https://wiki.helpch.at/helpchat-plugins/deluxemenus
+menu_title: "&8ZaminShop &f» &7Example menu"
+size: 27
+items:
+  'category':
+    material: CHEST
+    slot: 11
+    display_name: "&eFood category"
+    lore:
+      - "&7Opens the bundled food category."
+      - "&7Same as [zshop_open] food"
+    click_commands:
+      - "[zshop_open] food"
+  'favorites':
+    material: GOLD_INGOT
+    slot: 13
+    display_name: "&eFavorites"
+    lore:
+      - "&7Opens your favorite items."
+    click_commands:
+      - "[zshop_favorites]"
+  'recent':
+    material: COMPASS
+    slot: 15
+    display_name: "&eRecent transactions"
+    lore:
+      - "&7Opens your recent transactions."
+    click_commands:
+      - "[zshop_recent]"
+  'buy-bread':
+    material: BREAD
+    slot: 21
+    display_name: "&eBuy 1 bread"
+    lore:
+      - "&7Buys one bread from the food category."
+      - "&7Same as [zshop_buy] food bread 1"
+    click_commands:
+      - "[zshop_buy] food bread 1"
+  'sell-all':
+    material: HOPPER
+    slot: 23
+    display_name: "&eSell all"
+    lore:
+      - "&7Opens the sell-all GUI."
+      - "&7Same as [zshop_sellall]"
+    click_commands:
+      - "[zshop_sellall]"
+  'close':
+    material: REDSTONE_BLOCK
+    slot: 26
+    display_name: "&cClose"
+    click_commands:
+      - "[close]"

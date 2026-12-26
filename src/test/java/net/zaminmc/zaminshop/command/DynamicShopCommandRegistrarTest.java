@@ -1,0 +1,66 @@
+package net.zaminmc.zaminshop.command;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+
+import java.io.File;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
+import net.zaminmc.zaminshop.feature.shop.Shop;
+import net.zaminmc.zaminshop.feature.shop.ShopCatalog;
+import org.bukkit.command.Command;
+import org.junit.jupiter.api.Test;
+
+/** Ports the registrar test onto the engine-menu command model: only the
+ * catalog root commands are registered by ZaminShop; engine menus register
+ * their own commands. */
+class DynamicShopCommandRegistrarTest {
+   @Test
+   void startupCommandsAreUnregisteredOnReloadAndDisable() {
+      RecordingCommandBackend backend = new RecordingCommandBackend();
+      DynamicShopCommandRegistrar registrar = new DynamicShopCommandRegistrar(mock(ZaminShopPlugin.class), backend);
+      ZaminShopCommand executor = mock(ZaminShopCommand.class);
+      ZaminShopTabCompleterService tabCompleter = mock(ZaminShopTabCompleterService.class);
+      ShopCatalog catalog = new ShopCatalog(new File("shops"), "menus/shop-main.yml");
+      catalog.replaceCommandLabels(Collections.singleton("shop"));
+
+      registrar.reload(catalog, Collections.emptySet(), executor, tabCompleter);
+      Command reloadCommand = backend.registered.get("shop");
+      assertEquals(Collections.singletonList("shop"), registrar.getRegisteredLabels());
+
+      registrar.reload(null, Collections.emptySet(), executor, tabCompleter);
+      assertSame(reloadCommand, backend.unregistered.get("shop"));
+      assertTrue(registrar.getRegisteredLabels().isEmpty());
+
+      registrar.reload(catalog, Collections.emptySet(), executor, tabCompleter);
+      Command disableCommand = backend.registered.get("shop");
+      registrar.unregisterAll();
+      assertSame(disableCommand, backend.unregistered.get("shop"));
+      assertTrue(registrar.getRegisteredLabels().isEmpty());
+   }
+
+   private static final class RecordingCommandBackend implements DynamicShopCommandRegistrar.CommandRegistrationBackend {
+      private final Map<String, Command> registered = new LinkedHashMap<String, Command>();
+      private final Map<String, Command> unregistered = new LinkedHashMap<String, Command>();
+
+      @Override
+      public boolean isRegistered(String label) {
+         return this.registered.containsKey(label);
+      }
+
+      @Override
+      public void register(Command command) {
+         this.registered.put(command.getName(), command);
+      }
+
+      @Override
+      public void unregister(String label, Command command) {
+         this.unregistered.put(label, command);
+         this.registered.remove(label);
+      }
+   }
+}

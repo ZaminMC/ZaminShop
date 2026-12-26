@@ -1,0 +1,137 @@
+# ZaminShop engine menu (embedded DeluxeMenus syntax).
+# Bulk buy: whole stacks of the pending item, driven by the pending trade.
+menu_title: "&#E8B54AZaminShop &8>> &7Buy stacks of %zaminshop-current-item%"
+size: 54
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - '0-44'
+      - '46-53'
+    display_name: " "
+    priority: 999
+
+  'selected-item':
+    material: "placeholder-%zshop_pending_item_icon%"
+    slot: 4
+    priority: 1
+    display_name: "%zaminshop-selected-item-name%"
+
+  'stack-1':
+    material: CHEST
+    amount: 1
+    slot: 19
+    priority: 1
+    display_name: "&eBuy 1 stack"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 1"
+
+  'stack-2':
+    material: CHEST
+    amount: 2
+    slot: 20
+    priority: 1
+    display_name: "&eBuy 2 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 2 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 2"
+
+  'stack-3':
+    material: CHEST
+    amount: 3
+    slot: 21
+    priority: 1
+    display_name: "&eBuy 3 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 3 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 3"
+
+  'stack-4':
+    material: CHEST
+    amount: 4
+    slot: 22
+    priority: 1
+    display_name: "&eBuy 4 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 4 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 4"
+
+  'stack-5':
+    material: CHEST
+    amount: 5
+    slot: 23
+    priority: 1
+    display_name: "&eBuy 5 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 5 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 5"
+
+  'stack-6':
+    material: CHEST
+    amount: 6
+    slot: 28
+    priority: 1
+    display_name: "&eBuy 6 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 6 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 6"
+
+  'stack-7':
+    material: CHEST
+    amount: 7
+    slot: 29
+    priority: 1
+    display_name: "&eBuy 7 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 7 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 7"
+
+  'stack-8':
+    material: CHEST
+    amount: 8
+    slot: 30
+    priority: 1
+    display_name: "&eBuy 8 stacks"
+    lore:
+      - ""
+      - "&7Buys &f%zshop_pending_stack_cap% x 8 &7items."
+    click_commands:
+      - "[zshop_bulk_buy] 8"
+
+  'back-action':
+    material: BARRIER
+    amount: 1
+    slot: 49
+    priority: 1
+    display_name: "&c&lBack"
+    lore:
+      - "&7Return to the amount selector."
+    click_commands:
+      - "[zshop_back]"
+
+  'cancel-action':
+    material: REDSTONE_BLOCK
+    amount: 1
+    slot: 48
+    priority: 1
+    display_name: "&4&lCancel"
+    lore:
+      - "&7Cancel and return to the shop."
+    click_commands:
+      - "[zshop_cancel_pending]"

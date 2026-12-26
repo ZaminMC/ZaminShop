@@ -714,8 +714,10 @@ diagnostics:
     # Number of nearby lines to include around a YAML error in detailed mode.
     show-context-lines: 2
 
-    # Shows a suggested fixed line when indentation mistakes are obvious.
-    show-fixed-preview: true
+    # Shows a suggested fix when ZaminShop can point to a likely YAML mistake.
+    #
+    # Legacy key still supported: show-fixed-preview
+    show-suggested-fix: true
 
     # Replaces spaces with visible dots in detailed YAML diagnostics.
     show-visible-spaces: true
@@ -758,10 +760,35 @@ advanced:
     amount-selector: false
 
     # Allows shortcuts in bulk-buy menus.
-    bulk-buy: false
+  bulk-buy: false
 
-    # Allows shortcuts in bulk-sell menus.
-    bulk-sell: false
+  # Allows shortcuts in bulk-sell menus.
+  bulk-sell: false
+
+############################################################
+# +------------------------------------------------------+
+# |                 Menu Navigation                      |
+# +------------------------------------------------------+
+############################################################
+
+menu-navigation:
+  back-on-close:
+    # Enables the [BACK_ON_CLOSE] click action tag.
+    #
+    # This is per transition, not a global menu stack.
+    enabled: true
+
+    # Maximum preserved parent depth for nested back-on-close chains.
+    #
+    # Example:
+    # main -> category -> amount selector
+    #
+    # A value of 5 is enough for normal menu flows and prevents accidental loops.
+    max-depth: 5
+
+    # Prints debug lines for pending targets, consumed targets, ignored closes,
+    # and scheduled reopens.
+    debug: false
 
 ############################################################
 # +------------------------------------------------------+

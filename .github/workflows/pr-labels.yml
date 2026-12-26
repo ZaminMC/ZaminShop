@@ -1,7 +1,13 @@
 name: Pull request labels
 
 "on":
-  pull_request_target:
+  # pull_request (not pull_request_target): GitHub now restricts pull_request_target on
+  # public repositories by default ("To allow the event trigger, configure an Actions
+  # policy"), which made this workflow end in startup_failure without running any job
+  # (run #1, 2026-12-25). This workflow only reads metadata and changed-file lists and
+  # does not check out or run PR code, so pull_request is sufficient; labels are applied
+  # with the declared pull-requests: write permission, which same-repo branches grant.
+  pull_request:
     types:
       - opened
       - reopened

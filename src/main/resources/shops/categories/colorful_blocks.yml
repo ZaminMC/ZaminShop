@@ -1,0 +1,469 @@
+menu_title: "ZaminShop ➜ %zaminshop-current-category%"
+rows: 6
+
+pagination:
+  shop-item-slots:
+    single-page:
+      - 10-16
+      - 19-25
+      - 30-32
+    first-page:
+      - 10-16
+      - 19-25
+      - 30-32
+    middle-page:
+      - 10-16
+      - 19-25
+      - 30-32
+    last-page:
+      - 10-16
+      - 20-26
+
+items:
+#  filler:
+#    material: GRAY_STAINED_GLASS_PANE
+#    slots:
+#      - 0-8
+#      - 9
+#      - 17
+#      - 18
+#      - 26
+#      - 27-29
+#      - 33-48
+#      - 51-53
+#    display-name: " "
+#    priority: 100
+
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-53
+    display-name: "&r"
+    priority: 100
+    
+  'WHITE_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: WHITE_STAINED_CLAY
+    buy-price: 50
+    
+  'BLACK_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: BLACK_STAINED_CLAY
+    buy-price: 50
+
+  'ORANGE_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: ORANGE_STAINED_CLAY
+    buy-price: 50
+    
+  'MAGENTA_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: MAGENTA_STAINED_CLAY
+    buy-price: 50
+    
+  'LIGHT_BLUE_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: LIGHT_BLUE_STAINED_CLAY
+    buy-price: 50
+    
+  'YELLOW_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: YELLOW_STAINED_CLAY
+    buy-price: 50
+    
+  'LIME_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: LIME_STAINED_CLAY
+    buy-price: 50
+    
+  'PINK_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: PINK_STAINED_CLAY
+    buy-price: 50
+    
+  'GRAY_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: GRAY_STAINED_CLAY
+    buy-price: 50
+    
+  'LIGHT_GRAY_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: LIGHT_GRAY_STAINED_CLAY
+    buy-price: 50
+    
+  'CYAN_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: CYAN_STAINED_CLAY
+    buy-price: 50
+    
+  'PURPLE_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: PURPLE_STAINED_CLAY
+    buy-price: 50
+    
+  'BLUE_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: BLUE_STAINED_CLAY
+    buy-price: 50
+    
+  'BROWN_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: BROWN_STAINED_CLAY
+    buy-price: 50
+    
+  'GREEN_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: GREEN_STAINED_CLAY
+    buy-price: 50
+    
+  'RED_STAINED_CLAY':
+    type: SHOP_ITEM
+    material: RED_STAINED_CLAY
+    buy-price: 50
+    
+  'HARDENED_CLAY':
+    type: SHOP_ITEM
+    material: HARDENED_CLAY
+    buy-price: 50
+    
+  'WHITE_WOOL':
+    type: SHOP_ITEM
+    material: WHITE_WOOL
+    buy-price: 50
+    
+  'BLACK_WOOL':
+    type: SHOP_ITEM
+    material: BLACK_WOOL
+    buy-price: 50
+    
+  'ORANGE_WOOL':
+    type: SHOP_ITEM
+    material: ORANGE_WOOL
+    buy-price: 50
+    
+  'MAGENTA_WOOL':
+    type: SHOP_ITEM
+    material: MAGENTA_WOOL
+    buy-price: 50
+    
+  'LIGHT_BLUE_WOOL':
+    type: SHOP_ITEM
+    material: LIGHT_BLUE_WOOL
+    buy-price: 50
+    
+  'YELLOW_WOOL':
+    type: SHOP_ITEM
+    material: YELLOW_WOOL
+    buy-price: 50
+    
+  'LIME_WOOL':
+    type: SHOP_ITEM
+    material: LIME_WOOL
+    buy-price: 50
+    
+  'PINK_WOOL':
+    type: SHOP_ITEM
+    material: PINK_WOOL
+    buy-price: 50
+    
+  'GRAY_WOOL':
+    type: SHOP_ITEM
+    material: GRAY_WOOL
+    buy-price: 50
+    
+  'LIGHT_GRAY_WOOL':
+    type: SHOP_ITEM
+    material: LIGHT_GRAY_WOOL
+    buy-price: 50
+    
+  'CYAN_WOOL':
+    type: SHOP_ITEM
+    material: CYAN_WOOL
+    buy-price: 50
+    
+  'PURPLE_WOOL':
+    type: SHOP_ITEM
+    material: PURPLE_WOOL
+    buy-price: 50
+    
+  'BLUE_WOOL':
+    type: SHOP_ITEM
+    material: BLUE_WOOL
+    buy-price: 50
+    
+  'BROWN_WOOL':
+    type: SHOP_ITEM
+    material: BROWN_WOOL
+    buy-price: 50
+    
+  'GREEN_WOOL':
+    type: SHOP_ITEM
+    material: GREEN_WOOL
+    buy-price: 50
+    
+  'RED_WOOL':
+    type: SHOP_ITEM
+    material: RED_WOOL
+    buy-price: 50
+    
+  'GLASS':
+    type: SHOP_ITEM
+    material: GLASS
+    buy-price: 50
+    
+  'WHITE_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: WHITE_STAINED_GLASS
+    buy-price: 50
+    
+  'ORANGE_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: ORANGE_STAINED_GLASS
+    buy-price: 50
+    
+  'BLACK_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: BLACK_STAINED_GLASS
+    buy-price: 50
+    
+  'MAGENTA_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: MAGENTA_STAINED_GLASS
+    buy-price: 50
+    
+  'LIGHT_BLUE_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: LIGHT_BLUE_STAINED_GLASS
+    buy-price: 50
+    
+  'YELLOW_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: YELLOW_STAINED_GLASS
+    buy-price: 50
+    
+  'LIME_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: LIME_STAINED_GLASS
+    buy-price: 50
+    
+  'PINK_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: PINK_STAINED_GLASS
+    buy-price: 50
+    
+  'CYAN_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: CYAN_STAINED_GLASS
+    buy-price: 50
+    
+  'GRAY_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: GRAY_STAINED_GLASS
+    buy-price: 50
+    
+  'LIGHT_GRAY_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: LIGHT_GRAY_STAINED_GLASS
+    buy-price: 50
+    
+  'PURPLE_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: PURPLE_STAINED_GLASS
+    buy-price: 50
+    
+  'BLUE_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: BLUE_STAINED_GLASS
+    buy-price: 50
+    
+  'BROWN_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: BROWN_STAINED_GLASS
+    buy-price: 50
+    
+  'GREEN_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: GREEN_STAINED_GLASS
+    buy-price: 50
+    
+  'RED_STAINED_GLASS':
+    type: SHOP_ITEM
+    material: RED_STAINED_GLASS
+    buy-price: 50
+    
+  'WHITE_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: WHITE_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'ORANGE_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: ORANGE_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'MAGENTA_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: MAGENTA_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'BLACK_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: BLACK_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'LIGHT_BLUE_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: LIGHT_BLUE_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'YELLOW_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: YELLOW_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'LIME_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: LIME_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'PINK_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: PINK_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'CYAN_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: CYAN_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'PURPLE_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: PURPLE_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'LIGHT_GRAY_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: LIGHT_GRAY_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'GRAY_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: GRAY_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'BLUE_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: BLUE_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'BROWN_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: BROWN_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'GREEN_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: GREEN_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'RED_STAINED_GLASS_PANE':
+    type: SHOP_ITEM
+    material: RED_STAINED_GLASS_PANE
+    buy-price: 50
+    
+  'BONE_MEAL':
+    type: SHOP_ITEM
+    material: BONE_MEAL
+    buy-price: 50
+    
+  'INK_SAC':
+    type: SHOP_ITEM
+    material: INK_SAC
+    buy-price: 50
+    
+  'ORANGE_DYE':
+    type: SHOP_ITEM
+    material: ORANGE_DYE
+    buy-price: 50
+    
+  'PURPLE_DYE':
+    type: SHOP_ITEM
+    material: PURPLE_DYE
+    buy-price: 50
+    
+  'LIGHT_BLUE_DYE':
+    type: SHOP_ITEM
+    material: LIGHT_BLUE_DYE
+    buy-price: 50
+    
+  'DANDELION_YELLOW':
+    type: SHOP_ITEM
+    material: YELLOW_DYE
+    buy-price: 50
+    
+  'PINK_DYE':
+    type: SHOP_ITEM
+    material: PINK_DYE
+    buy-price: 50
+    
+  'GRAY_DYE':
+    type: SHOP_ITEM
+    material: GRAY_DYE
+    buy-price: 50
+    
+  'LIGHT_GRAY_DYE':
+    type: SHOP_ITEM
+    material: LIGHT_GRAY_DYE
+    buy-price: 50
+    
+  'CYAN_DYE':
+    type: SHOP_ITEM
+    material: CYAN_DYE
+    buy-price: 50
+    
+  'lapis_lazuli':
+    type: SHOP_ITEM
+    material: LAPIS_LAZULI
+    buy-price: 200
+    sell-price: 3.6
+    
+  'COCOA_BEANS':
+    type: SHOP_ITEM
+    material: COCOA_BEANS
+    buy-price: 50
+    
+  'CACTUS_GREEN':
+    type: SHOP_ITEM
+    material: GREEN_DYE
+    buy-price: 50
+    
+  'ROSE_RED':
+    type: SHOP_ITEM
+    material: RED_DYE
+    buy-price: 50
+    
+  'previous-page':
+    material: ARROW
+    slot: 48
+    show-when-unavailable: false
+    display-name: "&ePrevious Page"
+    click_actions:
+      - "[PREVIOUS]"
+    priority: 50
+    
+  'back':
+    material: BARRIER
+    slot: 49
+    display-name: "&cBack"
+    click_actions:
+      - "[BACK]"
+    priority: 50
+    
+  'next-page':
+    material: ARROW
+    slot: 50
+    show-when-unavailable: false
+    display-name: "&eNext Page"
+    click_actions:
+      - "[NEXT]"
+    priority: 50

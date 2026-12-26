@@ -3,12 +3,29 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.zamin</groupId>
+    <groupId>net.zaminmc</groupId>
     <artifactId>ZaminShop</artifactId>
-    <version>0.6.8</version>
+    <version>0.7.0</version>
     <name>ZaminShop</name>
     <description>The All in one Shop plugin</description>
     <url>https://github.com/ZaminMC/ZaminShop</url>
+
+    <licenses>
+        <license>
+            <name>GNU Lesser General Public License v3.0 or later</name>
+            <url>https://www.gnu.org/licenses/lgpl-3.0.html</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <id>Abasing</id>
+            <name>Abasing</name>
+            <organization>ZaminMC</organization>
+            <organizationUrl>https://github.com/ZaminMC</organizationUrl>
+        </developer>
+    </developers>
 
     <properties>
         <maven.compiler.release>8</maven.compiler.release>
@@ -47,20 +64,26 @@
                             <include>de.tr7zw:item-nbt-api</include>
                             <include>com.tcoded:FoliaLib</include>
                             <include>de.rapha149.signgui:signgui</include>
+                            <include>org.bstats:bstats-bukkit</include>
+                            <include>org.bstats:bstats-base</include>
                         </includes>
                     </artifactSet>
                     <relocations>
                         <relocation>
                             <pattern>de.tr7zw.changeme.nbtapi</pattern>
-                            <shadedPattern>com.zamin.zaminshop.libs.nbtapi</shadedPattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.nbtapi</shadedPattern>
                         </relocation>
                         <relocation>
                             <pattern>com.tcoded.folialib</pattern>
-                            <shadedPattern>com.zamin.zaminshop.libs.folialib</shadedPattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.folialib</shadedPattern>
                         </relocation>
                         <relocation>
                             <pattern>de.rapha149.signgui</pattern>
-                            <shadedPattern>com.zamin.zaminshop.libs.signgui</shadedPattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.signgui</shadedPattern>
+                        </relocation>
+                        <relocation>
+                            <pattern>org.bstats</pattern>
+                            <shadedPattern>net.zaminmc.zaminshop.libs.metrics</shadedPattern>
                         </relocation>
                     </relocations>
                 </configuration>
@@ -132,10 +155,6 @@
             <url>https://repo.rosewooddev.io/repository/public/</url>
         </repository>
         <repository>
-            <id>nexomc-releases</id>
-            <url>https://repo.nexomc.com/releases</url>
-        </repository>
-        <repository>
             <id>nightexpress-releases</id>
             <url>https://repo.nightexpressdev.com/releases</url>
         </repository>
@@ -154,10 +173,6 @@
         <repository>
             <id>itemsadder-repo</id>
             <url>https://maven.devs.beer/</url>
-        </repository>
-        <repository>
-            <id>oraxen-repo</id>
-            <url>https://repo.oraxen.com/releases</url>
         </repository>
         <repository>
             <id>placeholderapi-repo</id>
@@ -226,6 +241,7 @@
             <groupId>commons-lang</groupId>
             <artifactId>commons-lang</artifactId>
             <version>2.6</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>it.unimi.dsi</groupId>
@@ -240,18 +256,6 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>io.th0rgal</groupId>
-            <artifactId>oraxen</artifactId>
-            <version>1.216.0</version>
-            <scope>provided</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
             <groupId>com.dre.brewery</groupId>
             <artifactId>BreweryX</artifactId>
             <version>3.4.3-SNAPSHOT</version>
@@ -264,16 +268,9 @@
             <scope>provided</scope>
         </dependency>
         <dependency>
-            <groupId>com.nexomc</groupId>
-            <artifactId>nexo</artifactId>
-            <version>1.24.0</version>
-            <scope>provided</scope>
-            <exclusions>
-                <exclusion>
-                    <groupId>*</groupId>
-                    <artifactId>*</artifactId>
-                </exclusion>
-            </exclusions>
+            <groupId>org.bstats</groupId>
+            <artifactId>bstats-bukkit</artifactId>
+            <version>3.0.0</version>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

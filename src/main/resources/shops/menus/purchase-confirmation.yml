@@ -1,0 +1,70 @@
+# ZaminShop engine menu (embedded DeluxeMenus syntax).
+# Purchase confirmation: driven by the pending trade of the player.
+menu_title: "&8Confirm purchase"
+size: 27
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - '0-26'
+    display_name: "&r"
+    priority: 100
+
+  'selected-item':
+    material: "placeholder-%zshop_pending_item_icon%"
+    slot: 13
+    priority: 1
+    display_name: "%zaminshop-selected-item-name%"
+    lore:
+      - "&7Amount: &f%zshop_pending_amount%"
+      - "&7Price: &f%zshop_pending_price%"
+
+  'confirm-buy':
+    material: LIME_STAINED_GLASS_PANE
+    slot: 11
+    priority: 0
+    display_name: "&a&lConfirm"
+    lore:
+      - "&7Amount: &f%zshop_pending_amount%"
+      - "&7Price: &f%zshop_pending_price%"
+      - ""
+      - "&eClick to continue"
+    click_commands:
+      - "[zshop_confirm_buy]"
+    view_requirement:
+      requirements:
+        buy-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "buy"
+
+  'confirm-sell':
+    material: LIME_STAINED_GLASS_PANE
+    slot: 11
+    priority: 1
+    display_name: "&a&lConfirm"
+    lore:
+      - "&7Amount: &f%zshop_pending_amount%"
+      - "&7Price: &f%zshop_pending_price%"
+      - ""
+      - "&eClick to continue"
+    click_commands:
+      - "[zshop_confirm_sell]"
+    view_requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "sell"
+
+  'cancel':
+    material: RED_STAINED_GLASS_PANE
+    slot: 15
+    priority: 1
+    display_name: "&c&lCancel"
+    lore:
+      - "&7Return to the previous menu"
+      - "&7without trading."
+    click_commands:
+      - "[zshop_cancel_pending]"

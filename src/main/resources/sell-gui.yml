@@ -1,0 +1,79 @@
+# Layout of the sell-all GUI (ZaminShop-built inventory: players place items
+# into the sell slots and the GUI sells them on close). Behavior switches live
+# in gui-settings.yml under sell-gui (enabled, permission, sell-on-close, ...).
+menu_title: "&8Sell Items"
+rows: 6
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - 0-8
+      - 10
+      - 28
+      - 37
+      - 45-46
+    display-name: "&r"
+
+  'selection':
+    material: LIME_STAINED_GLASS_PANE
+    slot: 19
+    display-name: "&r"
+
+  # type: SELL_SLOT marks the slots players can drop sellable items into.
+  'sell-area':
+    type: SELL_SLOT
+    slots:
+      - 11-17
+      - 20-26
+      - 29-35
+      - 38-44
+
+  # type: SELL_SUMMARY is re-rendered with %money%/%amount%/%failed% while the
+  # player fills the sell slots.
+  'summary':
+    type: SELL_SUMMARY
+    slot: 49
+    material: EMERALD
+    display-name: "%zaminshop-sell-summary-name%"
+
+  'info':
+    slot: 51
+    material: BOOK
+    display-name: "%zaminshop-sell-info-name%"
+    lore:
+      - "%zaminshop-sell-info-lore-1%"
+      - "%zaminshop-sell-info-lore-2%"
+    click-actions:
+      - "[message] &ePlace items into the empty slots."
+
+  'tip':
+    material: BLACK_STAINED_GLASS_PANE
+    slots:
+      - 47-48
+      - 50
+      - 52-53
+    display-name: "&8Click items in your inventory"
+    lore:
+      - "&8to add to the list of items to sell"
+
+  'shop_button':
+    material: EMERALD
+    slot: 9
+    display-name: "&b&lServer Shop"
+    lore:
+      - "&r"
+      - "&fBuy blocks, gear, and more"
+      - "&fstock up on useful resources"
+      - "&fall in one convenient shop"
+      - "&r"
+      - "&e► Click here to open"
+    click-actions:
+      - "[open] main"
+
+  'close':
+    material: REDSTONE_BLOCK
+    slot: 18
+    display-name: "&c&lClose"
+    click-actions:
+      - "[close]"

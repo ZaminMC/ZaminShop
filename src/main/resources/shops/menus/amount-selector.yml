@@ -1,0 +1,288 @@
+# ZaminShop engine menu (embedded DeluxeMenus syntax).
+# The amount selector: fixed grid driven by the pending trade context that
+# ShopManager#openAmountSelectorMenu prepared (pending amount, price, mode).
+menu_title: "&#E8B54AZaminShop &8>> &7%zaminshop-current-item% &8(%zshop_pending_amount%)"
+size: 54
+
+items:
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - '0-8'
+      - '18-26'
+      - '30'
+      - '32'
+      - '34-44'
+      - '46-53'
+    display_name: "&r"
+    priority: 100
+
+  'selected-item':
+    material: "placeholder-%zshop_pending_item_icon%"
+    slot: 13
+    priority: 1
+    display_name: "%zaminshop-selected-item-name%"
+    lore:
+      - "&7Amount: &f%zshop_pending_amount%"
+      - "&7Price: &f%zshop_pending_price%"
+
+  'fill-empty-remove':
+    material: RED_STAINED_GLASS_PANE
+    slots:
+      - '9-11'
+    display_name: "&r"
+    priority: 50
+
+  'fill-empty-add':
+    material: LIME_STAINED_GLASS_PANE
+    slots:
+      - '15-17'
+    display_name: "&r"
+    priority: 50
+
+  'control-set-1':
+    click_commands:
+      - "[zshop_amount] set 1"
+      - "[refresh]"
+    material: RED_STAINED_GLASS_PANE
+    amount: 1
+    slot: 9
+    priority: 1
+    display_name: "&c&lSet to 1"
+    view_requirement:
+      requirements:
+        amount-above-one:
+          type: ">"
+          input: "%zshop_pending_amount%"
+          output: "1"
+
+  'control-remove-10':
+    click_commands:
+      - "[zshop_amount] remove 10"
+      - "[refresh]"
+    material: RED_STAINED_GLASS_PANE
+    amount: 10
+    slot: 10
+    priority: 1
+    display_name: "&c&lRemove 10"
+    view_requirement:
+      requirements:
+        amount-above-ten:
+          type: ">"
+          input: "%zshop_pending_amount%"
+          output: "10"
+
+  'control-remove-1':
+    click_commands:
+      - "[zshop_amount] remove 1"
+      - "[refresh]"
+    material: RED_STAINED_GLASS_PANE
+    amount: 1
+    slot: 11
+    priority: 1
+    display_name: "&c&lRemove 1"
+    view_requirement:
+      requirements:
+        amount-above-one:
+          type: ">"
+          input: "%zshop_pending_amount%"
+          output: "1"
+
+  'control-max':
+    material: LIME_STAINED_GLASS_PANE
+    amount: 1
+    slot: 12
+    priority: 1
+    display_name: "&a&lMax"
+    lore:
+      - "&7Fill to the maximum"
+      - "&7allowed for this trade."
+    click_commands:
+      - "[zshop_amount] max"
+      - "[refresh]"
+    view_requirement:
+      requirements:
+        amount-below-effective-max:
+          type: "<"
+          input: "%zshop_pending_amount%"
+          output: "%zshop_pending_max%"
+
+  'control-add-1':
+    click_commands:
+      - "[zshop_amount] add 1"
+      - "[refresh]"
+    material: LIME_STAINED_GLASS_PANE
+    amount: 1
+    slot: 15
+    priority: 1
+    display_name: "&a&lAdd 1"
+    view_requirement:
+      requirements:
+        amount-below-control-max:
+          type: "<"
+          input: "%zshop_pending_amount%"
+          output: "%zshop_pending_control_max%"
+
+  'control-add-10':
+    click_commands:
+      - "[zshop_amount] add 10"
+      - "[refresh]"
+    material: LIME_STAINED_GLASS_PANE
+    amount: 10
+    slot: 16
+    priority: 1
+    display_name: "&a&lAdd 10"
+    view_requirement:
+      requirements:
+        amount-below-control-max:
+          type: "<"
+          input: "%zshop_pending_amount%"
+          output: "%zshop_pending_control_max%"
+
+  'control-set-64':
+    click_commands:
+      - "[zshop_amount] set 64"
+      - "[refresh]"
+    material: LIME_STAINED_GLASS_PANE
+    amount: 64
+    slot: 17
+    priority: 0
+    display_name: "&a&lSet to 64"
+    view_requirement:
+      requirements:
+        control-max-is-64:
+          type: "=="
+          input: "%zshop_pending_control_max%"
+          output: "64"
+        not-already-64:
+          type: "!="
+          input: "%zshop_pending_amount%"
+          output: "64"
+
+  'control-set-16':
+    click_commands:
+      - "[zshop_amount] set 16"
+      - "[refresh]"
+    material: LIME_STAINED_GLASS_PANE
+    amount: 16
+    slot: 17
+    priority: 1
+    display_name: "&a&lSet to 16"
+    view_requirement:
+      requirements:
+        control-max-is-16:
+          type: "=="
+          input: "%zshop_pending_control_max%"
+          output: "16"
+        not-already-16:
+          type: "!="
+          input: "%zshop_pending_amount%"
+          output: "16"
+
+  'typed-input':
+    material: PAPER
+    slot: 27
+    priority: 1
+    display_name: "&e&lType an amount"
+    lore:
+      - "&7Enter any amount with sign"
+      - "&7or chat input."
+    click_commands:
+      - "[zshop_amount_input]"
+
+  'inventory-sell-all-action':
+    material: GOLD_INGOT
+    slot: 22
+    priority: 0
+    display_name: "&e&lSell Inventory"
+    click_commands:
+      - "[zshop_amount_sellall]"
+    view_requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "sell"
+
+  'back-action':
+    material: RED_STAINED_GLASS
+    amount: 1
+    slot: 29
+    priority: 1
+    display_name: "&c&lBack"
+    lore:
+      - "&7Cancel and return to the shop."
+    click_commands:
+      - "[zshop_cancel_pending]"
+
+  'open-bulk-buy-action':
+    material: CHEST
+    slot: 31
+    priority: 0
+    display_name: "&e&lBuy more"
+    lore:
+      - "&7Buy whole stacks at once."
+    click_commands:
+      - "[zshop_bulk_buy_menu]"
+    view_requirement:
+      requirements:
+        buy-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "buy"
+
+  'open-bulk-sell-action':
+    material: CHEST
+    slot: 31
+    priority: 1
+    display_name: "&c&lSell more"
+    lore:
+      - "&7Sell whole stacks at once."
+    click_commands:
+      - "[zshop_bulk_sell_menu]"
+    view_requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "sell"
+
+  'confirm-buy-action':
+    material: GREEN_STAINED_GLASS
+    amount: 1
+    slot: 33
+    priority: 0
+    display_name: "&a&lConfirm"
+    lore:
+      - "&7Amount: &f%zshop_pending_amount%"
+      - "&7Price: &f%zshop_pending_price%"
+      - ""
+      - "&eClick to continue"
+    click_commands:
+      - "[zshop_amount_buy]"
+    view_requirement:
+      requirements:
+        buy-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "buy"
+
+  'confirm-sell-action':
+    material: GREEN_STAINED_GLASS
+    amount: 1
+    slot: 33
+    priority: 1
+    display_name: "&a&lConfirm"
+    lore:
+      - "&7Amount: &f%zshop_pending_amount%"
+      - "&7Price: &f%zshop_pending_price%"
+      - ""
+      - "&eClick to continue"
+    click_commands:
+      - "[zshop_amount_sell]"
+    view_requirement:
+      requirements:
+        sell-mode:
+          type: "string equals ignorecase"
+          input: "%zshop_pending_mode%"
+          output: "sell"

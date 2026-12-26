@@ -1,0 +1,415 @@
+# ZaminShop engine menu (embedded DeluxeMenus syntax).
+# Loaded from shops/menus/<file-name>.yml; the menu id is the file name.
+# %zshop_*% values are prepared per player by EngineMenuDataService; the
+# [zshop_*] actions delegate to ZaminShop's commerce services.
+menu_title: "&#E8B54AZaminShop &8>> &7Categories"
+# The /shop root command is registered by ZaminShop (from this open_command)
+# so the menu snapshot is prepared first; the engine must not double-register.
+open_command: shop
+register_command: false
+size: 54
+
+items:
+  'balance':
+    material: EMERALD
+    slot: 4
+    priority: 1
+    display_name: "&fYour balance: &a%zaminshop-balance%"
+    lore:
+      - "&7Middle-click items in a category"
+      - "&7to add them to your favorites."
+
+  'category-1':
+    material: "placeholder-%zshop_category_1_icon%"
+    slot: 10
+    priority: 1
+    display_name: "%zshop_category_1_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_1_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_1_exists%"
+          output: "true"
+  'category-2':
+    material: "placeholder-%zshop_category_2_icon%"
+    slot: 11
+    priority: 1
+    display_name: "%zshop_category_2_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_2_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_2_exists%"
+          output: "true"
+  'category-3':
+    material: "placeholder-%zshop_category_3_icon%"
+    slot: 12
+    priority: 1
+    display_name: "%zshop_category_3_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_3_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_3_exists%"
+          output: "true"
+  'category-4':
+    material: "placeholder-%zshop_category_4_icon%"
+    slot: 13
+    priority: 1
+    display_name: "%zshop_category_4_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_4_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_4_exists%"
+          output: "true"
+  'category-5':
+    material: "placeholder-%zshop_category_5_icon%"
+    slot: 14
+    priority: 1
+    display_name: "%zshop_category_5_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_5_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_5_exists%"
+          output: "true"
+  'category-6':
+    material: "placeholder-%zshop_category_6_icon%"
+    slot: 15
+    priority: 1
+    display_name: "%zshop_category_6_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_6_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_6_exists%"
+          output: "true"
+  'category-7':
+    material: "placeholder-%zshop_category_7_icon%"
+    slot: 16
+    priority: 1
+    display_name: "%zshop_category_7_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_7_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_7_exists%"
+          output: "true"
+  'category-8':
+    material: "placeholder-%zshop_category_8_icon%"
+    slot: 19
+    priority: 1
+    display_name: "%zshop_category_8_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_8_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_8_exists%"
+          output: "true"
+  'category-9':
+    material: "placeholder-%zshop_category_9_icon%"
+    slot: 20
+    priority: 1
+    display_name: "%zshop_category_9_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_9_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_9_exists%"
+          output: "true"
+  'category-10':
+    material: "placeholder-%zshop_category_10_icon%"
+    slot: 21
+    priority: 1
+    display_name: "%zshop_category_10_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_10_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_10_exists%"
+          output: "true"
+  'category-11':
+    material: "placeholder-%zshop_category_11_icon%"
+    slot: 22
+    priority: 1
+    display_name: "%zshop_category_11_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_11_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_11_exists%"
+          output: "true"
+  'category-12':
+    material: "placeholder-%zshop_category_12_icon%"
+    slot: 23
+    priority: 1
+    display_name: "%zshop_category_12_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_12_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_12_exists%"
+          output: "true"
+  'category-13':
+    material: "placeholder-%zshop_category_13_icon%"
+    slot: 24
+    priority: 1
+    display_name: "%zshop_category_13_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_13_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_13_exists%"
+          output: "true"
+  'category-14':
+    material: "placeholder-%zshop_category_14_icon%"
+    slot: 25
+    priority: 1
+    display_name: "%zshop_category_14_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_14_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_14_exists%"
+          output: "true"
+  'category-15':
+    material: "placeholder-%zshop_category_15_icon%"
+    slot: 28
+    priority: 1
+    display_name: "%zshop_category_15_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_15_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_15_exists%"
+          output: "true"
+  'category-16':
+    material: "placeholder-%zshop_category_16_icon%"
+    slot: 29
+    priority: 1
+    display_name: "%zshop_category_16_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_16_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_16_exists%"
+          output: "true"
+  'category-17':
+    material: "placeholder-%zshop_category_17_icon%"
+    slot: 30
+    priority: 1
+    display_name: "%zshop_category_17_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_17_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_17_exists%"
+          output: "true"
+  'category-18':
+    material: "placeholder-%zshop_category_18_icon%"
+    slot: 31
+    priority: 1
+    display_name: "%zshop_category_18_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_18_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_18_exists%"
+          output: "true"
+  'category-19':
+    material: "placeholder-%zshop_category_19_icon%"
+    slot: 32
+    priority: 1
+    display_name: "%zshop_category_19_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_19_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_19_exists%"
+          output: "true"
+  'category-20':
+    material: "placeholder-%zshop_category_20_icon%"
+    slot: 33
+    priority: 1
+    display_name: "%zshop_category_20_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_20_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_20_exists%"
+          output: "true"
+  'category-21':
+    material: "placeholder-%zshop_category_21_icon%"
+    slot: 34
+    priority: 1
+    display_name: "%zshop_category_21_name%"
+    lore:
+      - ""
+      - "&7Browse the items of this category."
+    click_commands:
+      - "[zshop_open] %zshop_category_21_id%"
+    view_requirement:
+      requirements:
+        check:
+          type: "string equals ignorecase"
+          input: "%zshop_category_21_exists%"
+          output: "true"
+  'filler':
+    material: GRAY_STAINED_GLASS_PANE
+    slots:
+      - '0-9'
+      - '17-18'
+      - '26-27'
+      - '35-53'
+    display_name: "&r"
+    priority: 100
+
+  'favorites':
+    material: BLAZE_ROD
+    slot: 47
+    priority: 1
+    display_name: "&#E8B54A&lFavorites"
+    lore:
+      - "&7View your favorite items."
+    click_commands:
+      - "[zshop_favorites]"
+
+  'recent':
+    material: GOLD_NUGGET
+    slot: 48
+    priority: 1
+    display_name: "&e&lRecent transactions"
+    lore:
+      - "&7View the items you recently bought."
+    click_commands:
+      - "[zshop_recent]"
+
+  'sell-gui':
+    material: HOPPER
+    slot: 51
+    priority: 1
+    display_name: "&a&lSell items"
+    lore:
+      - "&7Sell all the matching items"
+      - "&7in your inventory at once."
+    click_commands:
+      - "[zshop_sellall]"
+
+  'search':
+    material: OAK_SIGN
+    slot: 52
+    priority: 1
+    display_name: "&b&lSearch"
+    lore:
+      - "&7Find items across every category."
+    click_commands:
+      - "[zshop_search]"
+
+  'close':
+    material: REDSTONE_BLOCK
+    slot: 53
+    priority: 1
+    display_name: "&c&lClose"
+    click_commands:
+      - "[close]"

@@ -1,8 +1,9 @@
 target/
 build/
 dist/
-docs/
-libs/
+# Only the root-level libs directory (jar storage); the engine source under
+# src/main/java/net/zaminmc/zaminshop/libs/ must stay tracked.
+/libs/
 *.jar
 *.zip
 *.log

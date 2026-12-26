@@ -1,0 +1,208 @@
+name: ZaminShop Development Build
+
+# Every push to develop cuts the next development build automatically:
+#
+#   1. the full Maven build runs first (mvn -B clean verify) -- if the test
+#      suite fails, the job stops BEFORE any tag or release is published;
+#   2. the base version is read from pom.xml (e.g. 0.7.0) and the next
+#      development number N is determined from the SERVER-SIDE tag list
+#      (`git ls-remote --tags origin` -- no API, no local state): the highest
+#      existing v<version>-dev.N wins, N starts at 1, and taken numbers are
+#      skipped, so a rerun never fails and never overwrites an old build;
+#   3. ONE GitHub prerelease tagged v<version>-dev.N is published carrying
+#      the shaded plugin JAR plus its SHA-256 checksum. The release body is
+#      EXACTLY the commit titles since the previous v*-dev.* tag
+#      (chronological, oldest first) -- or the full branch's commit titles
+#      when no previous development tag exists.
+#
+# Development prereleases are never marked "Latest" (prerelease: true AND
+# make_latest: false -- a dev build can never shadow a stable release).
+# Stable releases are cut by main_release.yml from main; a stable
+# v<version> supersedes every v<version>-dev.N of the same base.
+#
+# Architecture adapted from the AirSlice release automation (development /
+# stable separation, plan-then-publish, idempotent numbering, exact commit
+# title bodies) to a single-component Java/Maven build: AirSlice's
+# per-component artifact reuse and its Android/Windows/Rust legs do not
+# apply here, so this workflow is self-contained instead of delegating to a
+# shared reusable publish workflow. No secrets are required beyond the
+# built-in GITHUB_TOKEN (used implicitly by checkout, push and the release
+# action). There is deliberately no paths-ignore filter: every push to
+# develop yields exactly one build, which keeps the dev.N numbering
+# predictable.
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+# One publish at a time per develop ref. Queued rather than cancelled, so
+# an in-flight release is never killed between the tag push and the
+# release publish (a cancelled mid-publish run would leave a tag without
+# a release).
+concurrency:
+  group: dev-build-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, tag and publish the development prerelease
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out develop with full history (changelog needs it)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Sync all tags (changelog baseline)
+        run: git fetch --tags --force origin
+
+      - name: Set up JDK 21 (Temurin) with Maven dependency cache
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+
+      - name: Read version and artifactId from pom.xml
+        id: pom
+        run: |
+          set -euo pipefail
+          # Parse the pom instead of grepping it: pom.xml has no <parent>,
+          # so <version> and <artifactId> are direct children of <project>
+          # (namespace stripped via local-name). The build runs on JDK 21
+          # but the pom pins maven.compiler.release=8 and animal-sniffer
+          # (java18 signature) checks the API surface during verify, so the
+          # published plugin stays Java 8 bytecode- and API-compatible.
+          POM_FIELDS=$(python3 -c 'import xml.etree.ElementTree as ET
+          root = ET.parse("pom.xml").getroot()
+          def direct(tag):
+              el = [c for c in root if c.tag.split("}")[-1] == tag]
+              return el[0].text.strip() if el else ""
+          print(direct("version"))
+          print(direct("artifactId"))')
+          VERSION=$(sed -n '1p' <<< "$POM_FIELDS")
+          ARTIFACT=$(sed -n '2p' <<< "$POM_FIELDS")
+          if [ -z "$VERSION" ] || [ -z "$ARTIFACT" ]; then
+            echo "::error::Cannot read <version>/<artifactId> from pom.xml." >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "artifact=$ARTIFACT" >> "$GITHUB_OUTPUT"
+          echo "ZaminShop build: artifact=$ARTIFACT version=$VERSION"
+
+      - name: Build and test (mvn verify -- a test failure aborts before any publish)
+        run: mvn -B clean verify
+
+      - name: Stage the shaded plugin JAR and SHA-256 checksum
+        env:
+          POM_VERSION: ${{ steps.pom.outputs.version }}
+          POM_ARTIFACT: ${{ steps.pom.outputs.artifact }}
+        run: |
+          set -euo pipefail
+          # `verify` already ran `package`, and the shade plugin replaces
+          # the main artifact in place (nothing attached as -shaded), so
+          # target/<artifact>-<version>.jar is the finished shaded plugin
+          # -- no second Maven run is needed.
+          JAR="target/${POM_ARTIFACT}-${POM_VERSION}.jar"
+          if [ ! -f "$JAR" ]; then
+            echo "::error::Expected artifact $JAR was not built -- failing before publish." >&2
+            exit 1
+          fi
+          mkdir -p publish
+          cp "$JAR" "publish/${POM_ARTIFACT}-${POM_VERSION}.jar"
+          ( cd publish && sha256sum "${POM_ARTIFACT}-${POM_VERSION}.jar" \
+              > "${POM_ARTIFACT}-${POM_VERSION}.jar.sha256" )
+          echo "Staged:"; ls -la publish/
+
+      - name: Build the changelog (commit titles since the last dev tag)
+        id: changelog
+        run: |
+          set -euo pipefail
+          # Baseline: the newest development tag (v<semver>-dev.N) already
+          # merged into this commit. Only commit TITLES are listed -- no
+          # bodies, no AI summaries, no marketing. --merged HEAD keeps
+          # tags from abandoned history from bounding the changelog, and
+          # --no-merges skips future "Merge pull request #k" titles that
+          # would duplicate their branch's own commit titles.
+          BASE=$(git tag --list --merged HEAD --sort=-v:refname \
+                 | grep -E '^v[0-9]+(\.[0-9]+)+-dev\.[0-9]+$' \
+                 | head -1 || true)
+          if [ -n "$BASE" ]; then
+            echo "Changelog baseline: $BASE"
+            TITLES=$(git log --reverse --no-merges --format='%s' "$BASE..HEAD")
+          else
+            echo "Changelog baseline: none -- first development build"
+            TITLES=$(git log --reverse --no-merges --format='%s' HEAD)
+          fi
+          [ -n "$TITLES" ] || TITLES='(no new commits since the previous build)'
+          # EXACT body format: "Changelogs:" + blank line + one "- <title>"
+          # bullet per commit, chronological (oldest first).
+          {
+            printf 'Changelogs:\n\n'
+            printf '%s\n' "$TITLES" | sed 's/^/- /'
+          } > release-body.md
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "--- release body ---"; cat release-body.md
+
+      - name: Determine the next dev number, tag and push
+        id: publish
+        env:
+          POM_VERSION: ${{ steps.pom.outputs.version }}
+        run: |
+          set -euo pipefail
+          PREFIX="v${POM_VERSION}-dev."
+          # The SERVER-SIDE tag list is the single source of truth for the
+          # counter: highest existing v<version>-dev.N wins, N starts at 1.
+          # (Peeled annotated-tag entries "...^{}" are normalized away.)
+          MAX_N=$(git ls-remote --tags origin "refs/tags/${PREFIX}*" \
+                  | sed -E 's#^refs/tags/.*-dev\.([0-9]+)(\^\{\})?$#\1#' \
+                  | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+          NEXT_N=$(( ${MAX_N:-0} + 1 ))
+          TAG="${PREFIX}${NEXT_N}"
+          # Idempotency: taken numbers are skipped (covers numbering gaps
+          # and manual tags) -- a rerun never fails and never overwrites an
+          # existing development build.
+          while git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; do
+            NEXT_N=$(( NEXT_N + 1 ))
+            TAG="${PREFIX}${NEXT_N}"
+          done
+          echo "Next development tag: $TAG (N=$NEXT_N)"
+          # Race guard: the tag may have been created between the listing
+          # above and this push (an out-of-band run or a human). Skip
+          # gracefully with a notice instead of failing -- the next push
+          # cuts the following number.
+          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
+            echo "::notice::Tag $TAG was created in the meantime -- skipping publish (idempotent rerun)."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git tag "$TAG"
+          if ! git push origin "refs/tags/$TAG"; then
+            echo "::notice::Tag $TAG could not be pushed (created concurrently?) -- skipping publish."
+            echo "should_publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "should_publish=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the development prerelease (never Latest)
+        if: steps.publish.outputs.should_publish == 'true'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.publish.outputs.tag }}
+          name: ZaminShop ${{ steps.publish.outputs.tag }}
+          body_path: release-body.md
+          prerelease: true
+          make_latest: 'false'
+          generate_release_notes: false
+          files: publish/*
+          fail_on_unmatched_files: true
