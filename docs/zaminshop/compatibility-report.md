@@ -1,6 +1,6 @@
 # ZaminShop compatibility report - Paper server matrix (Phase G, stage 1)
 
-Plugin under test: ZaminShop 0.7.0 (branch `wip/single-shop-conversion`, HEAD `d9ceada` plus the uncommitted guarded `MusicInstrument` probe fix described below, JAR `target/ZaminShop-0.7.0.jar`, built 2026-12-25). Boot-only compatibility: server startup + plugin enable were verified; GUI interaction, transactions and third-party integrations were NOT tested in this stage.
+Plugin under test: ZaminShop 0.7.0 (branch `wip/single-shop-conversion`, HEAD `d9ceada` plus the uncommitted guarded `MusicInstrument` probe fix described below, JAR `target/ZaminShop-0.7.0.jar`, built 2026-12-25). Boot-only compatibility: server startup + plugin enable were verified; GUI interaction, transactions and third-party integrations were NOT tested in this stage. A later phase (Phase H) added live integration smoke tests with a full third-party plugin stack - see "Integration smoke tests" below.
 
 ## MusicInstrument fix (1.19 - 1.19.2)
 
@@ -264,3 +264,48 @@ Leaf jars scraped from the `https://www.leafmc.one/en/download/<version>` pages 
 | Leaf | 1.21.4 | 525 (LATEST) | 21 (Temurin JRE 21.0.13.1) | PASS | PASS | NOT TESTED | NOT TESTED | none tested | [leaf console.log](logs/leaf-1.21.4/console.log) |
 
 Purpur/Folia/Leaf stage-2 numbers: 9 versions attempted, boot PASS 9, plugin enable PASS 9, failures 0, jar unavailable 0. Boot-only scope as above.
+
+## Integration smoke tests (Phase H)
+
+Live third-party coexistence smoke tests on Paper: ZaminShop booted together with a full free-plugin stack (Vault + EssentialsX + PlaceholderAPI + mcMMO), the console exercised through the FIFO stdin (`zaminshop hooks`, `zaminshop reload`, `zaminshop dump`), and the enable-time integration evidence collected from the console log. Runner: `scripts/ci/boot-zaminshop-integration.sh` (clean workdir, eula pre-accepted, `online-mode=false`, waits for `Done (`, then for the `[ZaminShop] Ready in <n>ms` marker, drives the console commands, graceful stop; per-row console log + evidence excerpt under `logs/integration-<mc>/`). Plugin under test: ZaminShop 0.7.0 (`develop`, HEAD `bda3d67` + the fix below, JAR sha256 `0aa8cdbafa9cb3b2779e11078feea92919c4cb3236e54f23b150bbe2ee73bb1f`).
+
+### Stack provenance
+
+- mcMMO built from source: github.com/mcMMO-dev/mcMMO, ref `9a0301738f38a3baa7b6779d40ced3e643aaf135` (master, 2026-12-21), `mvn clean package -DskipTests` with Temurin JDK 21 (pom targets Java 17, spigot-api 1.20.5). Produced `mcMMO.jar` 2.3.004-SNAPSHOT, sha256 `647e16c442b88b8c9915a4f9cc38c9d5228564875318119f2062b463f61d3e1b`. GPL-3.0 - used strictly as a test fixture, never bundled.
+- Vault 1.7.3 (MilkBowl/Vault latest release asset `Vault.jar`), sha256 `a6b5ed97f43a5cf5bbaf00a7c8cd23c5afc9bd003f849875af8b36e6cf77d01d`.
+- EssentialsX 2.22.1 (latest line; release notes cover up to MC 26.4.1), sha256 `0ca91cd8bdc0f05cdfa38f3d891bb51638f499ed02448259d5d677f566e0347f`; EssentialsX 2.19.7 (legacy line for 1.16.5), sha256 `b551bc94b616646bc7057b4cdf666164fa7c4eb9c58bf509834ddf60967dd4de`.
+- PlaceholderAPI 2.12.3 (latest), sha256 `fde03259f5af6938f3c33eeb4d814000a1adabf1d2304ce14970be81f609a437`; PlaceholderAPI 2.11.7 (used on 1.16.5: the legacy-safe release, still Java 8 bytecode; 2.11.6 has no release jar), sha256 `f5a4ea718baaab6118cfe8f3983ea3a5660af1ee8572360182a3d1b6dbf2eb5d`.
+- Paper server jars re-fetched from the fill v3 API (sha256-verified): 1.21.10 b130, 26.3 b278, 1.16.5 b794.
+- mcMMO is a coexistence fixture, NOT an item hook: ZaminShop has zero mcMMO references in `src/main/java`, README and docs; mcMMO is not in `plugin.yml` softdepend. The item-provider hooks are the ones listed in `hook/item/` (Brewery, CrackShot, CraftEngine, CustomItems, ExecutableBlocks, ExecutableItems, HeadDatabase, ItemsAdder, MMOItems, MythicMobs, Nexo, Oraxen, QualityArmory, Slimefun, WeaponMechanics).
+
+### Bug found and fixed during this phase: bStats shade collision (plugin self-disable on every version)
+
+The first 1.16.5 run with the stack failed plugin enable:
+
+```
+[04:17:32 ERROR]: Error occurred while enabling ZaminShop v0.7.0 (Is it up to date?)
+java.lang.NoSuchMethodError: net.zaminmc.zaminshop.libs.metrics.bukkit.Metrics.<init>(Lorg/bukkit/plugin/java/JavaPlugin;I)V
+	at net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin.bootstrapPlugin(ZaminShopPlugin.java:515)
+```
+
+Root cause: the shade plugin relocates `org.bstats` to `net.zaminmc.zaminshop.libs.metrics`, while an orphaned, uncommitted vendored copy `src/main/java/net/zaminmc/zaminshop/libs/metrics/bukkit/Metrics.java` (constructor `(Plugin, int)`) compiled into the same package that the relocated artifact class (`org.bstats.bukkit.Metrics`, constructor `(JavaPlugin, int)`) lands in. Call sites compiled against the artifact referenced `(JavaPlugin;I)V`; the shaded jar carried the vendored `(Plugin;I)V` class at that path - `NoSuchMethodError` at enable, plugin self-disables, on every server version (the boot-only matrix had been run with a jar built before the vendored file existed). The vendored source was unreferenced (nothing imports it; bStats chart classes still came from `bstats-base`) and its deletion was already recorded as pending worktree hygiene in the continuation plan - it had simply not been applied. Fix: deleted the orphaned vendored package. Regression tests added in `MetricsShadeCollisionTest`: `noCompiledMainClassReferencesTheShadedMetricsPackage` (bytecode guard: no class file under `target/classes` may reference the shaded `net/zaminmc/zaminshop/libs/metrics` package) and `noVendoredMetricsSourceUnderTheShadedPackage` (source guard). Suite after the fix: 604 tests green (602 + 2), then all three rows re-run with the fixed jar - the results below are the fixed-jar runs.
+
+### Results
+
+| Minecraft | Server build | Java | Stack | Boot | ZaminShop enable | Economy resolution | PAPI expansion | Console commands | Errors |
+|---|---|---|---|---|---|---|---|---|---|
+| Paper 1.21.10 | 130 | 21 (Temurin 21.0.13.1) | ZaminShop + Vault 1.7.3 + EssentialsX 2.22.1 + PAPI 2.12.3 + mcMMO 2.3.004-SNAPSHOT | PASS | PASS (`Ready in 596ms`) | Vault selected (`Using Vault for economy`, `economy-selected=vault`; essentials provider enabled, zaminbalance waiting as fallback) | registered (`Hooked into PlaceholderAPI: placeholders enabled.`) | hooks OK, `Reload complete in 342ms`, dump paste created | 0 |
+| Paper 26.3 | 278 | 25 (Temurin 25.0.5.1) | same full stack | PASS | PASS (`Ready in 684ms`) | Vault selected (same evidence) | registered | hooks OK, `Reload complete in 423ms`, dump paste created | 0 |
+| Paper 1.16.5 | 794 | 8 (Temurin 8u514) | ZaminShop + Vault 1.7.3 + EssentialsX 2.19.7 + PAPI 2.11.7 (no mcMMO) | PASS | PASS (`Ready in 795ms`) | Vault selected (same evidence) | registered | hooks OK, `Reload complete in 494ms`, dump paste created | 0 |
+
+Every row: all stack plugins logged `Enabling ...` with no enable errors; absent item providers produced no crashes (`Item hooks: basehead, namedhead, texture` = the built-in DeluxeMenus head hooks only); the `/zaminshop hooks` output listed PlaceholderAPI registered, permissions resolved, economy providers with per-provider status, spawner handler. The `/zaminshop dump` pastes are live and retrievable (for example https://paste.helpch.at/raw/ejebitikuy for the 1.16.5 row, showing `Providers: economy Vault | permissions Permission_SuperPerms | placeholders active | items 0`). Logs: `logs/integration-1.21.10/`, `logs/integration-26.3/`, `logs/integration-1.16.5/` (console.log, stack-evidence.txt, result.txt, zaminshop-errors.log each).
+
+### Honest notes and limits
+
+- mcMMO does not support 1.16.5 on its current master (pom `api-version: 1.20.5`, Java 17 bytecode; the server would reject it with an unsupported-API-version error), so the 1.16.5 row ran Vault + EssentialsX + PlaceholderAPI only. Recorded rather than faked; no mcMMO tag for the 1.16.x line was built.
+- mcMMO on 1.21.10 / 26.3 enabled cleanly and stayed silent (zero mcMMO error/exception lines in either console log) - coexistence evidence only; no mcMMO-driven item or XP behaviour was exercised because ZaminShop has no mcMMO integration by design.
+- Console-level transactions: the console can run `hooks`, `reload`, `dump` (all `senderMustBePlayer = false`), but cannot trigger a real buy/sell - the shop/sell/worth paths require a `Player` (inventory + economy actor), the console gets the in-game-only notice. Real transactions remain covered by the 604-test unit suite; live player-driven buy/sell is still pending.
+- Item-provider integrations with real paid plugins (MMOItems, Oraxen, ItemsAdder, MythicMobs, ...) remain untested live - those plugins are not free; the hooks' absent-provider paths are what this phase exercised (no crashes, correct `Item hooks:` degradation).
+- EssentialsX 2.22.1 resolved its payment layer through Vault on every row (`[Essentials] Essentials found a compatible payment resolution method: Vault Compatibility Layer (v1.7.3-b131)`), which is the standard coexistence shape: ZaminShop's Vault provider and Essentials' own economy both resolve to the same underlying Vault service, and ZaminShop correctly selected `vault` over `essentials` per its provider priority.
+- The 17 startup / 10 reload warnings on 1.21.10 and 26.3 are the pre-existing designed-degradation config warnings (`sound 'UI_BUTTON_CLICK' ... could not be resolved` - legacy sound names in the bundled config); 1.16.5 logs 0 warnings. Not integration failures; counted as warnings, not errors, by the runner.
+
