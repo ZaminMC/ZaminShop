@@ -3,7 +3,7 @@ package net.zaminmc.zaminshop.hook.spawner.internal;
 import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.hook.spawner.internal.provider.InternalSpawnerProvider;
 import net.zaminmc.zaminshop.hook.spawner.internal.provider.InternalSpawnerProviderPostV1_8;
-import org.apache.commons.lang.WordUtils;
+import net.zaminmc.zaminshop.util.StringUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
@@ -83,7 +83,7 @@ public class InternalSpawnerHandler implements Listener {
 
    private ItemStack setSpawnerItemStackName(ItemStack spawnerItem, EntityType entityType) {
       ItemMeta itemMeta = spawnerItem.getItemMeta();
-      itemMeta.setDisplayName(WordUtils.capitalizeFully(entityType.name().replace("_", " ")) + " Spawner");
+      itemMeta.setDisplayName(StringUtils.capitalizeWords(entityType.name().replace("_", " ")) + " Spawner");
       spawnerItem.setItemMeta(itemMeta);
       return spawnerItem;
    }

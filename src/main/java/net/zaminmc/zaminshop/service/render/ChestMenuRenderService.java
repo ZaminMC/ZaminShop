@@ -3,6 +3,7 @@ package net.zaminmc.zaminshop.service.render;
 import net.zaminmc.zaminshop.platform.item.MaterialNameResolver;
 import net.zaminmc.zaminshop.platform.item.MaterialDirectiveParser;
 import net.zaminmc.zaminshop.service.item.ItemManager;
+import net.zaminmc.zaminshop.util.StringUtils;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import org.apache.commons.lang.WordUtils;
 import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
@@ -164,7 +164,7 @@ public final class ChestMenuRenderService {
       } else if (friendlySource.indexOf('-') >= 0 && !friendlySource.equals(friendlySource.toUpperCase(Locale.ROOT))) {
          friendlySource = friendlySource.substring(friendlySource.lastIndexOf('-') + 1);
       }
-      return WordUtils.capitalize(friendlySource.toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' '));
+      return StringUtils.capitalizeWords(friendlySource.toLowerCase(Locale.ROOT).replace('_', ' ').replace('-', ' '));
    }
 
    private List<String> describeLore(ItemStack item) {
