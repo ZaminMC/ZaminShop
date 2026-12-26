@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.function.Function;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.ComponentSerializer;
-import org.apache.commons.lang.WordUtils;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -70,13 +69,13 @@ public final class ItemDisplayFormatter {
       String normalizedMaterialName = MaterialNameResolver.describeModernMaterial(itemStack.getType(), itemStack.getDurability());
       if (normalizedMaterialName != null) {
          String friendlyName = normalizedMaterialName.toLowerCase().replace("_", " ");
-         return Settings.capitalizeItemNames ? WordUtils.capitalize(friendlyName) : friendlyName;
+         return Settings.capitalizeItemNames ? StringUtils.capitalizeWords(friendlyName) : friendlyName;
       }
 
       String itemName = ZaminShopPlugin.getInstance().enableLanguage()
             ? ZaminShopPlugin.getInstance().getLanguageProvider().getItemName(itemStack, player)
             : itemStack.getType().toString().toLowerCase().replace("_", " ");
-      return Settings.capitalizeItemNames ? WordUtils.capitalize(itemName) : itemName;
+      return Settings.capitalizeItemNames ? StringUtils.capitalizeWords(itemName) : itemName;
    }
 
    private static String readComponentItemName(ItemStack itemStack) {
@@ -109,12 +108,12 @@ public final class ItemDisplayFormatter {
       }
 
       String skullOwnerTemplate = getDynamicSkullOwnerTemplate(itemStack);
-      if (org.apache.commons.lang.StringUtils.isEmpty(skullOwnerTemplate)) {
+      if (org.apache.commons.lang3.StringUtils.isEmpty(skullOwnerTemplate)) {
          return itemStack;
       }
 
       String resolvedSkullOwner = PlaceholderUtils.apply(player, skullOwnerTemplate, placeholders);
-      if (org.apache.commons.lang.StringUtils.isEmpty(resolvedSkullOwner) || resolvedSkullOwner.contains("%")) {
+      if (org.apache.commons.lang3.StringUtils.isEmpty(resolvedSkullOwner) || resolvedSkullOwner.contains("%")) {
          return itemStack;
       }
 

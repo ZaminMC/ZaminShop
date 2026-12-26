@@ -187,10 +187,12 @@ SOFTWARE.
 
 The following are present on the compile classpath with `provided` scope only and are not
 contained in the distributed JAR: Spigot/Paper API, BungeeCord chat, VaultAPI, LuckPerms API,
-PlaceholderAPI, HeadDatabase API, BreweryX, Slimefun4, commons-lang, fastutil,
-and the API artifacts of the other optional integrations listed in `plugin.yml`
-(`softdepend`). Server installations obtain these plugins independently; ZaminShop makes no
-redistribution of them. Oraxen and Nexo are soft-depend runtime integrations resolved
+PlaceholderAPI, HeadDatabase API, BreweryX, Slimefun4, commons-lang3 (3.18.0, Apache-2.0,
+which supersedes the retired commons-lang 2.6 and contains the fix for
+GHSA-j288-q9x7-2f5v), fastutil, and the API artifacts of the other optional integrations
+listed in `plugin.yml` (`softdepend`). Server installations obtain these plugins
+independently; ZaminShop makes no redistribution of them. Modern Spigot/Paper servers
+provide `org.apache.commons.lang3` at runtime; Oraxen and Nexo are soft-depend runtime integrations resolved
 reflectively through the installed plugin's class loader; they are not compile-time
 dependencies because their API jars carry Java-21 class files that the JDK 8/17 javac CI
 legs cannot read.

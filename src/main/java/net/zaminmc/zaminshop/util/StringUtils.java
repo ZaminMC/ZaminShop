@@ -21,6 +21,35 @@ public final class StringUtils {
       return count + " " + singularNoun + (count == 1 ? "" : "s");
    }
 
+   /**
+    * Capitalizes the first character of every whitespace-delimited word and
+    * lowercases the remaining characters, e.g. {@code ZOMBIE} /
+    * {@code iron golem} to {@code Iron Golem}. Equivalent to the removed
+    * commons-lang {@code WordUtils.capitalizeFully} with no dependency.
+    */
+   public static String capitalizeWords(String input) {
+      if (input == null || input.isEmpty()) {
+         return input;
+      }
+
+      StringBuilder result = new StringBuilder(input.length());
+      boolean capitalizeNext = true;
+      for (int i = 0; i < input.length(); i++) {
+         char c = input.charAt(i);
+         if (Character.isWhitespace(c)) {
+            capitalizeNext = true;
+            result.append(c);
+         } else if (capitalizeNext) {
+            result.append(Character.toUpperCase(c));
+            capitalizeNext = false;
+         } else {
+            result.append(Character.toLowerCase(c));
+         }
+      }
+
+      return result.toString();
+   }
+
    public static String extractPlayerSkinUrl(String encodedTextures) {
       String directTextureUrl = resolveDirectTextureUrl(encodedTextures);
       if (directTextureUrl != null) {

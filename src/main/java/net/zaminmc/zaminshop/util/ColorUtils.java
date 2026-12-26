@@ -14,7 +14,7 @@ public final class ColorUtils {
 
    @Nullable
    public static Color getColor(String input) {
-      if (org.apache.commons.lang.StringUtils.isEmpty(input)) {
+      if (org.apache.commons.lang3.StringUtils.isEmpty(input)) {
          return null;
       }
 

@@ -34,7 +34,7 @@ import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import org.apache.commons.lang.ArrayUtils;
+import org.apache.commons.lang3.ArrayUtils;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.DyeColor;
@@ -159,7 +159,7 @@ public final class ItemStackFactory {
       }
 
       String mobId = itemConfig.getString("mob");
-      if (org.apache.commons.lang.StringUtils.isEmpty(mobId)) {
+      if (org.apache.commons.lang3.StringUtils.isEmpty(mobId)) {
          throw new MissingSpawnEggTypeException();
       }
       if (NmsUtils.isNmsVersionAtLeast(NmsVersion.v1_11)) {
@@ -247,12 +247,12 @@ public final class ItemStackFactory {
       }
 
       String skin = itemConfig.getString("skin");
-      if (org.apache.commons.lang.StringUtils.isNotEmpty(skin)) {
+      if (org.apache.commons.lang3.StringUtils.isNotEmpty(skin)) {
          itemStack = applyHeadSkin(itemStack, skin);
       }
 
       String skullOwner = getStringAlias(itemConfig, "skullOwner", "skullowner", "owner", "headOwner");
-      if (org.apache.commons.lang.StringUtils.isNotEmpty(skullOwner)) {
+      if (org.apache.commons.lang3.StringUtils.isNotEmpty(skullOwner)) {
          if (containsPlaceholders(skullOwner)) {
             itemStack = ItemNbtService.storeDynamicSkullOwner(itemStack, skullOwner);
          } else {
@@ -391,11 +391,11 @@ public final class ItemStackFactory {
 
       FireworkEffect.Builder builder = FireworkEffect.builder();
       String color = itemConfig.getString("fireworkColor");
-      if (org.apache.commons.lang.StringUtils.isNotEmpty(color)) {
+      if (org.apache.commons.lang3.StringUtils.isNotEmpty(color)) {
          builder.withColor(getFireworkColor(color));
       }
       String fadeColor = itemConfig.getString("fireworkFadeColor");
-      if (org.apache.commons.lang.StringUtils.isNotEmpty(fadeColor)) {
+      if (org.apache.commons.lang3.StringUtils.isNotEmpty(fadeColor)) {
          builder.withFade(getFireworkColor(fadeColor));
       }
 
@@ -429,7 +429,7 @@ public final class ItemStackFactory {
       }
 
       String instrumentKey = itemConfig.getString("musicInstrument");
-      if (org.apache.commons.lang.StringUtils.isEmpty(instrumentKey)) {
+      if (org.apache.commons.lang3.StringUtils.isEmpty(instrumentKey)) {
          return itemStack;
       }
 
@@ -585,7 +585,7 @@ public final class ItemStackFactory {
       }
 
       String displayName = itemConfig.getString("name");
-      if (org.apache.commons.lang.StringUtils.isNotEmpty(displayName)) {
+      if (org.apache.commons.lang3.StringUtils.isNotEmpty(displayName)) {
          String resolvedDisplayName = ChatUtils.fixColors(displayName);
          String plainDisplayName = resolvedDisplayName == null ? null : org.bukkit.ChatColor.stripColor(resolvedDisplayName);
          itemMeta.setDisplayName(
@@ -600,7 +600,7 @@ public final class ItemStackFactory {
          setUnbreakable(itemMeta);
       }
       String modelValue = firstNonBlank(itemConfig.getString("model"), ConfigurationKeys.getString(itemConfig, "custom-model-data"));
-      if (ItemRuntimeSupport.current().supportsCustomModelData() && org.apache.commons.lang.StringUtils.isNotEmpty(modelValue)) {
+      if (ItemRuntimeSupport.current().supportsCustomModelData() && org.apache.commons.lang3.StringUtils.isNotEmpty(modelValue)) {
          itemMeta.setCustomModelData(parseModel(modelValue));
       }
 
@@ -671,7 +671,7 @@ public final class ItemStackFactory {
    private static String getStringAlias(ConfigurationSection section, String... keys) {
       for (String key : keys) {
          String value = section.getString(key);
-         if (org.apache.commons.lang.StringUtils.isNotEmpty(value)) {
+         if (org.apache.commons.lang3.StringUtils.isNotEmpty(value)) {
             return value;
          }
       }

@@ -1,7 +1,7 @@
 package net.zaminmc.zaminshop.platform.item;
 
 import java.util.Locale;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.bukkit.configuration.ConfigurationSection;
 
 /**

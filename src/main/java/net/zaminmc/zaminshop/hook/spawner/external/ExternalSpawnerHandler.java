@@ -7,7 +7,7 @@ import net.zaminmc.zaminshop.bootstrap.ZaminShopPlugin;
 import net.zaminmc.zaminshop.config.Settings;
 import net.zaminmc.zaminshop.exception.api.ExternalSpawnerProviderNameConflictException;
 import net.zaminmc.zaminshop.hook.spawner.external.provider.ExternalSpawnerProvider;
-import org.apache.commons.lang.StringUtils;
+import org.apache.commons.lang3.StringUtils;
 
 public class ExternalSpawnerHandler {
    private final ZaminShopPlugin plugin;
