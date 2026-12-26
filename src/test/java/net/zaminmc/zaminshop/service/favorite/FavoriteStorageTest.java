@@ -95,7 +95,11 @@ class FavoriteStorageTest {
       assertEquals(1, dataManager.favoriteLoadQueries);
       assertEquals(1, storage.get(firstPlayer).size());
       assertTrue(storage.get(firstPlayer).contains("blocks:stone"));
-      assertEquals(0, storage.get(secondPlayer).size());
+      // get() intentionally starts an async preload for unloaded players and
+      // returns the current entries, so reading it here would race the load.
+      // Assert the load state instead: preload(firstPlayer) must not touch
+      // the second player's favorites.
+      assertFalse(storage.isLoaded(secondPlayer));
 
       storage.shutdown();
       dataManager.shutdown();
